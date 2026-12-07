@@ -4,6 +4,8 @@ A multiplayer RPG for Discord: create a hero with menus and buttons, team up
 in auto-playing battles and grow your character across a large shared
 **skill grid**. See [DESIGN.md](DESIGN.md) for the game rules.
 
+![Skill grid screen](docs/grid-preview.png)
+
 ## How players use it
 Everything is buttons and menus:
 1. An admin runs **`/setup_panel`** once in a channel. That posts a permanent
