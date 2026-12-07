@@ -1,0 +1,34 @@
+{
+  "warrior": {
+    "name": "Warrior",
+    "emoji": "⚔️",
+    "description": "Tough frontliner. Starts in the Might region.",
+    "base": {"hp": 60, "str": 8, "mag": 2, "def": 5, "spd": 4},
+    "growth": "str",
+    "start_node": "might_core"
+  },
+  "rogue": {
+    "name": "Rogue",
+    "emoji": "🗡️",
+    "description": "Fast critical striker. Starts in the Shadow region.",
+    "base": {"hp": 45, "str": 7, "mag": 2, "def": 3, "spd": 8},
+    "growth": "spd",
+    "start_node": "shadow_core"
+  },
+  "mage": {
+    "name": "Mage",
+    "emoji": "🔮",
+    "description": "Fragile spellcaster with area damage. Starts in the Arcana region.",
+    "base": {"hp": 40, "str": 2, "mag": 9, "def": 2, "spd": 5},
+    "growth": "mag",
+    "start_node": "arcana_core"
+  },
+  "cleric": {
+    "name": "Cleric",
+    "emoji": "✨",
+    "description": "Healer and support. Starts in the Faith region.",
+    "base": {"hp": 50, "str": 4, "mag": 7, "def": 4, "spd": 4},
+    "growth": "mag",
+    "start_node": "faith_core"
+  }
+}

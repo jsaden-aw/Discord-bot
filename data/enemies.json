@@ -1,0 +1,10 @@
+[
+  {"id": "slime",    "name": "Slime",       "level": 1, "stats": {"hp": 25, "str": 5,  "mag": 0,  "def": 1, "spd": 2}, "abilities": [],             "xp": 12,  "gold": 4},
+  {"id": "rat",      "name": "Giant Rat",   "level": 1, "stats": {"hp": 20, "str": 6,  "mag": 0,  "def": 1, "spd": 6}, "abilities": ["bite"],       "xp": 12,  "gold": 3},
+  {"id": "goblin",   "name": "Goblin",      "level": 2, "stats": {"hp": 35, "str": 8,  "mag": 0,  "def": 2, "spd": 5}, "abilities": [],             "xp": 20,  "gold": 8},
+  {"id": "wolf",     "name": "Wolf",        "level": 3, "stats": {"hp": 40, "str": 10, "mag": 0,  "def": 2, "spd": 8}, "abilities": ["bite"],       "xp": 28,  "gold": 6},
+  {"id": "cultist",  "name": "Cultist",     "level": 4, "stats": {"hp": 45, "str": 4,  "mag": 12, "def": 3, "spd": 5}, "abilities": ["dark_bolt"],  "xp": 40,  "gold": 15},
+  {"id": "skeleton", "name": "Skeleton",    "level": 5, "stats": {"hp": 60, "str": 13, "mag": 0,  "def": 6, "spd": 4}, "abilities": [],             "xp": 50,  "gold": 14},
+  {"id": "ogre",     "name": "Ogre",        "level": 7, "stats": {"hp": 120,"str": 18, "mag": 0,  "def": 7, "spd": 3}, "abilities": ["stomp"],      "xp": 90,  "gold": 30},
+  {"id": "wraith",   "name": "Wraith",      "level": 9, "stats": {"hp": 90, "str": 6,  "mag": 22, "def": 5, "spd": 9}, "abilities": ["dark_bolt"],  "xp": 120, "gold": 40}
+]

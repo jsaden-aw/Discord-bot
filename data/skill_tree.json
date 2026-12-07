@@ -1,0 +1,84 @@
+{
+  "regions": {
+    "might":  {"name": "Might",  "emoji": "🟥"},
+    "shadow": {"name": "Shadow", "emoji": "🟪"},
+    "arcana": {"name": "Arcana", "emoji": "🟦"},
+    "faith":  {"name": "Faith",  "emoji": "🟨"},
+    "bridge": {"name": "Bridge", "emoji": "⬜"}
+  },
+  "nodes": {
+    "might_core":    {"name": "Might Core",       "region": "might", "kind": "stat",    "stats": {"hp": 10}},
+    "might_str1":    {"name": "Strength I",       "region": "might", "kind": "stat",    "stats": {"str": 2}},
+    "might_hp1":     {"name": "Vitality I",       "region": "might", "kind": "stat",    "stats": {"hp": 15}},
+    "might_cleave":  {"name": "Cleave",           "region": "might", "kind": "ability", "ability": "cleave"},
+    "might_def1":    {"name": "Iron Skin I",      "region": "might", "kind": "stat",    "stats": {"def": 2}},
+    "might_str2":    {"name": "Strength II",      "region": "might", "kind": "stat",    "stats": {"str": 3}},
+    "might_hp2":     {"name": "Vitality II",      "region": "might", "kind": "stat",    "stats": {"hp": 25}},
+    "might_crush":   {"name": "Crushing Blow",    "region": "might", "kind": "ability", "ability": "crush"},
+    "might_berserk": {"name": "Berserker",        "region": "might", "kind": "passive", "passive": {"berserk": 0.25},
+                      "desc": "+25% damage while below 30% HP"},
+
+    "shadow_core":   {"name": "Shadow Core",      "region": "shadow", "kind": "stat",    "stats": {"spd": 2}},
+    "shadow_spd1":   {"name": "Agility I",        "region": "shadow", "kind": "stat",    "stats": {"spd": 2}},
+    "shadow_str1":   {"name": "Precision I",      "region": "shadow", "kind": "stat",    "stats": {"str": 2}},
+    "shadow_backstab": {"name": "Backstab",       "region": "shadow", "kind": "ability", "ability": "backstab"},
+    "shadow_crit1":  {"name": "Keen Eye",         "region": "shadow", "kind": "passive", "passive": {"crit": 0.10},
+                      "desc": "+10% critical hit chance"},
+    "shadow_spd2":   {"name": "Agility II",       "region": "shadow", "kind": "stat",    "stats": {"spd": 3}},
+    "shadow_fan":    {"name": "Fan of Knives",    "region": "shadow", "kind": "ability", "ability": "fan"},
+    "shadow_crit2":  {"name": "Assassin's Mark",  "region": "shadow", "kind": "passive", "passive": {"crit": 0.10},
+                      "desc": "+10% critical hit chance"},
+
+    "arcana_core":   {"name": "Arcana Core",      "region": "arcana", "kind": "stat",    "stats": {"mag": 2}},
+    "arcana_mag1":   {"name": "Intellect I",      "region": "arcana", "kind": "stat",    "stats": {"mag": 2}},
+    "arcana_hp1":    {"name": "Warded Body",      "region": "arcana", "kind": "stat",    "stats": {"hp": 10}},
+    "arcana_fireball": {"name": "Fireball",       "region": "arcana", "kind": "ability", "ability": "fireball"},
+    "arcana_spd1":   {"name": "Quickcast",        "region": "arcana", "kind": "stat",    "stats": {"spd": 2}},
+    "arcana_mag2":   {"name": "Intellect II",     "region": "arcana", "kind": "stat",    "stats": {"mag": 3}},
+    "arcana_blizzard": {"name": "Blizzard",       "region": "arcana", "kind": "ability", "ability": "blizzard"},
+    "arcana_focus":  {"name": "Arcane Focus",     "region": "arcana", "kind": "passive", "passive": {"spell_power": 0.15},
+                      "desc": "+15% damage and healing from abilities"},
+
+    "faith_core":    {"name": "Faith Core",       "region": "faith", "kind": "stat",    "stats": {"hp": 10}},
+    "faith_mag1":    {"name": "Devotion I",       "region": "faith", "kind": "stat",    "stats": {"mag": 2}},
+    "faith_def1":    {"name": "Blessed Guard",    "region": "faith", "kind": "stat",    "stats": {"def": 2}},
+    "faith_heal":    {"name": "Heal",             "region": "faith", "kind": "ability", "ability": "heal"},
+    "faith_smite":   {"name": "Smite",            "region": "faith", "kind": "ability", "ability": "smite"},
+    "faith_sanctuary": {"name": "Sanctuary",      "region": "faith", "kind": "ability", "ability": "sanctuary"},
+    "faith_def2":    {"name": "Bulwark",          "region": "faith", "kind": "stat",    "stats": {"def": 3}},
+    "faith_regen":   {"name": "Renewal",          "region": "faith", "kind": "passive", "passive": {"regen": 0.05},
+                      "desc": "Recover 5% max HP at the start of each turn"},
+
+    "bridge_might_shadow": {"name": "Path of the Duelist", "region": "bridge", "kind": "bridge", "stats": {"str": 1, "spd": 1}},
+    "bridge_shadow_arcana": {"name": "Path of the Trickster", "region": "bridge", "kind": "bridge", "stats": {"spd": 1, "mag": 1}},
+    "bridge_arcana_faith": {"name": "Path of the Sage", "region": "bridge", "kind": "bridge", "stats": {"mag": 2}},
+    "bridge_faith_might": {"name": "Path of the Paladin", "region": "bridge", "kind": "bridge", "stats": {"hp": 10, "def": 1}}
+  },
+  "links": [
+    ["might_core", "might_str1"], ["might_core", "might_hp1"],
+    ["might_str1", "might_cleave"], ["might_hp1", "might_def1"],
+    ["might_cleave", "might_str2"], ["might_def1", "might_hp2"],
+    ["might_str2", "might_crush"], ["might_crush", "might_berserk"], ["might_hp2", "might_berserk"],
+
+    ["shadow_core", "shadow_spd1"], ["shadow_core", "shadow_str1"],
+    ["shadow_spd1", "shadow_backstab"], ["shadow_str1", "shadow_crit1"],
+    ["shadow_backstab", "shadow_spd2"], ["shadow_crit1", "shadow_fan"],
+    ["shadow_spd2", "shadow_crit2"], ["shadow_fan", "shadow_crit2"],
+
+    ["arcana_core", "arcana_mag1"], ["arcana_core", "arcana_hp1"],
+    ["arcana_mag1", "arcana_fireball"], ["arcana_hp1", "arcana_spd1"],
+    ["arcana_fireball", "arcana_mag2"], ["arcana_spd1", "arcana_blizzard"],
+    ["arcana_mag2", "arcana_focus"], ["arcana_blizzard", "arcana_focus"],
+
+    ["faith_core", "faith_mag1"], ["faith_core", "faith_def1"],
+    ["faith_mag1", "faith_heal"], ["faith_def1", "faith_smite"],
+    ["faith_heal", "faith_sanctuary"], ["faith_smite", "faith_def2"],
+    ["faith_sanctuary", "faith_regen"], ["faith_def2", "faith_regen"],
+
+    ["might_str2", "bridge_might_shadow"], ["bridge_might_shadow", "shadow_fan"],
+    ["shadow_spd2", "bridge_shadow_arcana"], ["bridge_shadow_arcana", "arcana_mag2"],
+    ["arcana_blizzard", "bridge_arcana_faith"], ["bridge_arcana_faith", "faith_sanctuary"],
+    ["faith_def2", "bridge_faith_might"], ["bridge_faith_might", "might_hp2"]
+  ],
+  "costs": {"stat": 1, "ability": 2, "passive": 3, "bridge": 3}
+}

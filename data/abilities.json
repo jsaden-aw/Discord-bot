@@ -1,0 +1,15 @@
+{
+  "attack":     {"name": "Attack",         "kind": "damage", "target": "single", "stat": "str", "power": 1.0, "cooldown": 0},
+  "cleave":     {"name": "Cleave",         "kind": "damage", "target": "all",    "stat": "str", "power": 0.8, "cooldown": 2},
+  "crush":      {"name": "Crushing Blow",  "kind": "damage", "target": "single", "stat": "str", "power": 1.8, "cooldown": 3},
+  "backstab":   {"name": "Backstab",       "kind": "damage", "target": "single", "stat": "str", "power": 2.0, "cooldown": 3},
+  "fan":        {"name": "Fan of Knives",  "kind": "damage", "target": "all",    "stat": "str", "power": 0.7, "cooldown": 2},
+  "fireball":   {"name": "Fireball",       "kind": "damage", "target": "single", "stat": "mag", "power": 1.8, "cooldown": 2},
+  "blizzard":   {"name": "Blizzard",       "kind": "damage", "target": "all",    "stat": "mag", "power": 1.0, "cooldown": 3},
+  "heal":       {"name": "Heal",           "kind": "heal",   "target": "single", "stat": "mag", "power": 1.5, "cooldown": 2},
+  "sanctuary":  {"name": "Sanctuary",      "kind": "heal",   "target": "all",    "stat": "mag", "power": 0.8, "cooldown": 4},
+  "smite":      {"name": "Smite",          "kind": "damage", "target": "single", "stat": "mag", "power": 1.4, "cooldown": 1},
+  "bite":       {"name": "Bite",           "kind": "damage", "target": "single", "stat": "str", "power": 1.4, "cooldown": 2},
+  "dark_bolt":  {"name": "Dark Bolt",      "kind": "damage", "target": "single", "stat": "mag", "power": 1.6, "cooldown": 2},
+  "stomp":      {"name": "Stomp",          "kind": "damage", "target": "all",    "stat": "str", "power": 0.9, "cooldown": 3}
+}
