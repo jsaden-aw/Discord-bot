@@ -43,10 +43,10 @@ class NameModal(discord.ui.Modal, title="Name your hero"):
             return
         c = Character.new(interaction.user.id, str(self.hero_name.value).strip(), self.class_id)
         self.bot.db.save(c)
-        await interaction.response.edit_message(
-            content=f"🎉 **{c.name}** the {c.class_info['name']} is ready! "
-                    f"You have **{c.ap} AP**. Spend it with `/skilltree`, then try `/fight`.",
-            embed=profile_embed(c, interaction.user), view=None)
+        from cogs.menu import hub_screen  # imported here to avoid a circular import
+        note = (f"🎉 **{c.name}** the {c.class_info['name']} is ready! You have **{c.ap} AP**. "
+                "Open the 🗺️ Skill Grid to spend it, then ⚔️ Fight!")
+        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user, note))
 
 
 class ClassSelect(discord.ui.Select):
@@ -81,9 +81,14 @@ class CreateView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return interaction.user.id == self.owner_id
 
-    @discord.ui.button(label="Confirm & name", style=discord.ButtonStyle.success, disabled=True, row=1)
+    @discord.ui.button(label="Confirm & name", emoji="✅", style=discord.ButtonStyle.success, disabled=True, row=1)
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(NameModal(self.bot, self.class_id))
+
+    @discord.ui.button(label="Back", emoji="⬅️", style=discord.ButtonStyle.secondary, row=1)
+    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
+        from cogs.menu import hub_screen
+        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user))
 
 
 class ConfirmDeleteView(discord.ui.View):

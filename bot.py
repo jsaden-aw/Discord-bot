@@ -11,7 +11,7 @@ from game.db import Database
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 
-EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle"]
+EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle", "cogs.menu"]
 
 
 class RPGBot(commands.Bot):

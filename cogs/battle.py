@@ -97,14 +97,25 @@ class BattleCog(commands.Cog):
 
     @app_commands.command(name="fight", description="Start a battle. Other players can join your party!")
     async def fight(self, interaction: discord.Interaction):
-        if not self.bot.db.get(interaction.user.id):
-            return await interaction.response.send_message("Make a character first with `/create`.", ephemeral=True)
-        if interaction.user.id in self.busy:
-            return await interaction.response.send_message("You're already in a battle.", ephemeral=True)
-        self.busy.add(interaction.user.id)
-        view = LobbyView(self, interaction.user)
-        await interaction.response.send_message(embed=view.lobby_embed(), view=view)
-        view.message = await interaction.original_response()
+        ok, msg = await self.open_lobby(interaction.channel, interaction.user)
+        await interaction.response.send_message("⚔️ Lobby opened!" if ok else f"❌ {msg}", ephemeral=True)
+
+    async def open_lobby(self, channel, user: discord.abc.User) -> tuple[bool, str]:
+        """Post a public battle lobby in the channel. Used by /fight and the menu's Fight button."""
+        if not self.bot.db.get(user.id):
+            return False, "Make a character first. Press Play, then Create Character."
+        if user.id in self.busy:
+            return False, "You're already in a battle."
+        if channel is None:
+            return False, "Battles need a server channel."
+        self.busy.add(user.id)
+        view = LobbyView(self, user)
+        try:
+            view.message = await channel.send(embed=view.lobby_embed(), view=view)
+        except discord.HTTPException:
+            self.busy.discard(user.id)
+            return False, "I can't post in this channel. Check my permissions."
+        return True, ""
 
     async def play_battle(self, message: discord.Message, member_ids: list[int]):
         chars = [self.bot.db.get(uid) for uid in member_ids]
