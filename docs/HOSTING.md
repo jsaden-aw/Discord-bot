@@ -1,6 +1,6 @@
 # Hosting Nebulizer on a VPS
 
-The bot lives in a **private GitHub repo**. The VPS (Ubuntu 22.04+ or Debian 12) keeps a copy of it and runs it
+The bot lives on GitHub at <https://github.com/jsaden-aw/Discord-bot> (public). The VPS (Ubuntu 22.04+ or Debian 12) keeps a copy of it and runs it
 24/7 as a service that starts on boot and restarts if it crashes. Updating is: push from your PC, then pull on
 the VPS.
 
@@ -33,31 +33,19 @@ That pulls the new code, installs any new Python packages, and restarts the bot.
 ssh root@YOUR.VPS.IP
 ```
 
-The commands in steps 2–4 run **on the VPS**, inside that SSH session. If your provider gave you a user like
+The commands in steps 2–3 run **on the VPS**, inside that SSH session. If your provider gave you a user like
 `ubuntu` instead of `root`, log in as that user and run `sudo -i` first.
 
-### 2. Give the VPS read access to the repo (a deploy key)
+### 2. Download the bot
+
+The repo is public, so the VPS can download it directly:
 
 ```bash
 apt-get update && apt-get install -y git
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/nebulizer_deploy -C nebulizer-vps
-cat ~/.ssh/nebulizer_deploy.pub
+git clone https://github.com/jsaden-aw/Discord-bot.git /opt/nebulizer
 ```
 
-Copy the line it prints. On GitHub, open the repo → **Settings → Deploy keys → Add deploy key**. Paste the line
-and leave **Allow write access** unticked. This key can only read this one repo.
-
-### 3. Download the bot
-
-Replace `YOU/REPO` with your GitHub name and repo name:
-
-```bash
-GIT_SSH_COMMAND="ssh -i ~/.ssh/nebulizer_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
-  git clone git@github.com:YOU/REPO.git /opt/nebulizer
-git -C /opt/nebulizer config core.sshCommand "ssh -i /root/.ssh/nebulizer_deploy -o IdentitiesOnly=yes"
-```
-
-### 4. Install it
+### 3. Install it
 
 ```bash
 bash /opt/nebulizer/deploy/install.sh YOUR.VPS.IP
@@ -71,7 +59,7 @@ The script:
 
 Then type `exit` to go back to your PC.
 
-### 5. Move your save over (optional, once)
+### 4. Move your save over (optional, once)
 
 Only one copy of the bot can use the token at a time. Two copies would both answer every button. So first stop
 the bot on your PC (Ctrl+C in its terminal). Then, **from your PC**:
@@ -84,7 +72,7 @@ ssh root@YOUR.VPS.IP "chown nebulizer: /opt/nebulizer/game.db"
 Skip this step to start the VPS with a fresh world. After this, the VPS has the live save. Don't copy it over
 again, or you'll overwrite your players' progress.
 
-### 6. Put your token on the VPS
+### 5. Put your token on the VPS
 
 The token isn't in git. Type it in on the server yourself:
 
@@ -112,8 +100,6 @@ ssh root@YOUR.VPS.IP "systemctl restart nebulizer"
 
 - **The bot is offline in Discord:** look at the log. A line about `DISCORD_TOKEN` means the token in `.env` is
   missing or mistyped.
-- **`git pull` says "Permission denied (publickey)":** the deploy key isn't on the repo, or was pasted into your
-  account's SSH keys instead of the repo's **Deploy keys**.
 - **The web page won't open:** check that your VPS provider's firewall allows ports 80 and 443. The script opens
   them in `ufw` but can't change your provider's own firewall panel. Caddy needs both ports to get its certificate.
 - **Pictures look a little different:** Windows fonts like Segoe UI and Bahnschrift aren't available on Linux,
