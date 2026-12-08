@@ -182,7 +182,7 @@ Each has its own level, boards, credits, ships and location. `/delete` removes o
    away. To get the ID, turn on Developer Mode in Discord, right-click the
    server and choose **Copy Server ID**.
 4. **Run:** `python bot.py`
-5. **Host it 24/7 on a VPS:** see [docs/HOSTING.md](docs/HOSTING.md).
+5. **Host it 24/7 on a VPS (Windows Server or Linux):** see [docs/HOSTING.md](docs/HOSTING.md).
 
 ## Project layout
 ```
