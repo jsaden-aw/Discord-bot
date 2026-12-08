@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Pilot Profile</title>
+<style>
+  :root {
+    --panel: rgba(12, 16, 32, 0.82);
+    --edge: rgba(110, 125, 190, 0.35);
+    --text: #eef2ff;
+    --muted: #96a0bf;
+    --accent: #7c8cff;
+    --font: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #05060f; color: var(--text); font-family: var(--font); }
+  #bg { position: fixed; inset: 0; z-index: -1; }
+  main { max-width: 1180px; margin: 0 auto; padding: 84px 20px 90px; }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; backdrop-filter: blur(6px);
+           box-shadow: 0 10px 40px rgba(0,0,0,.4); padding: 18px 20px; }
+  h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: 2.5px; color: var(--muted); font-weight: 700; }
+
+  /* hero */
+  #hero { display: grid; grid-template-columns: auto 1fr auto; gap: 26px; align-items: center; padding: 24px 28px;
+          border-color: var(--accent); position: relative; overflow: hidden; }
+  #hero::before { content: ""; position: absolute; inset: -40%; background: radial-gradient(circle at 15% 50%, var(--glow), transparent 45%); opacity: .35; pointer-events: none; }
+  .ring { width: 118px; height: 118px; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .lv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .lv b { font-size: 40px; line-height: 1; }
+  .ring .lv span { font-size: 11px; letter-spacing: 2px; color: var(--muted); }
+  #hero .name { font-size: 40px; font-weight: 800; letter-spacing: .5px; }
+  #hero .title { color: var(--accent); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  #hero .lic { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .chips { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .chip { padding: 5px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; border: 1px solid; white-space: nowrap; }
+  .chip.sp { color: #ffe08a; border-color: #ffd25a; background: rgba(255,210,90,.12); }
+  .chip.lp { color: #c4f1ff; border-color: #78dcff; background: rgba(120,220,255,.1); }
+  .chip.cr { color: #d4b8ff; border-color: #be8cff; background: rgba(190,140,255,.1); }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; margin-top: 16px; }
+  .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .stat { background: rgba(255,255,255,.04); border-radius: 12px; padding: 10px 12px; }
+  .stat .k { font-size: 11px; letter-spacing: 1.5px; color: var(--muted); font-weight: 700; }
+  .stat .v { font-size: 22px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 12px; color: #7dd3fc; font-weight: 700; margin-top: 1px; min-height: 15px; }
+  .toggle { display: flex; gap: 6px; margin-bottom: 12px; }
+  .toggle button { font-family: var(--font); font-weight: 700; font-size: 13px; border-radius: 99px; padding: 6px 14px; cursor: pointer;
+                   border: 1px solid var(--edge); background: transparent; color: var(--muted); }
+  .toggle button.on { background: var(--accent); color: #0a0c18; border-color: var(--accent); }
+
+  /* abilities */
+  .abil { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.035);
+          margin-top: 8px; border-left: 3px solid var(--accent); }
+  .abil .n { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+             font-weight: 800; background: rgba(124,140,255,.16); color: var(--accent); }
+  .abil .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .abil .name { font-weight: 800; font-size: 16px; }
+  .abil .cd { font-size: 12px; font-weight: 700; color: #fbbf24; white-space: nowrap; }
+  .abil .cd.free { color: #6ee7b7; }
+  .abil .txt { color: #cfd6f5; font-size: 13px; line-height: 1.55; margin-top: 4px; white-space: pre-line; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  /* progress */
+  .prog { margin-top: 12px; }
+  .prog .row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; }
+  .prog .row span { color: var(--muted); font-weight: 600; }
+  .track { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); margin-top: 6px; overflow: hidden; }
+  .track div { height: 100%; border-radius: 99px; transition: width 1s cubic-bezier(.2,.8,.2,1); width: 0; }
+  .juno { display: flex; gap: 8px; margin-top: 8px; }
+  .juno div { flex: 1; text-align: center; padding: 8px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
+              background: rgba(255,255,255,.04); color: var(--muted); border: 1px solid transparent; }
+  .juno div.done { color: #fde68a; border-color: rgba(253,230,138,.5); background: rgba(253,230,138,.08); }
+
+  /* standing */
+  .fac { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; }
+  .fac .lbl { width: 170px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); position: relative; overflow: hidden; }
+  .bar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.3); }
+  .bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+  .fac .val { width: 46px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  /* ships and gear */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card { border-radius: 14px; padding: 14px; background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+          border: 1px solid rgba(255,255,255,.08); position: relative; overflow: hidden; }
+  .card.active { border-color: #6ee7b7; box-shadow: 0 0 0 1px rgba(110,231,183,.4), 0 0 30px rgba(110,231,183,.12); }
+  .card .badge { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+                 color: #04220f; background: #6ee7b7; padding: 2px 8px; border-radius: 99px; }
+  .card .hn { font-size: 19px; font-weight: 800; }
+  .card .hc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card .ship { height: 54px; margin: 8px 0; }
+  .mini { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .mini span { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.06); color: #cfd6f5; }
+  .empty { color: var(--muted); font-size: 14px; }
+
+  #gate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  #gate .panel { max-width: 460px; padding: 30px 36px; }
+  #gate p { color: var(--muted); font-size: 17px; line-height: 1.5; }
+  .fade { opacity: 0; transform: translateY(12px); animation: in .6s forwards; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+  @media (max-width: 900px) {
+    main { padding-top: 20px; }
+    #hero { grid-template-columns: auto 1fr; } .chips { grid-column: span 2; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+    #hero .name { font-size: 28px; }
+    .c4, .c5, .c7, .c8 { grid-column: span 12; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .fac .lbl { width: 110px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main id="main" style="display:none">
+  <section id="hero" class="panel fade">
+    <div class="ring"><svg width="118" height="118"><circle cx="59" cy="59" r="52" stroke="rgba(255,255,255,.08)" stroke-width="9" fill="none"/>
+      <circle id="ringfill" cx="59" cy="59" r="52" stroke="var(--accent)" stroke-width="9" fill="none" stroke-linecap="round"
+        stroke-dasharray="326.7" stroke-dashoffset="326.7" style="transition: stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"/></svg>
+      <div class="lv"><span>LEVEL</span><b id="lv"></b></div></div>
+    <div><div class="name" id="name"></div><div class="title" id="title"></div><div class="lic" id="lic"></div></div>
+    <div class="chips"><span class="chip sp" id="sp"></span><span class="chip lp" id="lp"></span><span class="chip cr" id="cr"></span></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel c8 fade" style="animation-delay:.08s">
+      <h2>COMBAT STATS</h2>
+      <div class="toggle" id="stog"></div>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section class="panel c4 fade" style="animation-delay:.12s">
+      <h2>PROGRESS</h2>
+      <div id="progress"></div>
+    </section>
+
+    <section class="panel c7 fade" style="animation-delay:.16s">
+      <h2>ABILITIES · IN THE ORDER YOU USE THEM</h2>
+      <div id="abils"></div>
+      <div class="note" id="prio"></div>
+    </section>
+    <section class="panel c5 fade" style="animation-delay:.2s">
+      <h2>FACTION STANDING</h2>
+      <div id="facs"></div>
+      <div class="note">+2 or better: their shipyards sell you warships. −10 to +10.</div>
+      <h2 style="margin-top:22px">GEAR</h2>
+      <div class="cards" id="gear"></div>
+      <h2 style="margin-top:22px">CLONE</h2>
+      <div id="clone" style="font-size:14px;line-height:1.6"></div>
+    </section>
+
+    <section class="panel c12 fade" style="animation-delay:.24s">
+      <h2>HANGAR</h2>
+      <div class="cards" id="ships"></div>
+    </section>
+  </div>
+</main>
+<div id="gate"><div class="panel"><h1>NEBULIZER</h1>
+  <p id="gatemsg">Open this page from Discord: on your 🪪 Profile press <b>Open in browser</b>.</p></div></div>
+
+<script src="/static/nav.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+let P = null, statMode = "foot";
+
+// drifting starfield behind the page
+const bg = $("bg"), bx = bg.getContext("2d");
+let stars = [];
+function size() {
+  const d = devicePixelRatio || 1; bg.width = innerWidth * d; bg.height = innerHeight * d; bx.setTransform(d, 0, 0, d, 0, 0);
+  stars = Array.from({ length: Math.round(innerWidth * innerHeight / 1600) }, () => ({ x: Math.random() * innerWidth,
+    y: Math.random() * innerHeight, r: Math.random() < .9 ? .7 : 1.5, a: .2 + Math.random() * .8, v: .02 + Math.random() * .1, p: Math.random() * 6.28 }));
+}
+function sky(t) {
+  const W = innerWidth, H = innerHeight, g = bx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#070917"); g.addColorStop(1, "#150a24"); bx.fillStyle = g; bx.fillRect(0, 0, W, H);
+  if (P) {
+    const rg = bx.createRadialGradient(W * .2, H * .15, 0, W * .2, H * .15, W * .6);
+    rg.addColorStop(0, rgb(P.color, .16)); rg.addColorStop(1, rgb(P.color, 0)); bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
+  }
+  for (const s of stars) {
+    s.x -= s.v; if (s.x < 0) s.x += W;
+    bx.fillStyle = `rgba(220,225,255,${s.a * (.6 + .4 * Math.sin(t / 900 + s.p))})`; bx.fillRect(s.x, s.y, s.r, s.r);
+  }
+  requestAnimationFrame(sky);
+}
+size(); addEventListener("resize", size); requestAnimationFrame(sky);
+
+function shipSvg(color) {
+  const c = rgb(color), d = rgb(color.map(v => v * .55));
+  return `<svg class="ship" viewBox="0 0 200 54" width="100%"><defs><linearGradient id="g${color.join("")}" x1="0" x2="1">
+    <stop offset="0" stop-color="${d}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+    <ellipse cx="34" cy="27" rx="22" ry="6" fill="rgba(125,211,252,.35)"/>
+    <path d="M40 27 L70 12 L150 16 L186 27 L150 38 L70 42 Z" fill="url(#g${color.join("")})" stroke="rgba(255,255,255,.4)"/>
+    <path d="M110 18 L130 8 L140 18 Z M110 36 L130 46 L140 36 Z" fill="${d}"/>
+    <circle cx="160" cy="27" r="4" fill="#e0f2fe"/></svg>`;
+}
+
+function statsHtml() {
+  const s = statMode === "ship" && P.ship_stats ? P.ship_stats : P.stats;
+  return Object.entries(s).map(([k, v]) => {
+    const foot = P.stats[k], diff = statMode === "ship" && P.ship_stats ? parseFloat(v) - parseFloat(foot) : 0;
+    return `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>
+      <div class="s">${diff > 0 ? "+" + diff + (String(v).endsWith("%") ? "%" : "") + " from your ship" : ""}</div></div>`;
+  }).join("");
+}
+
+function render() {
+  document.documentElement.style.setProperty("--accent", rgb(P.color));
+  document.documentElement.style.setProperty("--glow", rgb(P.color, .9));
+  $("lv").textContent = P.level;
+  $("name").textContent = P.name;
+  $("title").textContent = `${P.title} · ${P.role}`;
+  $("lic").textContent = `Class licenses: ${P.licenses.join(" + ")}`;
+  $("sp").textContent = `🧠 ${P.sp.toLocaleString()} SP`;
+  $("lp").textContent = `✨ ${P.lp.toLocaleString()} LP`;
+  $("cr").textContent = `💰 ${P.gold.toLocaleString()} Cr`;
+  const sk = P.board.skill, li = P.board.licenses;
+  setTimeout(() => $("ringfill").style.strokeDashoffset = 326.7 * (1 - sk[0] / sk[1]), 100);
+
+  $("stog").innerHTML = `<button data-m="foot" class="${statMode === "foot" ? "on" : ""}">🪖 On foot</button>` +
+    (P.ship_stats ? `<button data-m="ship" class="${statMode === "ship" ? "on" : ""}">🚀 In your ship</button>` : "");
+  for (const b of $("stog").querySelectorAll("button")) b.onclick = () => { statMode = b.dataset.m; render(); };
+  $("stats").innerHTML = statsHtml();
+
+  const bar = (label, a, b, col) => `<div class="prog"><div class="row">${label}<span>${a} / ${b}</span></div>
+    <div class="track"><div data-w="${Math.round(100 * a / b)}" style="background:${col}"></div></div></div>`;
+  $("progress").innerHTML = bar("🧠 Skill board", sk[0], sk[1], "linear-gradient(90deg,#fde68a,#f59e0b)") +
+    bar("🚀 License board", li[0], li[1], "linear-gradient(90deg,#7dd3fc,#6366f1)") +
+    `<div class="prog"><div class="row">🚀 Juno's Last Run<span>${P.juno.rustwing ? "Finished" : P.juno.done + " / 3"}</span></div>
+      <div class="juno">${["Ch. 1", "Ch. 2", "Ch. 3"].map((c, i) => `<div class="${P.juno.rustwing || P.juno.done > i ? "done" : ""}">${c}</div>`).join("")}</div></div>`;
+  setTimeout(() => { for (const d of document.querySelectorAll(".track div")) d.style.width = d.dataset.w + "%"; }, 120);
+
+  $("abils").innerHTML = P.abilities.map((a, i) => `<div class="abil"><div class="n">${i + 1}</div><div>
+      <div class="top"><div class="name">${esc(a.name)}</div>
+      <div class="cd ${a.cooldown ? "" : "free"}">${a.cooldown ? `⏳ ${a.cooldown}-turn cooldown` : "No cooldown"}</div></div>
+      <div class="txt">${esc(a.text)}</div></div></div>`).join("");
+  $("prio").textContent = P.auto_priority ? "Smart auto order. Set your own in Discord: 🪪 Profile → ⚔️ Combat priority."
+    : "Your own order (🪪 Profile → ⚔️ Combat priority in Discord).";
+
+  $("facs").innerHTML = P.standing.map(f => {
+    const w = Math.min(50, Math.abs(f.value) * 5);
+    const fill = f.value >= 0 ? `left:50%;width:${w}%;background:${rgb(f.color)}` : `right:50%;width:${w}%;background:#f87171`;
+    return `<div class="fac"><div class="lbl" style="color:${rgb(f.color)}">${esc(f.emoji)} ${esc(f.name)}</div>
+      <div class="bar"><div class="mid"></div><div class="fill" style="${fill}"></div></div>
+      <div class="val">${f.value > 0 ? "+" : ""}${f.value.toFixed(1)}</div></div>`;
+  }).join("");
+
+  $("gear").innerHTML = P.gear.length ? P.gear.map(g => `<div class="card" style="border-color:${rgb(g.color, .5)}">
+      <div class="hc">${esc(g.slot.toUpperCase())}</div><div class="hn">${esc(g.name)}</div>
+      <div class="mini">${Object.entries(g.stats).map(([k, v]) => `<span>+${esc(v)} ${esc(k)}</span>`).join("")}</div>
+      <div class="hc" style="margin-top:8px">${esc(g.desc)}</div></div>`).join("")
+    + (P.supplies.length ? `<div class="card"><div class="hc">SUPPLIES</div><div class="mini">${P.supplies.map(s => `<span>${esc(s.name)} ×${s.qty}</span>`).join("")}</div></div>` : "")
+    : '<div class="empty">Nothing equipped. The outfitter sells weapons and armour.</div>';
+
+  $("clone").innerHTML = `🧬 Wakes up at <b>${esc(P.clone.station.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()))}</b><br>` +
+    (P.clone.insured ? `🛡️ Insured: up to <b>${P.clone.insured.toLocaleString()} SP</b> kept on your next death`
+      : `<span style="color:#fca5a5">⚠️ Not insured: you'd lose all ${P.sp.toLocaleString()} unspent SP if you die</span>`);
+
+  $("ships").innerHTML = P.ships.length ? P.ships.map(s => `<div class="card ${s.active ? "active" : ""}">
+      ${s.active ? '<div class="badge">FLYING</div>' : ""}
+      <div class="hn">${esc(s.name)}</div><div class="hc">${esc(s.hull)} · ${esc(s.class)} · ${s.cargo.toLocaleString()} m³</div>
+      ${shipSvg(s.color)}
+      <div class="mini">${Object.entries(s.combat).map(([k, v]) => `<span>+${esc(v)} ${esc(k)}</span>`).join("")}</div>
+      <div class="mini">${s.parts.length ? s.parts.map(p => `<span>🔧 ${esc(p)}</span>`).join("") : "<span>No parts fitted</span>"}</div>
+    </div>`).join("") : '<div class="empty">No ships yet. Finish Juno\'s Last Run to get the Rustwing.</div>';
+}
+
+async function load() {
+  const res = await fetch("/api/profile", { credentials: "same-origin" });
+  if (res.status === 401 || res.status === 404) {
+    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. Press <b>Play</b> in Discord to create one."
+      : "Open this page from Discord: on your 🪪 Profile press <b>Open in browser</b>.";
+    $("gate").style.display = "flex"; return;
+  }
+  P = await res.json();
+  $("main").style.display = "";
+  render();
+}
+load();
+</script>
+</body>
+</html>

@@ -1,77 +1,138 @@
-"""/fight: open a party lobby, then watch the battle play itself out."""
+"""/fight: open a squad lobby, then watch the battle play itself out as a picture that redraws each round."""
 import asyncio
+import io
+import logging
 import random
+import time
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from game.combat import Fighter, pick_enemies, rewards_for, run_battle
+from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import universe as U
+from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter
+from game.data import CONTRACTS
+from game.render import render_battle, render_lobby
+from game.story import RADIO_CONTACT, RADIO_LOSS, RADIO_WIN, radio
 
-LOBBY_SECONDS = 30
+log = logging.getLogger(__name__)
+
+LOBBY_SECONDS = 120  # 2 minutes for friends to join
+AMBUSH_SECONDS = 30  # a distress call: short, and it launches by itself
+MAX_PINGS = 50  # most players a mission alert @mentions
 MAX_PARTY = 4
-ROUND_DELAY = 1.5  # seconds between rounds while the fight plays out
-MAX_ANIMATED_ROUNDS = 8  # after this many, skip straight to the end
+ROUND_DELAY = 1.6  # pause after "Contact!" before the first turn
+TURN_THINK = 1.2  # seconds showing whose turn it is, before revealing what they did
+TURN_RESULT = 1.4  # seconds showing what happened, before the next fighter's turn
+MAX_ANIMATED_ROUNDS = 15  # after this many, skip straight to the end
+ORANGE = discord.Color.from_rgb(255, 170, 90)
+HOME_DELAY = 4  # seconds on the result screen before everyone is sent back to the port
+KEEP_LOGS = 50  # finished battles whose full log can still be opened
 
 
-def hp_bar(f: Fighter, width: int = 10) -> str:
-    filled = round(width * f.hp / f.max_hp) if f.max_hp else 0
-    return "█" * filled + "░" * (width - filled)
+def round_text(header: str, lines: list[str]) -> str:
+    """The play-by-play shown above the battle picture, e.g. '⚔️ Round 2' and that round's actions."""
+    body = [ln for ln in lines if not ln.startswith("**— Round")]
+    return header + ("\n" + "\n".join(f"> {ln}" for ln in body) if body else "")
 
 
-def battle_embed(title: str, fighters: list[Fighter], log_lines: list[str], color) -> discord.Embed:
-    e = discord.Embed(title=title, color=color)
-    for side, label in (("players", "🛡️ Party"), ("enemies", "👹 Enemies")):
-        rows = [f"{'☠️' if not f.alive else ''}**{f.name}** `{hp_bar(f)}` {f.hp}/{f.max_hp}"
-                for f in fighters if f.side == side]
-        e.add_field(name=label, value="\n".join(rows), inline=True)
-    lines = log_lines[-18:]
-    while lines and len("\n".join(lines)) > 1024:  # Discord field limit
-        lines = lines[1:]
-    e.add_field(name="Battle log", value="\n".join(lines) or "…", inline=False)
-    return e
+PLANET_NUMERALS = ["II", "III", "IV", "V", "VI", "VII"]
+GROUND = ["the {station} lower decks", "the {station} cargo ring", "a mining colony on {system} {n}",
+          "the ice fields of {system} {n}", "a research outpost on {system} {n} moon 1", "the ruins on {system} {n}"]
+
+
+def ground_spot(c) -> str:
+    """Where a merc contract on foot takes you: a station deck or a planet in this system."""
+    st = U.station(c)
+    rng = random.Random(f"{c.user_id}:{int(time.time() // 600)}")
+    spots = GROUND if st else GROUND[2:]
+    return rng.choice(spots).format(station=st["name"] if st else "", system=U.system(c)["name"],
+                                    n=rng.choice(PLANET_NUMERALS))
 
 
 class LobbyView(discord.ui.View):
-    def __init__(self, cog: "BattleCog", leader: discord.User):
-        super().__init__(timeout=LOBBY_SECONDS)
+    def __init__(self, cog: "BattleCog", leader: discord.abc.User, contract: str | None = None,
+                 site: dict | None = None, seconds: int = LOBBY_SECONDS):
+        super().__init__(timeout=seconds)
         self.cog = cog
         self.leader = leader
+        self.contract = contract  # a guild job id, or None for a merc contract
+        self.site = site  # a combat site or anomaly out in space, or None
         self.members: list[int] = [leader.id]
+        lc = cog.bot.db.get(leader.id)
+        self.location = lc.location if lc else U.HOME  # squadmates must be in the same system
+        self.where = U.system(lc)["name"] if lc else "Teshra"
+        self.spot = ground_spot(lc) if lc and not contract and not site else None  # where a merc job happens
         self.started = False
         self.message: discord.Message | None = None
+        self.launch_at = int(time.time()) + seconds
+        self.ping: str | None = None  # "@a @b" for players who turned on mission alerts
+        # The button press (or /fight) each member joined with, so the bot can bring them back to the
+        # port when the fight ends. "edit" swaps their open menu back to the port; "send" posts a new
+        # private port screen. Discord lets a bot use an interaction for 15 minutes.
+        self.returns: dict[int, tuple[discord.Interaction, str]] = {}
 
-    def lobby_embed(self) -> discord.Embed:
-        names = []
-        for uid in self.members:
-            c = self.cog.bot.db.get(uid)
-            names.append(f"{c.class_info['emoji']} **{c.name}** (Lv {c.level} {c.class_info['name']})")
-        e = discord.Embed(title="⚔️ A battle is forming!",
-                          description=f"Click **Join** to fight with {self.leader.display_name}. "
-                                      f"The fight starts in {LOBBY_SECONDS}s or when the leader clicks **Start**.",
-                          color=discord.Color.orange())
-        e.add_field(name=f"Party ({len(self.members)}/{MAX_PARTY})", value="\n".join(names))
-        return e
+    def screen(self) -> dict:
+        chars = [c for c in (self.cog.bot.db.get(uid) for uid in self.members) if c]
+        if self.contract:
+            con = CONTRACTS[self.contract]
+            if con.get("story"):
+                what = (f"📡 **Story mission: {con['name']}** · {self.where} · on foot, one fight, with 🚀 **Juno** "
+                        "fighting beside the squad · pays **SP**.\n-# Everyone on this chapter of Juno's Last Run "
+                        "moves on to the next one. A wipe counts as death: unspent SP is lost.\n")
+            else:
+                what = (f"🏛️ **Guild job: {con['name']}** · {self.where} · {len(con['stages'])} fights in a row · "
+                        "pays **SP** (spend it on the 🧠 Skill board), more in a squad.\n"
+                        "-# HP and status effects carry over between fights. Bring 🧪 supplies. "
+                        "A wipe counts as death: unspent SP is lost.\n")
+        elif self.site and self.site.get("ambush"):
+            what = (f"🚨 **{self.site['name']}!** {self.leader.display_name} got jumped in {self.where}. "
+                    f"Pirates around level {self.site['level']}. This fight is happening whether you like it or not; "
+                    "squadmates in the system can jump in to help. Losing means losing your ship.\n")
+        elif self.site:
+            what = (f"🚀 **{self.site['name']}** · {self.where} · ship fight · pays **×{self.site.get('pay', 1):g} "
+                    "credits and LP** plus salvage.\n-# Your ship's hull and fitting fight alongside you. LP buys "
+                    "the 🚀 License board.\n")
+        else:
+            what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight · pays **credits and SP**.\n"
+                    "-# Ground missions: no ships, just you, your gear and your skill board. "
+                    "Spend SP on the 🧠 Skill board: every SP spent there also raises your level.\n")
+        what += ("-# Squads pay more: each player gets ×1 solo, ×1.5 in a pair, ×3 in a trio, ×4 in a full squad "
+                 "of 4. Enemies get tougher too.\n")
+        text = (what + f"**{self.leader.display_name}** is forming a squad ({len(self.members)}/{MAX_PARTY}). "
+                f"Press **Join** to sign on (you must be in {self.where}). Launching <t:{self.launch_at}:R>, "
+                "or when the leader presses **Launch**.\n"
+                "-# Want a ping when missions launch? Turn on 🔔 **Mission alerts** in your Play menu.")
+        if self.ping:
+            text = f"📣 **Mission alert!** {self.ping}\n{text}"
+        return image_screen(render_lobby(chars, MAX_PARTY), self, text=text, color=ORANGE, filename="lobby.png")
 
     @discord.ui.button(label="Join", style=discord.ButtonStyle.primary, emoji="🙋")
     async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
         uid = interaction.user.id
-        if not self.cog.bot.db.get(uid):
-            return await interaction.response.send_message("Make a character first with `/create`.", ephemeral=True)
+        joiner = self.cog.bot.db.get(uid)
+        if not joiner:
+            return await interaction.response.send_message("Make a character first: press **Play**.", ephemeral=True)
+        if joiner.location != self.location:
+            return await interaction.response.send_message(
+                f"This squad is in **{self.where}**. You're in **{U.system(joiner)['name']}**: fly there first.",
+                ephemeral=True)
         if uid in self.members:
-            return await interaction.response.send_message("You're already in this party.", ephemeral=True)
+            return await interaction.response.send_message("You're already in this squad.", ephemeral=True)
         if uid in self.cog.busy:
             return await interaction.response.send_message("You're already in another battle.", ephemeral=True)
         if len(self.members) >= MAX_PARTY:
-            return await interaction.response.send_message("The party is full.", ephemeral=True)
+            return await interaction.response.send_message("The squad is full.", ephemeral=True)
         self.members.append(uid)
         self.cog.busy.add(uid)
-        await interaction.response.edit_message(embed=self.lobby_embed(), view=self)
+        self.returns[uid] = (interaction, "send")
+        await show(interaction, lambda: self.screen())
 
-    @discord.ui.button(label="Start", style=discord.ButtonStyle.success, emoji="▶️")
+    @discord.ui.button(label="Launch", style=discord.ButtonStyle.success, emoji="🚀")
     async def start(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.leader.id:
-            return await interaction.response.send_message("Only the party leader can start.", ephemeral=True)
+            return await interaction.response.send_message("Only the squad leader can launch.", ephemeral=True)
         await interaction.response.defer()
         await self.begin()
 
@@ -83,96 +144,363 @@ class LobbyView(discord.ui.View):
             return
         self.started = True
         self.stop()
+        report: dict[int, str] = {}
         try:
-            await self.cog.play_battle(self.message, self.members)
+            if self.contract:
+                ops = self.cog.bot.get_cog("ContractsCog")
+                report = await ops.run_contract(self.message, self.members, self.contract, self.leader.id)
+            else:
+                report = await self.cog.play_battle(self.message, self.members, self.site)
         finally:
             for uid in self.members:
                 self.cog.busy.discard(uid)
+        if report:
+            await self.cog.send_home(self.returns, report)
+
+
+class LiveLog:
+    """The live battle log: a second message under the battle picture showing only the current round.
+
+    It is a fixed-size window (always WINDOW lines tall), so the picture above never gets pushed up the
+    channel. Earlier rounds aren't lost: the 📜 Full battle log button shows the whole fight.
+    If the bot can't post it (e.g. missing Embed Links), battles go on without it.
+    """
+    WINDOW = 14  # lines of text in the window
+    BLANK = "⠀"  # an invisible character: Discord drops plain empty lines at the end
+
+    def __init__(self, channel, first_line: str):
+        self.channel = channel
+        self.title = "📜 Live battle log"
+        self.lines: list[str] = [first_line]
+        self.message: discord.Message | None = None
+
+    def _embed(self, color=ORANGE, footer: str | None = None) -> discord.Embed:
+        lines = "\n".join(self.lines).split("\n")  # count lines that contain line breaks properly
+        if len(lines) > self.WINDOW:  # a very busy round: keep its newest lines
+            lines = ["*…*"] + lines[-(self.WINDOW - 1):]
+        lines += [self.BLANK] * (self.WINDOW - len(lines))
+        e = discord.Embed(title=self.title, description="\n".join(lines), color=color)
+        e.set_footer(text=footer or "Earlier rounds: 📜 Full battle log, on the picture when the fight ends")
+        return e
+
+    async def start(self):
+        try:
+            self.message = await self.channel.send(embed=self._embed())
+        except discord.HTTPException:
+            self.message = None
+
+    async def show_round(self, number: int, round_lines: list[str], note: str | None = None):
+        self.title = f"📜 Round {number}"
+        self.lines = ([note] if note else []) + [ln for ln in round_lines if not ln.startswith("**— Round")]
+        await self._edit(self._embed())
+
+    async def finish(self, number: int, round_lines: list[str], result_line: str, color, note: str | None = None):
+        self.title = f"📜 Final round ({number})"
+        body = [ln for ln in round_lines if not ln.startswith("**— Round")]
+        self.lines = ([note] if note else []) + body[-(self.WINDOW - 4):] + [self.BLANK, result_line]
+        await self._edit(self._embed(color=color, footer="Press 📜 Full battle log above to see every round"))
+
+    async def _edit(self, embed: discord.Embed):
+        if self.message:
+            try:
+                await self.message.edit(embed=embed)
+            except discord.HTTPException:
+                pass
+
+
+@action("log")
+async def _full_log(interaction: discord.Interaction, message_id: str):
+    """Privately show the whole fight, round by round."""
+    log = interaction.client.get_cog("BattleCog").logs.get(int(message_id or 0))
+    if not log:
+        return await interaction.response.send_message(
+            "That battle's log is no longer available (logs are kept until the bot restarts).", ephemeral=True)
+    text = "\n".join(log)
+    if len(text) <= 3900:
+        e = discord.Embed(title="📜 Battle log", description=text, color=ORANGE)
+        return await interaction.response.send_message(embed=e, ephemeral=True)
+    # Too long for one message: show the end, and attach the whole thing as a text file.
+    tail = text[-3800:]
+    tail = tail[tail.index("\n") + 1:]
+    e = discord.Embed(title="📜 Battle log (last rounds)", description="…\n" + tail, color=ORANGE)
+    plain = text.replace("**", "").replace("*", "")
+    f = discord.File(io.BytesIO(plain.encode("utf-8")), filename="battle_log.txt")
+    await interaction.response.send_message("The full fight is in the attached file.", embed=e, file=f, ephemeral=True)
+
+
+@action("home")
+async def _home(interaction: discord.Interaction, arg: str):
+    """Under the final battle picture: open your own private port screen (the battle message stays as is)."""
+    from cogs.menu import hub_screen  # imported here to avoid a circular import
+    await show(interaction, lambda: hub_screen(interaction.client, interaction.user), new=True)
+
+
+@action("again")
+async def _again(interaction: discord.Interaction, arg: str):
+    """Under the final battle picture: anyone can start the next mission from here."""
+    await interaction.response.defer(ephemeral=True, thinking=True)  # drawing the lobby can take a few seconds
+    ok, msg = await interaction.client.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction)
+    await interaction.followup.send("⚔️ New squad lobby opened!" if ok else f"❌ {msg}", ephemeral=True)
 
 
 class BattleCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.busy: set[int] = set()  # players currently in a lobby or battle
+        self.logs: dict[int, list[str]] = {}  # battle message id -> full log, for the "Full log" button
 
-    @app_commands.command(name="fight", description="Start a battle. Other players can join your party!")
+    @app_commands.command(name="fight", description="Start a battle. Other players can join your squad!")
     async def fight(self, interaction: discord.Interaction):
-        ok, msg = await self.open_lobby(interaction.channel, interaction.user)
-        await interaction.response.send_message("⚔️ Lobby opened!" if ok else f"❌ {msg}", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)  # drawing the lobby can take a few seconds
+        ok, msg = await self.open_lobby(interaction.channel, interaction.user, interaction)
+        await interaction.followup.send("⚔️ Lobby opened!" if ok else f"❌ {msg}", ephemeral=True)
 
-    async def open_lobby(self, channel, user: discord.abc.User) -> tuple[bool, str]:
-        """Post a public battle lobby in the channel. Used by /fight and the menu's Fight button."""
-        if not self.bot.db.get(user.id):
+    async def open_lobby(self, channel, user: discord.abc.User, interaction: discord.Interaction | None = None,
+                         menu: bool = False, contract: str | None = None, site: dict | None = None,
+                         seconds: int = LOBBY_SECONDS) -> tuple[bool, str]:
+        """Post a public squad lobby in the channel. Used by /fight and the Deploy buttons.
+
+        interaction: how the leader opened it, so they can be brought back to the port afterwards.
+        menu=True means it came from their private menu, which then turns back into the port.
+        """
+        if interaction and not interaction.response.is_done():  # answer Discord now: posting the lobby takes a while
+            if menu:
+                await interaction.response.defer()
+            else:
+                await interaction.response.defer(ephemeral=True, thinking=True)
+        leader = self.bot.db.get(user.id)
+        if not leader:
             return False, "Make a character first. Press Play, then Create Character."
+        if not contract and not site and not U.has_service(leader, "merc"):
+            return False, ("Merc contracts are posted on station boards. Dock at a station with a merc board, "
+                           "or engage a combat site out in space.")
         if user.id in self.busy:
             return False, "You're already in a battle."
         if channel is None:
             return False, "Battles need a server channel."
         self.busy.add(user.id)
-        view = LobbyView(self, user)
+        view = LobbyView(self, user, contract, site, seconds)
+        if interaction:
+            view.returns[user.id] = (interaction, "edit" if menu else "send")
+        guild = getattr(channel, "guild", None)
+        if guild:
+            wanted = [uid for uid in self.bot.db.alert_users(guild.id) if uid != user.id][:MAX_PINGS]
+            view.ping = " ".join(f"<@{uid}>" for uid in wanted) or None
         try:
-            view.message = await channel.send(embed=view.lobby_embed(), view=view)
+            screen = view.screen()
+            screen["files"] = screen.pop("attachments")
+            view.message = await channel.send(**{k: v for k, v in screen.items() if v is not None},
+                                              allowed_mentions=discord.AllowedMentions(users=True, roles=False,
+                                                                                      everyone=False))
         except discord.HTTPException:
             self.busy.discard(user.id)
-            return False, "I can't post in this channel. Check my permissions."
+            return False, "I can't post in this channel. Check my permissions (Send Messages, Attach Files)."
         return True, ""
 
-    async def play_battle(self, message: discord.Message, member_ids: list[int]):
-        chars = [self.bot.db.get(uid) for uid in member_ids]
-        chars = [c for c in chars if c]  # someone may have deleted their character mid-lobby
-        if not chars:
-            return await message.edit(content="The party disbanded.", embed=None, view=None)
-        players = [Fighter.from_character(c) for c in chars]
-        avg_level = sum(c.level for c in chars) / len(chars)
-        enemies = pick_enemies(avg_level, len(chars), random.Random())
+    async def _frame(self, message, fighters, hp, effects, round_no, lines, text, color, view=None, banner=None,
+                     banner_sub=None, title=None, active=None, labels=("SQUAD", "HOSTILES")):
+        # Drawing takes a moment, so do it off the event loop to keep the bot responsive.
+        png = await asyncio.to_thread(render_battle, fighters, hp, effects, round_no, lines, banner, banner_sub,
+                                      title, active, labels)
+        await message.edit(**image_screen(png, view, text=text, color=color, filename="battle.png"))
 
-        # Work out the whole fight first, then replay it round by round.
+    async def animate_fight(self, message, live: "LiveLog | None", players: list[Fighter], enemies: list[Fighter],
+                            contact: str, stage: str | None = None, wren: bool = False,
+                            duel: bool = False):
+        """Work out a fight, then replay it round by round on the battle picture and in the live log.
+
+        Fighters keep whatever HP and effects they come in with (city contracts carry them between stages).
+        live: the live log message to reuse, or None to post a new one under the picture.
+        stage: e.g. "STAGE 2/4", shown with the round number. Returns (result, rounds, live).
+        """
+        start_hp = [f.hp for f in players + enemies]
+        start_fx = [[dict(e) for e in f.effects] for f in players + enemies]
         result = run_battle(players, enemies)
-        final_hp = [f.hp for f in result.fighters]
-
         rounds: list[list[str]] = []
         for line in result.log:
             if line.startswith("**— Round"):
                 rounds.append([])
             rounds[-1].append(line)
 
-        shown: list[str] = []
-        title = "⚔️ Battle in progress…"
-        for i, rnd in enumerate(rounds[:MAX_ANIMATED_ROUNDS]):
-            shown.extend(rnd)
-            for f, hp in zip(result.fighters, result.hp_after_round[i]):
-                f.hp = hp
-            await message.edit(embed=battle_embed(title, result.fighters, shown, discord.Color.orange()), view=None)
-            await asyncio.sleep(ROUND_DELAY)
+        def heading(n: int) -> str | None:
+            if not stage:
+                return None
+            return f"{stage} · ROUND {n}" if n else f"{stage} · ENGAGING"
 
-        skipped = len(rounds) - MAX_ANIMATED_ROUNDS - 1
-        if skipped > 0:
-            shown.append(f"*…{skipped} more rounds…*")
-        if len(rounds) > MAX_ANIMATED_ROUNDS:
-            shown.extend(rounds[-1])
-        for f, hp in zip(result.fighters, final_hp):
-            f.hp = hp
+        foes = ", ".join(f.name for f in enemies)
+        labels = (players[0].name.upper()[:16], enemies[0].name.upper()[:16]) if duel else ("SQUAD", "HOSTILES")
+        if duel:
+            chatter = "-# Practice fight: nobody dies, nothing is lost, nobody gets paid."
+            opener = f"⚔️ {players[0].name} vs {enemies[0].name}"
+            first = f"⚔️ **Duel!** {players[0].name} vs {enemies[0].name}"
+        else:
+            chatter = radio(RADIO_CONTACT, wren=wren)
+            opener = f"🚨 Hostiles detected: {foes}"
+            first = f"🚨 **{contact}** Hostiles incoming: {foes}"
+        await self._frame(message, result.fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}", ORANGE,
+                          title=heading(0), labels=labels)
+        if live is None:
+            live = LiveLog(message.channel, opener)
+            live.lines.append(chatter)
+            await live.start()
+        else:
+            live.title = f"📜 {stage.title()}: contact" if stage else "📜 Contact"
+            live.lines = [opener, chatter]
+            await live._edit(live._embed())
+        await asyncio.sleep(ROUND_DELAY)
+        # Replay turn by turn: first show whose turn it is, pause, then show what they did (and the new HP).
+        prefix = f"{stage.title()} · " if stage else ""
+        hp, fx = start_hp, start_fx
+        this_round: list[str] = []
+        current = 0
+        for turn in result.turns:
+            if turn.round > MAX_ANIMATED_ROUNDS:
+                break
+            if turn.round != current:
+                current, this_round = turn.round, []
+            actor = result.fighters[turn.actor]
+            await self._frame(message, result.fighters, hp, fx, turn.round, [],
+                              f"### ⚔️ {prefix}Round {turn.round}\n⏳ **{actor.name}**'s turn…", ORANGE,
+                              title=heading(turn.round), active=turn.actor, labels=labels)
+            await asyncio.sleep(TURN_THINK)
+            hp, fx = turn.hp, turn.effects
+            this_round += turn.lines
+            await self._frame(message, result.fighters, hp, fx, turn.round, [],
+                              f"### ⚔️ {prefix}Round {turn.round}\n" + "\n".join(f"> {ln}" for ln in turn.lines),
+                              ORANGE, title=heading(turn.round), active=turn.actor, labels=labels)
+            await live.show_round(turn.round, this_round)
+            await asyncio.sleep(TURN_RESULT)
+        return result, rounds, live
+
+    async def ambush(self, interaction: discord.Interaction, site: dict) -> str:
+        """Pirates jumped this player: post a short distress lobby that launches by itself. Returns a note."""
+        ok, msg = await self.open_lobby(interaction.channel, interaction.user, interaction, menu=True, site=site,
+                                        seconds=AMBUSH_SECONDS)
+        if ok:
+            return (f"🚨 **{site['name']}!** You're tackled and can't warp. The fight is in the channel and starts "
+                    f"in {AMBUSH_SECONDS} seconds: squadmates in this system can still join.")
+        return f"🚨 **{site['name']}!** but you slipped away ({msg})"
+
+    async def play_battle(self, message: discord.Message, member_ids: list[int],
+                          site: dict | None = None) -> dict[int, str]:
+        """Play the fight out in the channel. Returns a short result note for each player, for the port screen."""
+        chars = [self.bot.db.get(uid) for uid in member_ids]
+        chars = [c for c in chars if c]  # someone may have deleted their character mid-lobby
+        if not chars:
+            await message.edit(content="The squad disbanded.", embed=None, attachments=[], view=None)
+            return {}
+        in_ship = site is not None  # combat sites, anomalies and ambushes are ship fights; merc jobs are on foot
+        players = [Fighter.from_character(c, in_ship) for c in chars]
+        here = U.system(chars[0])
+        floor = max(here.get("level", 0), (site or {}).get("level", 0))  # sites and wormholes: at least this tough
+        levels = [max(c.level, floor) for c in chars]
+        avg_level = sum(levels) / len(levels)
+        rng = random.Random()
+        pool = (site or {}).get("enemies") or here.get("enemies")
+        enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool)
+        wren = bool(chars[0].flags.get("rustwing"))
+
+        # Work out the whole fight first, then replay it round by round.
+        result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren)
 
         if result.winner == "players":
-            xp, gold = rewards_for(enemies)
-            lines = [f"🏆 **Victory!** Each hero gets **{xp} XP** and **{gold} gold**."]
+            _, gold = squad_rewards(enemies, len(chars), avg_level)
+            pay = site.get("pay", 1.0) if site else (U.WORMHOLE_REWARD if U.in_wormhole(chars[0]) else 1.0)
+            gold = round(gold * pay)
+            if in_ship:
+                pts, unit = merc_lp(len(chars), pay), "LP"
+            else:
+                pts, unit = merc_sp(avg_level, len(chars), pay), "SP"
+            bonus = f" (squad of {len(chars)}: ×{squad_share(len(chars)):g} pay each)" if len(chars) > 1 else ""
+            lines = [f"🏆 **Contract complete.** Each crew member gets **{pts:,} {unit}** and **{gold} Cr**{bonus}."]
+            report = {}
             for c in chars:
+                c = self.bot.db.get(c.user_id) or c  # fresh copy, in case they changed something mid-fight
                 c.gold += gold
-                levels = c.gain_xp(xp)
+                if in_ship:
+                    c.ap += pts
+                    spend = f"✨ {c.ap:,} LP for the 🚀 License board"
+                else:
+                    c.gain_sp(pts)
+                    spend = f"🧠 {c.sp:,} SP to spend on the 🧠 Skill board"
+                drops = U.roll_loot([f.enemy_id for f in enemies] * (2 if site else 1), rng)  # sites drop more
+                loot = U.take_loot(c, drops)
+                if site and site.get("anomaly"):
+                    U.mark_done(c, site["anomaly"], time.time())
                 self.bot.db.save(c)
-                if levels:
-                    lines.append(f"⬆️ {c.name} reached **level {c.level}**! (+{3 * levels} AP, see `/skilltree`)")
-            color, title = discord.Color.green(), "🏆 Victory!"
+                report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
+                                     f"({spend})." + (f"\n{loot}" if loot else ""))
+            lines.append(radio(RADIO_WIN, wren=wren))
+            color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":
-            lines = ["💀 **Defeat…** Your party retreats to rest. No rewards this time."]
-            color, title = discord.Color.red(), "💀 Defeat"
+            lines = ["💀 **Squad lost.** Everyone wakes up in their clone. Unspent SP is gone.",
+                     radio(RADIO_LOSS, wren=wren)]
+            color, banner, sub = discord.Color.red(), "SQUAD LOST", "Clones activated"
+            report = {}
+            for c in chars:
+                c = self.bot.db.get(c.user_id) or c
+                lost, wreck = U.die(c, time.time(), rng, pos=self.bot.db.clone_tower(c, time.time()))
+                if wreck:
+                    self.bot.db.add_wreck(wreck)
+                self.bot.db.save(c)
+                report[c.user_id] = U.death_note(c, lost)
         else:
             lines = ["⏳ **Stalemate.** Both sides withdraw."]
-            color, title = discord.Color.light_grey(), "⏳ Stalemate"
+            color, banner, sub = discord.Color.light_grey(), "STALEMATE", "Both sides withdraw"
+            report = {c.user_id: "⏳ **Stalemate.** Both sides pulled back. No pay this time." for c in chars}
+        headline = "\n".join([lines[0]] + [ln for ln in lines if ln.startswith("📻")])  # result + the radio
+        if len(rounds) > MAX_ANIMATED_ROUNDS:
+            lines.insert(0, f"*…skipped to the end after round {MAX_ANIMATED_ROUNDS} (fight lasted {result.rounds} rounds)*")
 
-        e = battle_embed(title, result.fighters, shown, color)
-        e.add_field(name="Result", value="\n".join(lines), inline=False)
-        await message.edit(embed=e, view=None)
+        self.logs[message.id] = result.log
+        while len(self.logs) > KEEP_LOGS:
+            self.logs.pop(next(iter(self.logs)))
+        view = nav_view(NavButton("home", label="Back to station", emoji="🛬", style=discord.ButtonStyle.success),
+                        NavButton("again", label="Deploy again", emoji="⚔️", style=discord.ButtonStyle.danger),
+                        NavButton("log", str(message.id), label="Full battle log", emoji="📜"))
+        await self._frame(message, result.fighters, result.hp_after_round[-1], result.effects_after_round[-1],
+                          result.rounds, rounds[-1], "\n".join(lines), color, view=view, banner=banner,
+                          banner_sub=sub)
+        skipped = None
+        if len(rounds) > MAX_ANIMATED_ROUNDS:
+            skipped = f"*…skipped ahead from round {MAX_ANIMATED_ROUNDS}*"
+        await live.finish(result.rounds, rounds[-1], headline, color, note=skipped)
+        return report
+
+    def home_screen(self, user, text: str) -> dict:
+        """The station screen, or the story pages when someone comes back from a chapter of Juno's Last Run they
+        haven't read yet (they stay waiting, with a button on the station screen, until read to the end)."""
+        from cogs.menu import hub_screen, story_pending, story_screen  # imported here to avoid a circular import
+        c = self.bot.db.get(user.id)
+        pending = story_pending(c) if c else None
+        if pending:
+            return story_screen(0, text, chapter=pending)
+        return hub_screen(self.bot, user, text)
+
+    async def send_home(self, returns: dict[int, tuple[discord.Interaction, str]], report: dict[int, str]):
+        """After a fight, put each crew member's private screen back at their station with how the job went."""
+        from cogs.menu import hub_screen  # imported here to avoid a circular import
+        await asyncio.sleep(HOME_DELAY)
+        for uid, note in report.items():
+            if uid not in returns:
+                continue
+            interaction, mode = returns[uid]
+            text = f"🛬 **Docked.** {note}"
+            # Built on the main thread: the SQLite connection only works on the thread that opened it.
+            try:
+                screen = self.home_screen(interaction.user, text)
+                if mode == "edit":
+                    try:
+                        await interaction.edit_original_response(**screen)
+                        continue
+                    except discord.HTTPException:
+                        pass  # their menu was closed: send a new one below
+                    screen = self.home_screen(interaction.user, text)  # the picture file was used up
+                await interaction.followup.send(**for_send(screen), ephemeral=True)
+            except discord.HTTPException:
+                log.info("Couldn't bring %s back to the port (their interaction expired?)", uid)
+            except Exception:
+                log.exception("Couldn't bring %s back to the port", uid)
 
 
 async def setup(bot):

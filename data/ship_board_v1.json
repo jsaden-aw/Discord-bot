@@ -1,0 +1,932 @@
+{
+ "name": "Ship Licenses",
+ "emoji": "🚀",
+ "color": [
+  120,
+  200,
+  255
+ ],
+ "start": "ship_root",
+ "blurb": "Spend LP from ship fights on hull classes, fitting slots and rig licenses.",
+ "regions": {
+  "ships": {
+   "name": "Ship Licenses",
+   "emoji": "🚀",
+   "color": [
+    120,
+    200,
+    255
+   ],
+   "label_pos": [
+    12,
+    3
+   ]
+  }
+ },
+ "costs": {
+  "stat": 150,
+  "passive": 500,
+  "ability": 800,
+  "keystone": 0
+ },
+ "max_keystones": 1,
+ "nodes": {
+  "ship_root": {
+   "kind": "keystone",
+   "name": "Capsuleer License",
+   "short": "Ships",
+   "region": "ships",
+   "pos": [
+    50,
+    50
+   ],
+   "passive": {
+    "ship_combat": 0.0
+   },
+   "desc": "Fly T1 hulls: Mule, Prospector, Lancer, Wayfinder"
+  },
+  "ship_000": {
+   "kind": "ability",
+   "name": "Faction Frigates",
+   "passive": {
+    "hull_frigate": 1
+   },
+   "desc": "Fly your faction's frigate (sold at its shipyards, +2 standing)",
+   "region": "ships",
+   "pos": [
+    50.0,
+    37.0
+   ]
+  },
+  "ship_001": {
+   "kind": "stat",
+   "name": "Hull Upgrades",
+   "passive": {
+    "ship_combat": 0.03
+   },
+   "desc": "+3% to your ship's combat stats",
+   "short": "HULL",
+   "region": "ships",
+   "pos": [
+    61.26,
+    43.5
+   ]
+  },
+  "ship_002": {
+   "kind": "ability",
+   "name": "Mining Barges II",
+   "passive": {
+    "hull_mining2": 1
+   },
+   "desc": "Fly the Bedrock exhumer",
+   "region": "ships",
+   "pos": [
+    61.26,
+    56.5
+   ]
+  },
+  "ship_003": {
+   "kind": "ability",
+   "name": "Transports II",
+   "passive": {
+    "hull_haul2": 1
+   },
+   "desc": "Fly the Packhorse deep-space transport",
+   "region": "ships",
+   "pos": [
+    50.0,
+    63.0
+   ]
+  },
+  "ship_004": {
+   "kind": "ability",
+   "name": "Gas Harvesters I",
+   "passive": {
+    "hull_gas1": 1
+   },
+   "desc": "Fly the Siphon gas skimmer",
+   "region": "ships",
+   "pos": [
+    38.74,
+    56.5
+   ]
+  },
+  "ship_005": {
+   "kind": "stat",
+   "name": "Cargo Optimization",
+   "passive": {
+    "cargo_bonus": 0.03
+   },
+   "desc": "+3% cargo space",
+   "short": "CRGO",
+   "region": "ships",
+   "pos": [
+    38.74,
+    43.5
+   ]
+  },
+  "ship_100": {
+   "kind": "stat",
+   "name": "Mining Drone Ops",
+   "passive": {
+    "mining_yield": 0.03
+   },
+   "desc": "+3% mining yield",
+   "short": "MINE",
+   "region": "ships",
+   "pos": [
+    57.42,
+    27.17
+   ]
+  },
+  "ship_101": {
+   "kind": "ability",
+   "name": "Battlecruisers",
+   "passive": {
+    "hull_bc": 1
+   },
+   "desc": "Fly faction battlecruisers",
+   "region": "ships",
+   "pos": [
+    69.42,
+    35.89
+   ]
+  },
+  "ship_102": {
+   "kind": "stat",
+   "name": "Gas Cloud Skimming",
+   "passive": {
+    "gas_yield": 0.04
+   },
+   "desc": "+4% gas harvesting yield",
+   "short": "GAS",
+   "region": "ships",
+   "pos": [
+    74.0,
+    50.0
+   ]
+  },
+  "ship_103": {
+   "kind": "ability",
+   "name": "Advanced Rigging",
+   "passive": {
+    "rig_adv": 1
+   },
+   "desc": "Fit advanced rigs (Fire Control, Gravimetric, Sleeper Core)",
+   "region": "ships",
+   "pos": [
+    69.42,
+    64.11
+   ]
+  },
+  "ship_104": {
+   "kind": "stat",
+   "name": "Signal Processing",
+   "passive": {
+    "scan_strength": 0.04
+   },
+   "desc": "+4% scan strength",
+   "short": "SCAN",
+   "region": "ships",
+   "pos": [
+    57.42,
+    72.83
+   ]
+  },
+  "ship_105": {
+   "kind": "ability",
+   "name": "Gas Harvesters II",
+   "passive": {
+    "hull_gas2": 1
+   },
+   "desc": "Fly the Mistcaller gas harvester",
+   "region": "ships",
+   "pos": [
+    42.58,
+    72.83
+   ]
+  },
+  "ship_106": {
+   "kind": "stat",
+   "name": "Warp Drive Tuning",
+   "passive": {
+    "fuel_eff": 0.03
+   },
+   "desc": "-3% jump fuel",
+   "short": "FUEL",
+   "region": "ships",
+   "pos": [
+    30.58,
+    64.11
+   ]
+  },
+  "ship_107": {
+   "kind": "passive",
+   "name": "Weapon Upgrades",
+   "passive": {
+    "ship_combat": 0.08
+   },
+   "desc": "+8% to your ship's combat stats",
+   "region": "ships",
+   "pos": [
+    26.0,
+    50.0
+   ]
+  },
+  "ship_108": {
+   "kind": "stat",
+   "name": "Hull Upgrades",
+   "passive": {
+    "ship_combat": 0.03
+   },
+   "desc": "+3% to your ship's combat stats",
+   "short": "HULL",
+   "region": "ships",
+   "pos": [
+    30.58,
+    35.89
+   ]
+  },
+  "ship_109": {
+   "kind": "passive",
+   "name": "Expanded Holds",
+   "passive": {
+    "cargo_bonus": 0.08
+   },
+   "desc": "+8% cargo space",
+   "region": "ships",
+   "pos": [
+    42.58,
+    27.17
+   ]
+  },
+  "ship_200": {
+   "kind": "ability",
+   "name": "Battleships",
+   "passive": {
+    "hull_bs": 1
+   },
+   "desc": "Fly faction battleships",
+   "region": "ships",
+   "pos": [
+    50.0,
+    15.0
+   ]
+  },
+  "ship_201": {
+   "kind": "stat",
+   "name": "Cargo Optimization",
+   "passive": {
+    "cargo_bonus": 0.03
+   },
+   "desc": "+3% cargo space",
+   "short": "CRGO",
+   "region": "ships",
+   "pos": [
+    67.5,
+    19.69
+   ]
+  },
+  "ship_202": {
+   "kind": "ability",
+   "name": "Mining Barges III",
+   "passive": {
+    "hull_mining3": 1
+   },
+   "desc": "Fly the Maw industrial excavator",
+   "region": "ships",
+   "pos": [
+    80.31,
+    32.5
+   ]
+  },
+  "ship_203": {
+   "kind": "stat",
+   "name": "Mining Drone Ops",
+   "passive": {
+    "mining_yield": 0.03
+   },
+   "desc": "+3% mining yield",
+   "short": "MINE",
+   "region": "ships",
+   "pos": [
+    85.0,
+    50.0
+   ]
+  },
+  "ship_204": {
+   "kind": "ability",
+   "name": "Transports III",
+   "passive": {
+    "hull_haul3": 1
+   },
+   "desc": "Fly the Atlas freighter",
+   "region": "ships",
+   "pos": [
+    80.31,
+    67.5
+   ]
+  },
+  "ship_205": {
+   "kind": "stat",
+   "name": "Gas Cloud Skimming",
+   "passive": {
+    "gas_yield": 0.04
+   },
+   "desc": "+4% gas harvesting yield",
+   "short": "GAS",
+   "region": "ships",
+   "pos": [
+    67.5,
+    80.31
+   ]
+  },
+  "ship_206": {
+   "kind": "ability",
+   "name": "Gas Harvesters III",
+   "passive": {
+    "hull_gas3": 1
+   },
+   "desc": "Fly the Vortex gas refinery ship",
+   "region": "ships",
+   "pos": [
+    50.0,
+    85.0
+   ]
+  },
+  "ship_207": {
+   "kind": "stat",
+   "name": "Signal Processing",
+   "passive": {
+    "scan_strength": 0.04
+   },
+   "desc": "+4% scan strength",
+   "short": "SCAN",
+   "region": "ships",
+   "pos": [
+    32.5,
+    80.31
+   ]
+  },
+  "ship_208": {
+   "kind": "ability",
+   "name": "Fitting Mastery",
+   "passive": {
+    "extra_upgrade": 1
+   },
+   "desc": "+1 upgrade slot on every ship",
+   "region": "ships",
+   "pos": [
+    19.69,
+    67.5
+   ]
+  },
+  "ship_209": {
+   "kind": "stat",
+   "name": "Warp Drive Tuning",
+   "passive": {
+    "fuel_eff": 0.03
+   },
+   "desc": "-3% jump fuel",
+   "short": "FUEL",
+   "region": "ships",
+   "pos": [
+    15.0,
+    50.0
+   ]
+  },
+  "ship_210": {
+   "kind": "passive",
+   "name": "Capital Gunnery",
+   "passive": {
+    "ship_combat": 0.12
+   },
+   "desc": "+12% to your ship's combat stats",
+   "region": "ships",
+   "pos": [
+    19.69,
+    32.5
+   ]
+  },
+  "ship_211": {
+   "kind": "stat",
+   "name": "Hull Upgrades",
+   "passive": {
+    "ship_combat": 0.03
+   },
+   "desc": "+3% to your ship's combat stats",
+   "short": "HULL",
+   "region": "ships",
+   "pos": [
+    32.5,
+    19.69
+   ]
+  },
+  "ship_300": {
+   "kind": "stat",
+   "name": "Cargo Optimization",
+   "passive": {
+    "cargo_bonus": 0.03
+   },
+   "desc": "+3% cargo space",
+   "short": "CRGO",
+   "region": "ships",
+   "pos": [
+    61.91,
+    5.57
+   ]
+  },
+  "ship_301": {
+   "kind": "ability",
+   "name": "Marauders",
+   "passive": {
+    "hull_marauder": 1
+   },
+   "desc": "Fly faction marauders",
+   "region": "ships",
+   "pos": [
+    82.53,
+    17.47
+   ]
+  },
+  "ship_302": {
+   "kind": "stat",
+   "name": "Mining Drone Ops",
+   "passive": {
+    "mining_yield": 0.03
+   },
+   "desc": "+3% mining yield",
+   "short": "MINE",
+   "region": "ships",
+   "pos": [
+    94.43,
+    38.09
+   ]
+  },
+  "ship_303": {
+   "kind": "ability",
+   "name": "Titans",
+   "passive": {
+    "hull_titan": 1
+   },
+   "desc": "Fly faction titans. You'll need about five million credits too.",
+   "region": "ships",
+   "pos": [
+    94.43,
+    61.91
+   ]
+  },
+  "ship_304": {
+   "kind": "stat",
+   "name": "Gas Cloud Skimming",
+   "passive": {
+    "gas_yield": 0.04
+   },
+   "desc": "+4% gas harvesting yield",
+   "short": "GAS",
+   "region": "ships",
+   "pos": [
+    82.53,
+    82.53
+   ]
+  },
+  "ship_305": {
+   "kind": "stat",
+   "name": "Signal Processing",
+   "passive": {
+    "scan_strength": 0.04
+   },
+   "desc": "+4% scan strength",
+   "short": "SCAN",
+   "region": "ships",
+   "pos": [
+    61.91,
+    94.43
+   ]
+  },
+  "ship_306": {
+   "kind": "ability",
+   "name": "Rigging Mastery",
+   "passive": {
+    "extra_rig": 1
+   },
+   "desc": "+1 rig slot on every ship",
+   "region": "ships",
+   "pos": [
+    38.09,
+    94.43
+   ]
+  },
+  "ship_307": {
+   "kind": "stat",
+   "name": "Warp Drive Tuning",
+   "passive": {
+    "fuel_eff": 0.03
+   },
+   "desc": "-3% jump fuel",
+   "short": "FUEL",
+   "region": "ships",
+   "pos": [
+    17.47,
+    82.53
+   ]
+  },
+  "ship_308": {
+   "kind": "passive",
+   "name": "Fleet Command",
+   "passive": {
+    "ship_combat": 0.15
+   },
+   "desc": "+15% to your ship's combat stats",
+   "region": "ships",
+   "pos": [
+    5.57,
+    61.91
+   ]
+  },
+  "ship_309": {
+   "kind": "stat",
+   "name": "Hull Upgrades",
+   "passive": {
+    "ship_combat": 0.03
+   },
+   "desc": "+3% to your ship's combat stats",
+   "short": "HULL",
+   "region": "ships",
+   "pos": [
+    5.57,
+    38.09
+   ]
+  },
+  "ship_310": {
+   "kind": "stat",
+   "name": "Cargo Optimization",
+   "passive": {
+    "cargo_bonus": 0.03
+   },
+   "desc": "+3% cargo space",
+   "short": "CRGO",
+   "region": "ships",
+   "pos": [
+    17.47,
+    17.47
+   ]
+  },
+  "ship_311": {
+   "kind": "passive",
+   "name": "Deep Hauling",
+   "passive": {
+    "cargo_bonus": 0.12,
+    "gas_yield": 0.1
+   },
+   "desc": "+12% cargo, +10% gas yield",
+   "region": "ships",
+   "pos": [
+    38.09,
+    5.57
+   ]
+  }
+ },
+ "links": [
+  [
+   "ship_000",
+   "ship_001"
+  ],
+  [
+   "ship_000",
+   "ship_005"
+  ],
+  [
+   "ship_000",
+   "ship_100"
+  ],
+  [
+   "ship_000",
+   "ship_109"
+  ],
+  [
+   "ship_000",
+   "ship_root"
+  ],
+  [
+   "ship_001",
+   "ship_002"
+  ],
+  [
+   "ship_001",
+   "ship_101"
+  ],
+  [
+   "ship_001",
+   "ship_102"
+  ],
+  [
+   "ship_001",
+   "ship_root"
+  ],
+  [
+   "ship_002",
+   "ship_003"
+  ],
+  [
+   "ship_002",
+   "ship_103"
+  ],
+  [
+   "ship_002",
+   "ship_root"
+  ],
+  [
+   "ship_003",
+   "ship_004"
+  ],
+  [
+   "ship_003",
+   "ship_104"
+  ],
+  [
+   "ship_003",
+   "ship_105"
+  ],
+  [
+   "ship_003",
+   "ship_root"
+  ],
+  [
+   "ship_004",
+   "ship_005"
+  ],
+  [
+   "ship_004",
+   "ship_106"
+  ],
+  [
+   "ship_004",
+   "ship_107"
+  ],
+  [
+   "ship_004",
+   "ship_root"
+  ],
+  [
+   "ship_005",
+   "ship_108"
+  ],
+  [
+   "ship_005",
+   "ship_root"
+  ],
+  [
+   "ship_100",
+   "ship_101"
+  ],
+  [
+   "ship_100",
+   "ship_109"
+  ],
+  [
+   "ship_100",
+   "ship_200"
+  ],
+  [
+   "ship_100",
+   "ship_201"
+  ],
+  [
+   "ship_101",
+   "ship_102"
+  ],
+  [
+   "ship_101",
+   "ship_202"
+  ],
+  [
+   "ship_102",
+   "ship_103"
+  ],
+  [
+   "ship_102",
+   "ship_203"
+  ],
+  [
+   "ship_103",
+   "ship_104"
+  ],
+  [
+   "ship_103",
+   "ship_204"
+  ],
+  [
+   "ship_104",
+   "ship_105"
+  ],
+  [
+   "ship_104",
+   "ship_205"
+  ],
+  [
+   "ship_104",
+   "ship_206"
+  ],
+  [
+   "ship_105",
+   "ship_106"
+  ],
+  [
+   "ship_105",
+   "ship_207"
+  ],
+  [
+   "ship_106",
+   "ship_107"
+  ],
+  [
+   "ship_106",
+   "ship_208"
+  ],
+  [
+   "ship_107",
+   "ship_108"
+  ],
+  [
+   "ship_107",
+   "ship_209"
+  ],
+  [
+   "ship_108",
+   "ship_109"
+  ],
+  [
+   "ship_108",
+   "ship_210"
+  ],
+  [
+   "ship_109",
+   "ship_211"
+  ],
+  [
+   "ship_200",
+   "ship_201"
+  ],
+  [
+   "ship_200",
+   "ship_211"
+  ],
+  [
+   "ship_200",
+   "ship_300"
+  ],
+  [
+   "ship_200",
+   "ship_311"
+  ],
+  [
+   "ship_201",
+   "ship_202"
+  ],
+  [
+   "ship_201",
+   "ship_301"
+  ],
+  [
+   "ship_202",
+   "ship_203"
+  ],
+  [
+   "ship_202",
+   "ship_301"
+  ],
+  [
+   "ship_202",
+   "ship_302"
+  ],
+  [
+   "ship_203",
+   "ship_204"
+  ],
+  [
+   "ship_203",
+   "ship_302"
+  ],
+  [
+   "ship_203",
+   "ship_303"
+  ],
+  [
+   "ship_204",
+   "ship_205"
+  ],
+  [
+   "ship_204",
+   "ship_303"
+  ],
+  [
+   "ship_205",
+   "ship_206"
+  ],
+  [
+   "ship_205",
+   "ship_304"
+  ],
+  [
+   "ship_206",
+   "ship_207"
+  ],
+  [
+   "ship_206",
+   "ship_305"
+  ],
+  [
+   "ship_207",
+   "ship_208"
+  ],
+  [
+   "ship_207",
+   "ship_306"
+  ],
+  [
+   "ship_207",
+   "ship_307"
+  ],
+  [
+   "ship_208",
+   "ship_209"
+  ],
+  [
+   "ship_208",
+   "ship_308"
+  ],
+  [
+   "ship_209",
+   "ship_210"
+  ],
+  [
+   "ship_209",
+   "ship_308"
+  ],
+  [
+   "ship_209",
+   "ship_309"
+  ],
+  [
+   "ship_210",
+   "ship_211"
+  ],
+  [
+   "ship_210",
+   "ship_310"
+  ],
+  [
+   "ship_211",
+   "ship_310"
+  ],
+  [
+   "ship_300",
+   "ship_301"
+  ],
+  [
+   "ship_300",
+   "ship_311"
+  ],
+  [
+   "ship_301",
+   "ship_302"
+  ],
+  [
+   "ship_302",
+   "ship_303"
+  ],
+  [
+   "ship_303",
+   "ship_304"
+  ],
+  [
+   "ship_304",
+   "ship_305"
+  ],
+  [
+   "ship_305",
+   "ship_306"
+  ],
+  [
+   "ship_306",
+   "ship_307"
+  ],
+  [
+   "ship_307",
+   "ship_308"
+  ],
+  [
+   "ship_308",
+   "ship_309"
+  ],
+  [
+   "ship_309",
+   "ship_310"
+  ],
+  [
+   "ship_310",
+   "ship_311"
+  ]
+ ]
+}

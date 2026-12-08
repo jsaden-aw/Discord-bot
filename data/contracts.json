@@ -1,0 +1,474 @@
+{
+ "_doc": "Guild jobs: 3-5 ground fights in a row (on foot) that pay SP (skill points). station = the station that posts it (its owner faction, if any, is who you're working for). standing = the standing you need with that faction. story = a one-time story mission. escorts = extra [enemy, scale] pairs added to a story fight (Juno's Last Run). difficulty = multiplier on a story fight's enemy strength.",
+ "sewer_sweep": {
+  "name": "Drainage Sweep",
+  "system": "teshra",
+  "min_level": 1,
+  "ap": 2,
+  "stages": [
+   "Intake Shaft",
+   "Pump Station",
+   "The Nest"
+  ],
+  "enemies": [
+   "void_mite",
+   "scrap_drone",
+   "acid_crawler"
+  ],
+  "boss": "acid_crawler",
+  "color": [
+   120,
+   220,
+   90
+  ],
+  "description": "Something is nesting in Calder's lower drainage decks and eating the maintenance drones. Clear it out.",
+  "station": "port_calder"
+ },
+ "reactor_lockdown": {
+  "name": "Reactor Lockdown",
+  "system": "teshra",
+  "min_level": 3,
+  "ap": 3,
+  "stages": [
+   "Cooling Towers",
+   "Turbine Hall",
+   "Control Room",
+   "Reactor Core"
+  ],
+  "enemies": [
+   "scrap_drone",
+   "rogue_ai",
+   "space_pirate"
+  ],
+  "boss": "rogue_ai",
+  "color": [
+   255,
+   110,
+   90
+  ],
+  "description": "A rogue AI core has locked down the station's secondary reactor. Fight to the core and pull it.",
+  "station": "port_calder"
+ },
+ "quarantine_breach": {
+  "name": "Quarantine Breach",
+  "system": "teshra",
+  "min_level": 5,
+  "ap": 3,
+  "stages": [
+   "Med Deck Gate",
+   "Isolation Wards",
+   "Bio Labs",
+   "Specimen Vault"
+  ],
+  "enemies": [
+   "xeno_stalker",
+   "acid_crawler",
+   "void_mite"
+  ],
+  "boss": "xeno_stalker",
+  "color": [
+   200,
+   120,
+   255
+  ],
+  "description": "Halcyon Biotech's specimen vault failed. The Guild wants it contained before the press hears about it.",
+  "station": "port_calder"
+ },
+ "drift_gate": {
+  "name": "Gate Defense",
+  "system": "teshra",
+  "min_level": 7,
+  "ap": 4,
+  "stages": [
+   "Outer Docks",
+   "Cargo Lanes",
+   "Gate Control",
+   "Breach Point",
+   "The Gate"
+  ],
+  "enemies": [
+   "space_pirate",
+   "rogue_ai",
+   "acid_crawler",
+   "war_mech",
+   "void_wraith"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   110,
+   140,
+   255
+  ],
+  "description": "Raiders and worse are pushing through the Teshra gate. Hold every deck until the gate locks.",
+  "station": "port_calder"
+ },
+ "juno_1": {
+  "name": "Juno's Last Run I: The Tip-Off",
+  "ap": 4,
+  "stages": [
+   "The Tip-Off"
+  ],
+  "enemies": [
+   "space_pirate",
+   "crimson_reaver"
+  ],
+  "boss": "crimson_reaver",
+  "description": "A Reaver lieutenant is selling Voss's convoy routes in the lower docks. Juno wants a word with him. A loud one.",
+  "system": "teshra",
+  "story": true,
+  "min_level": 1,
+  "station": "port_calder",
+  "color": [
+   255,
+   200,
+   90
+  ],
+  "difficulty": 1.9
+ },
+ "juno_2": {
+  "name": "Juno's Last Run II: Derelict Freighter",
+  "ap": 5,
+  "stages": [
+   "Derelict Freighter"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "rogue_ai"
+  ],
+  "boss": "war_mech",
+  "description": "The routes lead to a dead freighter in the Teshra rings. Voss parked a war mech in the hold to guard the flagship's transponder codes.",
+  "system": "teshra",
+  "story": true,
+  "min_level": 1,
+  "station": "port_calder",
+  "color": [
+   255,
+   200,
+   90
+  ],
+  "escorts": [
+   [
+    "space_pirate",
+    1.0
+   ],
+   [
+    "space_pirate",
+    1.0
+   ]
+  ],
+  "difficulty": 1.3
+ },
+ "juno_3": {
+  "name": "Juno's Last Run III: Kaelen Voss",
+  "ap": 6,
+  "stages": [
+   "Voss's Flagship"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "war_mech"
+  ],
+  "boss": "kaelen_voss",
+  "description": "Board the Reaver flagship with Juno and end Kaelen Voss. She says it's the last job. She means it.",
+  "system": "teshra",
+  "story": true,
+  "min_level": 1,
+  "station": "port_calder",
+  "color": [
+   255,
+   200,
+   90
+  ],
+  "escorts": [
+   [
+    "crimson_reaver",
+    0.5
+   ],
+   [
+    "space_pirate",
+    1.0
+   ]
+  ],
+  "difficulty": 1.2
+ },
+ "convoy_escort": {
+  "name": "Convoy Escort",
+  "system": "aurel",
+  "min_level": 11,
+  "ap": 4,
+  "stages": [
+   "Undock",
+   "Gate Camp",
+   "Ambush",
+   "Final Approach"
+  ],
+  "enemies": [
+   "space_pirate",
+   "crimson_reaver",
+   "drone_swarm"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   140,
+   200,
+   255
+  ],
+  "description": "The Concord pays to keep its freighters alive through Compact smuggling lanes. Don't lose the cargo.",
+  "station": "aurel_exchange"
+ },
+ "colony_relief": {
+  "name": "Colony Relief",
+  "system": "morrows_rest",
+  "min_level": 13,
+  "ap": 5,
+  "stages": [
+   "Landing Pads",
+   "Shaft Seven",
+   "Hive Tunnels",
+   "The Queen's Chamber"
+  ],
+  "enemies": [
+   "hive_warden",
+   "drone_swarm",
+   "acid_crawler"
+  ],
+  "boss": "hive_warden",
+  "color": [
+   190,
+   230,
+   140
+  ],
+  "description": "Something has been coming up through the mining shafts. The colony needs it gone so the drills can run.",
+  "station": "morrow_colony"
+ },
+ "reaver_den": {
+  "name": "Reaver Den",
+  "system": "vashti_reach",
+  "min_level": 15,
+  "ap": 6,
+  "stages": [
+   "Smuggler's Dock",
+   "Chop Shop",
+   "Armory",
+   "Warlord's Hall"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "hive_warden",
+   "null_specter"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   230,
+   120,
+   200
+  ],
+  "description": "Covenant money is arming Reaver crews inside the Free Port. The Compact wants them gone, loudly.",
+  "station": "vashti_port"
+ },
+ "specter_hunt": {
+  "name": "Specter Hunt",
+  "system": "grave_drift",
+  "min_level": 18,
+  "ap": 7,
+  "stages": [
+   "Relay Perimeter",
+   "Dead Beacons",
+   "The Hollow",
+   "The Source"
+  ],
+  "enemies": [
+   "null_specter",
+   "void_wraith",
+   "sentinel_drone"
+  ],
+  "boss": "null_specter",
+  "color": [
+   140,
+   120,
+   255
+  ],
+  "description": "The Graveyard Relay keeps losing crews. The Guild wants to know what's taking them, and wants it dead.",
+  "station": "grave_relay"
+ },
+ "customs_sweep": {
+  "name": "Customs Sweep",
+  "system": "teshra",
+  "station": "teshra_customs",
+  "min_level": 11,
+  "ap": 3,
+  "stages": [
+   "Cargo Inspection",
+   "Smuggler Runs",
+   "Hidden Hold",
+   "Compact Runner"
+  ],
+  "enemies": [
+   "space_pirate",
+   "rogue_ai",
+   "crimson_reaver"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   120,
+   190,
+   255
+  ],
+  "description": "Concord customs wants Compact contraband off the Teshra lanes. Shoot the ones that run."
+ },
+ "survey_escort": {
+  "name": "Survey Escort",
+  "system": "morrows_rest",
+  "station": "morrow_survey",
+  "min_level": 13,
+  "ap": 5,
+  "standing": 2,
+  "stages": [
+   "Belt Survey",
+   "Covenant Pickets",
+   "Deep Scan",
+   "Zealot Ambush"
+  ],
+  "enemies": [
+   "drone_swarm",
+   "war_mech",
+   "hive_warden"
+  ],
+  "boss": "hive_warden",
+  "color": [
+   120,
+   190,
+   255
+  ],
+  "description": "Concord surveyors are mapping Morrow's belts before the Covenant can claim them."
+ },
+ "smuggler_run": {
+  "name": "Smuggler's Run",
+  "system": "aurel",
+  "station": "aurel_consulate",
+  "min_level": 11,
+  "ap": 4,
+  "stages": [
+   "Loading Dock",
+   "Customs Scan",
+   "Gate Run",
+   "Pilgrim Interdiction"
+  ],
+  "enemies": [
+   "rogue_ai",
+   "crimson_reaver",
+   "drone_swarm"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   230,
+   120,
+   200
+  ],
+  "description": "Run Compact cargo right under the Concord's nose, then break a Covenant pilgrim blockade."
+ },
+ "salvage_rights": {
+  "name": "Salvage Rights",
+  "system": "hollow_spire",
+  "station": "hollow_yard",
+  "min_level": 15,
+  "ap": 5,
+  "standing": 2,
+  "stages": [
+   "Claim Beacon",
+   "Covenant Scrappers",
+   "Core Breach",
+   "Cathedral Guard"
+  ],
+  "enemies": [
+   "sentinel_drone",
+   "crimson_reaver",
+   "war_mech"
+  ],
+  "boss": "sentinel_drone",
+  "color": [
+   230,
+   120,
+   200
+  ],
+  "description": "The Covenant says the Spire is holy ground. The Compact says it's scrap. Prove the Compact right."
+ },
+ "pilgrim_escort": {
+  "name": "Pilgrim Escort",
+  "system": "pyre",
+  "station": "ashen_cathedral",
+  "min_level": 12,
+  "ap": 4,
+  "stages": [
+   "The Procession",
+   "Concord Patrol",
+   "Gate Toll",
+   "Clone-Hunter"
+  ],
+  "enemies": [
+   "war_mech",
+   "rogue_ai",
+   "drone_swarm"
+  ],
+  "boss": "war_mech",
+  "color": [
+   255,
+   150,
+   70
+  ],
+  "description": "Covenant pilgrims fly to Pyre without clones. Concord patrols don't care. Keep them alive."
+ },
+ "purge_the_vats": {
+  "name": "Purge the Vats",
+  "system": "morrows_rest",
+  "station": "morrow_mission",
+  "min_level": 14,
+  "ap": 5,
+  "standing": 2,
+  "stages": [
+   "Infiltration",
+   "Vat Security",
+   "Cloning Hall",
+   "Halcyon Warden"
+  ],
+  "enemies": [
+   "rogue_ai",
+   "sentinel_drone",
+   "war_mech"
+  ],
+  "boss": "sentinel_drone",
+  "color": [
+   255,
+   150,
+   70
+  ],
+  "description": "A Concord cloning facility on Morrow's moon. The Covenant wants it dark. Permanently."
+ },
+ "ember_crusade": {
+  "name": "Ember Crusade",
+  "system": "pyre",
+  "station": "ashen_cathedral",
+  "min_level": 18,
+  "ap": 7,
+  "standing": 4,
+  "stages": [
+   "Muster",
+   "Gate Assault",
+   "Concord Line",
+   "Flagship",
+   "Vat-Keeper"
+  ],
+  "enemies": [
+   "war_mech",
+   "sentinel_drone",
+   "null_specter"
+  ],
+  "boss": "null_specter",
+  "color": [
+   255,
+   150,
+   70
+  ],
+  "description": "The Covenant's war fleet moves on a Concord stronghold. Only the faithful are invited."
+ }
+}

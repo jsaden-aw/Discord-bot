@@ -1,0 +1,28 @@
+{
+  "_doc": "Independent industrial corporations. They post jobs (see game/missions.py) at the stations listed, pay credits and PP for the profession they hire for (prof), and don't care which faction you work for.",
+  "ferrocline": {
+    "name": "Ferrocline Mining Cooperative", "short": "Ferrocline", "emoji": "⛏️", "prof": "mining",
+    "stations": ["port_calder", "kessra_smelters", "pilgrims_rest", "morrow_colony", "grave_relay",
+                 "verity_dig", "rosemark_docks", "cinder_camp", "brightwater_post", "meridian_hulk"],
+    "blurb": "A cooperative of independent miners who pool their ore to get better contracts than any of them could alone."
+  },
+  "halvorsen": {
+    "name": "Halvorsen-Teague Fabrication", "short": "Halvorsen-Teague", "emoji": "🏭", "prof": "industry",
+    "stations": ["aurel_exchange", "kessra_complex", "ashen_cathedral", "hollow_derelict", "vashti_port",
+                 "halcyon_bastion", "vashti_exchange", "cinder_foundry", "lantern_beacon"],
+    "blurb": "Contract manufacturers. They take more orders than their own lines can build, and farm out the rest."
+  },
+  "lantern": {
+    "name": "Lantern Line Freight", "short": "Lantern Line", "emoji": "📦", "prof": "trade",
+    "stations": ["port_calder", "teshra_customs", "aurel_exchange", "aurel_consulate", "kessra_complex",
+                 "morrow_colony", "vashti_port", "black_rose", "rose_court", "convoy_yard", "vigil_tower",
+                 "verity_archive", "saltmarch_truce"],
+    "blurb": "Couriers and procurement agents. Sealed crates moved, no questions asked; shortages filled, at a price."
+  },
+  "quietus": {
+    "name": "Quietus Salvage & Recovery", "short": "Quietus", "emoji": "🔐", "prof": "navigation",
+    "stations": ["hollow_derelict", "hollow_yard", "black_rose", "grave_relay", "morrow_survey", "pilgrims_rest",
+                 "redline_outpost", "obsidian_den", "saltmarch_truce", "meridian_hulk"],
+    "blurb": "Explorers and salvagers who buy what other people find in relic caches, wrecks and wormholes."
+  }
+}

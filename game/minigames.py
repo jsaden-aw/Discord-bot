@@ -1,0 +1,223 @@
+"""Hacking and mining mini-games, played on a 4×5 grid of buttons.
+
+Hacking (relic sites, once a day): your virus starts on one node and can only probe nodes next to ones it has
+already opened. Empty nodes show how many steps away the core is, so you can home in on it. Firewalls cost
+coherence (your virus's HP), restoration nodes give some back, data caches pay a little, and the core pays big
+and ends the hack. Run out of coherence and the cache locks you out.
+
+Mining (belts and ore anomalies): ore runs in veins, so rich rocks sit next to rich rocks. Each laser cycle
+mines one rock and shows how rich it was. Volatile gas pockets burn extra cycles; mining next to one makes the
+rock hiss. You get a fixed number of cycles.
+
+Every action raises the local threat (faster in low security; not at all in 1.0 space). Each action, pirates
+show up with a chance equal to the threat so far: the game ends, you keep what you got, and c.ambush is set to
+the fight. Warp off any time to keep what you have.
+
+Everything works on a Character and a random.Random, so it can be tested without Discord.
+"""
+import random
+
+from . import universe as U
+from .data import COMMODITIES
+from .professions import perk
+
+ROWS, COLS = 4, 5
+CELLS = ROWS * COLS
+MINE_UNIT = 12  # ore per richness point per laser cycle, at mining power 1.0
+MINE_CYCLES = 8
+FIREWALL_DMG = (22, 40)
+RESTORE = 30
+HACK_TABLE = [("data_cores", 2, 5), ("neural_lattice", 1, 3)]
+
+
+def _rc(i: int) -> tuple[int, int]:
+    return divmod(i, COLS)
+
+
+def dist(a: int, b: int) -> int:
+    (r1, c1), (r2, c2) = _rc(a), _rc(b)
+    return abs(r1 - r2) + abs(c1 - c2)
+
+
+def neighbours(i: int) -> list[int]:
+    r, c = _rc(i)
+    out = []
+    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        if 0 <= r + dr < ROWS and 0 <= c + dc < COLS:
+            out.append((r + dr) * COLS + c + dc)
+    return out
+
+
+def _sec(c) -> float:
+    return max(0.0, min(1.0, U.system(c).get("sec", 0.0)))
+
+
+def _threat(c, game: dict, rng: random.Random) -> bool:
+    """One action's worth of threat. True if pirates arrived (the game is over and c.ambush is set)."""
+    game["threat"] = round(game["threat"] + U.threat_step(c), 4)
+    if game["threat"] > 0 and rng.random() < game["threat"]:
+        c.game = None
+        c.ambush = U.ambush_site(c, "ambush")
+        return True
+    return False
+
+
+AMBUSHED = "\n🚨 **Pirates warp in on top of you!** You're tackled: fight your way out."
+
+
+# ---------------------------------------------------------------- hacking
+def start_hack(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
+    if site.get("kind") != "relic":
+        return False, "There's nothing to hack here."
+    if not U.active_ship(c):
+        return False, "You need a ship with a data analyzer."
+    if U.site_done(c, site["anomaly"], now):
+        return False, "You've already stripped this site today."
+    U.mark_done(c, site["anomaly"], now)
+    start = rng.choice([i for i in range(CELLS) if _rc(i)[0] in (0, ROWS - 1) or _rc(i)[1] in (0, COLS - 1)])
+    core = rng.choice([i for i in range(CELLS) if dist(i, start) >= 4])
+    free = [i for i in range(CELLS) if i not in (start, core)]
+    rng.shuffle(free)
+    sec = _sec(c)
+    walls = 3 + (sec < 0.5) + (sec < 0.2)
+    cells = ["empty"] * CELLS
+    cells[start], cells[core] = "start", "core"
+    for i in free[:walls]:
+        cells[i] = "firewall"
+    for i in free[walls:walls + 3]:
+        cells[i] = "cache"
+    cells[free[walls + 3]] = "restore"
+    hp = round(60 + 40 * min(2.0, U.scan_strength(c)))
+    c.game = {"type": "hack", "site": c.site, "name": site["name"], "cells": cells, "open": [start], "hp": hp,
+              "max": hp, "threat": 0.0, "loot": {}, "log": "Your virus is in. Find the core."}
+    return True, f"🔐 Analyzer linked to **{site['name']}**. Coherence {hp}."
+
+
+def hack_clickable(game: dict) -> set[int]:
+    opened = set(game["open"])
+    return {n for i in opened for n in neighbours(i) if n not in opened}
+
+
+def hack(c, i: int, rng: random.Random) -> tuple[bool, str]:
+    """Probe node i. Returns (game over, message)."""
+    g = c.game
+    if not g or g["type"] != "hack":
+        return True, "You're not hacking anything."
+    if i not in hack_clickable(g):
+        return False, "Your virus can only reach nodes next to ones it has opened."
+    g["open"].append(i)
+    kind = g["cells"][i]
+    msg, over = "", False
+    if kind == "firewall":
+        dmg = rng.randint(*FIREWALL_DMG)
+        g["hp"] -= dmg
+        msg = f"🔥 Firewall! It burned **{dmg}** coherence" + (" and purged your virus." if g["hp"] <= 0 else ", but it's down.")
+        if g["hp"] <= 0:
+            over = True
+            msg += " The cache locks you out."
+    elif kind == "restore":
+        g["hp"] = min(g["max"], g["hp"] + RESTORE)
+        msg = f"➕ Restoration node: +{RESTORE} coherence."
+    elif kind == "cache":
+        item, lo, hi = rng.choice(HACK_TABLE)
+        n = rng.randint(1, max(1, hi // 2))
+        g["loot"][item] = g["loot"].get(item, 0) + n
+        msg = f"💾 Data cache: {n} {COMMODITIES[item]['name']}."
+    elif kind == "core":
+        table = HACK_TABLE + ([("sleeper_relics", 1, 3)] if _sec(c) < 0.3 else [])
+        for _ in range(2):
+            item, lo, hi = rng.choice(table)
+            g["loot"][item] = g["loot"].get(item, 0) + rng.randint(lo, hi)
+        msg = "💠 **Core cracked!** The vault spills open."
+        over = True
+    else:
+        core = g["cells"].index("core")
+        msg = f"Empty node. The core is **{dist(i, core)}** step{'s' if dist(i, core) != 1 else ''} away."
+    g["log"] = msg
+    if over:
+        return True, msg + finish(c, rng=None)
+    if _threat(c, g, rng):
+        return True, msg + AMBUSHED + _payout(c, g, "hack")
+    return False, msg
+
+
+# ---------------------------------------------------------------- mining
+def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
+    if site.get("kind") not in ("belt", "ore"):
+        return False, "Warp to an asteroid belt first."
+    if not U.active_ship(c):
+        return False, "You need a ship to mine."
+    ore = site["ore"]
+    if not U.licensed(c, ore):
+        return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
+    if U.cargo_free(c) < COMMODITIES[ore]["vol"]:
+        return False, "Your cargo hold is full."
+    centres = rng.sample(range(CELLS), 3 if site["kind"] == "ore" else 2)
+    rich = []
+    for i in range(CELLS):
+        r = max(3 - dist(i, k) for k in centres)
+        if r > 0 and rng.random() < 0.2:
+            r -= 1
+        rich.append(max(0, r))
+    sec = _sec(c)
+    gas = 1 + (sec < 0.5) + (sec < 0.2)
+    lean = [i for i in range(CELLS) if rich[i] <= 1]
+    rng.shuffle(lean)
+    volatile = lean[:gas]
+    mult = U.ORE_POCKET if site["kind"] == "ore" else 1.0
+    unit = max(1, round(MINE_UNIT * U.mining_power(c, ore) * mult))
+    cycles = MINE_CYCLES + int(perk(c, "mining_minutes") // 15)
+    c.game = {"type": "mine", "site": c.site, "name": site["name"], "ore": ore, "rich": rich, "volatile": volatile,
+              "mined": [], "cycles": cycles, "unit": unit, "threat": 0.0, "got": 0,
+              "log": "Lasers warm. Ore runs in veins: rich rock sits next to rich rock."}
+    return True, f"⛏️ Lasers on **{site['name']}**: {cycles} cycles."
+
+
+def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
+    """Fire a laser cycle at rock i. Returns (game over, message)."""
+    g = c.game
+    if not g or g["type"] != "mine":
+        return True, "You're not mining."
+    if not 0 <= i < CELLS or i in g["mined"]:
+        return False, "That rock is already mined out."
+    g["mined"].append(i)
+    g["cycles"] -= 1
+    ore = COMMODITIES[g["ore"]]["name"]
+    if i in g["volatile"]:
+        g["cycles"] -= 2
+        msg = "💥 **Gas pocket!** It flares and fries your lasers: 2 extra cycles lost."
+    else:
+        r = g["rich"][i]
+        got = U.add_cargo(c, g["ore"], r * g["unit"]) if r else 0
+        g["got"] += got
+        msg = (["⬛ Barren rock.", f"🟫 Thin seam: **{got} {ore}**.", f"🟧 Good seam: **{got} {ore}**.",
+                f"💎 **Rich vein: {got} {ore}!**"][r])
+        if any(n in g["volatile"] for n in neighbours(i)):
+            msg += " The rock hisses: there's gas nearby."
+        if r and got < r * g["unit"]:
+            g["log"] = msg + " Your hold is full."
+            return True, g["log"] + finish(c)
+    g["log"] = msg
+    if g["cycles"] <= 0:
+        return True, msg + "\nOut of laser cycles." + finish(c)
+    if _threat(c, g, rng):
+        return True, msg + AMBUSHED + _payout(c, g, "mine")
+    return False, msg
+
+
+# ---------------------------------------------------------------- ending
+def _payout(c, g: dict, kind: str) -> str:
+    """Bank what the game earned (hack loot into the hold; mined ore is already there) and profession XP."""
+    if kind == "hack":
+        text = U.take_loot(c, g["loot"]) if g["loot"] else "Nothing recovered."
+        return "\n" + text
+    return f"\n⛏️ Mined **{g['got']:,} {COMMODITIES[g['ore']]['name']}** in all."
+
+
+def finish(c, rng=None) -> str:
+    """Stop playing (warp off, out of cycles, core cracked): bank the haul. Returns a note."""
+    g = c.game
+    if not g:
+        return ""
+    c.game = None
+    return _payout(c, g, g["type"])

@@ -1,0 +1,1209 @@
+"""The wider Reach: where you are, ships, travel, the market, mining, refining, industry, wormholes and politics.
+
+Inside a system you're either docked at a station or out in space at a site (a station, a gate, a belt, an
+anomaly, a combat site or a wormhole signature). Jumping into a system drops you at its gate, not a station.
+
+Everything here works on a Character and plain numbers (times are Unix seconds passed in as `now`), so it
+can be tested without Discord. Functions that change something return (ok, message).
+"""
+import hashlib
+import math
+import random
+from collections import deque
+
+from .data import BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
+from . import jspace as J
+from . import market as M
+from .professions import perk
+
+HOME = "teshra"  # where every pilot starts
+FUEL_PER_JUMP = 20  # credits per gate jump
+SALES_TAX = 0.04  # see game/market.py for spreads, broker fees and how prices move
+MINING_RATE = 5  # ore per minute for a 1.0 mining ship
+MINING_MINUTES = 60  # a mining run fills up after this long
+LOWSEC = 0.5  # below this security, dying costs you your cargo
+WORMHOLE_REWARD = 1.5  # merc pay inside wormholes
+NO_SHIP_SALVAGE = 0.5  # without a ship, loot is sold on the spot at this share of its base price
+BUYABLE = ("trade", "mineral")  # stations sell these; ore and salvage can only be sold
+DOCK_BAN = -5  # at this standing or worse, a faction's stations won't let you dock
+GOOD_STANDING = 2  # faction perks (see factions.json) need at least this
+STANDING_CAP = 10
+ANOMALY_PAY = 1.6  # combat anomalies pay this times a merc contract
+ORE_POCKET = 2.0  # mining multiplier in an ore anomaly
+WRECK_MINUTES = 120  # a wreck floats this long before it breaks up
+WRECK_CHANCE = 0.5  # each cargo stack has this chance to survive (in part) in your wreck
+AMBUSH_RATE = 0.015  # mini-games: threat added per action at 0.0 security (scaled by (1 - sec)²)
+GATE_CAMP = 0.3  # chance of a gate camp jumping into a 0.0 system (scaled by (1 - sec)²)
+
+
+# ---------------------------------------------------------------- where you are
+def in_wormhole(c) -> bool:
+    return c.location.startswith("wh-")
+
+
+def system(c) -> dict:
+    """The system you're in. J-space systems (game/jspace.py) get their class's level and gas clouds."""
+    if in_wormhole(c):
+        j = J.JSYS.get(c.location) or J.JSYS["wh-j01"]  # (old saves are moved out by check_collapse)
+        d = dict(WORMHOLE)
+        d.update(id=j["id"], name=j["name"], wh_class=j["cls"], stations=[], sites=[], anomalies=0, level=j["level"],
+                 gates=[], exports=[], imports=[], wormholes=0, belts=list(j["gases"]))
+        return d
+    return SYSTEMS.get(c.location) or SYSTEMS[HOME]
+
+
+def station(c) -> dict | None:
+    """The station you're docked at."""
+    return STATIONS.get(c.docked) if c.docked else None
+
+
+def has_service(c, service: str) -> bool:
+    st = station(c)
+    return bool(st) and service in st["services"]
+
+
+def owner_name(owner: str | None) -> str:
+    return f"{FACTIONS[owner]['emoji']} {FACTIONS[owner]['name']}" if owner else "Independent"
+
+
+# ---------------------------------------------------------------- factions and standing
+def standing(c, faction: str | None) -> float:
+    return round(c.standing.get(faction, 0.0), 2) if faction else 0.0
+
+
+def good_standing(c, faction: str | None) -> bool:
+    return bool(faction) and standing(c, faction) >= GOOD_STANDING
+
+
+def triangle(faction: str) -> tuple[str, str]:
+    """(the faction this one is at war with, the third faction)."""
+    target = FACTIONS[faction]["target"]
+    third = next(f for f in FACTIONS if f not in (faction, target))
+    return target, third
+
+
+def work_for(c, faction: str, amount: float) -> list[str]:
+    """Standing changes for finishing a job for a faction: up with them, down with their target,
+    a little up with the third faction (you just hurt its enemy). Returns lines describing the change."""
+    target, third = triangle(faction)
+    lines = []
+    for f, d in ((faction, amount), (target, -amount), (third, amount / 3)):
+        old = standing(c, f)
+        c.standing[f] = round(max(-STANDING_CAP, min(STANDING_CAP, old + d)), 2)
+        arrow = "⬆️" if d > 0 else "⬇️"
+        lines.append(f"{arrow} {FACTIONS[f]['emoji']} {FACTIONS[f]['short']} {d:+.2f} (now {c.standing[f]:+.2f})")
+    return lines
+
+
+def controller(influence: dict[str, float]) -> str | None:
+    """The faction that controls a system: the one with the most influence there."""
+    return max(influence, key=influence.get) if influence else None
+
+
+def price_discount(c) -> float:
+    """Faction stations sell cheaper to friends: 1% per standing point above 0, up to 10%."""
+    st = station(c)
+    if not st or not st["owner"]:
+        return 0.0
+    return max(0.0, min(0.10, standing(c, st["owner"]) / 100))
+
+
+def sec_label(sec: float) -> str:
+    if sec < 0:
+        return "wormhole space"
+    return f"{sec:.1f} {'high' if sec >= LOWSEC else 'low' if sec > 0 else 'null'}sec"
+
+
+# ---------------------------------------------------------------- ships
+def new_ship(hull: str, name: str | None = None) -> dict:
+    return {"hull": hull, "name": name or HULLS[hull]["name"], "upgrades": [], "rigs": []}
+
+
+def active_ship(c) -> dict | None:
+    if 0 <= c.active_ship < len(c.ships):
+        return c.ships[c.active_ship]
+    return None
+
+
+def slot_count(c, ship: dict, kind: str) -> int:
+    extra = perk(c, "extra_upgrade" if kind == "upgrade" else "extra_rig")
+    return HULLS[ship["hull"]]["slots"][kind] + int(extra)
+
+
+def ship_bonus(ship: dict) -> dict:
+    """Fractions (cargo, mining, scan, wh_time) and combat stats from a ship's fitted parts."""
+    total: dict = {"cargo": 0.0, "mining": 0.0, "scan": 0.0, "wh_time": HULLS[ship["hull"]].get("wh_time", 0.0),
+                   "combat": {}}
+    for pid in ship["upgrades"] + ship["rigs"]:
+        for k, v in PARTS[pid]["bonus"].items():
+            if k == "combat":
+                for s, n in v.items():
+                    total["combat"][s] = total["combat"].get(s, 0) + n
+            else:
+                total[k] += v
+    return total
+
+
+def cargo_capacity(c, ship: dict | None = None) -> int:
+    ship = ship or active_ship(c)
+    if not ship:
+        return 0
+    return int(HULLS[ship["hull"]]["cargo"] * max(0.2, 1 + ship_bonus(ship)["cargo"] + perk(c, "cargo_bonus")))
+
+
+def cargo_volume(c) -> float:
+    return round(sum(COMMODITIES[i]["vol"] * n for i, n in c.cargo.items() if i in COMMODITIES), 1)
+
+
+def cargo_free(c) -> float:
+    return max(0.0, cargo_capacity(c) - cargo_volume(c))
+
+
+def is_gas(item: str) -> bool:
+    return COMMODITIES.get(item, {}).get("unlock") == "gas_harvest"
+
+
+def mining_power(c, ore: str | None = None) -> float:
+    """Ore per minute multiplier. Gas clouds use the hull's gas rating (gas harvesters are built for it)."""
+    ship = active_ship(c)
+    if not ship:
+        return 0.0
+    h = HULLS[ship["hull"]]
+    if ore and is_gas(ore):
+        return h.get("gas", h["mining"] / 2) * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield")
+                                                + perk(c, "gas_yield"))
+    return h["mining"] * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield"))
+
+
+def license_node(key: str) -> str:
+    """The name of the 🚀 License board node that gives this license key."""
+    from .professions import SHIP_TREE
+    return next((n["name"] for n in SHIP_TREE.nodes.values() if n.get("passive", {}).get(key)), "a license")
+
+
+def can_fly(c, hull: str) -> tuple[bool, str]:
+    """Every hull past the free T1s needs its own node on the 🚀 License board (LP)."""
+    h = HULLS[hull]
+    if h.get("license") and not perk(c, h["license"]):
+        return False, (f"Flying the {h['name']} needs its **{license_node(h['license'])}** node on the "
+                       "🚀 License board (LP).")
+    return True, ""
+
+
+def scan_strength(c) -> float:
+    ship = active_ship(c)
+    if not ship:
+        return 0.0
+    return HULLS[ship["hull"]]["scan"] * (1 + ship_bonus(ship)["scan"] + perk(c, "scan_strength"))
+
+
+def ship_combat(c) -> dict[str, int]:
+    """Stats your active ship adds in fights (hull + fitted parts), boosted by Navigation perks."""
+    ship = active_ship(c)
+    if not ship:
+        return {}
+    total = dict(HULLS[ship["hull"]].get("combat", {}))
+    for k, v in ship_bonus(ship)["combat"].items():
+        total[k] = total.get(k, 0) + v
+    fac = HULLS[ship["hull"]].get("faction")
+    for key, stats in SHIP_STATS.items():  # piloting skills, plus the faction ones while in that faction's hull
+        v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
+        if v:
+            for s in stats:
+                total[s] = total.get(s, 0) + v
+    mult = 1 + perk(c, "ship_combat")
+    return {k: round(v * mult) for k, v in total.items()}
+
+
+SHIP_STATS = {"ship_hp": ("hp",), "ship_def": ("def",), "ship_dmg": ("str", "mag"), "ship_acc": ("acc",),
+              "ship_crit": ("crit",), "ship_critdmg": ("critdmg",), "ship_spd": ("spd",), "ship_eva": ("eva",),
+              "ship_res": ("res",)}  # License board perk -> fight stats it adds in your ship
+SHIP_PASSIVES = ("drones", "remote_repair", "pierce", "aura_guard")  # License board perks used as fight passives
+
+
+def ship_passives(c) -> dict[str, float]:
+    """Fight passives your ship gives (drones, remote repair, ...): License board perks, faction ones only in a
+    hull of that faction."""
+    ship = active_ship(c)
+    if not ship:
+        return {}
+    fac = HULLS[ship["hull"]].get("faction")
+    out = {}
+    for key in SHIP_PASSIVES:
+        v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
+        if v:
+            out[key] = v
+    return out
+
+
+def add_cargo(c, item: str, qty: int) -> int:
+    """Puts up to qty in the hold. Returns how many fit."""
+    vol = COMMODITIES[item]["vol"]
+    fits = min(qty, int(cargo_free(c) / vol + 1e-9))
+    if fits > 0:
+        c.cargo[item] = c.cargo.get(item, 0) + fits
+    return max(0, fits)
+
+
+def take_cargo(c, item: str, qty: int) -> bool:
+    if c.cargo.get(item, 0) < qty:
+        return False
+    c.cargo[item] -= qty
+    if not c.cargo[item]:
+        del c.cargo[item]
+    return True
+
+
+def buy_hull(c, hull: str) -> tuple[bool, str]:
+    h = HULLS.get(hull)
+    if not h or not h.get("shipyard") or h.get("price") is None:
+        return False, "That hull isn't for sale."
+    if not has_service(c, "shipyard"):
+        return False, "There's no shipyard at this station."
+    if not sold_here(c, hull):
+        f = FACTIONS[h["faction"]]
+        return False, f"Only {f['name']} shipyards sell the {h['name']}."
+    if h.get("faction") and not good_standing(c, h["faction"]):
+        return False, (f"The {FACTIONS[h['faction']]['name']} sells its warships to friends only: you need "
+                       f"+{GOOD_STANDING} standing (you have {standing(c, h['faction']):+.2f}).")
+    ok, why = can_fly(c, hull)
+    if not ok:
+        return False, why
+    if c.gold < h["price"]:
+        return False, f"A {h['name']} costs **{h['price']:,} Cr**; you have {c.gold:,}."
+    c.gold -= h["price"]
+    c.ships.append(new_ship(hull))
+    if active_ship(c) is None:
+        c.active_ship = len(c.ships) - 1
+    return True, f"Bought a **{h['name']}** ({h['class']}) for {h['price']:,} Cr. It's waiting in your hangar."
+
+
+def sold_here(c, hull: str) -> bool:
+    """Faction hulls are sold only at that faction's own shipyards; the rest at any shipyard."""
+    h = HULLS[hull]
+    st = station(c)
+    return bool(st) and "shipyard" in st["services"] and (not h.get("faction") or st["owner"] == h["faction"])
+
+
+def buy_part(c, part: str) -> tuple[bool, str]:
+    p = PARTS.get(part)
+    if not p or p.get("price") is None:
+        return False, "That part isn't sold. Some can only be manufactured."
+    if not (has_service(c, "outfit") or has_service(c, "shipyard")):
+        return False, "No outfitter or shipyard here."
+    if c.gold < p["price"]:
+        return False, f"The {p['name']} costs **{p['price']:,} Cr**; you have {c.gold:,}."
+    c.gold -= p["price"]
+    c.parts.append(part)
+    return True, f"Bought a **{p['name']}** for {p['price']:,} Cr. Fit it from your hangar."
+
+
+def fit_part(c, part: str) -> tuple[bool, str]:
+    ship = active_ship(c)
+    if not ship:
+        return False, "You need a ship."
+    if in_wormhole(c):
+        return False, "You can only refit while docked at a station."
+    if part not in c.parts:
+        return False, "You don't have that part."
+    kind = PARTS[part]["type"]
+    if PARTS[part].get("license") and not perk(c, PARTS[part]["license"]):
+        return False, f"Fitting the {PARTS[part]['name']} needs its node on the 🚀 License board (LP)."
+    fitted = ship[kind + "s"]
+    if len(fitted) >= slot_count(c, ship, kind):
+        return False, f"All {kind} slots on the {ship['name']} are full."
+    c.parts.remove(part)
+    fitted.append(part)
+    warn = " Rigs are permanent: pulling it out destroys it." if kind == "rig" else ""
+    return True, f"Fitted the **{PARTS[part]['name']}** to the {ship['name']}.{warn}"
+
+
+def unfit_part(c, part: str) -> tuple[bool, str]:
+    ship = active_ship(c)
+    if not ship:
+        return False, "You need a ship."
+    if in_wormhole(c):
+        return False, "You can only refit while docked at a station."
+    kind = PARTS.get(part, {}).get("type")
+    if not kind or part not in ship[kind + "s"]:
+        return False, "That isn't fitted."
+    ship[kind + "s"].remove(part)
+    if cargo_volume(c) > cargo_capacity(c):
+        ship[kind + "s"].append(part)
+        return False, "Your cargo wouldn't fit without that part. Sell or move some cargo first."
+    if kind == "rig":
+        return True, f"Pulled the **{PARTS[part]['name']}**. Rigs don't survive removal: it's scrap now."
+    c.parts.append(part)
+    return True, f"Unfitted the **{PARTS[part]['name']}** and put it in storage."
+
+
+def switch_ship(c, index: int) -> tuple[bool, str]:
+    if not 0 <= index < len(c.ships):
+        return False, "No such ship."
+    if in_wormhole(c):
+        return False, "You can only switch ships while docked at a station."
+    if cargo_volume(c) > cargo_capacity(c, c.ships[index]):
+        return False, "Your cargo won't fit in that ship's hold. Sell some first."
+    ok, why = can_fly(c, c.ships[index]["hull"])
+    if not ok:
+        return False, why
+    c.active_ship = index
+    return True, f"You're now flying the **{c.ships[index]['name']}**."
+
+
+def grant_rustwing(c) -> bool:
+    """Juno's Last Run reward: her ship, the level cap lifted, and the Reach opened up. False if already done."""
+    if c.flags.get("rustwing"):
+        return False
+    c.flags["rustwing"] = True
+    if not any(s["hull"] == "rustwing" for s in c.ships):
+        c.ships.append(new_ship("rustwing", "Rustwing"))
+    c.active_ship = next(i for i, s in enumerate(c.ships) if s["hull"] == "rustwing")
+    return True
+
+
+def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
+    """Your active ship is destroyed with everything in its hold. Some cargo may survive in the wreck.
+
+    Returns (what was lost, the wreck to put in space or None). If it was your last ship, the clone vats
+    issue you a Calder Skiff so you can fly again."""
+    ship = active_ship(c)
+    out = {"ship": None, "cargo": {}, "floating": {}, "skiff": False}
+    if not ship:
+        return out, None
+    floating = {}
+    for item, n in c.cargo.items():
+        if n > 0 and rng.random() < WRECK_CHANCE:
+            floating[item] = max(1, int(n * rng.uniform(0.25, 0.75)))
+    out.update(ship=ship["name"], cargo=dict(c.cargo), floating=floating)
+    c.cargo = {}
+    c.ships.pop(c.active_ship)
+    if not c.ships:
+        c.ships.append(new_ship("skiff"))
+        out["skiff"] = True
+    c.active_ship = 0
+    wreck = None
+    if floating:
+        wreck = {"system": c.location, "name": f"Wreck of {c.name}'s {ship['name']}", "items": floating,
+                 "expires": now + WRECK_MINUTES * 60}
+    return out, wreck
+
+
+def die(c, now: float, rng: random.Random | None = None, pos: dict | None = None) -> tuple[dict, dict | None]:
+    """Your squad was wiped: your ship is gone, and you wake up in your clone. Returns (lost, wreck).
+
+    pos: your clone's control tower, if it's online (then you wake up there, in wormhole space)."""
+    rng = rng or random.Random()
+    where = system(c)["name"]
+    ship, wreck = lose_ship(c, now, rng)
+    lost = c.die(pos=pos)
+    lost.update(ship, died_in=where)
+    if lost.get("pos"):
+        lost["pos_name"] = J.JSYS[pos["system"]]["name"]
+    return lost, wreck
+
+
+def self_destruct(c, now: float, rng: random.Random | None = None) -> tuple[bool, str, dict | None, dict | None]:
+    """Eject and blow up your own ship: the way out of a wormhole with no exit and no probes.
+    You always wake in your clone in known space, never at a tower. Returns (ok, message, lost, wreck)."""
+    if not in_wormhole(c):
+        return False, "Only worth it when you're trapped in wormhole space.", None, None
+    if c.docked or not active_ship(c):
+        return False, "You need to be in space in a ship.", None, None
+    lost, wreck = die(c, now, rng)
+    return True, "💥 You eject and your ship's reactor goes critical.\n" + death_note(c, lost), lost, wreck
+
+
+def death_note(c, lost: dict) -> str:
+    """What dying cost you, for the station screen."""
+    parts = []
+    if lost.get("ship"):
+        parts.append(f"your ship (**{lost['ship']}**)" + (" and its cargo" if lost.get("cargo") else ""))
+    if lost["sp"]:
+        parts.append(f"{lost['sp']:,} unspent SP")
+    where = (f"your tower's clone bay in {lost['pos_name']}" if lost.get("pos_name") else
+             (STATIONS.get(lost["station"]) or STATIONS["port_calder"])["name"])
+    cost = "Lost: " + ", ".join(parts) + "." if parts else "Your clone was up to date: nothing lost."
+    text = f"🧬 **You died and woke up in your clone at {where}.** {cost}"
+    if lost.get("floating"):
+        stuff = ", ".join(f"{n} {COMMODITIES[i]['name']}" for i, n in lost["floating"].items())
+        text += (f"\n🛰️ Some cargo survived in your **wreck** in {lost.get('died_in', 'space')} ({stuff}). It breaks up "
+                 f"in {WRECK_MINUTES // 60} hours, and anyone can loot it.")
+    if lost.get("skiff"):
+        text += "\n🚀 With no ship left, the clone vats issued you a **Calder Skiff**. Buy a better hull at a shipyard."
+    return text
+
+
+# ---------------------------------------------------------------- travel
+def route(start: str, dest: str) -> list[str] | None:
+    """Shortest gate route, not counting the start. None if there's no way there."""
+    if start == dest:
+        return []
+    prev = {start: None}
+    q = deque([start])
+    while q:
+        s = q.popleft()
+        for g in SYSTEMS[s]["gates"]:
+            if g not in prev:
+                prev[g] = s
+                if g == dest:
+                    path = [g]
+                    while prev[path[-1]] != start:
+                        path.append(prev[path[-1]])
+                    return path[::-1]
+                q.append(g)
+    return None
+
+
+def jump_cost(c) -> int:
+    return max(1, round(FUEL_PER_JUMP * (1 - perk(c, "fuel_eff"))))
+
+
+def gate_camp_chance(system_id: str) -> float:
+    sec = max(0.0, min(1.0, SYSTEMS[system_id]["sec"]))
+    return GATE_CAMP * (1 - sec) ** 2
+
+
+def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
+    """Autopilot along the gate route. You arrive in space at the destination's gate from the last system.
+
+    With rng, every system you jump into may have a gate camp (likelier in low security): the trip stops
+    there and c.ambush is set to the fight."""
+    if not c.flags.get("rustwing") or not active_ship(c):
+        return False, "You need a ship of your own to leave the system."
+    if in_wormhole(c):
+        return False, "There are no gates in wormhole space. Scan down a wormhole out."
+    if dest not in SYSTEMS:
+        return False, "Unknown system."
+    path = route(c.location, dest)
+    if not path:
+        return False, "You're already there." if path == [] else "No gate route there."
+    cost = jump_cost(c) * len(path)
+    if c.gold < cost:
+        return False, f"Fuel for {len(path)} jump{'s' if len(path) > 1 else ''} costs **{cost} Cr**; you have {c.gold}."
+    note = ""
+    if c.mining:
+        note = collect_mining(c, now)[1] + "\n"
+    c.game = None
+    camp = None
+    if rng:
+        for i, sid in enumerate(path):
+            if rng.random() < gate_camp_chance(sid):
+                camp, path = sid, path[:i + 1]
+                break
+    dest = path[-1]
+    cost = jump_cost(c) * len(path)
+    came_from = ([c.location] + path)[-2]
+    c.gold -= cost
+    c.location, c.docked, c.site = dest, None, f"gate:{came_from}"
+    via = " → ".join(SYSTEMS[s]["name"] for s in path)
+    text = (f"{note}🚀 Jumped {via} ({len(path)} jump{'s' if len(path) > 1 else ''}, {cost} Cr fuel). "
+            f"You're in space at the **{SYSTEMS[came_from]['name']} gate**.")
+    if camp:
+        c.ambush = ambush_site(c, "camp")
+        text += " 🚨 **GATE CAMP!** Pirates were waiting on the gate. Your autopilot stopped."
+    else:
+        text += " Warp to a station to dock."
+    return True, text
+
+
+def threat_step(c) -> float:
+    """How much each mining/hacking action raises the chance of pirates showing up. Wormholes count as 0.0."""
+    sec = max(0.0, min(1.0, system(c).get("sec", 0.0)))
+    return AMBUSH_RATE * (1 - sec) ** 2
+
+
+def threat_label(threat: float) -> str:
+    if threat < 0.04:
+        return "🟢 Local is quiet"
+    if threat < 0.12:
+        return "🟡 Chatter on local"
+    if threat < 0.25:
+        return "🟠 Ships on directional scan"
+    return "🔴 Hostiles inbound"
+
+
+def ambush_site(c, kind: str = "ambush") -> dict:
+    """A fight you didn't pick: pirates on a gate, or jumping you while you mine or hack."""
+    s = system(c)
+    sec = max(0.0, min(1.0, s.get("sec", 0.0)))
+    names = {"camp": "Pirate gate camp", "ambush": "Pirate ambush"}
+    name = "Sleeper response fleet" if in_wormhole(c) else names.get(kind, "Pirate ambush")
+    return {"id": "ambush", "kind": "combat", "name": name, "enemies": s.get("enemies"),
+            "level": max(s.get("level", 0), round(4 + (1 - sec) * 14)), "pay": 1.2, "ambush": True}
+
+
+# ---------------------------------------------------------------- inside a system: sites, warping, docking
+def anomalies(system_id: str, day: int) -> list[dict]:
+    """Today's anomalies in a system. The same for everyone, and new every day."""
+    s = SYSTEMS.get(system_id)
+    if not s or not s.get("anomalies"):
+        return []
+    rng = random.Random(f"{day}:{system_id}")
+    out = []
+    for i in range(s["anomalies"]):
+        kind = rng.choice(["combat", "combat", "ore", "relic"])
+        aid = f"a{day % 1000}{system_id[:3]}{i}"
+        if kind == "combat":
+            label = rng.choice(["Reaver Staging Point", "Drone Swarm", "Ambushed Convoy", "Pirate Refuge", "Derelict Battleship"])
+            out.append({"id": aid, "kind": "combat", "name": label, "enemies": s["enemies"],
+                        "level": max(1, round(6 + (1 - s["sec"]) * 14)), "pay": ANOMALY_PAY})
+        elif kind == "ore":
+            pool = list(dict.fromkeys(s["belts"] + (["korvium"] if s["sec"] < 0.6 else []) +
+                                      (["aetherite"] if s["sec"] < 0.3 else [])))
+            ore = rng.choice(pool) if pool else "veldite"
+            out.append({"id": aid, "kind": "ore", "name": f"Rich {COMMODITIES[ore]['name']} Pocket", "ore": ore})
+        else:
+            label = rng.choice(["Derelict Data Cache", "Abandoned Research Hub", "Shattered Relay", "Silent Vault"])
+            out.append({"id": aid, "kind": "relic", "name": label})
+    return out
+
+
+def _wreck_sites(wrecks):
+    return [{"id": f"wreck:{w['id']}", "kind": "wreck", "name": w["name"], "wreck": w} for w in (wrecks or [])]
+
+
+def _sig_sites(c, now: float) -> list[dict]:
+    """The wormholes here that you've scanned down (or came through)."""
+    return [{"id": f"sig:{w['id']}", "kind": "signature", "sig": w, "eol": J.eol(w, now),
+             "name": f"Wormhole to {J.label(w['to'])}" + (" (end of life)" if J.eol(w, now) else "")}
+            for w in J.known(c, now)]
+
+
+def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | None = None) -> list[dict]:
+    """Everywhere you can warp to in this system: {id, kind, name, ...}. wrecks and towers: the ones here."""
+    s = system(c)
+    if in_wormhole(c):
+        j = J.JSYS.get(c.location)
+        if not j:
+            return []
+        out = [{"id": f"belt:{g}", "kind": "belt", "name": J.gas_name(g), "ore": g} for g in j["gases"]]
+        for site in j["sites"]:
+            if site["kind"] == "relic":
+                out.append(dict(site, id=f"anom:{site['id']}", anomaly=f"{j['id']}-{site['id']}"))
+            else:
+                out.append(dict(site, id=f"site:{site['id']}"))
+        by_moon = {t["moon"]: t for t in towers or []}
+        for i, mat in enumerate(j["moons"]):
+            t = by_moon.get(i)
+            name = f"Moon {i + 1} · {COMMODITIES[mat]['name']}" + (f" · 🏰 {t['owner_name']}'s tower" if t else "")
+            out.append({"id": f"moon:{i}", "kind": "moon", "name": name, "moon": i, "mat": mat, "tower": t})
+        return out + _sig_sites(c, now) + _wreck_sites(wrecks)
+    out = [{"id": f"station:{st['id']}", "kind": "station", "name": st["name"], "owner": st["owner"],
+            "station": st["id"]} for st in s["stations"]]
+    out += [{"id": f"gate:{g}", "kind": "gate", "name": f"{SYSTEMS[g]['name']} gate", "to": g} for g in s["gates"]]
+    out += [{"id": f"belt:{o}", "kind": "belt", "name": f"{COMMODITIES[o]['name']} belt", "ore": o} for o in s["belts"]]
+    for a in anomalies(c.location, day_of(now)):
+        out.append(dict(a, id=f"anom:{a['id']}", anomaly=a["id"]))
+    out += [dict(site, id=f"site:{site['id']}", kind="combat") for site in s.get("sites", [])]
+    return out + _sig_sites(c, now) + _wreck_sites(wrecks)
+
+
+def here(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | None = None) -> dict | None:
+    """The site you're at, if any."""
+    return next((x for x in sites(c, now, towers, wrecks) if x["id"] == c.site), None)
+
+
+def loot_wreck(c, wreck: dict) -> tuple[bool, str, dict]:
+    """Scoop what you can from a wreck. Returns (ok, message, what's left in it)."""
+    if c.site != f"wreck:{wreck['id']}":
+        return False, "Warp to the wreck first.", wreck["items"]
+    if not active_ship(c):
+        return False, "You need a ship.", wreck["items"]
+    left, got = {}, []
+    for item, n in wreck["items"].items():
+        k = add_cargo(c, item, n)
+        if k:
+            got.append(f"{k} {COMMODITIES[item]['name']}")
+        if k < n:
+            left[item] = n - k
+    if not got:
+        return False, "Your hold is full.", left
+    return True, f"🛰️ Scooped {', '.join(got)} from the wreck." + (" Your hold is full; some is still in there." if left else ""), left
+
+
+def site_done(c, anomaly_id: str, now: float) -> bool:
+    return c.done.get(anomaly_id) == day_of(now)
+
+
+def mark_done(c, anomaly_id: str, now: float) -> None:
+    day = day_of(now)
+    c.done = {k: v for k, v in c.done.items() if v == day}  # forget older days
+    c.done[anomaly_id] = day
+
+
+def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
+         wrecks: list[dict] | None = None) -> tuple[bool, str]:
+    if c.docked:
+        return False, "Undock first."
+    target = next((x for x in sites(c, now, towers, wrecks) if x["id"] == site_id), None)
+    if not target:
+        return False, "Nothing there any more."
+    if c.site == site_id:
+        return False, f"You're already at {target['name']}."
+    note = ""
+    if c.mining:
+        note = collect_mining(c, now)[1] + "\n"
+    c.site, c.game = site_id, None
+    return True, f"{note}🌌 Warped to **{target['name']}**."
+
+
+def dock(c) -> tuple[bool, str]:
+    if c.docked:
+        return False, "You're already docked."
+    if not (c.site or "").startswith("station:"):
+        return False, "Warp to a station first."
+    st = STATIONS.get(c.site.split(":", 1)[1])
+    if not st or st["system"] != c.location:
+        return False, "That station isn't here."
+    if st["owner"] and standing(c, st["owner"]) <= DOCK_BAN:
+        return False, (f"**{st['name']}** refuses docking: your standing with the "
+                       f"{FACTIONS[st['owner']]['name']} is {standing(c, st['owner']):+.2f}.")
+    if c.mining:
+        collect_mining(c, 0 if not c.mining else c.mining["start"] + mining_minutes(c) * 60)
+    c.docked, c.site, c.game = st["id"], None, None
+    return True, f"🛬 Docked at **{st['name']}** ({owner_name(st['owner'])})."
+
+
+def undock(c) -> tuple[bool, str]:
+    if not c.docked:
+        return False, "You're not docked."
+    if not c.flags.get("rustwing") or not active_ship(c):
+        return False, "You need a ship of your own to undock."
+    name = STATIONS[c.docked]["name"]
+    c.site, c.docked = f"station:{c.docked}", None
+    return True, f"🚀 Undocked from **{name}**. You're in space."
+
+
+def jump_gate(c, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
+    if not (c.site or "").startswith("gate:"):
+        return False, "Warp to a gate first."
+    return travel(c, c.site.split(":", 1)[1], now, rng)
+
+
+def analyze(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
+    """Hack a relic/data anomaly. Once a day; the better your scanners, the better the odds."""
+    if site.get("kind") != "relic":
+        return False, "There's nothing to analyze here."
+    if site_done(c, site["anomaly"], now):
+        return False, "You've already stripped this site today."
+    mark_done(c, site["anomaly"], now)
+    pp = ""
+    chance = min(0.9, 0.35 * max(0.5, scan_strength(c)))
+    if rng.random() >= chance:
+        return True, f"🔐 The cache's security fried your analyzer ({chance:.0%} odds)." + pp
+    sec = system(c).get("sec", 0.5)
+    table = [("data_cores", 2, 6), ("neural_lattice", 1, 3)] + ([("sleeper_relics", 1, 2)] if sec < 0.3 else [])
+    item, lo, hi = rng.choice(table)
+    text = take_loot(c, {item: rng.randint(lo, hi)})
+    return True, f"🔓 Cracked it. {text}" + pp
+
+
+# ---------------------------------------------------------------- market (prices live in game/market.py)
+def day_of(now: float) -> int:
+    return int(now // 86400)
+
+
+def market_price(system_id: str, item: str, now: float, pressure: float = 0.0) -> float:
+    """The mid price: halfway between what stations sell at and what they pay."""
+    return M.mid(system_id, item, now, pressure)
+
+
+def sales_tax(c) -> float:
+    st = station(c)
+    if st and st["owner"] == "compact" and good_standing(c, "compact"):
+        return 0.0  # the Compact's smugglers' prices
+    return order_tax(c)
+
+
+def order_tax(c) -> float:
+    """Tax on order fills (they happen while you're away, so no station perk applies)."""
+    return max(0.0, SALES_TAX - perk(c, "sales_tax"))
+
+
+def buy_price(c, system_id: str, item: str, now: float, pressure: float = 0.0) -> float:
+    return M.ask(system_id, item, now, pressure) * (1 - perk(c, "broker")) * (1 - price_discount(c))
+
+
+def sell_price(c, system_id: str, item: str, now: float, pressure: float = 0.0) -> float:
+    bonus = perk(c, "sell_bonus") + (perk(c, "salvage_bonus") if COMMODITIES[item]["cat"] == "salvage" else 0)
+    return M.bid(system_id, item, now, pressure) * (1 + bonus) * (1 - sales_tax(c))
+
+
+def fmt_price(p: float) -> str:
+    return f"{p:,.2f}" if p < 10 else f"{p:,.0f}"
+
+
+def can_buy(item: str) -> bool:
+    return COMMODITIES[item]["cat"] in M.BUYABLE
+
+
+def see_market(c, now: float, book=None) -> None:
+    """Remember this system's prices: without a market scanner, that's all you know about other systems."""
+    book = book or M.MemoryBook()
+    c.intel[c.location] = {i: round(M.mid(c.location, i, now, book.get(c.location, i, now)), 2)
+                           for i in COMMODITIES if M.traded(i)}
+    c.intel[c.location]["_t"] = now
+
+
+def _bulk(unit: float, qty: int, sign: int, item: str = "") -> tuple[float, float]:
+    """(average unit price, pressure change) for trading qty at once: big trades move the price as they go.
+    Equipment (probes, fuel, tower kits) comes from stock and doesn't."""
+    if COMMODITIES.get(item, {}).get("cat") == "equipment":
+        return unit, 0.0
+    delta = M.pressure_delta(unit * qty)
+    return unit * math.exp(sign * delta / 2), sign * delta
+
+
+def buy_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str]:
+    book = book or M.MemoryBook()
+    if not has_service(c, "market"):
+        return False, "There's no market here."
+    if item not in COMMODITIES or not can_buy(item):
+        return False, "Nobody sells that here. Place a buy order and wait for sellers."
+    if not active_ship(c):
+        return False, "You need a ship's cargo hold to carry goods."
+    unit = buy_price(c, c.location, item, now, book.get(c.location, item, now))
+    qty = min(qty, int(cargo_free(c) / COMMODITIES[item]["vol"] + 1e-9))
+    while qty > 0 and math.ceil(_bulk(unit, qty, 1, item)[0] * qty) > c.gold:
+        qty = min(qty - 1, int(qty * 0.9))
+    if qty <= 0:
+        return False, "You can't afford any, or your hold is full."
+    avg, delta = _bulk(unit, qty, 1, item)
+    cost = math.ceil(avg * qty)
+    c.gold -= cost
+    add_cargo(c, item, qty)
+    book.add(c.location, item, delta, now)
+    moved = f" Your buying pushed the price up {math.exp(delta) - 1:.0%}." if delta >= 0.01 else ""
+    return True, f"Bought **{qty:,} {COMMODITIES[item]['name']}** for {cost:,} Cr ({fmt_price(avg)} each).{moved}"
+
+
+def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str]:
+    book = book or M.MemoryBook()
+    if not has_service(c, "market"):
+        return False, "There's no market here."
+    if not M.traded(item):
+        return False, "Nobody here will buy that."
+    qty = min(qty, c.cargo.get(item, 0))
+    if qty <= 0:
+        return False, "You don't have any of that."
+    unit = sell_price(c, c.location, item, now, book.get(c.location, item, now))
+    avg, delta = _bulk(unit, qty, -1, item)
+    total = int(avg * qty)
+    take_cargo(c, item, qty)
+    c.gold += total
+    book.add(c.location, item, delta, now)
+    tax = round(sales_tax(c) * 100, 1)
+    moved = (f" Dumping that much dropped the price here {1 - math.exp(delta):.0%}; it recovers over a few hours."
+             if delta <= -0.01 else "")
+    return True, (f"Sold **{qty:,} {COMMODITIES[item]['name']}** for **{total:,} Cr** "
+                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}")
+
+
+# ---------------------------------------------------------------- station trading: orders and the station hangar
+def order_fee(c) -> float:
+    return max(0.0, M.BROKER_FEE - perk(c, "broker") / 2)
+
+
+def place_order(c, side: str, item: str, code: int, qty: int, now: float) -> tuple[bool, str]:
+    """A buy order (credits held in escrow) or a sell order (goods taken from your hold) at this station."""
+    if not has_service(c, "market"):
+        return False, "There's no market here."
+    if not M.traded(item) or side not in ("buy", "sell") or code not in (0, 1, 2, 3):
+        return False, "You can't place that order."
+    if len(c.orders) >= M.MAX_ORDERS:
+        return False, f"You can have {M.MAX_ORDERS} orders at once. Cancel one first."
+    price = round(M.preset_price(side, code, c.location, item, now), 2)
+    fee_rate = order_fee(c)
+    if side == "buy":
+        qty = min(qty, int(c.gold / (price * (1 + fee_rate))))
+        if qty <= 0:
+            return False, "You can't afford that order."
+        escrow = math.ceil(price * qty)
+        fee = math.ceil(escrow * fee_rate)
+        c.gold -= escrow + fee
+    else:
+        qty = min(qty, c.cargo.get(item, 0))
+        if qty <= 0:
+            return False, "You don't have any of that in your hold."
+        fee = math.ceil(price * qty * fee_rate)
+        if c.gold < fee:
+            return False, f"The broker fee is {fee:,} Cr."
+        c.gold -= fee
+        take_cargo(c, item, qty)
+    oid = max([o["id"] for o in c.orders] + [0]) + 1
+    c.orders.append({"id": oid, "side": side, "item": item, "qty": qty, "total": qty, "price": price,
+                     "station": c.docked, "system": c.location, "placed": now, "checked": now, "frac": 0.0})
+    hours = M.eta_hours(side, price, c.location, item, qty, now)
+    eta = ("under an hour" if hours < 1 else f"about {hours:.0f} h" if hours < 72
+           else "a long time at today's prices")
+    return True, (f"📝 {'Buy' if side == 'buy' else 'Sell'} order: **{qty:,} {COMMODITIES[item]['name']}** at "
+                  f"{fmt_price(price)} Cr (broker fee {fee:,} Cr). Fills in {eta} if the market holds.")
+
+
+def settle_orders(c, now: float) -> list[str]:
+    """Fill orders for the time that passed. Buy fills go to that station's hangar; sell fills pay you."""
+    notes = []
+    for o in list(c.orders):
+        filled, paid = M.settle(o, now, order_tax(c))
+        if filled:
+            name = COMMODITIES[o["item"]]["name"]
+            where = STATIONS[o["station"]]["name"]
+            if o["side"] == "buy":
+                hangar = c.stash.setdefault(o["station"], {})
+                hangar[o["item"]] = hangar.get(o["item"], 0) + filled
+                notes.append(f"📥 Buy order: {filled:,} {name} bought at {where} (in the station hangar there).")
+            else:
+                c.gold += int(paid)
+                notes.append(f"📤 Sell order: {filled:,} {name} sold at {where} for {int(paid):,} Cr.")
+        if o["qty"] <= 0:
+            c.orders.remove(o)
+            notes.append(f"✅ Your {o['side']} order for {COMMODITIES[o['item']]['name']} at "
+                         f"{STATIONS[o['station']]['name']} is complete.")
+    return notes
+
+
+def cancel_order(c, oid: int) -> tuple[bool, str]:
+    o = next((o for o in c.orders if o["id"] == oid), None)
+    if not o:
+        return False, "No such order."
+    if o["station"] != c.docked:
+        return False, f"Cancel it at {STATIONS[o['station']]['name']}, where it was placed."
+    c.orders.remove(o)
+    name = COMMODITIES[o["item"]]["name"]
+    if o["side"] == "buy":
+        refund = int(o["qty"] * o["price"])
+        c.gold += refund
+        return True, f"Cancelled. {refund:,} Cr of escrow refunded (the broker fee isn't)."
+    hangar = c.stash.setdefault(o["station"], {})
+    hangar[o["item"]] = hangar.get(o["item"], 0) + o["qty"]
+    return True, f"Cancelled. {o['qty']:,} {name} went to the station hangar."
+
+
+def collect_stash(c) -> tuple[bool, str]:
+    """Move what's in this station's hangar into your ship's hold."""
+    hangar = c.stash.get(c.docked or "", {})
+    if not hangar:
+        return False, "Your hangar here is empty."
+    if not active_ship(c):
+        return False, "You need a ship to carry it."
+    got = []
+    for item, n in list(hangar.items()):
+        k = add_cargo(c, item, n)
+        if k:
+            got.append(f"{k:,} {COMMODITIES[item]['name']}")
+        hangar[item] = n - k
+        if not hangar[item]:
+            del hangar[item]
+    if not hangar:
+        c.stash.pop(c.docked, None)
+    if not got:
+        return False, "Your hold is full."
+    return True, "📦 Loaded " + ", ".join(got) + (". Some is still in the hangar (hold full)." if hangar else ".")
+
+
+# ---------------------------------------------------------------- mining and refining
+def mineable(c) -> list[str]:
+    """Ores in this system's belts that you're licensed to mine."""
+    return [o for o in system(c).get("belts", []) if licensed(c, o)]
+
+
+def mining_minutes(c) -> float:
+    return MINING_MINUTES + perk(c, "mining_minutes")
+
+
+def licensed(c, ore: str) -> bool:
+    return not COMMODITIES[ore].get("unlock") or bool(perk(c, COMMODITIES[ore]["unlock"]))
+
+
+def start_mining(c, ore: str, now: float, site: dict | None = None) -> tuple[bool, str]:
+    """Mine the belt or ore anomaly you're at. Leaving the site stops the lasers and collects the ore."""
+    if not active_ship(c):
+        return False, "You need a ship to mine."
+    if c.docked:
+        return False, "Undock and warp to an asteroid belt first."
+    if c.mining:
+        return False, "You already have a mining run going. Collect it first."
+    site = site if site is not None else {"kind": "belt", "ore": (c.site or "").split(":", 1)[-1]} \
+        if (c.site or "").startswith("belt:") else None
+    if not site or site.get("ore") != ore or site.get("kind") not in ("belt", "ore"):
+        return False, "Warp to a belt with that ore first."
+    if not licensed(c, ore):
+        return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
+    if cargo_free(c) < COMMODITIES[ore]["vol"]:
+        return False, "Your cargo hold is full."
+    mult = ORE_POCKET if site.get("kind") == "ore" else 1.0
+    c.mining = {"system": c.location, "ore": ore, "start": now, "mult": mult}
+    per_min = MINING_RATE * mining_power(c, ore) * mult
+    return True, (f"⛏️ Lasers on **{COMMODITIES[ore]['name']}**: about {per_min:.0f} units a minute, "
+                  f"for up to {mining_minutes(c):.0f} minutes or until your hold is full. Collect any time.")
+
+
+def mining_yield(c, now: float) -> tuple[int, float]:
+    """(units ready, minutes mined) for the current run."""
+    run = c.mining
+    if not run:
+        return 0, 0.0
+    minutes = max(0.0, min((now - run["start"]) / 60, mining_minutes(c)))
+    units = int(minutes * MINING_RATE * mining_power(c, run["ore"]) * run.get("mult", 1.0))
+    room = int(cargo_free(c) / COMMODITIES[run["ore"]]["vol"] + 1e-9)
+    return min(units, room), minutes
+
+
+def collect_mining(c, now: float) -> tuple[bool, str]:
+    if not c.mining:
+        return False, "No mining run to collect."
+    ore = c.mining["ore"]
+    units, minutes = mining_yield(c, now)
+    c.mining = None
+    got = add_cargo(c, ore, units)
+    pp = ""
+    return True, (f"⛏️ Mined **{got:,} {COMMODITIES[ore]['name']}** in {minutes:.0f} min."
+                  + pp)
+
+
+def refine(c, ore: str) -> tuple[bool, str]:
+    if not has_service(c, "refinery"):
+        return False, "There's no refinery here."
+    info = COMMODITIES.get(ore)
+    if not info or "refine" not in info:
+        return False, "That can't be refined."
+    batches = c.cargo.get(ore, 0) // 10
+    if batches <= 0:
+        return False, "Refining takes ore in batches of 10."
+    mult = 1 + perk(c, "refine_yield")
+    take_cargo(c, ore, batches * 10)
+    out = []
+    for m, n in info["refine"].items():
+        qty = int(batches * n * mult)
+        c.cargo[m] = c.cargo.get(m, 0) + qty  # minerals are smaller than the ore, so they always fit
+        out.append(f"{qty:,} {COMMODITIES[m]['name']}")
+    pp = ""
+    return True, (f"🔥 Refined {batches * 10:,} {info['name']} into **{', '.join(out)}** "
+                  f"({round(mult * 100)}% yield)." + pp)
+
+
+# ---------------------------------------------------------------- industry
+def job_slots(c) -> int:
+    return 1 + int(perk(c, "job_slots"))
+
+
+def job_mats(c, bp_id: str) -> dict[str, int]:
+    eff = min(0.5, perk(c, "material_eff"))
+    return {m: max(1, math.ceil(n * (1 - eff))) for m, n in BLUEPRINTS[bp_id]["mats"].items()}
+
+
+def job_minutes(c, bp_id: str) -> float:
+    return BLUEPRINTS[bp_id]["minutes"] * (1 - min(0.6, perk(c, "time_eff")))
+
+
+def product_name(bp_id: str) -> str:
+    kind, pid, qty = BLUEPRINTS[bp_id]["makes"]
+    src = {"item": ITEMS, "part": PARTS, "hull": HULLS, "goods": COMMODITIES}[kind]
+    return (f"{qty}× " if qty > 1 else "") + src[pid]["name"]
+
+
+def buy_blueprint(c, bp_id: str) -> tuple[bool, str]:
+    bp = BLUEPRINTS.get(bp_id)
+    if not bp:
+        return False, "No such blueprint."
+    if not has_service(c, "industry"):
+        return False, "There's no industry office here."
+    if bp_id in c.blueprints:
+        return False, "You already own that blueprint."
+    if c.gold < bp["price"]:
+        return False, f"That blueprint costs **{bp['price']:,} Cr**; you have {c.gold:,}."
+    c.gold -= bp["price"]
+    c.blueprints.append(bp_id)
+    return True, f"Bought the blueprint: **{product_name(bp_id)}**. Run it in any industry station."
+
+
+def start_job(c, bp_id: str, now: float) -> tuple[bool, str]:
+    bp = BLUEPRINTS.get(bp_id)
+    if not bp or bp_id not in c.blueprints:
+        return False, "You don't own that blueprint."
+    if not has_service(c, "industry"):
+        return False, "There's no industry office here."
+    if bp.get("needs") and not perk(c, bp["needs"]):
+        return False, "You need an Industry license node to run that blueprint."
+    if len(c.jobs) >= job_slots(c):
+        return False, f"All your job slots ({job_slots(c)}) are busy."
+    mats = job_mats(c, bp_id)
+    short = [f"{n - c.cargo.get(m, 0):,} {COMMODITIES[m]['name']}" for m, n in mats.items() if c.cargo.get(m, 0) < n]
+    if short:
+        return False, "Missing materials: " + ", ".join(short)
+    if c.gold < bp["fee"]:
+        return False, f"The station fee is {bp['fee']} Cr; you have {c.gold}."
+    for m, n in mats.items():
+        take_cargo(c, m, n)
+    c.gold -= bp["fee"]
+    minutes = job_minutes(c, bp_id)
+    c.jobs.append({"bp": bp_id, "done_at": now + minutes * 60})
+    return True, f"🏭 Job started: **{product_name(bp_id)}**, ready <t:{int(now + minutes * 60)}:R>."
+
+
+def _deliver(c, bp_id: str) -> str | None:
+    """Hands over a finished job's product. None if it can't be delivered yet (no cargo room)."""
+    from .character import MAX_SUPPLY, SELL_BACK  # imported here: character imports this module
+    kind, pid, qty = BLUEPRINTS[bp_id]["makes"]
+    if kind == "goods":
+        if cargo_free(c) < COMMODITIES[pid]["vol"] * qty:
+            return None
+        add_cargo(c, pid, qty)
+    elif kind == "part":
+        c.parts += [pid] * qty
+    elif kind == "hull":
+        c.ships += [new_ship(pid) for _ in range(qty)]
+    elif ITEMS[pid]["slot"] == "supply":
+        keep = max(0, min(qty, MAX_SUPPLY - c.supplies.get(pid, 0)))
+        if keep:
+            c.supplies[pid] = c.supplies.get(pid, 0) + keep
+        if qty - keep:
+            c.gold += int(ITEMS[pid]["price"] * SELL_BACK) * (qty - keep)
+            return f"{product_name(bp_id)} (kept {keep}, sold {qty - keep}: you're carrying the most you can)"
+    elif pid in c.gear:
+        c.gold += int(ITEMS[pid]["price"] * SELL_BACK)
+        return f"{product_name(bp_id)} (you already had one, so it was sold)"
+    else:
+        c.gear.append(pid)
+    return product_name(bp_id)
+
+
+def collect_jobs(c, now: float) -> list[str]:
+    """Delivers every finished job. Returns a line per delivery."""
+    done, left = [], []
+    for job in c.jobs:
+        if job["done_at"] <= now:
+            got = _deliver(c, job["bp"])
+            if got is None:
+                left.append(job)
+                done.append(f"📦 {product_name(job['bp'])} is ready but your cargo hold is full.")
+                continue
+            done.append(f"🏭 Delivered: **{got}**")
+        else:
+            left.append(job)
+    c.jobs = left
+    return done
+
+
+# ---------------------------------------------------------------- loot
+def roll_loot(enemy_ids: list[str], rng: random.Random) -> dict[str, int]:
+    by_id = {e["id"]: e for e in ENEMIES}
+    loot: dict[str, int] = {}
+    for eid in enemy_ids:
+        for item, chance, lo, hi in by_id.get(eid, {}).get("loot", []):
+            if rng.random() < chance:
+                loot[item] = loot.get(item, 0) + rng.randint(lo, hi)
+    return loot
+
+
+def take_loot(c, loot: dict[str, int]) -> str:
+    """Puts loot in the hold (or sells it on the spot if you have no ship). Returns a short summary."""
+    if not loot:
+        return ""
+    if not active_ship(c):
+        credits = sum(int(COMMODITIES[i]["price"] * NO_SHIP_SALVAGE) * n for i, n in loot.items())
+        c.gold += credits
+        names = ", ".join(f"{n} {COMMODITIES[i]['name']}" for i, n in loot.items())
+        return f"📦 Salvage ({names}) sold to the station for {credits} Cr."
+    got, lost = [], []
+    for i, n in loot.items():
+        k = add_cargo(c, i, n)
+        if k:
+            got.append(f"{k} {COMMODITIES[i]['name']}")
+        if k < n:
+            lost.append(COMMODITIES[i]["name"])
+    text = f"📦 Loot: {', '.join(got)}." if got else ""
+    if lost:
+        text += f" (No cargo room for {', '.join(lost)}.)"
+    return text.strip()
+
+
+# ---------------------------------------------------------------- wormholes (see game/jspace.py)
+def probe_recovery(c) -> float:
+    """Chance a scan gets its probe back (Wayfinder hull, Gravimetric Rig, Navigation perk)."""
+    ship = active_ship(c)
+    return min(0.75, perk(c, "wh_stability") + (ship_bonus(ship)["wh_time"] if ship else 0))
+
+
+def scan_chance(c) -> float:
+    """Chance per scan to resolve each hidden wormhole here."""
+    return J.scan_odds(scan_strength(c))
+
+
+def hidden_sigs(c, now: float) -> int:
+    return len([w for w in J.at(c.location, now) if w["id"] not in c.bookmarks])
+
+
+def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
+    """Launch a probe. Each wormhole here you haven't found may resolve. Returns (found, message)."""
+    if not active_ship(c):
+        return [], "You need a ship with a probe launcher."
+    if c.docked:
+        return [], "Undock to launch probes."
+    if J.probes(c) < 1:
+        return [], "You're out of **scanner probes**. Markets sell them (and an industry office can make them)."
+    if rng.random() >= probe_recovery(c):
+        take_cargo(c, J.PROBE, 1)
+        kept = ""
+    else:
+        kept = " You recovered the probe."
+    hidden = [w for w in J.at(c.location, now) if w["id"] not in c.bookmarks]
+    if not hidden:
+        return [], f"📡 No unknown signatures in this system.{kept} ({J.probes(c)} probes left)"
+    odds = scan_chance(c)
+    found = [w for w in hidden if rng.random() < odds]
+    c.bookmarks += [w["id"] for w in found]
+    left = len(hidden) - len(found)
+    rest = f" {left} signature{'s' if left != 1 else ''} still unresolved." if left else ""
+    if not found:
+        return [], f"📡 Probes picked up {len(hidden)} signature{'s' if len(hidden) > 1 else ''} but couldn't resolve " \
+                   f"any.{kept} ({J.probes(c)} probes left)"
+    names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
+    return found, f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)"
+
+
+def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
+    """Jump through a wormhole you're sitting at. You arrive on top of the same wormhole on the far side."""
+    if not active_ship(c):
+        return False, "You need a ship."
+    w = J.find(conn_id, now)
+    if not w or c.location not in (w["a"], w["b"]):
+        return False, "That wormhole has collapsed."
+    if c.site != f"sig:{conn_id}":
+        return False, "Warp to the wormhole first."
+    size = HULLS[active_ship(c)["hull"]].get("size", 1)
+    limit = min(J.max_size(x) for x in (w["a"], w["b"]))
+    if size > limit:
+        return False, (f"Your {HULLS[active_ship(c)['hull']]['class']} is too massive for this wormhole "
+                       f"(it takes up to {J.SIZE_NAMES[limit]}).")
+    note = ""
+    if c.mining:
+        note = collect_mining(c, now)[1] + "\n"
+    dest = w["b"] if w["a"] == c.location else w["a"]
+    c.location, c.site, c.docked, c.game, c.wh = dest, f"sig:{conn_id}", None, None, None
+    if conn_id not in c.bookmarks:
+        c.bookmarks.append(conn_id)
+    back = f"The way back collapses <t:{int(w['end'])}:R>." + (" ⚠️ It's at end of life." if J.eol(w, now) else "")
+    if J.is_j(dest):
+        j = J.JSYS[dest]
+        return True, (f"{note}🌀 You jump through into **{j['name']}**, Class {j['cls']} wormhole space (Sleepers "
+                      f"around level {j['level']}). {back} Bring probes: when it goes, you'll need another way out.")
+    return True, f"{note}🌀 You come out in **{SYSTEMS[dest]['name']}** ({sec_label(SYSTEMS[dest]['sec'])}). {back}"
+
+
+def check_collapse(c, now: float, rng: random.Random | None = None) -> str | None:
+    """Wormholes that collapsed drop off your bookmarks. You stay where you are. Returns a note, if any."""
+    if c.location.startswith("wh-") and c.location not in J.JSYS:  # an old save inside a one-off wormhole
+        home = (c.wh or {}).get("home", HOME)
+        c.location, c.wh, c.site, c.docked, c.mining = home, None, None, None, None
+        return f"🌀 Wormhole space has changed. You found your way back to **{SYSTEMS[home]['name']}**."
+    if not c.bookmarks:
+        return None
+    J.prune(c, now)
+    if (c.site or "").startswith("sig:") and c.site[4:] not in c.bookmarks:
+        c.site = None
+        where = system(c)["name"]
+        stuck = " ⚠️ You have no known way out and no probes: you're **stranded**." if J.stranded(c, now) else ""
+        return f"💥 The wormhole you were sitting on collapsed. You're still in **{where}**.{stuck}"
+    return None

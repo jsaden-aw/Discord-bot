@@ -1,0 +1,24 @@
+{
+  "_doc": "The three powers of the Reach. They form a triangle: each one is at war with the next (target), and is hunted by the one before it. Working for a faction raises your standing with it, lowers it with its target, and raises it a little with the third faction (whose enemy you just hurt). Standing runs from -10 to +10. At -5 or worse a faction's stations refuse to dock you; standing above 0 gives discounts at its stations and opens its better jobs. Each job also shifts the faction's influence in that system: whoever holds the most influence controls the system.",
+  "concord": {
+    "name": "Halcyon Concord", "short": "Concord", "emoji": "🔷", "color": [120, 190, 255],
+    "target": "compact",
+    "blurb": "A compact of megacorporations that owns the gates, the clone vats and most of the law in Reach space. Order, contracts, and a cut of everything.",
+    "motto": "Every life insured. Every death invoiced.",
+    "perk": "Controls the cloning bays: Concord stations sell clone insurance at half price to pilots in good standing."
+  },
+  "compact": {
+    "name": "Vashti Free Compact", "short": "Compact", "emoji": "🌹", "color": [230, 120, 200],
+    "target": "covenant",
+    "blurb": "Free ports, free trade, free captains, and a great deal of smuggling. The Compact answers to its captains' council and nobody else.",
+    "motto": "No tariffs. No masters. No refunds.",
+    "perk": "Smugglers' prices: Compact stations charge no sales tax to pilots in good standing."
+  },
+  "covenant": {
+    "name": "Ashen Covenant", "short": "Covenant", "emoji": "🔥", "color": [255, 150, 70],
+    "target": "concord",
+    "blurb": "Descendants of a colony fleet that burned on arrival. They believe the soul dies with the body, which makes cloning an abomination and the Concord its high priest.",
+    "motto": "One life. Spend it well.",
+    "perk": "No cloning bays on Covenant stations, but their guild jobs pay 25% more SP to pilots in good standing."
+  }
+}

@@ -1,12 +1,43 @@
-"""Auto-battle engine. Pure Python with no Discord code, so it can be tested on its own."""
+"""Auto-battle engine. Pure Python with no Discord code, so it can be tested on its own.
+
+Stats: HP, ATK (str), TECH (mag), DEF, SPD, plus the % stats CRIT, CRIT DMG, ACC, EVA and RES.
+A hit lands with BASE_HIT + attacker ACC - target EVA percent (Blind lowers ACC). RES is the chance to shrug
+off a debuff.
+
+Status effects live on Fighter.effects as small dicts:
+    {"id", "name", "rounds", "stacks", "good", plus "dot" (damage per stack), "shield" (absorb left) or
+     "power" (turret / bomb strength) where it applies}
+What a status *does* is in data/statuses.json. Effects count down at the start of the affected fighter's turn.
+
+Combos: abilities can prime a target (Static, Fuel-Soaked, Chill, Bleed, Prone, Marked...) and others cash
+the primer in for bonus damage ("vs" in data/abilities.json).
+"""
+import math
 import random
 from dataclasses import dataclass, field
+from functools import lru_cache
 
-from .character import Character
-from .data import ABILITIES, ENEMIES
+from .character import BASE_PCT, Character
+from .data import ABILITIES, CONTRACTS, ENEMIES, ITEMS, STATUSES
 
 MAX_ROUNDS = 30
-BASE_CRIT = 0.05
+BASE_HIT = 90  # % chance to hit before ACC and EVA
+MIN_HIT, MAX_HIT = 20, 100
+MAX_RES = 75  # RES never blocks more than this % of debuffs
+HURT_AT = 0.3  # below this share of max HP a fighter is "badly hurt"
+MAX_ENEMIES = 4
+SCALE_PER_LEVEL = 0.065  # enemies get 6.5% tougher for each level the party is above them
+SQUAD_BONUS = 0.15  # and 15% tougher for each crew member after the first
+DETONATE_AT = 1.5  # the AI fires a combo finisher once it would deal at least this multiple
+PCT = set(BASE_PCT)
+SCALED = ("hp", "str", "mag", "def")  # enemy stats that grow with difficulty
+
+# How each body type does a basic Attack, for the battle log ("Scrap Drone rams Kai for 60").
+ATTACK_VERBS = {
+    "vanguard": "slashes", "medic": "zaps", "hacker": "shocks", "gunner": "shoots",
+    "drone": "rams", "bug": "bites", "pirate": "blasts", "alien": "rakes", "orb": "zaps",
+    "mech": "stomps on", "wraith": "lashes",
+}
 
 
 @dataclass
@@ -18,8 +49,13 @@ class Fighter:
     passives: dict = field(default_factory=dict)
     hp: int = 0
     cooldowns: dict = field(default_factory=dict)
+    effects: list = field(default_factory=list)
     user_id: int | None = None
     enemy_id: str | None = None
+    sprite: dict = field(default_factory=dict)
+    attack_stat: str = "str"  # which stat the basic Attack uses
+    scale: float = 1.0  # enemy difficulty multiplier (also scales its rewards)
+    priority: list = field(default_factory=list)  # the player's ability order; [] = the smart auto choice
 
     def __post_init__(self):
         self.max_hp = self.stats["hp"]
@@ -29,13 +65,78 @@ class Fighter:
     def alive(self) -> bool:
         return self.hp > 0
 
-    @classmethod
-    def from_character(cls, c: Character) -> "Fighter":
-        return cls(c.name, "players", c.stats(), c.abilities(), c.passives(), user_id=c.user_id)
+    def stat(self, name: str) -> float:
+        """A stat with buffs and debuffs applied. % stats add points, the others scale by a fraction."""
+        base = self.stats.get(name, BASE_PCT.get(name, 0))
+        add = 0.0
+        for e in self.effects:
+            st = STATUSES.get(e["id"], {})
+            add += st.get("mods", {}).get(name, 0)
+            add += st.get("per_stack", {}).get(name, 0) * e.get("stacks", 1)
+        if name in PCT:
+            return base + add
+        return max(0.0, base * (1 + add))
+
+    def effect(self, status_id: str) -> dict | None:
+        return next((e for e in self.effects if e["id"] == status_id), None)
+
+    def has(self, status_id: str) -> bool:
+        return self.effect(status_id) is not None
+
+    def stacks(self, status_id: str) -> int:
+        e = self.effect(status_id)
+        return e.get("stacks", 1) if e else 0
+
+    def remove(self, status_id: str) -> None:
+        self.effects = [e for e in self.effects if e["id"] != status_id]
+
+    def flag(self, key: str):
+        """The value of a status property (e.g. 'taunt', 'skip', 'confuse') from any effect on them."""
+        for e in self.effects:
+            v = STATUSES.get(e["id"], {}).get(key)
+            if v:
+                return v
+        return None
+
+    @property
+    def taunting(self) -> bool:
+        return bool(self.flag("taunt"))
+
+    @property
+    def debuffs(self) -> list[dict]:
+        return [e for e in self.effects if not e.get("good")]
 
     @classmethod
-    def from_enemy(cls, e: dict, label: str | None = None) -> "Fighter":
-        return cls(label or e["name"], "enemies", dict(e["stats"]), list(e["abilities"]), enemy_id=e["id"])
+    def from_character(cls, c: Character, in_ship: bool = False) -> "Fighter":
+        passives = c.passives()
+        if in_ship:  # License board perks: drones, remote repair, ...
+            from .universe import ship_passives
+            for k, v in ship_passives(c).items():
+                passives[k] = passives.get(k, 0) + v
+        return cls(c.name, "players", c.stats(in_ship), c.abilities(), passives, user_id=c.user_id,
+                   sprite=dict(c.class_info.get("sprite", {})), attack_stat=c.class_info.get("attack_stat", "str"),
+                   priority=c.ability_order() if c.priority else [])
+
+    @classmethod
+    def from_enemy(cls, e: dict, label: str | None = None, scale: float = 1.0) -> "Fighter":
+        stats = {k: (round(v * scale) if k in SCALED else v) for k, v in e["stats"].items()}
+        stats.setdefault("spd", 5)
+        return cls(label or e["name"], "enemies", stats, list(e["abilities"]), enemy_id=e["id"],
+                   sprite=dict(e.get("sprite", {})), scale=scale, attack_stat=e.get("attack_stat", "str"))
+
+    @property
+    def attack_verb(self) -> str:
+        return ATTACK_VERBS.get(self.sprite.get("shape"), "attacks")
+
+
+@dataclass
+class Turn:
+    """One fighter's turn: who acted, what the log says, and everyone's HP and effects right after."""
+    round: int
+    actor: int  # index into BattleResult.fighters
+    lines: list[str]
+    hp: list[int]
+    effects: list[list[dict]]
 
 
 @dataclass
@@ -45,16 +146,45 @@ class BattleResult:
     rounds: int
     fighters: list[Fighter]
     hp_after_round: list[list[int]] = field(default_factory=list)  # HP of each fighter, per round
+    effects_after_round: list[list[list[dict]]] = field(default_factory=list)  # effects on each fighter, per round
+    turns: list[Turn] = field(default_factory=list)  # turn-by-turn replay
 
 
-def pick_enemies(party_level: float, party_size: int, rng: random.Random) -> list[Fighter]:
-    """Pick an enemy group that fits the party's average level and size."""
-    pool = [e for e in ENEMIES if e["level"] <= party_level + 1] or ENEMIES[:1]
-    pool.sort(key=lambda e: e["level"])
-    pool = pool[-4:]  # the strongest few the party can handle
-    count = min(4, max(1, party_size + rng.choice([0, 0, 1])))
-    picks = [rng.choice(pool) for _ in range(count)]
-    # Number duplicates: "Goblin A", "Goblin B"
+def threat_budget(levels: list[int]) -> int:
+    """How much enemy "threat" a squad faces. Each enemy costs its level in threat.
+
+    Every crew member adds 80% of their level + 1, so a level 1 solo runner meets about 2 levels' worth
+    of hostiles and a squad of four level 5s meets about 20.
+    """
+    return sum(max(1, round(lv * 0.8)) + 1 for lv in levels)
+
+
+def pick_enemies(party_level: float, party_size: int, rng: random.Random,
+                 levels: list[int] | None = None, pool_ids: list[str] | None = None,
+                 budget_scale: float = 1.0, squad_bonus: float = 1.0) -> list[Fighter]:
+    """Pick an enemy group worth about threat_budget() for this squad.
+
+    Enemies come from the strongest few the party is ready for (level up to party level + 1).
+    Budget left over once the group is full (4 enemies) makes them tougher, and enemies below
+    the party's level are scaled up so early hostiles still put up a fight later on.
+    """
+    levels = levels or [round(party_level)] * party_size
+    budget = max(1, round(threat_budget(levels) * budget_scale))
+    source = [e for e in ENEMIES if pool_ids is None or e["id"] in pool_ids] or ENEMIES
+    pool = sorted((e for e in source if e["level"] <= party_level + 1), key=lambda e: e["level"])
+    pool = pool[-4:] or sorted(source, key=lambda e: e["level"])[:1]
+    picks: list[dict] = []
+    while len(picks) < MAX_ENEMIES:
+        fits = [e for e in pool if e["level"] <= budget]
+        if not fits:
+            break
+        e = rng.choice(fits)
+        picks.append(e)
+        budget -= e["level"]
+    if not picks:
+        picks.append(pool[0])
+    extra = max(0, budget) / len(picks)  # leftover threat, shared out as extra toughness
+    # Number duplicates: "Void Mite A", "Void Mite B"
     totals: dict[str, int] = {}
     for e in picks:
         totals[e["name"]] = totals.get(e["name"], 0) + 1
@@ -65,108 +195,743 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random) -> lis
         if totals[label] > 1:
             label = f"{label} {chr(ord('A') + seen.get(e['name'], 0))}"
             seen[e["name"]] = seen.get(e["name"], 0) + 1
-        fighters.append(Fighter.from_enemy(e, label))
+        gap = max(0.0, party_level - e["level"]) + extra / max(1, e["level"])
+        scale = (1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (party_size - 1) * squad_bonus)
+        fighters.append(Fighter.from_enemy(e, label, scale=round(scale, 2)))
     return fighters
 
 
-def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter]):
-    """Simple AI: heal if needed, area attack if useful, else the strongest hit."""
-    ready = [a for a in actor.abilities if actor.cooldowns.get(a, 0) == 0]
-    heals = [a for a in ready if ABILITIES[a]["kind"] == "heal"]
-    hurt = [f for f in allies if f.hp < f.max_hp * 0.5]
-    if heals and hurt:
-        return max(heals, key=lambda a: ABILITIES[a]["power"])
-    aoe = [a for a in ready if ABILITIES[a]["kind"] == "damage" and ABILITIES[a]["target"] == "all"]
-    if aoe and len(foes) >= 2:
-        return max(aoe, key=lambda a: ABILITIES[a]["power"])
-    single = [a for a in ready if ABILITIES[a]["kind"] == "damage" and ABILITIES[a]["target"] == "single"]
-    if single:
-        return max(single, key=lambda a: ABILITIES[a]["power"])
-    return "attack"
+# ---------------------------------------------------------------- statuses
+def status_label(e: dict) -> str:
+    """'Blind x12', 'Stun'."""
+    return f"{e['name']} x{e['stacks']}" if STATUSES[e["id"]]["max"] > 1 else e["name"]
 
 
-def _damage(actor: Fighter, target: Fighter, ab: dict, rng: random.Random) -> tuple[int, bool]:
-    power = ab["power"]
-    if ab is not ABILITIES["attack"]:
+def add_status(src: Fighter | None, target: Fighter, sid: str, stacks: int = 1, chance: float = 100,
+               rounds: int | None = None, amount: float | None = None, stat: str = "mag",
+               rng: random.Random | None = None) -> str | None:
+    """Put a status on target. Returns a short note for the log ('Blind x8', 'resisted Stun'),
+    or None when the chance roll failed (nothing worth saying).
+
+    src is who applied it (None for supplies and start-of-fight effects): their passives can add stacks,
+    extend durations and power up shields, turrets and bombs.
+    """
+    st = STATUSES[sid]
+    rng = rng or random
+    if chance < 100 and rng.random() * 100 >= chance:
+        return None
+    hostile = not st["good"] and src is not None and src.side != target.side
+    if hostile:
+        if st.get("cc") and target.has("steady"):
+            return f"Steady vs {st['name']}"
+        res = min(MAX_RES, max(0.0, target.stat("res")))
+        if st.get("cc"):
+            res += 100 * target.passives.get("cc_resist", 0)
+        if rng.random() * 100 < res:
+            return f"resisted {st['name']}"
+    rounds = rounds or st["rounds"]
+    if src is not None:
+        if not st["good"] and st["max"] > 1:
+            stacks = math.ceil(stacks * (1 + src.passives.get("stack_bonus", 0)))
+        if not st.get("cc"):  # crowd control never gets longer
+            rounds += int(src.passives.get("buff_extend" if st["good"] else "debuff_extend", 0))
+    e = target.effect(sid)
+    if e:
+        e["stacks"] = min(st["max"], e["stacks"] + stacks)
+        e["rounds"] = max(e["rounds"], rounds)
+    else:
+        e = {"id": sid, "name": st["name"], "rounds": rounds, "stacks": min(st["max"], stacks), "good": st["good"]}
+        target.effects.append(e)
+    if src is not None and st.get("dot"):
+        e["dot"] = max(e.get("dot", 0), max(1, round(src.stat(stat) * st["dot"])))
+    if amount:  # gadgets (shields, turrets, bombs) scale with the better of ATK and TECH
+        best = max(src.stat("str"), src.stat("mag")) if src else 100
+        power = round(best * amount * (1 + (src.passives.get("gadget_power", 0) if src else 0)))
+        if st.get("absorb"):
+            e["shield"] = max(e.get("shield", 0), power)
+        else:
+            e["power"] = max(e.get("power", 0), power)
+    note = status_label(e)
+    if st.get("convert") and e["stacks"] >= st["max"]:  # e.g. 5 Chill freezes solid
+        target.remove(sid)
+        if target.has("steady"):
+            return f"{note} (Steady)"
+        add_status(None, target, st["convert"])
+        note = f"{STATUSES[st['convert']]['name'].upper()}!"
+    return note
+
+
+def _cleanse(target: Fighter, n: int) -> list[str]:
+    """Remove up to n debuffs, crowd control first, then the biggest stacks."""
+    bad = sorted(target.debuffs, key=lambda e: (not STATUSES[e["id"]].get("cc"), -e.get("stacks", 1)))[:n]
+    for e in bad:
+        target.remove(e["id"])
+    return [e["name"] for e in bad]
+
+
+# ---------------------------------------------------------------- damage
+def _hit_chance(actor: Fighter, target: Fighter) -> float:
+    if target.flag("skip"):  # stunned or frozen: can't dodge
+        return 100
+    return min(MAX_HIT, max(MIN_HIT, BASE_HIT + actor.stat("acc") - target.stat("eva")))
+
+
+def _vs_mult(ab: dict, target: Fighter) -> float:
+    """How much a combo finisher's damage is multiplied against this target (1.0 = no primer)."""
+    mult = 1.0
+    for sid, spec in ab.get("vs", {}).items():
+        if sid == "debuffs":
+            n = sum(e.get("stacks", 1) for e in target.debuffs)
+        else:
+            n = target.stacks(sid)
+        if n:
+            mult *= spec.get("mult", 1) + spec.get("per_stack", 0) * n
+    return mult
+
+
+def _deal(target: Fighter, dmg: int) -> int:
+    """Take dmg, shields first. Returns how much the shield soaked up."""
+    shield = target.effect("shield")
+    soaked = 0
+    if shield:
+        soaked = min(shield.get("shield", 0), dmg)
+        shield["shield"] = shield.get("shield", 0) - soaked
+        if shield["shield"] <= 0:
+            target.remove("shield")
+    target.hp = max(0, target.hp - (dmg - soaked))
+    return soaked
+
+
+def _down(f: Fighter) -> str:
+    return "" if f.alive else f", ☠️ {f.name} goes down!"
+
+
+def _hurt_line(target: Fighter, hp_before: int) -> str | None:
+    """A warning the first time a hit drops someone below HURT_AT of their max HP."""
+    limit = target.max_hp * HURT_AT
+    if target.alive and target.hp < limit <= hp_before:
+        return f"⚠️ {target.name} is badly hurt ({target.hp}/{target.max_hp} HP)"
+    return None
+
+
+def _explode(bearer: Fighter, side: list[Fighter], rng: random.Random) -> list[str]:
+    """A Sticky Charge goes off: it hits the bearer and everyone on their side."""
+    e = bearer.effect("charged")
+    bearer.remove("charged")
+    power = e.get("power", 100) if e else 100
+    lines = [f"💣 The Sticky Charge on {bearer.name} explodes!"]
+    for f in [x for x in side if x.alive]:
+        dmg = max(1, round(power * rng.uniform(0.9, 1.1) - f.stat("def") * 0.25))
+        _deal(f, dmg)
+        lines.append(f"   💥 {f.name} takes {dmg}{_down(f)}")
+    return lines
+
+
+def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, target_side: list[Fighter],
+            area: bool = False, counter: bool = False) -> list[str]:
+    """One damaging hit (with its statuses) from actor on target. Returns log lines."""
+    ab = ABILITIES[ab_id]
+    basic = ab_id == "attack"
+    move = "attack" if basic else ab["name"]
+    if rng.random() * 100 >= _hit_chance(actor, target):
+        return [f"💨 {target.name} dodges {actor.name}'s {move}"]
+
+    stat = actor.attack_stat if basic else ab["stat"]
+    power = ab["power"] * (0.7 if counter else 1)
+    if not basic:
         power *= 1 + actor.passives.get("spell_power", 0)
-    raw = actor.stats[ab["stat"]] * power - target.stats["def"] * 0.5
-    raw *= rng.uniform(0.9, 1.1)
-    if actor.passives.get("berserk") and actor.hp < actor.max_hp * 0.3:
-        raw *= 1 + actor.passives["berserk"]
-    crit = rng.random() < BASE_CRIT + actor.passives.get("crit", 0)
+    pierce = min(1.0, ab.get("pierce", 0) + actor.passives.get("pierce", 0))
+    punch = actor.stat(stat) * power
+    raw = max(punch * 0.1, punch - target.stat("def") * 0.5 * (1 - pierce)) * rng.uniform(0.9, 1.1)
+
+    notes: list[str] = []
+    after: list[dict] = []  # statuses to apply once the hit lands
+    mult = 1.0
+    distinct = len({e["id"] for e in target.debuffs})
+    for sid, spec in ab.get("vs", {}).items():
+        if sid == "debuffs":
+            n = sum(e.get("stacks", 1) for e in target.debuffs)
+            if n and spec.get("consume"):
+                target.effects = [e for e in target.effects if e.get("good")]
+        else:
+            n = target.stacks(sid)
+            if n and spec.get("consume"):
+                target.remove(sid)
+        if not n:
+            continue
+        mult *= spec.get("mult", 1) + spec.get("per_stack", 0) * n
+        what = STATUSES[sid]["name"] if sid in STATUSES else "debuffs"
+        notes.append(f"{spec.get('text', 'exploits ' + what)} ({what} x{n})" if spec.get("per_stack")
+                     else spec.get("text", f"exploits {what}"))
+        after += spec.get("apply", [])
+        if spec.get("stun_at") and n >= spec["stun_at"]:
+            after.append({"status": "stun"})
+    mult *= 1 + actor.passives.get("exploit", 0) * distinct
+    if actor.passives.get("last_stand") and actor.hp < actor.max_hp * 0.3:
+        mult *= 1 + actor.passives["last_stand"]
+    if actor.passives.get("execute") and target.hp < target.max_hp * 0.3:
+        mult *= 1 + actor.passives["execute"]
+    mult *= 1 + STATUSES["exposed"]["exposed"] * target.stacks("exposed")
+    sure_crit = False
+    if actor.has("stealth"):
+        mult *= 1.5 + actor.passives.get("ambush", 0)
+        sure_crit = True
+        actor.remove("stealth")
+        notes.append("from the shadows")
+    if target.has("marked"):
+        sure_crit = True
+        target.remove("marked")
+    guard = target.passives.get("guard", 0) + sum(f.passives.get("aura_guard", 0) for f in target_side if f.alive)
+    mult *= 1 - min(0.6, guard)
+    crit = sure_crit or rng.random() * 100 < actor.stat("crit")
     if crit:
-        raw *= 1.5
-    return max(1, round(raw)), crit
+        mult *= max(100, actor.stat("critdmg")) / 100
+
+    dmg = max(1, round(raw * mult))
+    before = target.hp
+    soaked = _deal(target, dmg)
+    if area:
+        what = f"{ab['name']} hits {target.name}"
+    elif basic:
+        what = f"{actor.name} {actor.attack_verb} {target.name}"
+    else:
+        what = f"{actor.name} uses {ab['name']} on {target.name}"
+    if counter:
+        what = f"↩️ {actor.name} counters {target.name}"
+    line = f"{'💥' if crit else '' if counter else '⚔️'} {what} for {dmg}{' (crit!)' if crit else ''}"
+    if soaked:
+        line += f" (🔰 {soaked} absorbed)"
+    if notes:
+        line += f" · {', '.join(notes)}"
+
+    primed = target.has("charged")  # a bomb already on them goes off from this hit (not one this hit plants)
+    if target.alive:
+        for spec in [a for a in ab.get("apply", []) if a.get("to", "target") == "target"] + after:
+            note = add_status(actor, target, spec["status"], spec.get("stacks", 1), spec.get("chance", 100),
+                              spec.get("rounds"), spec.get("amount"), stat, rng)
+            if note:
+                line += f" · {note}"
+    line += _down(target)
+    lines = [line.strip()]
+    hurt = _hurt_line(target, before)
+    if hurt:
+        lines.append(hurt)
+
+    # what happens because of the hit
+    if not counter and actor.alive:
+        bounce = (target.flag("reflect") or 0) + target.passives.get("thorns", 0)
+        if bounce:
+            back = max(1, round(dmg * bounce))
+            _deal(actor, back)
+            lines.append(f"🪞 {target.name} reflects {back} back at {actor.name}{_down(actor)}")
+    if actor.alive and actor.passives.get("lifesteal"):
+        heal = min(actor.max_hp - actor.hp, round(dmg * actor.passives["lifesteal"]))
+        actor.hp += heal
+    if actor.alive and actor.passives.get("focus_on_hit"):
+        add_status(actor, actor, "focus", int(actor.passives["focus_on_hit"]))
+    if primed and target.has("charged"):
+        lines += _explode(target, target_side, rng)
+    if (not counter and not area and target.alive and actor.alive and target.side != actor.side
+            and not target.flag("skip")):
+        chance = target.passives.get("counter", 0) + (target.flag("counter") or 0)
+        if chance and rng.random() < chance:
+            lines += _strike(target, actor, "attack", rng, [actor], counter=True)
+    return lines
 
 
-def _heal_amount(actor: Fighter, ab: dict, rng: random.Random) -> int:
-    power = ab["power"] * (1 + actor.passives.get("spell_power", 0))
-    return max(1, round(actor.stats[ab["stat"]] * power * rng.uniform(0.9, 1.1)))
+def _heal(actor: Fighter, t: Fighter, ab: dict, rng: random.Random) -> str:
+    power = ab["power"] * (1 + actor.passives.get("spell_power", 0)) * (1 + actor.passives.get("heal_power", 0))
+    amt = min(t.max_hp - t.hp, max(1, round(actor.stat(ab["stat"]) * power * rng.uniform(0.9, 1.1))))
+    t.hp += amt
+    line = f"💚 {actor.name} uses {ab['name']} on {t.name} (+{amt} HP)"
+    cleansed = _cleanse(t, int(ab.get("cleanse", 0) + actor.passives.get("cleanse_on_heal", 0)))
+    if cleansed:
+        line += f" · cleansed {', '.join(cleansed)}"
+    for spec in ab.get("apply", []):
+        note = add_status(actor, t, spec["status"], spec.get("stacks", 1), spec.get("chance", 100), spec.get("rounds"),
+                          spec.get("amount"), ab.get("stat", "mag"), rng)
+        if note:
+            line += f" · {note}"
+    return line
+
+
+# ---------------------------------------------------------------- the AI
+def _main_status(ab: dict, to: str = "target") -> str | None:
+    """The first status an ability puts on its target, which the AI uses to avoid re-applying it."""
+    for spec in ab.get("apply", []):
+        if spec.get("to", "target") == to:
+            return spec["status"]
+    return None
+
+
+def _wants(f: Fighter, sid: str | None) -> bool:
+    """Would putting sid on f do something? (Not there yet, or still far from max stacks.)"""
+    if not sid:
+        return True
+    st = STATUSES[sid]
+    if st["max"] > 1:
+        return f.stacks(sid) <= st["max"] // 2
+    return not f.has(sid)
+
+
+def _targets(foes: list[Fighter]) -> list[Fighter]:
+    """Who single-target moves can pick: taunters if any, never stealthed fighters (unless that's everyone)."""
+    seen = [f for f in foes if not f.has("stealth")] or foes
+    return [f for f in seen if f.taunting] or seen
+
+
+def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], pickable: list[Fighter],
+            rng: random.Random) -> tuple[bool, Fighter | None]:
+    """Would using ability a right now do something, and on whom? Used for the player's own priority order, so
+    a heal waits for someone to be hurt and a buff isn't recast while it's still on."""
+    ab = ABILITIES[a]
+    kind, target = ab["kind"], ab["target"]
+    if kind == "heal":
+        hurt = [f for f in allies if f.hp < f.max_hp * 0.5]
+        locked = [f for f in allies if any(STATUSES[e["id"]].get("cc") for e in f.debuffs)] if ab.get("cleanse") else []
+        who = hurt or locked
+        return bool(who), (min(who, key=lambda f: f.hp / f.max_hp) if who else None)
+    if kind == "buff":
+        sid = _main_status(ab)
+        if target == "self":
+            return not actor.has(sid), actor
+        lacking = [f for f in allies if not f.has(sid)]
+        return bool(lacking), (min(lacking, key=lambda f: f.hp / f.max_hp) if lacking else None)
+    if kind == "debuff":
+        sid = _main_status(ab)
+        lacking = [f for f in (foes if target == "all" else pickable) if _wants(f, sid)]
+        return bool(lacking), (max(lacking, key=lambda f: f.hp) if lacking else None)
+    if target == "all":
+        return True, None
+    best = max(pickable, key=lambda f: (_vs_mult(ab, f), f.has("marked")))
+    if _vs_mult(ab, best) <= 1 and not best.has("marked"):
+        best = rng.choice(pickable)
+    return True, best
+
+
+def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], rng: random.Random,
+                   silenced: bool = False, disarmed: bool = False) -> tuple[str | None, Fighter | None]:
+    """Pick an ability and (for single-target ones) a target. With the player's own priority order: the first
+    ready ability in it that would do something. Otherwise the smart auto choice: heal, combo finisher, self buff,
+    debuff, ally buff, area attack, strongest hit. Returns (None, None) when they can't do anything."""
+    ready = [] if silenced else [a for a in actor.abilities if actor.cooldowns.get(a, 0) == 0]
+    if disarmed:
+        ready = [a for a in ready if ABILITIES[a].get("stat") != "str"]
+    if actor.priority:
+        pickable = _targets(foes)
+        for a in actor.priority:
+            if a in ready:
+                ok, target = _useful(a, actor, allies, foes, pickable, rng)
+                if ok:
+                    return a, target
+    by_kind = lambda kind: [a for a in ready if ABILITIES[a]["kind"] == kind]  # noqa: E731
+    pickable = _targets(foes)
+
+    heals = by_kind("heal")
+    hurt = [f for f in allies if f.hp < f.max_hp * 0.5]
+    locked = [f for f in allies if any(STATUSES[e["id"]].get("cc") for e in f.debuffs)]
+    if heals and (hurt or (locked and any(ABILITIES[a].get("cleanse") for a in heals))):
+        if not hurt:
+            heals = [a for a in heals if ABILITIES[a].get("cleanse")]
+        a = max(heals, key=lambda a: ABILITIES[a]["power"])
+        return a, min(hurt or locked, key=lambda f: f.hp / f.max_hp)
+
+    best = None
+    for a in by_kind("damage"):
+        ab = ABILITIES[a]
+        if ab.get("vs") and ab["target"] == "single":
+            for f in pickable:
+                m = _vs_mult(ab, f)
+                if m >= DETONATE_AT and (best is None or m > best[0]):
+                    best = (m, a, f)
+    if best:
+        return best[1], best[2]
+
+    for a in by_kind("buff"):
+        ab = ABILITIES[a]
+        if ab["target"] == "self" and not actor.has(_main_status(ab)):
+            return a, actor
+    for a in by_kind("debuff"):
+        ab = ABILITIES[a]
+        sid = _main_status(ab)
+        lacking = [f for f in (foes if ab["target"] == "all" else pickable) if _wants(f, sid)]
+        if lacking and (ab["target"] == "single" or len(lacking) >= 2 or len(foes) == 1):
+            return a, max(lacking, key=lambda f: f.hp)
+    for a in by_kind("buff"):
+        ab = ABILITIES[a]
+        sid = _main_status(ab)
+        if ab["target"] != "self":
+            lacking = [f for f in allies if not f.has(sid)]
+            if lacking:
+                return a, min(lacking, key=lambda f: f.hp / f.max_hp)
+
+    dmg = by_kind("damage")
+    aoe = [a for a in dmg if ABILITIES[a]["target"] == "all"]
+    if aoe and len(foes) >= 2:
+        return max(aoe, key=lambda a: ABILITIES[a]["power"]), None
+    marked = [f for f in pickable if f.has("marked")]
+    target = rng.choice(marked or pickable)
+    single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
+    if single:
+        return max(single, key=lambda a: ABILITIES[a]["power"] * _vs_mult(ABILITIES[a], target)), target
+    if not disarmed:
+        return "attack", target
+    if ready:  # disarmed, but some TECH move is ready (e.g. a debuff nobody "needs")
+        a = ready[0]
+        return a, (actor if ABILITIES[a]["target"] == "self" else target)
+    return None, None
+
+
+# ---------------------------------------------------------------- turns
+def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: random.Random) -> dict:
+    """Regen and damage over time, then count down effects. Returns the crowd-control flags for this turn."""
+    regen = actor.passives.get("regen")
+    if regen and actor.alive and actor.hp < actor.max_hp:
+        amt = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * regen)))
+        actor.hp += amt
+        log.append(f"🌿 {actor.name} regenerates {amt} HP")
+    for e in list(actor.effects):
+        st = STATUSES[e["id"]]
+        if not actor.alive:
+            break
+        if st.get("dot") and e.get("dot"):
+            dmg = e["dot"] * e.get("stacks", 1)
+            actor.hp = max(0, actor.hp - dmg)
+            log.append(f"{st['emoji']} {status_label(e)} deals {dmg} to {actor.name}{_down(actor)}")
+        if st.get("regen") and actor.hp < actor.max_hp:
+            amt = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * st["regen"])))
+            actor.hp += amt
+            log.append(f"🌿 Regen heals {actor.name} for {amt}")
+    if not actor.alive:
+        return {}
+    flags = {k: actor.flag(k) for k in ("skip", "silence", "disarm", "confuse", "berserk", "cower")}
+    flags["skip_name"] = next((e["name"] for e in actor.effects if STATUSES[e["id"]].get("skip")), None)
+
+    for e in actor.effects:
+        e["rounds"] -= 1
+    gone = [e for e in actor.effects if e["rounds"] <= 0]
+    actor.effects = [e for e in actor.effects if e["rounds"] > 0]
+    for e in gone:
+        if e["id"] in ("stun", "frozen"):
+            add_status(None, actor, "steady")
+        if e["id"] == "charged":
+            actor.effects.append(e)  # put it back so _explode can read its power
+            log += _explode(actor, allies, rng)
+    worn = [e["name"] for e in gone if e["id"] != "charged" and not STATUSES[e["id"]].get("skip")]
+    if worn:
+        log.append(f"⌛ {', '.join(worn)} wore off {actor.name}")
+    return flags
+
+
+def _act(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log: list[str],
+         rng: random.Random, flags: dict | None = None) -> None:
+    """One fighter's action for this turn (after effects ticked). Appends what happened to log."""
+    flags = flags or {}
+    try:
+        if flags.get("skip"):
+            log.append(f"💫 {actor.name} is {'frozen solid' if flags.get('skip_name') == 'Frozen' else 'stunned'} "
+                       "and loses the turn")
+            return
+        if flags.get("cower") and rng.random() < flags["cower"]:
+            log.append(f"😨 {actor.name} cowers in fear")
+            return
+        if flags.get("berserk"):
+            target = rng.choice(foes)
+            log.append(f"😡 {actor.name} rages!")
+            log += _strike(actor, target, "attack", rng, foes)
+            return
+        if flags.get("confuse") and rng.random() < flags["confuse"]:
+            pool = [f for f in allies + foes if f is not actor]
+            if pool:
+                target = rng.choice(pool)
+                log.append(f"😵 {actor.name} is confused and lashes out at {target.name}!")
+                log += _strike(actor, target, "attack", rng, allies if target in allies else foes)
+                return
+        ab_id, target = _choose_action(actor, allies, foes, rng, bool(flags.get("silence")),
+                                       bool(flags.get("disarm")))
+        if ab_id is None:
+            log.append(f"🚫 {actor.name} is silenced and disarmed, and can only watch")
+            return
+        _use(actor, ab_id, target, allies, foes, log, rng)
+    finally:
+        sentry = actor.effect("sentry")
+        live = [f for f in foes if f.alive]
+        if sentry and actor.alive and live and not flags.get("skip"):
+            t = rng.choice(_targets(live))
+            dmg = max(1, round(sentry.get("power", 50) * rng.uniform(0.9, 1.1) - t.stat("def") * 0.3))
+            _deal(t, dmg)
+            log.append(f"🔫 {actor.name}'s turret fires at {t.name} for {dmg}{_down(t)}")
+        _ship_extras(actor, allies, foes, log, rng, flags)
+        for k in list(actor.cooldowns):
+            actor.cooldowns[k] = max(0, actor.cooldowns[k] - 1)
+
+
+def _ship_extras(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log: list[str],
+                 rng: random.Random, flags: dict) -> None:
+    """End of a pilot's turn in a ship fight: combat drones strike and remote repairers mend (License board)."""
+    if not actor.alive or flags.get("skip"):
+        return
+    drones = actor.passives.get("drones", 0)
+    live = [f for f in foes if f.alive]
+    if drones and live:
+        t = rng.choice(_targets(live))
+        dmg = max(1, round(actor.stat(actor.attack_stat) * drones * rng.uniform(0.9, 1.1) - t.stat("def") * 0.2))
+        _deal(t, dmg)
+        log.append(f"🛸 {actor.name}'s drones hit {t.name} for {dmg}{_down(t)}")
+    rr = actor.passives.get("remote_repair", 0)
+    hurt = [f for f in allies if f.alive and f.hp < f.max_hp]
+    if rr and hurt:
+        t = min(hurt, key=lambda f: f.hp / f.max_hp)
+        amt = min(t.max_hp - t.hp, max(1, round(t.max_hp * rr)))
+        t.hp += amt
+        log.append(f"🔧 {actor.name} remote-repairs {'their own hull' if t is actor else t.name} for {amt}")
+
+
+def _use(actor: Fighter, ab_id: str, target: Fighter | None, allies: list[Fighter], foes: list[Fighter],
+         log: list[str], rng: random.Random) -> None:
+    ab = ABILITIES[ab_id]
+    if ab["cooldown"]:
+        actor.cooldowns[ab_id] = ab["cooldown"] + 1  # +1: it ticks down at the end of this turn
+    kind = ab["kind"]
+    stat = ab.get("stat") or actor.attack_stat
+
+    def apply_list(who: list[Fighter], to: str) -> list[str]:
+        notes = []
+        for spec in ab.get("apply", []):
+            if spec.get("to", "target") != to:
+                continue
+            for f in who:
+                note = add_status(actor, f, spec["status"], spec.get("stacks", 1), spec.get("chance", 100),
+                                  spec.get("rounds"), spec.get("amount"), stat, rng)
+                if note:
+                    notes.append(note if len(who) == 1 else f"{f.name}: {note}")
+        return notes
+
+    if kind == "heal":
+        targets = allies if ab["target"] == "all" else [target or min(allies, key=lambda f: f.hp / f.max_hp)]
+        for t in targets:
+            log.append(_heal(actor, t, ab, rng))
+    elif kind == "buff":
+        if ab["target"] == "self":
+            targets, where = [actor], ""
+        elif ab["target"] == "all":
+            targets, where = allies, " on the crew" if actor.side == "players" else " on its pack"
+        else:
+            targets = [target or min(allies, key=lambda f: f.hp / f.max_hp)]
+            where = "" if targets[0] is actor else f" on {targets[0].name}"
+        notes = []
+        for spec in ab.get("apply", []):
+            name = None
+            for t in targets:
+                note = add_status(actor, t, spec["status"], spec.get("stacks", 1), spec.get("chance", 100),
+                                  spec.get("rounds"), spec.get("amount"), stat, rng)
+                name = name or note
+            if name:
+                shield = targets[0].effect("shield")
+                notes.append(f"{name} ({shield['shield']})" if spec["status"] == "shield" and shield else name)
+        log.append(f"✨ {actor.name} uses {ab['name']}{where}: {', '.join(notes)}")
+    else:  # damage or debuff
+        targets = [f for f in foes if f.alive] if ab["target"] == "all" else [target or rng.choice(_targets(foes))]
+        if ab.get("power"):
+            if ab["target"] == "all":
+                log.append(f"🌐 {actor.name} unleashes {ab['name']}!")
+            for t in targets:
+                if t.alive:
+                    log += _strike(actor, t, ab_id, rng, foes, area=ab["target"] == "all")
+        else:
+            notes = apply_list(targets, "target")
+            log.append(f"📡 {actor.name} uses {ab['name']}"
+                       + (f" on {targets[0].name}" if len(targets) == 1 else "")
+                       + (f" · {', '.join(notes)}" if notes else " · no effect"))
+    self_notes = apply_list([actor], "self") if actor.alive else []
+    if self_notes:
+        log.append(f"✨ {actor.name}: {', '.join(self_notes)}")
+    ally_notes = apply_list(allies, "allies")
+    if ally_notes:
+        log.append(f"✨ {', '.join(ally_notes)}")
+
+
+def _status_line(everyone: list[Fighter]) -> str:
+    if everyone and all(f.user_id for f in everyone):  # a duel: player against player
+        return "📊 " + " · ".join(f"{f.name} {f.hp}/{f.max_hp} HP" for f in everyone)
+    crew = [f for f in everyone if f.side == "players"]
+    foes = [f for f in everyone if f.side == "enemies" and f.alive]
+    hp = sum(f.hp for f in crew)
+    top = sum(f.max_hp for f in crew)
+    foe_hp = sum(f.hp for f in foes)
+    return f"📊 Crew {hp}/{top} HP · {len(foes)} hostile{'s' if len(foes) != 1 else ''} left ({foe_hp} HP)"
 
 
 def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None = None) -> BattleResult:
     rng = random.Random(seed)
     everyone = players + enemies
     log: list[str] = []
-    snapshots: list[list[int]] = []
+    hp_snaps: list[list[int]] = []
+    fx_snaps: list[list[list[dict]]] = []
+    turns: list[Turn] = []
 
     def side_alive(side):
         return [f for f in everyone if f.side == side and f.alive]
 
+    def snapshot():
+        hp_snaps.append([f.hp for f in everyone])
+        fx_snaps.append([[dict(e) for e in f.effects] for f in everyone])
+
+    for f in everyone:  # Shade keystone: open every fight in stealth
+        if f.alive and f.passives.get("stealth_start"):
+            add_status(None, f, "stealth")
+            log.append(f"👤 {f.name} slips into the shadows")
+
     for rnd in range(1, MAX_ROUNDS + 1):
         log.append(f"**— Round {rnd} —**")
-        order = sorted((f for f in everyone if f.alive), key=lambda f: (f.stats["spd"], rng.random()), reverse=True)
+        order = sorted((f for f in everyone if f.alive), key=lambda f: (f.stat("spd"), rng.random()), reverse=True)
         for actor in order:
             if not actor.alive:
                 continue
             foes = side_alive("enemies" if actor.side == "players" else "players")
             if not foes:
                 break
-            allies = side_alive(actor.side)
+            mark = len(log)
+            flags = _start_turn(actor, side_alive(actor.side), log, rng)
+            foes = side_alive("enemies" if actor.side == "players" else "players")
+            if actor.alive and foes:
+                _act(actor, side_alive(actor.side), foes, log, rng, flags)
+            if len(log) > mark:  # one snapshot per turn, so the battle can be replayed turn by turn
+                turns.append(Turn(rnd, everyone.index(actor), log[mark:],
+                                  [f.hp for f in everyone], [[dict(e) for e in f.effects] for f in everyone]))
 
-            regen = actor.passives.get("regen")
-            if regen and actor.hp < actor.max_hp:
-                amt = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * regen)))
-                actor.hp += amt
-                log.append(f"🌿 {actor.name} regenerates {amt} HP")
-
-            ab_id = _choose_action(actor, allies, foes)
-            ab = ABILITIES[ab_id]
-            if ab["cooldown"]:
-                actor.cooldowns[ab_id] = ab["cooldown"] + 1  # +1: it ticks down at the end of this turn
-
-            if ab["kind"] == "heal":
-                targets = allies if ab["target"] == "all" else [min(allies, key=lambda f: f.hp / f.max_hp)]
-                for t in targets:
-                    amt = min(t.max_hp - t.hp, _heal_amount(actor, ab, rng))
-                    t.hp += amt
-                    log.append(f"💚 {actor.name} uses {ab['name']} on {t.name} (+{amt} HP)")
-            else:
-                targets = foes if ab["target"] == "all" else [rng.choice(foes)]
-                verb = "attacks" if ab_id == "attack" else f"uses {ab['name']} on"
-                for t in targets:
-                    dmg, crit = _damage(actor, t, ab, rng)
-                    t.hp = max(0, t.hp - dmg)
-                    line = f"{'💥' if crit else '⚔️'} {actor.name} {verb} {t.name} for {dmg}{' (crit!)' if crit else ''}"
-                    if not t.alive:
-                        line += f", ☠️ {t.name} falls!"
-                    log.append(line)
-
-            for k in list(actor.cooldowns):
-                actor.cooldowns[k] = max(0, actor.cooldowns[k] - 1)
-
-        snapshots.append([f.hp for f in everyone])
+        log.append(_status_line(everyone))
+        if turns and turns[-1].round == rnd:
+            turns[-1].lines.append(log[-1])  # the round's status line shows with its last turn
+        snapshot()
         if not side_alive("enemies"):
-            return BattleResult("players", log, rnd, everyone, snapshots)
+            return BattleResult("players", log, rnd, everyone, hp_snaps, fx_snaps, turns)
         if not side_alive("players"):
-            return BattleResult("enemies", log, rnd, everyone, snapshots)
+            return BattleResult("enemies", log, rnd, everyone, hp_snaps, fx_snaps, turns)
 
-    return BattleResult(None, log, MAX_ROUNDS, everyone, snapshots)
+    return BattleResult(None, log, MAX_ROUNDS, everyone, hp_snaps, fx_snaps, turns)
+
+
+# Squads are paid more than the sum of their parts: the whole squad's payout is this many times what one
+# player would get alone, shared evenly. So each player gets 1x, 1.5x, 3x and 4x a solo payout.
+SQUAD_PAYOUT = {1: 1, 2: 3, 3: 9, 4: 16}
+def squad_share(size: int) -> float:
+    """Each player's pay, as a multiple of what they'd get doing it alone."""
+    size = max(1, min(size, max(SQUAD_PAYOUT)))
+    return SQUAD_PAYOUT[size] / size
+
+
+def squad_rewards(enemies: list[Fighter], size: int, party_level: float) -> tuple[int, int]:
+    """SP and credits for each squad member.
+
+    A bigger squad fights a bigger, tougher enemy group, so the group's raw value is first brought back down to
+    what one player would have earned, then multiplied by squad_share()."""
+    sp, gold = rewards_for(enemies)
+    size = max(1, min(size, max(SQUAD_PAYOUT)))
+    party = max(1, round(party_level))
+    worth = _group_value(party, size) / _group_value(party, 1)  # a squad's enemy group vs a solo's, on average
+    share = squad_share(size)
+    return max(1, round(sp / worth * share)), max(1, round(gold / worth * share))
+
+
+@lru_cache(maxsize=256)
+def _group_value(level: int, size: int) -> float:
+    """Average SP an enemy group is worth for this squad size and level (fixed seeds, so it's steady)."""
+    total = 0
+    for seed in range(40):
+        total += rewards_for(pick_enemies(level, size, random.Random(seed)))[0]
+    return total / 40
+
+
+MERC_LP = 25  # LP for a won ship fight (combat site, anomaly, ambush), solo, before pay multiplier and squad share.
+# LP buys the 🚀 License board (data/ship_board.json): 100-3,000 LP a node.
+MERC_SP = 1.0  # a won merc contract on foot pays this many average fights' worth of SP (Skill board / levels)
+GUILD_SP = 1.0  # guild runs pay this many average fights' worth of SP per stage (×(0.8 + 0.1 × job weight))
+
+
+def merc_lp(size: int, pay: float = 1.0) -> int:
+    """LP each squad member gets for winning a one-fight merc job (contract, combat site, anomaly, ambush)."""
+    return max(1, round(MERC_LP * pay * squad_share(size)))
+
+
+def merc_sp(level: float, size: int, pay: float = 1.0) -> int:
+    """SP each squad member gets for winning a merc contract on foot (a station deck or a planet)."""
+    return max(1, round(_group_value(max(1, round(level)), 1) * MERC_SP * pay * squad_share(size)))
+
+
+def guild_sp(contract_id: str, size: int, level: float) -> int:
+    """SP each squad member gets for clearing a guild run: a few fights' worth for your level, more for harder
+    jobs (the contract's "ap" weight), times the squad share."""
+    con = CONTRACTS[contract_id]
+    per_fight = _group_value(max(1, round(level)), 1)
+    weight = 0.8 + 0.1 * con["ap"]
+    return max(1, round(per_fight * len(con["stages"]) * GUILD_SP * weight * squad_share(size)))
 
 
 def rewards_for(enemies: list[Fighter]) -> tuple[int, int]:
-    """Total XP and gold for beating this enemy group (each player gets the full amount)."""
+    """Total XP and credits for beating this enemy group (each player gets the full amount)."""
     by_id = {e["id"]: e for e in ENEMIES}
-    xp = sum(by_id[f.enemy_id]["xp"] for f in enemies)
-    gold = sum(by_id[f.enemy_id]["gold"] for f in enemies)
+    xp = sum(round(by_id[f.enemy_id]["xp"] * f.scale) for f in enemies)
+    gold = sum(round(by_id[f.enemy_id]["gold"] * f.scale) for f in enemies)
     return xp, gold
+
+
+# ---------------------------------------------------------------- city contracts (multi-stage fights)
+STAGE_BUDGET = 0.4  # each contract stage is lighter than a normal job, since HP carries over...
+STAGE_BUDGET_PER_CREW = 0.045  # ...but bigger squads (who can heal and cover each other) get more
+BOSS_SCALE = 1.1  # the elite at the end of a contract (solo)...
+BOSS_SCALE_PER_CREW = 0.12  # ...tougher for each extra crew member
+CONTRACT_SQUAD_BONUS = 0.5  # stage enemies get half the usual squad-size toughness (the budget grows too)
+
+
+def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: random.Random) -> list[Fighter]:
+    """Enemies for one stage (0-based) of a city contract. The last stage is led by an elite boss."""
+    con = CONTRACTS[contract_id]
+    party_level = sum(levels) / len(levels)
+    last = stage == len(con["stages"]) - 1
+    size = len(levels)
+    budget_scale = (STAGE_BUDGET + STAGE_BUDGET_PER_CREW * size) * (1 + 0.1 * stage)  # later stages hit harder
+    if not last:
+        return pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"], budget_scale=budget_scale,
+                            squad_bonus=CONTRACT_SQUAD_BONUS)
+    boss = next(e for e in ENEMIES if e["id"] == con["boss"])
+    gap = party_level - boss["level"]
+    scale = (max(0.6, 1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (size - 1))
+             * (BOSS_SCALE + BOSS_SCALE_PER_CREW * (size - 1)))
+    fighters = [Fighter.from_enemy(boss, f"Elite {boss['name']}", scale=round(scale, 2))]
+    if len(levels) > 1:  # bigger squads also face the boss's escorts
+        escorts = pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"],
+                               budget_scale=budget_scale * 0.5, squad_bonus=CONTRACT_SQUAD_BONUS)
+        fighters += escorts[:size // 2]  # 1 escort for 2-3 crew, 2 for 4
+    return fighters
+
+
+def contract_ap(contract_id: str) -> int:
+    return CONTRACTS[contract_id]["ap"]
+
+
+def ready_for_next_stage(players: list[Fighter]) -> None:
+    """Between stages: HP, knock-outs and status effects stay, but ability cooldowns reset."""
+    for f in players:
+        f.cooldowns.clear()
+
+
+def use_supply(f: Fighter, item_id: str) -> str:
+    """Apply a supply item to a fighter between contract stages. Returns a log line."""
+    item = ITEMS[item_id]
+    use = item["use"]
+    parts = []
+    if use.get("cleanse"):
+        bad = [e for e in f.effects if not e.get("good")]
+        f.effects = [e for e in f.effects if e.get("good")]
+        parts.append(f"cleared {', '.join(e['name'] for e in bad)}" if bad else "nothing to clear")
+    if use.get("heal_pct"):
+        was_down = not f.alive
+        amt = min(f.max_hp - f.hp, max(1, round(f.max_hp * use["heal_pct"])))
+        f.hp += amt
+        parts.append(("back on their feet, " if was_down else "") + f"+{amt} HP")
+    if use.get("status"):
+        add_status(None, f, use["status"])
+        e = f.effect(use["status"])
+        parts.append(f"**{e['name']}** for {e['rounds']} turns")
+    return f"🧪 {f.name} uses {item['name']}: {'; '.join(parts)}"

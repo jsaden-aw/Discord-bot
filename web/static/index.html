@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Nebulizer · Boards</title>
+<style>
+  :root {
+    --panel: rgba(12, 16, 32, 0.86);
+    --edge: rgba(110, 125, 190, 0.45);
+    --text: #eef2ff;
+    --muted: #96a0bf;
+    --accent: #7c8cff;
+    --font: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060f; color: var(--text); font-family: var(--font); }
+  canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  canvas.pointing { cursor: pointer; }
+
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+           backdrop-filter: blur(6px); box-shadow: 0 10px 40px rgba(0,0,0,.45); }
+  #hud { top: 70px; left: 16px; padding: 14px 18px; min-width: 260px; border-color: var(--accent); }
+  #hud .name { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+  #hud .sub { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+  #hud .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .chip { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid; }
+  .chip.ap { color: #ffe08a; border-color: #ffd25a; background: rgba(255, 210, 90, .12); font-size: 16px; }
+  .chip.cr { color: #9fe6ff; border-color: #78dcff; background: rgba(120, 220, 255, .1); }
+  .chip.gr { color: #d4b8ff; border-color: #be8cff; background: rgba(190, 140, 255, .1); }
+  #stats { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 14px; margin-top: 12px; font-size: 13px; }
+  #stats .k { color: var(--muted); font-weight: 600; }
+  #stats .v { font-weight: 700; font-size: 16px; }
+
+  #side { top: 70px; right: 16px; width: 280px; max-height: calc(100% - 170px); display: flex; flex-direction: column; }
+  #side h3 { margin: 0; padding: 12px 16px 8px; font-size: 13px; letter-spacing: 2px; color: var(--muted); }
+  #avail { overflow-y: auto; padding: 0 8px 10px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; cursor: pointer; }
+  .item:hover, .item.sel { background: rgba(124, 140, 255, .14); }
+  .item .dot { width: 14px; height: 14px; flex: none; }
+  .item .t { flex: 1; min-width: 0; }
+  .item .n { font-weight: 600; font-size: 14px; }
+  .item .d { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .c { font-weight: 700; font-size: 13px; color: #ffe08a; }
+  .item .c.no { color: #ff8a8a; }
+
+  #card { left: 50%; bottom: 20px; transform: translateX(-50%); padding: 16px 20px; width: min(460px, calc(100% - 32px));
+          display: none; z-index: 5; }
+  #card .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #card .title { font-size: 22px; font-weight: 700; }
+  #card .kind { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; }
+  #card .desc { margin-top: 6px; font-size: 16px; }
+  #card .state { margin-top: 4px; color: var(--muted); font-size: 13px; }
+  #card .btns { display: flex; gap: 10px; margin-top: 14px; }
+  button { font-family: var(--font); font-size: 15px; font-weight: 700; border-radius: 10px; padding: 10px 16px;
+           border: 1px solid var(--edge); background: rgba(40, 46, 80, .9); color: var(--text); cursor: pointer; }
+  button:hover { filter: brightness(1.2); }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  button.go { background: linear-gradient(180deg, #4ade80, #16a34a); border-color: #86efac; color: #04220f; flex: 1; }
+
+  #zoom { right: 16px; bottom: 20px; display: flex; flex-direction: column; padding: 6px; gap: 6px; }
+  #zoom button { width: 42px; height: 42px; padding: 0; font-size: 20px; }
+
+  #toast { position: fixed; top: 20px; left: 50%; transform: translate(-50%, -80px); transition: transform .3s;
+           padding: 12px 20px; border-radius: 12px; font-weight: 700; background: var(--panel); border: 1px solid var(--edge); }
+  #toast.show { transform: translate(-50%, 0); }
+  #toast.ok { border-color: #4ade80; color: #bbf7d0; }
+  #toast.bad { border-color: #f87171; color: #fecaca; }
+
+  #gate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  #gate .panel { position: static; padding: 30px 36px; max-width: 460px; }
+  #gate h1 { margin: 0 0 10px; letter-spacing: 3px; }
+  #gate p { color: var(--muted); font-size: 17px; line-height: 1.5; margin: 6px 0; }
+
+  #fly { margin-top: 10px; font-size: 12px; color: var(--muted); max-width: 300px; line-height: 1.4; }
+  #fly b { color: var(--text); }
+  #legend { left: 16px; bottom: 20px; padding: 10px 14px; font-size: 12px; color: var(--muted); display: flex; gap: 14px; }
+  @media (max-width: 800px) {
+    #side { display: none; }
+    #legend { display: none; }
+    #hud { min-width: 0; padding: 10px 14px; }
+    #hud .name { font-size: 20px; }
+    #stats { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="panel" style="display:none">
+  <div class="name" id="hname"></div>
+  <div class="sub" id="hsub"></div>
+  <div class="row"><span class="chip ap" id="hap"></span><span class="chip cr" id="hcr"></span><span class="chip gr" id="hgr"></span></div>
+  <div id="stats"></div>
+  <div id="fly"></div>
+</div>
+
+<div id="side" class="panel" style="display:none">
+  <h3>CAN UNLOCK NEXT</h3>
+  <div id="avail"></div>
+</div>
+
+<div id="card" class="panel">
+  <div class="top"><div class="title" id="ctitle"></div><div class="kind" id="ckind"></div></div>
+  <div class="desc" id="cdesc"></div>
+  <div class="state" id="cstate"></div>
+  <div class="btns"><button class="go" id="cunlock">Unlock</button><button id="cclose">Close</button></div>
+</div>
+
+<div id="zoom" class="panel" style="display:none">
+  <button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zfit" title="Fit">⤢</button>
+</div>
+
+<div id="legend" class="panel" style="display:none">
+  <span id="legendkinds"></span>
+  <span>Drag to move · scroll to zoom · click a glowing node</span>
+</div>
+
+<div id="toast"></div>
+
+<div id="gate"><div class="panel">
+  <h1>NEBULIZER</h1>
+  <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p>
+</div></div>
+
+<script src="/static/nav.js"></script>
+<script>
+"use strict";
+const MARGIN = 60, WORLD = 2000;
+const RADIUS = { stat: 20, ability: 27, passive: 27, keystone: 42 };
+const BOARD = location.pathname.startsWith("/licenses") ? "licenses" : "skill";
+const KIND_NAME = BOARD === "licenses"
+  ? { stat: "Skill", ability: "License", passive: "Big skill", keystone: "Start" }
+  : { stat: "Stat", ability: "Ability", passive: "Passive", keystone: "Class license" };
+const LEGEND = BOARD === "licenses"
+  ? "● Skill · ◆ License (a hull or a part) · ⬢ Big skill · faction skills work only in that faction's hulls"
+  : "● Stat 100 SP · ◆ Ability 250 SP · ⬢ Passive 400 SP · ■ Class license 1,000 SP";
+document.title = BOARD === "licenses" ? "Nebulizer · License Board" : "Nebulizer · Skill Board";
+
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+let state = null;            // {me, tree}
+let unlocked = new Set(), available = new Set();
+let cam = { x: 0, y: 0, s: 1 };   // screen = world * s + (x, y)
+let hover = null, selected = null;
+let bursts = [];              // unlock particle effects
+let stars = [];
+const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- helpers
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const mix = (c, d, t) => c.map((v, i) => Math.round(v + (d[i] - v) * t));
+function worldPos(id) {
+  const [x, y] = state.tree.nodes[id].pos, span = WORLD - 2 * MARGIN;
+  return [MARGIN + x / 100 * span, MARGIN + y / 100 * span];
+}
+function regionColor(rid) { return state.tree.regions[rid].color; }
+function toScreen(wx, wy) { return [wx * cam.s + cam.x, wy * cam.s + cam.y]; }
+function toWorld(sx, sy) { return [(sx - cam.x) / cam.s, (sy - cam.y) / cam.s]; }
+
+function fit(animate = true) {
+  const pad = W < 800 ? 10 : 40;
+  const s = Math.min((W - pad * 2) / WORLD, (H - pad * 2) / WORLD);
+  const target = { s, x: (W - WORLD * s) / 2, y: (H - WORLD * s) / 2 };
+  animate ? tweenCam(target) : (cam = target);
+}
+let tween = null;
+function tweenCam(target, ms = 350) {
+  tween = { from: { ...cam }, to: target, t0: performance.now(), ms };
+}
+function focusNode(id) {
+  const [wx, wy] = worldPos(id);
+  const s = Math.max(cam.s, Math.min(W, H) / 520);
+  tweenCam({ s, x: W / 2 - wx * s, y: H / 2.2 - wy * s });
+}
+
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  stars = Array.from({ length: Math.round(W * H / 2200) }, () => ({
+    x: Math.random() * W, y: Math.random() * H, r: Math.random() < .85 ? .7 : 1.4,
+    a: .3 + Math.random() * .7, p: Math.random() * 6.28, d: .2 + Math.random() * .8,
+  }));
+}
+
+// ---------------------------------------------------------------- drawing
+function shape(kind, x, y, r) {
+  ctx.beginPath();
+  if (kind === "ability") { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); }
+  else if (kind === "passive") { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx[i ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a)); } }
+  else if (kind === "keystone") { for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; ctx[i ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a)); } }
+  else { ctx.arc(x, y, r, 0, Math.PI * 2); }
+  ctx.closePath();
+}
+
+function draw(t) {
+  if (tween) {
+    const k = Math.min(1, (t - tween.t0) / tween.ms), e = 1 - Math.pow(1 - k, 3);
+    for (const p of ["x", "y", "s"]) cam[p] = tween.from[p] + (tween.to[p] - tween.from[p]) * e;
+    if (k >= 1) tween = null;
+  }
+  // space background
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#080a1a"); g.addColorStop(1, "#120a24");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    const tw = .6 + .4 * Math.sin(t / 900 * s.d + s.p);
+    ctx.fillStyle = `rgba(220,225,255,${s.a * tw})`;
+    const px = ((s.x + cam.x * s.d * .05) % W + W) % W, py = ((s.y + cam.y * s.d * .05) % H + H) % H;
+    ctx.fillRect(px, py, s.r, s.r);
+  }
+  if (!state) return;
+  const S = cam.s;
+
+  // region nebulas and names
+  for (const [rid, r] of Object.entries(state.tree.regions)) {
+    if (!r.label_pos) continue;
+    const span = WORLD - 2 * MARGIN;
+    const [sx, sy] = toScreen(MARGIN + r.label_pos[0] / 100 * span, MARGIN + r.label_pos[1] / 100 * span);
+    const [cx, cy] = toScreen(WORLD / 2, WORLD / 2);
+    const gx = cx + (sx - cx) * .6, gy = cy + (sy - cy) * .6;
+    const rad = 520 * S;
+    const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+    rg.addColorStop(0, rgb(r.color, .18)); rg.addColorStop(1, rgb(r.color, 0));
+    ctx.fillStyle = rg; ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+    ctx.font = `700 ${Math.max(12, 54 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = rgb(r.color, .45);
+    ctx.fillText(r.name.toUpperCase(), sx, sy);
+  }
+
+  // links
+  for (const [a, b] of state.tree.links) {
+    const [ax, ay] = toScreen(...worldPos(a)), [bx, by] = toScreen(...worldPos(b));
+    const owned = unlocked.has(a) + unlocked.has(b);
+    ctx.lineCap = "round";
+    if (owned === 2) {
+      ctx.strokeStyle = "rgba(150,230,255,.9)"; ctx.lineWidth = Math.max(2, 5 * S);
+      ctx.shadowColor = "rgba(120,220,255,.9)"; ctx.shadowBlur = 12;
+      ctx.setLineDash([]);
+    } else if (owned === 1) {
+      ctx.strokeStyle = "rgba(170,185,235,.75)"; ctx.lineWidth = Math.max(1.5, 3 * S); ctx.shadowBlur = 0;
+      ctx.setLineDash([8 * S, 7 * S]);
+      // energy flows outward from the node you own
+      ctx.lineDashOffset = (unlocked.has(a) ? -1 : 1) * (t / 40) % 1000;
+    } else {
+      ctx.strokeStyle = "rgba(60,66,98,.8)"; ctx.lineWidth = Math.max(1, 2 * S); ctx.shadowBlur = 0; ctx.setLineDash([]);
+    }
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  }
+  ctx.setLineDash([]); ctx.shadowBlur = 0;
+
+  // nodes
+  const pulse = .5 + .5 * Math.sin(t / 380);
+  const labelSize = Math.max(10, 17 * S);
+  for (const [id, n] of Object.entries(state.tree.nodes)) {
+    const [x, y] = toScreen(...worldPos(id));
+    if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
+    const col = regionColor(n.region);
+    const big = (id === hover || id === selected) ? 1.25 : 1;
+    const r = RADIUS[n.kind] * S * big;
+    if (unlocked.has(id)) {
+      ctx.shadowColor = rgb(col, .95); ctx.shadowBlur = 22;
+      shape(n.kind, x, y, r + 4 * S); ctx.fillStyle = "#f2f7ff"; ctx.fill();
+      ctx.shadowBlur = 0;
+      shape(n.kind, x, y, r); ctx.fillStyle = rgb(col); ctx.fill();
+    } else if (available.has(id)) {
+      const can = state.me.points >= n.cost;
+      ctx.shadowColor = rgb(col, .9); ctx.shadowBlur = can ? 10 + 14 * pulse : 0;
+      shape(n.kind, x, y, r + (5 + 4 * pulse) * S);
+      ctx.strokeStyle = rgb(col, can ? .5 + .5 * pulse : .35); ctx.lineWidth = 2; ctx.stroke();
+      ctx.shadowBlur = 0;
+      shape(n.kind, x, y, r); ctx.fillStyle = rgb(mix(col, [0, 0, 0], .7)); ctx.fill();
+      ctx.strokeStyle = rgb(col); ctx.lineWidth = 3; ctx.stroke();
+    } else if (n.kind === "keystone" && state.me.capped) {  // you hold the maximum number of licenses
+      shape(n.kind, x, y, r); ctx.fillStyle = "#281620"; ctx.fill();
+      ctx.strokeStyle = "#964650"; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      shape(n.kind, x, y, r); ctx.fillStyle = "#161a2c"; ctx.fill();
+      ctx.strokeStyle = rgb(mix(col, [22, 26, 44], .55)); ctx.lineWidth = 2; ctx.stroke();
+    }
+    if (n.short && S > .3) {  // stat type / class letter inside the node
+      ctx.font = `700 ${Math.max(8, (n.kind === "keystone" ? 30 : 15) * S)}px Bahnschrift, Segoe UI, sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = unlocked.has(id) ? "#0a0c18" : available.has(id) ? "#f0f4ff" : "#6e7491";
+      ctx.fillText(n.short, x, y + 1);
+    }
+    if (id === selected) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t / 900);
+      ctx.setLineDash([6, 6]); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r + 12 * S + 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore(); ctx.setLineDash([]);
+    }
+    const named = n.kind !== "stat" || id === hover || id === selected;
+    if (named && (S > .45 || n.kind === "keystone" || id === hover || id === selected)) {
+      ctx.font = `600 ${labelSize}px Segoe UI, sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(5,6,16,.9)";
+      ctx.strokeText(n.name, x, y + r + 6 * S);
+      ctx.fillStyle = unlocked.has(id) ? "#f0f4ff" : available.has(id) ? rgb(mix(col, [255, 255, 255], .35)) : "#6f7696";
+      ctx.fillText(n.name, x, y + r + 6 * S);
+    }
+  }
+
+  // unlock bursts
+  bursts = bursts.filter(b => t - b.t0 < 900);
+  for (const b of bursts) {
+    const k = (t - b.t0) / 900;
+    const [x, y] = toScreen(...worldPos(b.id));
+    ctx.strokeStyle = rgb(b.col, 1 - k); ctx.lineWidth = 4 * (1 - k);
+    ctx.beginPath(); ctx.arc(x, y, (20 + 90 * k) * S, 0, Math.PI * 2); ctx.stroke();
+    for (const p of b.parts) {
+      const d = (20 + p.v * 120 * k) * S;
+      ctx.fillStyle = rgb(mix(b.col, [255, 255, 255], .4), 1 - k);
+      ctx.fillRect(x + Math.cos(p.a) * d - 2, y + Math.sin(p.a) * d - 2, 4, 4);
+    }
+  }
+
+  // hover tooltip
+  if (hover && hover !== selected) {
+    const n = state.tree.nodes[hover];
+    const [x, y] = toScreen(...worldPos(hover));
+    const lines = [n.name, n.desc, statusText(hover)];
+    ctx.font = "600 13px Segoe UI, sans-serif";
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 24, h = 66;
+    let bx = x + 20, by = y - h - 10;
+    if (bx + w > W - 10) bx = x - w - 20;
+    if (by < 10) by = y + 20;
+    ctx.fillStyle = "rgba(10,14,30,.94)"; ctx.strokeStyle = rgb(regionColor(n.region), .9); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(bx, by, w, h, 10); ctx.fill(); ctx.stroke();
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.font = "700 15px Segoe UI, sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(lines[0], bx + 12, by + 8);
+    ctx.font = "13px Segoe UI, sans-serif"; ctx.fillStyle = "#cfd6f5"; ctx.fillText(lines[1], bx + 12, by + 28);
+    ctx.fillStyle = statusColor(hover); ctx.fillText(lines[2], bx + 12, by + 46);
+  }
+}
+
+function statusText(id) {
+  const n = state.tree.nodes[id];
+  if (unlocked.has(id)) return "Unlocked";
+  if (n.kind === "keystone" && state.me.capped) return `You already hold ${state.me.max_licenses} class licenses`;
+  const u = state.me.unit;
+  if (!available.has(id)) return `Locked · ${n.cost.toLocaleString()} ${u} · not connected yet`;
+  return state.me.points >= n.cost ? `Can unlock · ${n.cost.toLocaleString()} ${u}`
+    : `Needs ${n.cost.toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
+}
+function statusColor(id) {
+  if (unlocked.has(id)) return "#a7f3d0";
+  if (!available.has(id)) return "#8a92b2";
+  return state.me.points >= state.tree.nodes[id].cost ? "#ffe08a" : "#ff9a9a";
+}
+
+function loop(t) { draw(t); requestAnimationFrame(loop); }
+
+// ---------------------------------------------------------------- UI panels
+function renderUI() {
+  const m = state.me;
+  document.documentElement.style.setProperty("--accent", rgb(m.color));
+  $("hname").textContent = m.name;
+  $("hsub").textContent = m.sub;
+  $("hap").textContent = `${m.points.toLocaleString()} ${m.unit}`;
+  $("hcr").textContent = `${m.gold.toLocaleString()} credits`;
+  $("hgr").textContent = `Board ${m.unlocked.length}/${Object.keys(state.tree.nodes).length}`;
+  $("fly").innerHTML = m.flyable ? `<b>You can fly:</b> ${m.flyable.join(", ")}<br>Stats below: your ship in fights` : "";
+  $("legendkinds").textContent = LEGEND;
+  $("stats").innerHTML = Object.entries(m.stats).map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  const av = $("avail");
+  av.innerHTML = "";
+  if (!m.available.length) av.innerHTML = '<div class="item"><div class="t"><div class="d">You own every node. Legend!</div></div></div>';
+  for (const id of m.available) {
+    const n = state.tree.nodes[id], col = regionColor(n.region);
+    const el = document.createElement("div");
+    el.className = "item" + (id === selected ? " sel" : "");
+    el.innerHTML = `<canvas class="dot" width="28" height="28"></canvas>
+      <div class="t"><div class="n"></div><div class="d"></div></div>
+      <div class="c ${m.points >= n.cost ? "" : "no"}">${n.cost.toLocaleString()} ${m.unit}</div>`;
+    el.querySelector(".n").textContent = n.name;
+    el.querySelector(".d").textContent = n.desc;
+    drawIcon(el.querySelector("canvas").getContext("2d"), n.kind, col);
+    el.onclick = () => { select(id); focusNode(id); };
+    av.appendChild(el);
+  }
+  for (const id of ["hud", "side", "zoom", "legend"]) $(id).style.display = "";
+  if (window.innerWidth <= 800) { $("side").style.display = "none"; $("legend").style.display = "none"; }
+  renderCard();
+}
+
+function drawIcon(dc, kind, col) {
+  dc.clearRect(0, 0, 28, 28);
+  dc.beginPath();
+  const x = 14, y = 14, r = 11;
+  if (kind === "ability") { dc.moveTo(x, y - r); dc.lineTo(x + r, y); dc.lineTo(x, y + r); dc.lineTo(x - r, y); }
+  else if (kind === "passive") { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; dc[i ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a)); } }
+  else if (kind === "bridge") dc.rect(4, 4, 20, 20);
+  else dc.arc(x, y, 9, 0, Math.PI * 2);
+  dc.closePath(); dc.fillStyle = rgb(col); dc.fill();
+}
+
+function renderCard() {
+  const card = $("card");
+  // the legend sits where the card goes, so hide it while a node is selected
+  $("legend").style.display = selected || window.innerWidth <= 800 ? "none" : "";
+  if (!selected) { card.style.display = "none"; return; }
+  const n = state.tree.nodes[selected], col = regionColor(n.region);
+  card.style.display = "block";
+  card.style.borderColor = rgb(col);
+  $("ctitle").textContent = n.name;
+  $("ckind").textContent = `${KIND_NAME[n.kind]} · ${state.tree.regions[n.region].name}`;
+  $("ckind").style.color = rgb(col);
+  $("cdesc").textContent = n.desc;
+  $("cstate").textContent = statusText(selected);
+  $("cstate").style.color = statusColor(selected);
+  const btn = $("cunlock");
+  const can = available.has(selected) && state.me.points >= n.cost;
+  const price = `${n.cost.toLocaleString()} ${state.me.unit}`;
+  btn.style.display = unlocked.has(selected) ? "none" : "";
+  btn.disabled = !can;
+  btn.textContent = can ? `Unlock for ${price}` : available.has(selected) ? `Need ${price}` : "Not connected yet";
+}
+
+function select(id) {
+  selected = id;
+  for (const el of document.querySelectorAll(".item")) el.classList.remove("sel");
+  renderCard();
+  if (id) { const i = state.me.available.indexOf(id); if (i >= 0) $("avail").children[i]?.classList.add("sel"); }
+}
+
+let toastTimer = null;
+function toast(msg, ok) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "show " + (ok ? "ok" : "bad");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 2600);
+}
+
+// ---------------------------------------------------------------- data
+function apply(data) {
+  state = data;
+  unlocked = new Set(data.me.unlocked);
+  available = new Set(data.me.available);
+  renderUI();
+}
+
+async function load() {
+  const params = new URLSearchParams(location.search);
+  const res = await fetch(`/api/state?board=${BOARD}`, { credentials: "same-origin" });
+  if (res.status === 401) {
+    $("gatemsg").innerHTML = (params.has("expired") ? "That link has expired or was already used.<br>" : "") +
+      "Open this page from Discord: on the 🧠 Skill board or 🚀 License board press <b>Open in browser</b>.";
+    $("gate").style.display = "flex"; return;
+  }
+  if (res.status === 404) {
+    $("gatemsg").innerHTML = "You don't have a character yet. Press <b>Play</b> in Discord to create one.";
+    $("gate").style.display = "flex"; return;
+  }
+  if (params.has("expired")) history.replaceState(null, "", location.pathname);
+  apply(await res.json());
+  fit(false);
+}
+
+async function unlockSelected() {
+  if (!selected) return;
+  const id = selected;
+  $("cunlock").disabled = true;
+  try {
+    const res = await fetch("/api/unlock", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Nebulizer": "1" },
+      body: JSON.stringify({ node: id, board: BOARD }),
+    });
+    if (res.status === 401) { toast("Your session expired. Open a new link from Discord.", false); return; }
+    const data = await res.json();
+    apply(data);
+    toast(data.message, data.ok);
+    if (data.ok) {
+      const col = regionColor(state.tree.nodes[id].region);
+      bursts.push({ id, col, t0: performance.now(),
+        parts: Array.from({ length: 22 }, () => ({ a: Math.random() * 6.28, v: .4 + Math.random() * .6 })) });
+    }
+  } catch (e) {
+    toast("Couldn't reach the bot. Is it still running?", false);
+  } finally { renderCard(); }
+}
+
+// ---------------------------------------------------------------- input
+function nodeAt(sx, sy) {
+  if (!state) return null;
+  let best = null, bd = Infinity;
+  for (const [id, n] of Object.entries(state.tree.nodes)) {
+    const [x, y] = toScreen(...worldPos(id));
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < Math.max(14, (RADIUS[n.kind] + 8) * cam.s) && d < bd) { best = id; bd = d; }
+  }
+  return best;
+}
+function zoomAt(f, sx, sy) {
+  const s = Math.min(4, Math.max(.25, cam.s * f));
+  const [wx, wy] = toWorld(sx, sy);
+  tween = null;
+  cam = { s, x: sx - wx * s, y: sy - wy * s };
+}
+
+const pointers = new Map();
+let drag = null, pinch = null;
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: cam.s }; drag = null;
+  }
+});
+cv.addEventListener("pointermove", e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt(pinch.s * d / pinch.d / cam.s, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    return;
+  }
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+    if (drag.moved) { tween = null; cam.x = drag.cx + dx; cam.y = drag.cy + dy; cv.classList.add("dragging"); }
+    return;
+  }
+  hover = nodeAt(e.clientX, e.clientY);
+  cv.classList.toggle("pointing", !!hover);
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (drag && !drag.moved && pointers.size === 0) {
+    const id = nodeAt(e.clientX, e.clientY);
+    select(id);
+  }
+  if (pointers.size === 0) { drag = null; cv.classList.remove("dragging"); }
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("pointerleave", () => { hover = null; });
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
+cv.addEventListener("dblclick", e => {
+  const id = nodeAt(e.clientX, e.clientY);
+  if (id && available.has(id) && state.me.points >= state.tree.nodes[id].cost) { select(id); unlockSelected(); }
+});
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") select(null);
+  if (e.key === "Enter" && selected && !$("cunlock").disabled) unlockSelected();
+});
+$("cunlock").onclick = unlockSelected;
+$("cclose").onclick = () => select(null);
+$("zin").onclick = () => zoomAt(1.3, W / 2, H / 2);
+$("zout").onclick = () => zoomAt(1 / 1.3, W / 2, H / 2);
+$("zfit").onclick = () => fit();
+window.addEventListener("resize", () => { resize(); if (state) fit(false); });
+
+resize();
+requestAnimationFrame(loop);
+load();
+</script>
+</body>
+</html>

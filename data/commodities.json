@@ -1,0 +1,41 @@
+{
+  "_doc": "Goods that go in ship cargo. price = base credits per unit (each station shifts it a bit every day). vol = m3 per unit. Ores refine into minerals (refine: minerals per 10 ore). unlock = profession perk needed to mine it. Gases (Hollow Gas, Ember Haze, Veil Mist) and moon materials only exist in wormhole space; moon materials come from control tower drills. Equipment: probes for scanning wormholes, fuel and kits for control towers.",
+
+  "veldite":   {"name": "Veldite",     "cat": "ore", "price": 6,   "vol": 1, "color": [190, 180, 160], "refine": {"tritan": 8}},
+  "scordane":  {"name": "Scordane",    "cat": "ore", "price": 10,  "vol": 1, "color": [200, 140, 90],  "refine": {"tritan": 5, "pyron": 4}},
+  "pyroxite":  {"name": "Pyroxite",    "cat": "ore", "price": 16,  "vol": 1, "color": [240, 110, 70],  "refine": {"pyron": 5, "mexal": 3}},
+  "korvium":   {"name": "Korvium",     "cat": "ore", "price": 30,  "vol": 1, "color": [120, 200, 140], "refine": {"mexal": 4, "isogen": 3}, "unlock": "ore_korvium"},
+  "aetherite": {"name": "Aetherite",   "cat": "ore", "price": 55,  "vol": 1, "color": [150, 130, 255], "refine": {"isogen": 3, "nocturne": 2, "zydrine": 1}, "unlock": "ore_aetherite"},
+  "hollow_gas":{"name": "Hollow Gas",  "cat": "ore", "price": 80,  "vol": 1, "color": [90, 230, 210],  "refine": {"fullerene": 2, "zydrine": 1}, "unlock": "gas_harvest"},
+  "ember_haze":{"name": "Ember Haze",  "cat": "ore", "price": 120, "vol": 1, "color": [255, 140, 90],  "refine": {"fullerene": 3, "nocturne": 2}, "unlock": "gas_harvest"},
+  "veil_mist": {"name": "Veil Mist",   "cat": "ore", "price": 190, "vol": 1, "color": [200, 160, 255], "refine": {"fullerene": 4, "zydrine": 3}, "unlock": "gas_harvest"},
+
+  "tritan":    {"name": "Tritan",      "cat": "mineral", "price": 1,   "vol": 0.1, "color": [180, 180, 190]},
+  "pyron":     {"name": "Pyron",       "cat": "mineral", "price": 2,   "vol": 0.1, "color": [240, 150, 90]},
+  "mexal":     {"name": "Mexal",       "cat": "mineral", "price": 4,   "vol": 0.1, "color": [140, 200, 220]},
+  "isogen":    {"name": "Isogen",      "cat": "mineral", "price": 8,   "vol": 0.1, "color": [120, 150, 255]},
+  "nocturne":  {"name": "Nocturne",    "cat": "mineral", "price": 16,  "vol": 0.1, "color": [170, 110, 240]},
+  "zydrine":   {"name": "Zydrine",     "cat": "mineral", "price": 28,  "vol": 0.1, "color": [100, 240, 170]},
+  "fullerene": {"name": "Fullerene",   "cat": "mineral", "price": 40,  "vol": 0.1, "color": [90, 230, 230]},
+
+  "spirits":          {"name": "Calder Spirits",   "cat": "trade", "price": 40,  "vol": 2, "color": [230, 180, 90]},
+  "medical_supplies": {"name": "Medical Supplies", "cat": "trade", "price": 75,  "vol": 2, "color": [120, 230, 150]},
+  "reactor_coolant":  {"name": "Reactor Coolant",  "cat": "trade", "price": 60,  "vol": 4, "color": [110, 190, 255]},
+  "consumer_goods":   {"name": "Consumer Goods",   "cat": "trade", "price": 35,  "vol": 3, "color": [220, 200, 160]},
+  "data_cores":       {"name": "Data Cores",       "cat": "trade", "price": 140, "vol": 1, "color": [190, 140, 255]},
+  "refined_isogen":   {"name": "Isogen Ingots",    "cat": "trade", "price": 110, "vol": 2, "color": [120, 150, 255]},
+
+  "salvaged_parts":   {"name": "Salvaged Parts",   "cat": "salvage", "price": 25,  "vol": 1, "color": [170, 160, 150]},
+  "reaver_tags":      {"name": "Reaver Tags",      "cat": "salvage", "price": 60,  "vol": 0.1, "color": [230, 80, 80]},
+  "sleeper_relics":   {"name": "Sleeper Relics",   "cat": "salvage", "price": 260, "vol": 1, "color": [90, 230, 210]},
+  "neural_lattice":   {"name": "Neural Lattice",   "cat": "salvage", "price": 180, "vol": 0.5, "color": [255, 120, 220]},
+  "sealed_crates":    {"name": "Sealed Crates",    "cat": "freight", "price": 0,   "vol": 1, "color": [200, 170, 110]},
+
+  "lunar_silicates":  {"name": "Lunar Silicates",  "cat": "moon", "price": 20,  "vol": 1, "color": [200, 200, 215]},
+  "cobaltine":        {"name": "Cobaltine",        "cat": "moon", "price": 45,  "vol": 1, "color": [80, 130, 255]},
+  "moon_ichor":       {"name": "Moon Ichor",       "cat": "moon", "price": 90,  "vol": 1, "color": [230, 60, 120]},
+
+  "probes":           {"name": "Scanner Probes",   "cat": "equipment", "price": 25,    "vol": 0.5,  "color": [120, 220, 255]},
+  "fuel_blocks":      {"name": "Fuel Blocks",      "cat": "equipment", "price": 15,    "vol": 1,    "color": [255, 190, 80]},
+  "tower_kit":        {"name": "Control Tower Kit","cat": "equipment", "price": 30000, "vol": 1000, "color": [150, 160, 180]}
+}

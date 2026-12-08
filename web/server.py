@@ -1,0 +1,278 @@
+"""A small web server that runs inside the bot and serves the browser pages.
+
+Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🌌 Star map (/map) and your 🪪 Pilot
+profile (/profile). The two boards are the same page (index.html) pointed at a different tree.
+
+Login works with one-time links: the bot makes a link with a random token (valid a few minutes,
+usable once). Opening it gives the browser a session cookie tied to that Discord user.
+Sessions live in memory, so after a bot restart players just open a fresh link from Discord.
+"""
+import logging
+import secrets
+import time
+from pathlib import Path
+
+from aiohttp import web
+
+from game import juno as JR
+from game import universe as U
+from game.art import PCT_STATS, STAT_LABELS
+from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, SYSTEMS
+from game.describe import ability_text
+from game.professions import SHIP_TREE, unlock_ship
+from game.skilltree import TREE
+
+log = logging.getLogger(__name__)
+STATIC = Path(__file__).resolve().parent / "static"
+LINK_TTL = 10 * 60  # seconds a login link stays valid
+SESSION_TTL = 12 * 60 * 60
+COOKIE = "nebulizer_session"
+PAGES = {"skill": "/", "licenses": "/licenses", "map": "/map", "profile": "/profile"}  # Discord button -> page
+
+
+SHORT = {"hp": "HP", "str": "ATK", "mag": "TEC", "def": "DEF", "spd": "SPD", "crit": "CRT", "critdmg": "CDM",
+         "acc": "ACC", "eva": "EVA", "res": "RES"}
+SERVICE_NAMES = {"merc": "⚔️ Merc contracts", "guild": "🏛️ Guild jobs", "clone": "🧬 Cloning bay",
+                 "outfit": "🛒 Outfitter", "market": "📈 Market", "refinery": "⚗️ Refinery",
+                 "shipyard": "🚀 Shipyard", "industry": "🏭 Industry", "corp": "📋 Corp office"}
+
+
+def _short(tree, n: dict) -> str | None:
+    """Text drawn inside a node: the stat it gives, or the region letter for a keystone."""
+    if n["kind"] == "stat":
+        return n.get("short") or SHORT[next(iter(n["stats"]))]
+    if n["kind"] == "keystone":
+        return n.get("glyph") or tree.regions[n["region"]]["name"][:1]
+    return None
+
+
+def tree_json(tree) -> dict:
+    ship = tree is SHIP_TREE
+    return {
+        "regions": {rid: {"name": r["name"], "color": r.get("color", [200, 200, 200]), "label_pos": r.get("label_pos")}
+                    for rid, r in tree.regions.items()},
+        "nodes": {nid: {"name": n["name"], "kind": n["kind"], "region": n["region"], "pos": n["pos"],
+                        "cost": tree.cost(nid), "desc": n.get("desc", "") if ship else tree.describe(nid),
+                        "short": _short(tree, n)}
+                  for nid, n in tree.nodes.items()},
+        "links": sorted({tuple(sorted((a, b))) for a, bs in tree.links.items() for b in bs}),
+    }
+
+
+def _name(item: str) -> str:
+    return COMMODITIES.get(item, {}).get("name", item.replace("_", " ").title())
+
+
+def _fmt_stats(stats: dict) -> dict:
+    return {STAT_LABELS[k]: f"{v}{'%' if k in PCT_STATS else ''}" for k, v in stats.items() if k in STAT_LABELS}
+
+
+class WebServer:
+    def __init__(self, db, host: str = "127.0.0.1", port: int = 8080, public_url: str | None = None):
+        self.db = db
+        self.host = host
+        self.port = port
+        self.public_url = (public_url or f"http://127.0.0.1:{port}").rstrip("/")
+        self._links: dict[str, tuple[int, float, str]] = {}  # token -> (user_id, expires, page)
+        self._sessions: dict[str, tuple[int, float]] = {}  # session id -> (user_id, expires)
+        self._runner: web.AppRunner | None = None
+        self._trees = {"skill": tree_json(TREE), "licenses": tree_json(SHIP_TREE)}
+
+    # ------------------------------------------------------------ links and sessions
+    def login_link(self, user_id: int, page: str = "skill") -> str:
+        now = time.time()
+        self._links = {t: v for t, v in self._links.items() if v[1] > now}
+        token = secrets.token_urlsafe(24)
+        self._links[token] = (user_id, now + LINK_TTL, PAGES.get(page, "/"))
+        return f"{self.public_url}/login?token={token}"
+
+    def _user(self, request: web.Request) -> int | None:
+        sid = request.cookies.get(COOKIE)
+        entry = self._sessions.get(sid or "")
+        if not entry or entry[1] < time.time():
+            return None
+        return entry[0]
+
+    def _char(self, request: web.Request):
+        """(character, None) or (None, an error response)."""
+        uid = self._user(request)
+        if uid is None:
+            return None, web.json_response({"error": "login"}, status=401)
+        c = self.db.get(uid)
+        if not c:
+            return None, web.json_response({"error": "no_character"}, status=404)
+        return c, None
+
+    # ------------------------------------------------------------ handlers
+    async def login(self, request: web.Request) -> web.Response:
+        entry = self._links.pop(request.query.get("token", ""), None)
+        if not entry or entry[1] < time.time():
+            raise web.HTTPFound("/?expired=1")
+        sid = secrets.token_urlsafe(32)
+        self._sessions[sid] = (entry[0], time.time() + SESSION_TTL)
+        resp = web.HTTPFound(entry[2])
+        resp.set_cookie(COOKIE, sid, max_age=SESSION_TTL, httponly=True, samesite="Lax",
+                        secure=self.public_url.startswith("https://"))
+        raise resp
+
+    def _page(self, name: str):
+        async def handler(request: web.Request) -> web.FileResponse:
+            return web.FileResponse(STATIC / name, headers={"Cache-Control": "no-cache"})
+        return handler
+
+    # ---- the two boards
+    def _board_state(self, c, board: str) -> dict:
+        info = c.class_info
+        if board == "licenses":
+            owned = set(c.ship_nodes)
+            ship = U.active_ship(c)
+            me = {"points": c.ap, "unit": "LP", "unlocked": sorted(owned), "available": SHIP_TREE.available(owned),
+                  "stats": _fmt_stats(U.ship_combat(c)), "capped": False, "max_licenses": 1,
+                  "sub": f"Flying the {HULLS[ship['hull']]['name']}" if ship else "No ship yet",
+                  "flyable": [h["name"] for k, h in HULLS.items() if U.can_fly(c, k)[0] and h.get("price")]}
+        else:
+            me = {"points": c.sp, "unit": "SP", "unlocked": sorted(c.unlocked), "available": TREE.available(c.unlocked),
+                  "stats": _fmt_stats(c.stats()),
+                  "capped": TREE.keystone_count(c.unlocked) >= TREE.max_keystones, "max_licenses": TREE.max_keystones,
+                  "sub": f"LV {c.level} · {c.title} · {info['role']}"}
+        me.update(name=c.name, cls=c.cls, class_name=info["name"], color=info["sprite"]["color"], level=c.level,
+                  gold=c.gold, board=board)
+        return {"me": me, "tree": self._trees[board]}
+
+    async def state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        board = "licenses" if request.query.get("board") == "licenses" else "skill"
+        return web.json_response(self._board_state(c, board))
+
+    async def unlock(self, request: web.Request) -> web.Response:
+        # The custom header can't be sent cross-site without CORS, which blocks forged requests.
+        if request.headers.get("X-Nebulizer") != "1":
+            return web.json_response({"error": "bad request"}, status=400)
+        c, err = self._char(request)
+        if err:
+            return err
+        try:
+            body = await request.json()
+            node, board = str(body.get("node", "")), str(body.get("board", "skill"))
+        except Exception:  # noqa: BLE001 - any bad body is just a bad request
+            return web.json_response({"error": "bad request"}, status=400)
+        if board == "licenses":
+            ok, msg = unlock_ship(c, node)
+        else:
+            board = "skill"
+            ok, msg = c.unlock(node)
+        if ok:
+            self.db.save(c)
+        out = self._board_state(c, board)
+        out.update(ok=ok, message=msg.replace("**", ""))
+        return web.json_response(out)
+
+    # ---- star map
+    async def map_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        systems = {}
+        for sid, s in SYSTEMS.items():
+            infl = self.db.influence(sid) if hasattr(self.db, "influence") else s.get("influence", {})
+            total = sum(infl.values()) or 1
+            systems[sid] = {
+                "name": s["name"], "sec": s["sec"], "sec_label": U.sec_label(s["sec"]), "pos": s["pos"],
+                "color": s.get("color", [180, 180, 200]), "blurb": s.get("blurb", ""), "gates": s["gates"],
+                "belts": [_name(x) for x in s.get("belts", [])], "exports": [_name(x) for x in s.get("exports", [])],
+                "imports": [_name(x) for x in s.get("imports", [])],
+                "wormholes": s.get("wormholes", 0), "anomalies": s.get("anomalies", 0),
+                "sites": len(s.get("sites", [])),
+                "influence": {f: round(100 * p / total) for f, p in sorted(infl.items(), key=lambda kv: -kv[1])},
+                "stations": [{"id": st["id"], "name": st["name"], "owner": st.get("owner"),
+                              "services": [SERVICE_NAMES.get(x, x) for x in st["services"]]} for st in s["stations"]],
+            }
+        loc = c.location if c.location in SYSTEMS else (c.wh or {}).get("home")
+        clone_sys = next((sid for sid, s in SYSTEMS.items() for st in s["stations"]
+                          if st["id"] == c.clone.get("station")), None)
+        ship = U.active_ship(c)
+        return web.json_response({
+            "systems": systems,
+            "factions": {f: {"name": v["name"], "short": v.get("short", v["name"]), "emoji": v.get("emoji", ""),
+                             "color": v.get("color", [200, 200, 200])} for f, v in FACTIONS.items()},
+            "me": {"name": c.name, "color": c.class_info["sprite"]["color"], "location": loc,
+                   "in_wormhole": U.in_wormhole(c), "docked": c.docked, "clone": clone_sys,
+                   "ship": HULLS[ship["hull"]]["name"] if ship else None,
+                   "standing": {f: round(U.standing(c, f), 2) for f in FACTIONS}},
+        })
+
+    # ---- pilot profile
+    async def profile_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        info = c.class_info
+        abilities = []
+        for a in c.ability_order() if c.priority else c.abilities():
+            ab = ABILITIES[a]
+            abilities.append({"name": ab["name"], "cooldown": ab.get("cooldown", 0),
+                              "text": ability_text(a).replace("**", "")})
+        gear = [{"slot": slot, "name": ITEMS[i]["name"], "stats": _fmt_stats(ITEMS[i].get("stats", {})),
+                 "desc": ITEMS[i].get("description", ""), "color": ITEMS[i].get("color", [180, 180, 200])}
+                for slot, i in c.equipped.items() if i in ITEMS]
+        ships = []
+        for i, s in enumerate(c.ships):
+            h = HULLS[s["hull"]]
+            ships.append({"name": s.get("name") or h["name"], "hull": h["name"], "class": h["class"],
+                          "color": h.get("color", [180, 180, 200]), "active": i == c.active_ship,
+                          "faction": h.get("faction"), "combat": _fmt_stats(h.get("combat", {})),
+                          "cargo": h["cargo"], "parts": [PARTS[p]["name"] for p in s.get("upgrades", []) + s.get("rigs", [])
+                                                         if p in PARTS]})
+        return web.json_response({
+            "name": c.name, "title": c.title, "class_name": info["name"], "role": info["role"],
+            "color": info["sprite"]["color"], "level": c.level, "sp": c.sp, "lp": c.ap, "gold": c.gold,
+            "licenses": [CLASSES[k]["name"] for k in c.licenses],
+            "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(c.ship_nodes), len(SHIP_TREE.nodes)]},
+            "stats": _fmt_stats(c.stats()), "ship_stats": _fmt_stats(c.stats(True)) if U.active_ship(c) else None,
+            "abilities": abilities, "auto_priority": not c.priority, "gear": gear,
+            "supplies": [{"name": ITEMS[i]["name"], "qty": n} for i, n in c.supplies.items() if i in ITEMS],
+            "ships": ships,
+            "standing": [{"name": f["name"], "emoji": f.get("emoji", ""), "color": f.get("color", [200, 200, 200]),
+                          "value": round(U.standing(c, fid), 2)} for fid, f in FACTIONS.items()],
+            "clone": {"station": c.clone.get("station"), "insured": c.clone.get("insured", 0)},
+            "juno": {"done": JR.done(c), "rustwing": bool(c.flags.get("rustwing"))},
+        })
+
+    # ------------------------------------------------------------ lifecycle
+    def app(self) -> web.Application:
+        app = web.Application()
+        app.add_routes([
+            web.get("/", self._page("index.html")),
+            web.get("/licenses", self._page("index.html")),
+            web.get("/map", self._page("map.html")),
+            web.get("/profile", self._page("profile.html")),
+            web.get("/login", self.login),
+            web.get("/api/state", self.state),
+            web.post("/api/unlock", self.unlock),
+            web.get("/api/map", self.map_state),
+            web.get("/api/profile", self.profile_state),
+            web.static("/static", STATIC),
+        ])
+        return app
+
+    async def start(self) -> None:
+        self._runner = web.AppRunner(self.app(), access_log=None)
+        await self._runner.setup()
+        try:
+            await web.TCPSite(self._runner, self.host, self.port).start()
+        except OSError as e:
+            await self._runner.cleanup()
+            raise SystemExit(
+                f"\nCan't start the web pages: port {self.port} is already in use.\n"
+                "Most likely another copy of the bot is still running (check other terminals, or Task Manager\n"
+                "for python.exe). Close it and try again. Two copies would also answer every button twice.\n"
+                f"If something else uses port {self.port}, set WEB_PORT in .env to a different number, e.g. 8081.\n"
+                f"(details: {e})"
+            ) from None
+        log.info("Web pages running at %s (listening on %s:%s)", self.public_url, self.host, self.port)
+
+    async def stop(self) -> None:
+        if self._runner:
+            await self._runner.cleanup()

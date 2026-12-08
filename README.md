@@ -1,24 +1,168 @@
-# Discord RPG Bot
+# Nebulizer: a space RPG Discord bot
 
-A multiplayer RPG for Discord: create a hero with menus and buttons, team up
-in auto-playing battles and grow your character across a large shared
-**skill grid**. See [DESIGN.md](DESIGN.md) for the game rules.
+A multiplayer space RPG for Discord. Every screen is a **drawn picture** with buttons under it, and pressing
+a button redraws the same message, so it plays like a little game window. Pick a class, squad up with friends
+in auto-playing battles and grow your character across a big shared **skill board** (216 nodes).
+See [DESIGN.md](DESIGN.md) for the game rules.
 
-![Skill grid screen](docs/grid-preview.png)
+![Skill board](docs/grid-preview.png)
+
+## Classes and licenses
+You pick one of 4 starting classes. Every class (the 4 starters plus 4 advanced ones) has a **class license**
+on the board: a passive plus 2 abilities. You start with your own license in the middle. The other licenses sit
+on the **outer rim**, 9-16 nodes away, so unlocking a second class is a long SP grind; behind each one are a few
+rare nodes (two "III" stat nodes and a mastery passive) you can only reach through it. You can hold **3** licenses.
+Board nodes cost **SP**: stats 100, abilities 250, passives 400, class licenses 1,000. SP is only ever spent here.
+
+**Levels come from the board.** There's no injecting and no XP: your level is worked out from the total SP you've
+spent on the skill board (level 2 at 50 SP spent, level 5 at 500, level 10 at 2,250, no cap), and every level
+adds your class's stat growth on top of the nodes themselves. Enemies and mission pay scale with that level.
+**Reset board** (on the skill board) refunds every SP you spent for 250 Cr + 50 Cr per level, which drops your
+level until you spend it again, and lets you pick a new starting class from the original four.
+
+| License | Passive | Abilities |
+|---------|---------|-----------|
+| 🛡️ Vanguard · Bulwark | 10% less damage, 25% counter-attack | Provoke, Shield Bash (can stun) |
+| 💉 Medic · Triage | +25% healing, heals remove a debuff | Nano-Patch (+Regen), Combat Stims |
+| 💻 Hacker · Exploit | +15% damage per different debuff on the target, debuffs last longer | Corrode, Static Field |
+| 🎯 Gunner · Deadeye | every hit builds Focus (+CRIT/+ACC) | Precision Shot, Paint Target (Marked) |
+| 🔧 Engineer · Overclock *(advanced)* | buffs last longer, gadgets +30% | Sentry Turret, Sticky Charge |
+| 🔮 Psion · Resonance *(advanced)* | debuffs you apply get +50% stacks | Mind Spike (Confuse), Psychic Rupture |
+| 🗡️ Shade · Shadowstep *(advanced)* | start every fight in Stealth | Smoke Bomb (Blind), Eviscerate |
+| ⚜️ Warden · Aegis *(advanced)* | your whole side takes 10% less damage | Mirror Ward (Reflect), Sanctuary |
+
+**Stats:** HP, ATK, TECH, DEF, SPD, plus CRIT, CRIT DMG, ACC, EVA and RES. A hit lands with 90% + ACC − EVA;
+RES is the chance to shrug off a debuff. Each class has its own stat growth per level, i.e. per step of SP spent on the board (`growth` in
+`data/classes.json`). **Statuses** (`data/statuses.json`) stack, e.g. Blind is −1% hit chance per stack up to 50,
+and many are *primers* that other abilities cash in (Static → Overload, Chill → Frozen → Psionic Shatter,
+Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **Stats & statuses** screen lists them all.
 
 ## How players use it
-Everything is buttons and menus:
-1. An admin runs **`/setup_panel`** once in a channel. That posts a permanent
-   **Adventure Board** with a 🎮 **Play** button. Pin it!
-2. A player presses **Play** and gets a private menu only they can see:
-   - ✨ **Create Character**: pick a class from a menu, then name your hero in a pop-up form
-   - ⚔️ **Fight**: opens a battle lobby in the channel that others can **Join**.
-     The battle then plays itself out with live HP bars.
-   - 🗺️ **Skill Grid**: a drawn map of the grid. Pick a glowing node from the menu to unlock it.
-   - 📖 **How to Play** and 🔄 **Refresh**
+1. An admin runs **`/setup_panel`** once in a channel. That posts a permanent title card with a
+   🎮 **Play** button. Pin it!
+2. A player presses **Play** and gets a private screen only they can see:
+   - ✨ **Create Character**: the class picker shows all four classes. Press a class to inspect it, then **Confirm & name**.
+   - The **station screen** lists what this station offers, one line per service, with your level, credits,
+     LP and pending SP underneath.
+   - Your **character card** shows your hero, stats, SP, LP, credits and loadout.
+   - ⚔️ **Deploy**: posts a squad lobby picture in the channel that others can **Join**.
+     The battle then plays out as a picture that redraws every round (HP bars, buffs, debuffs, combat log).
+   - 🧠 **Skill board**: a zoomed picture around your part of the board (🗺️ **Whole board**
+     shows all of it). Pick a glowing node from the menu to unlock it. 📘 **Stats & statuses** explains everything.
+   - 🔔 **Mission alerts**: opt in to be @pinged whenever someone in this server opens a squad lobby.
+   - 🚀 **License board** (on the station screen next to the Skill board): spend LP on a node for every hull,
+     every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
+     speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:
+     🛡️ Concord tanks and launches combat drones, 🔥 Covenant hits hardest, 🪽 Compact is fast and
+     remote-repairs the squad. Pick a node to see what it does and unlock it.
+   - **Three kinds of points:** 🧠 **SP** (skill points) from **ground missions** buys 🧠 **Skill board** nodes
+     (every SP spent there also raises your level); ✨ **LP** from **ship fights** buys 🚀 **License board**
+     nodes; 🛠️ **PP** (profession points) from **corp jobs** buys profession board nodes.
+   - ⚔️ **Merc contracts**: one fight on foot on a station deck or planet (your ship doesn't help), pays
+     credits and **SP**. Enemies come from the system you're in.
+   - 🚀 **Ship fights**: combat sites, anomalies, ambushes and wormhole enclaves add your ship's combat stats
+     and pay credits and **LP** (25 solo, about 38/75/100 each in squads of 2/3/4, more in harder sites).
+   - 🛠️ **Hangar**: switch ships, fit parts, buy hulls and parts (🔒 = you need its License board node). You can
+     buy any part, but fitting it needs its node. The Lancer, Mule, Prospector and Wayfinder are free to fly.
+     Faction frigates, battlecruisers, battleships, marauders and titans are sold only at that faction's
+     shipyards with standing +2. Titans never fit a wormhole.
+   - 🏛️ **Guild jobs**: 3-5 fights in a row (the last one is an elite) that pay **SP**: a few fights' worth
+     for your level, more for harder jobs and squads. HP and status effects carry over; between fights each player can use 🧪 supplies.
+     Each system posts its own jobs (`data/contracts.json`).
+   - 🧬 **Cloning bay**: buy **insurance** that keeps up to 2,500 SP (150 Cr) or 10,000 SP (300 Cr) unspent through one death, and
+     move your clone (free) to where you want to wake up. When your squad is wiped you die: unspent SP is lost
+     (beyond your insurance), but your level and board nodes never are. Your ship is always destroyed with its
+     cargo; each cargo stack has a 50% chance to survive in part in a **wreck** that floats for 2 hours and that
+     anyone can loot. Lose your last ship and the clone vats issue a free **Calder Skiff**.
+   - 🛒 **Outfitter** and 🎒 **My Gear**: buy weapons, armor and supplies with credits (`data/items.json`).
+   - **Juno's Last Run.** From level 1, talk to 🚀 **Juno** at Port Calder (scaled to your level): three story fights on foot with Juno
+     fighting beside your squad (her briefing changes each chapter). In the third she's killed taking down
+     Kaelen Voss, and each crew member on that chapter gets her ship, the Rustwing, which opens the rest:
+   - 🚀 **Undock**: a system isn't one station. Out in space the overview lists its stations (faction-owned or
+     independent), jump gates, asteroid belts, daily **anomalies** (combat sites paying ×1.6, rich ore pockets
+     mining ×2, relic caches to hack once a day), fixed combat sites and any wormhole signatures. Warp to one,
+     then Dock, Jump, Mine, Engage, Analyze or Enter. Gate jumps drop you at the next system's gate, in space.
+   - ⚖️ **Factions**: the Halcyon Concord 🔷, Vashti Free Compact 🌹 and Ashen Covenant 🔥 form a triangle, each
+     at war with the next. Guild jobs at a faction's station raise your standing with it, drop it with its enemy
+     and nudge it up with the third, and shift influence in that system; whoever has the most influence holds
+     it. Standing +2 unlocks the faction's perk (Concord: half-price clone insurance, Compact: no sales tax,
+     Covenant: +25% guild SP), every point above 0 is 1% off at its stations, and at −5 its stations refuse to dock you
+     (`data/factions.json`).
+   - 🌌 **Star map**: jump between 22 systems through gates (fuel costs credits); rings show who holds each one.
+     Each faction has its own high-sec home (Concord 5 systems in the west, Compact 4 in the north-east,
+     Covenant 4 in the south-east). The homes only meet through low-sec borders, with a null-sec core in the middle. Highsec is safer; lowsec and
+     nullsec have tougher hostiles, better ore and more wormholes (`data/universe.json`).
+   - 📈 **Market** (`game/market.py`): prices are shared by everyone and drift all the time (waves of 9 h, 41 h
+     and a week), exports lean ~10% cheap and imports ~12% dear, and there is a 6% spread each side plus 4%
+     sales tax, so most hauls on most days don't pay. What pays:
+     - **📰 Newswire events**: a shortage (×1.35-1.9) or glut (×0.5-0.75) of one item in one system, every
+       6 hours, lasting 18-54 h, rumored 4 h ahead. Catch one and a haul can clear +50% or more.
+     - **Station trading**: place **buy orders** below the market and **sell orders** above it (5 at once,
+       1.5% broker fee). They fill over hours as NPC traders come through; buys land in the station hangar.
+     - **Intel**: you only know the prices in systems you've docked at, as of when you were there.
+     - **Pressure**: dumping a big load drops the price as you sell (and buying pushes it up); it recovers
+       with a 6-hour half-life, so huge single trades don't work.
+   - ⛏️ **Mining** is a mini-game on a 4×5 rock face: each laser cycle mines one rock (barren, thin, good or
+     rich). Ore runs in veins, gas pockets burn extra cycles. Refine ore into minerals at a refinery.
+   - 🔐 **Hacking** relic sites is a mini-game too: open nodes next to ones you've opened; numbers show the
+     distance to the core, firewalls burn your virus's coherence, caches and the core pay out.
+   - 🏴‍☠️ **Pirates**: the lower the security, the likelier a **gate camp** when you jump in, and the faster
+     pirates show up while you mine or hack. Either way it's a fight in a short distress lobby squadmates can join.
+   - 🎖️ **Class combos**: every pair and trio of class licenses has its own title (`data/class_combos.json`).
+   - 🏭 **Industry**: buy blueprints, run timed manufacturing jobs from minerals in your hold: supplies, gear,
+     ship upgrades and rigs, even ships (`data/blueprints.json`).
+   - 🛸 **Hangar**: buy ships at shipyards, fit swappable **upgrades** and permanent **rigs** (pulling a rig
+     destroys it). Your active ship adds its combat stats to you in every fight (`data/ships.json`).
+   - 📡 **Wormhole space** (`game/jspace.py`): 30 J-systems (10 each of Class 1-3) joined by wormholes that open
+     and collapse on their own, the same for everyone. Each J-system has a **static** that always leads to the
+     same kind of space, plus **wandering** wormholes every few hours (16-24 h each) between J-systems or into
+     ◌ systems of the Reach. You only see what you **scan down with scanner probes** (sold at markets, used up
+     per scan). When a wormhole collapses you stay put: find another way out. With no probes and no known exit
+     you're **stranded**: send a 🆘 distress call (posts in the channel) so another pilot can fly in and press
+     🤝 to share bookmarks and spare probes, or 💥 self-destruct and wake in your clone in known space.
+     Inside: Sleepers (×1.5 pay), Sleeper relic sites, and things known space doesn't have: **gas clouds**
+     (Hollow Gas, Ember Haze, Veil Mist; need the Gas Harvesting node) and **moons**.
+   - 🏰 **Control towers** (`game/pos.py`): only in wormhole space, one per pilot and one per moon. Haul in a
+     Control Tower Kit (30,000 Cr, 1,000 m³: Mule or Prospector) and fuel blocks (3/h). While fueled the moon
+     drill mines its moon's material into the tower hangar (Lunar Silicates 10/h, Cobaltine 6/h, Moon Ichor 4/h),
+     the hangar keeps your goods safe, and the clone bay can hold your clone so you wake up there when you die.
+     Out of fuel, it's offline: no drill, and you wake in known space. Gas and moon materials sell in the Reach
+     and build fuel blocks and the Gravimetric and Fire Control rigs.
+   - 📋 **Corp jobs** (`game/missions.py`, `data/corps.json`): four independent corps post 3 jobs per station
+     every 8 hours (the same for everyone). ⛏️ Ferrocline wants ore and minerals, 🏭 Halvorsen-Teague wants
+     things manufactured, 📦 Lantern Line wants crates couriered (with collateral) or goods procured, 🔐 Quietus
+     wants salvage and relics. They pay credits and **PP**; hold 3 at a time, 48 h deadline (couriers 24 h).
+   - 🛠️ **Professions**: Mining, Industry, Trade and Navigation. PP comes only from corp jobs; mining,
+     hacking and building pay in what they produce.
+     Each has its own 25-node board (`tools/gen_professions.py` builds `data/professions.json`).
+3. **Squads** of 2-4 face more and tougher enemies, but the total payout grows much faster than the squad:
+   ×1 solo, ×3 for two, ×9 for three, ×16 for four, split evenly (so each player gets ×1, ×1.5, ×3 or ×4).
+4. Lobbies stay open for 2 minutes. During a fight the picture redraws each round, and a live log window
+   right under it shows the current round. 📜 **Full battle log** shows every round afterwards.
+
+Tip: make the game channel bot-only. In the channel's **Permissions**, set **Send Messages** to ❌ for
+@everyone and ✅ for the bot (plus *Embed Links* and *Attach Files*). Buttons and slash commands still work.
+
+## Web skill board (clickable, in the browser)
+The bot also runs a small web page where the skill board is a game map you can drag, zoom and click.
+In Discord, open 🧠 **Skill board** and press 🌐 **Open in browser**. You get a private link that logs you in.
+It works once and expires after 10 minutes. Unlocks there save to the same character.
+
+- By default the page only works **on the PC running the bot** (`http://127.0.0.1:8080`).
+- To let friends use it, put the bot behind a tunnel or hosting with HTTPS, then set `PUBLIC_URL` in `.env`
+  to that address (e.g. `https://grid.example.com`). For example, with Cloudflare's free quick tunnel:
+  `cloudflared tunnel --url http://127.0.0.1:8080`, then copy the `https://….trycloudflare.com` address into `PUBLIC_URL`
+  and restart the bot. (Quick-tunnel addresses change each time you start the tunnel.)
+- Change the port with `WEB_PORT`. Login sessions are kept in memory, so after a restart just open a fresh link.
 
 Slash commands still work as shortcuts: `/play`, `/fight`, `/skilltree`,
-`/profile [player]`, `/create`, `/delete`.
+`/profile [player]`, `/create`, `/delete`, `/duel @player`.
+
+**Duels:** 🤺 **Duel** at any station (or `/duel @player`) challenges another player to a practice fight, on foot
+or in ships. It's posted in the channel; they press Accept. Nobody dies, nothing is lost and nobody gets paid.
+
+**Up to 3 characters:** 👥 **Characters** on the Profile screen lists them. Pick one to play, or make a new one.
+Each has its own level, boards, credits, ships and location. `/delete` removes only the one you're playing.
 
 ## Setup
 1. **Create the bot account**
@@ -38,18 +182,34 @@ Slash commands still work as shortcuts: `/play`, `/fight`, `/skilltree`,
    away. To get the ID, turn on Developer Mode in Discord, right-click the
    server and choose **Copy Server ID**.
 4. **Run:** `python bot.py`
+5. **Host it 24/7 on a VPS:** see [docs/HOSTING.md](docs/HOSTING.md).
 
 ## Project layout
 ```
 bot.py            starts the bot
-cogs/             Discord UI: menu.py is the main menu, plus character, skilltree, battle
-game/             game rules + render.py (draws the skill grid image)
-data/             classes, abilities, enemies, skill grid (JSON, edit freely)
+cogs/             Discord UI: menu.py is the station screen, station.py the station services (cloning bay,
+                  star map, market, mining, industry, hangar, professions), plus character, skilltree, battle,
+                  contracts (guild jobs) and shop
+game/             game rules: character.py (stats, SP, clones), combat.py, universe.py (travel, market,
+                  mining, industry, ships, wormholes), professions.py; art.py + render.py, port_art.py,
+                  station_art.py draw the screens; story.py holds all the story text
+data/             classes, abilities, statuses, enemies, boards, universe, commodities, ships, blueprints (JSON)
+tools/            gen_board.py builds data/skill_tree.json, gen_professions.py builds data/professions.json
+web/              the web skill board: server.py (login links, API) + static/index.html (the map)
 tests/            run with: pytest
 ```
 
 ## Adding content
-- **New skill node:** add it to `nodes` in `data/skill_tree.json` and link it
-  in `links`, and give it a `pos` [x, y] from 0 to 100 for its place on the map. Run `pytest` to check the grid is still fully connected.
-- **New ability:** add it to `data/abilities.json`, then point a node at it.
-- **New enemy:** add it to `data/enemies.json`.
+- **Skill board:** don't edit `data/skill_tree.json` by hand. Change the lists in `tools/gen_board.py`
+  (stat themes, abilities, passives and licenses per region) and run `python tools/gen_board.py`, then `pytest`.
+  Note that renaming node ids drops those nodes from saved characters (without refunding the LP).
+- **Systems, ships, blueprints, commodities:** edit `data/universe.json`, `data/ships.json`,
+  `data/blueprints.json` and `data/commodities.json`. `pytest` checks every reference between them.
+- **New ability:** add it to `data/abilities.json`, then put it on the board in `tools/gen_board.py`.
+  `apply` lists the statuses it puts on (with `stacks`, `chance` in %, `to`: self/allies); `vs` gives bonuses
+  against a status the target already has (`mult`, `per_stack`, `consume`, `stun_at`, extra `apply`).
+- **New status:** add it to `data/statuses.json`. `mods` change a stat while it's on (core stats by a fraction,
+  % stats by points), `per_stack` does the same per stack, plus flags like `dot`, `skip`, `silence`, `taunt`.
+- **New enemy:** add it to `data/enemies.json`. Its `sprite` picks a drawn shape from `game/art.py`
+  (drone, bug, pirate, alien, orb, mech, wraith) and a colour. Stats you leave out use the defaults
+  (5% CRIT, 150% CRIT DMG, 0 ACC/EVA/RES).

@@ -1,0 +1,1137 @@
+"""SP and clones, the level cap and story mission, and the universe: travel, market, mining, industry, ships,
+wormholes and professions."""
+import random
+
+import pytest
+
+from game import universe as U
+from game.character import AP_PER_LEVEL, INSURANCE, STARTER_CAP, Character, level_for, xp_to_next
+from game.data import BLUEPRINTS, COMMODITIES, CONTRACTS, HULLS, ITEMS, PARTS, SYSTEMS
+from game.db import Database
+from game.skilltree import TREE
+from game.professions import PROF_TREES, RANK_PP, earn_pp, perk, prof, unlock_prof
+
+NOW = 1_800_000_000.0
+
+
+def licensed(c, *parts):
+    """Give the License board nodes for these parts (and the way to them)."""
+    from game.professions import SHIP_TREE, grant_ship_node
+    for part in parts:
+        grant_ship_node(c, next(n for n, node in SHIP_TREE.nodes.items()
+                                if node["passive"].get(PARTS[part]["license"])))
+    return c
+
+
+def pilot(level: int = 1, ship: bool = False, gold: int = 100_000) -> Character:
+    c = Character.new(1, "Test", "gunner")
+    c.level, c.gold = level, gold
+    c.clone = {"level": level, "xp": 0, "station": "teshra"}
+    if ship:
+        U.grant_rustwing(c)
+    return c
+
+
+def dock_at(c, station_id: str):
+    from game.data import STATIONS
+    c.location, c.docked, c.site = STATIONS[station_id]["system"], station_id, None
+
+
+def in_space(c, system_id: str, site: str | None = None):
+    c.location, c.docked, c.site = system_id, None, site
+
+
+def own_node(c, pid: str, key: str):
+    """Give the character the profession node with this perk (and whatever path leads to it)."""
+    tree = PROF_TREES[pid]
+    target = next(n for n, node in tree.nodes.items() if node.get("passive", {}).get(key))
+    p = prof(c, pid)
+    p["unlocked"] = list(tree.nodes)  # simplest: own the whole board
+    assert target in p["unlocked"]
+
+
+# ---------------------------------------------------------------- data
+def test_data_references_are_valid():
+    for bid, bp in BLUEPRINTS.items():
+        kind, pid, _ = bp["makes"]
+        assert pid in {"item": ITEMS, "part": PARTS, "hull": HULLS, "goods": COMMODITIES}[kind], bid
+        assert all(m in COMMODITIES for m in bp["mats"]), bid
+    for sid, s in SYSTEMS.items():
+        assert all(g in SYSTEMS and sid in SYSTEMS[g]["gates"] for g in s["gates"]), f"{sid}: gates must go both ways"
+        assert all(o in COMMODITIES for o in s["belts"] + s["exports"] + s["imports"])
+    for cid, con in CONTRACTS.items():
+        assert con["system"] in SYSTEMS, cid
+    assert all(U.route("teshra", s) is not None for s in SYSTEMS)
+
+
+def test_profession_boards_are_connected_and_hold_every_perk():
+    for pid, tree in PROF_TREES.items():
+        start = next(iter(tree.keystones))
+        seen, todo = {start}, [start]
+        while todo:
+            for n in tree.links[todo.pop()]:
+                if n not in seen:
+                    seen.add(n)
+                    todo.append(n)
+        assert seen == set(tree.nodes), pid
+    for key in ("mining_yield", "ore_korvium", "ore_aetherite", "gas_harvest", "job_slots", "bp_tier2", "bp_ships",
+                "sales_tax", "market_scan", "fuel_eff", "scan_strength", "extra_upgrade", "extra_rig"):
+        assert any(n.get("passive", {}).get(key) for t in PROF_TREES.values() for n in t.nodes.values()), key
+
+
+# ---------------------------------------------------------------- SP, levels, clones and insurance
+def test_level_comes_from_sp_spent_on_the_board():
+    c = Character.new(1, "Test", "gunner")
+    c.gain_sp(10_000)
+    c.gold = 10_000  # for the board reset at the end
+    assert c.level == 1  # earning SP alone does nothing
+    spent = 0
+    while c.level < 5:
+        n = TREE.available(c.unlocked)[0]
+        spent += TREE.cost(n)
+        assert c.unlock(n)[0]
+    assert c.board_spent() == spent and c.level == level_for(spent)[0] and c.sp == 10_000 - spent
+    hp = c.stats()["hp"]
+    assert c.respec("medic")[0] and c.level == 1 and c.stats()["hp"] < hp  # refunded SP takes the levels with it
+
+
+def test_no_level_cap():
+    c = Character.new(1, "Test", "gunner")
+    c.sp = 1_000_000
+    while TREE.available(c.unlocked):
+        c.unlock(TREE.available(c.unlocked)[-1])
+    assert c.level > 30
+
+
+def test_death_loses_unspent_sp_but_never_levels_or_nodes():
+    c = pilot(5)
+    c.sp = 400
+    assert c.unlock(TREE.available(c.unlocked)[0])[0]
+    level, nodes = c.level, set(c.unlocked)
+    lost = c.die()
+    assert lost["sp"] == 300 and c.sp == 0 and c.level == level and c.unlocked == nodes
+
+
+def test_insurance_keeps_unspent_sp_through_one_death():
+    c = pilot(5)
+    cover, cost = INSURANCE[0]
+    gold = c.gold
+    assert c.buy_insurance(cover, cost)[0] and c.gold == gold - cost and c.insured == cover
+    assert not c.buy_insurance(cover, cost)[0]  # already covered
+    c.sp = cover + 250
+    assert c.at_risk() == 250
+    lost = c.die()
+    assert lost["sp"] == 250 and lost["saved"] == cover and c.sp == cover and c.insured == 0  # used up
+    assert c.die()["sp"] == cover and c.sp == 0
+
+
+def test_move_clone_is_free():
+    c = pilot(5)
+    gold = c.gold
+    assert c.move_clone("kessra_complex")[0] and c.gold == gold and c.clone["station"] == "kessra_complex"
+    assert not c.move_clone("kessra_complex")[0]
+
+
+def test_death_wakes_you_at_your_clone_station_and_lowsec_takes_cargo():
+    c = pilot(12, ship=True)
+    c.clone["station"] = "kessra_complex"
+    in_space(c, "vashti_reach")
+    c.cargo = {"veldite": 50}
+    lost = c.die(lose_cargo=True)
+    assert c.location == "kessra" and c.docked == "kessra_complex" and lost["cargo"] and not c.cargo
+    assert "Kessra" in U.death_note(c, lost)
+
+
+def test_state_survives_saving(tmp_path):
+    db = Database(str(tmp_path / "s.db"))
+    c = pilot(4, ship=True)
+    c.sp, c.cargo, c.blueprints = 77, {"tritan": 5}, ["bp_med_gel"]
+    earn_pp(c, "mining", RANK_PP + 1)
+    db.save(c)
+    back = db.get(1)
+    assert back.sp == 77 and back.cargo == {"tritan": 5} and back.blueprints == ["bp_med_gel"]
+    assert back.flags["rustwing"] and U.active_ship(back)["hull"] == "rustwing"
+    assert back.prof["mining"]["level"] == 2 and back.prof["mining"]["earned"] == RANK_PP + 1
+
+
+def test_old_saves_get_their_injected_sp_back(tmp_path):
+    import json
+    db = Database(str(tmp_path / "o.db"))
+    c = pilot(6)
+    db.save(c)
+    db.conn.execute("UPDATE characters SET state = ?", (json.dumps({"sp": 40, "clone": {"level": 6, "xp": 0, "station": "aurel_exchange"}}),))
+    back = db.get(1)
+    assert back.sp == 40 + sum(xp_to_next(lv) for lv in range(1, 6)) and back.level == 1
+    assert back.clone == {"station": "aurel_exchange", "insured": 0} and back.sp_v == 2
+    db.save(back)
+    assert db.get(1).sp == back.sp  # converted only once
+
+
+# ---------------------------------------------------------------- the story job
+def test_story_job_shows_only_at_the_cap_and_once():
+    from cogs.contracts import visible
+    c = pilot(1)
+    assert visible(c, "juno_1") and not visible(c, "juno_2")  # open from level 1
+    assert U.grant_rustwing(c) and not U.grant_rustwing(c)
+    assert not visible(c, "juno_1")
+    assert not visible(c, "convoy_escort")  # that one's in Aurel
+    dock_at(c, "aurel_exchange")
+    assert visible(c, "convoy_escort")
+
+
+# ---------------------------------------------------------------- ships and travel
+def test_no_travel_without_a_ship():
+    c = pilot(10)
+    ok, msg = U.travel(c, "aurel", NOW)
+    assert not ok and "ship" in msg
+
+
+def test_travel_routes_through_gates_and_costs_fuel():
+    c = pilot(12, ship=True, gold=1000)
+    ok, msg = U.travel(c, "grave_drift", NOW)
+    jumps = len(U.route("teshra", "grave_drift"))
+    assert ok and c.location == "grave_drift" and c.gold == 1000 - U.jump_cost(c) * jumps
+
+
+def test_ship_adds_combat_stats_and_parts_fit():
+    c = licensed(pilot(12), "shield_booster")
+    base = c.stats()["hp"]
+    U.grant_rustwing(c)
+    assert c.stats()["hp"] == base  # on foot your ship doesn't help
+    hull_hp = HULLS["rustwing"]["combat"]["hp"] + 50  # +50: Combat Module Fitting, on the way to the booster
+    assert c.stats(in_ship=True)["hp"] == base + hull_hp
+    dock_at(c, "aurel_exchange")
+    ok, _ = U.buy_part(c, "shield_booster")
+    assert ok
+    ok, _ = U.fit_part(c, "shield_booster")
+    assert ok and c.stats(True)["hp"] == base + hull_hp + 200
+    U.fit_part(c, "shield_booster")  # none left in storage
+    ok, msg = U.unfit_part(c, "shield_booster")
+    assert ok and "shield_booster" in c.parts
+
+
+def test_rigs_are_destroyed_when_removed():
+    c = licensed(pilot(12, ship=True), "cargo_rig")
+    c.parts.append("cargo_rig")
+    U.fit_part(c, "cargo_rig")
+    assert U.cargo_capacity(c) == int(400 * 1.2)
+    ok, msg = U.unfit_part(c, "cargo_rig")
+    assert ok and "cargo_rig" not in c.parts and "scrap" in msg
+
+
+def test_slots_fill_up():
+    c = licensed(pilot(12, ship=True), "afterburner")
+    c.parts += ["afterburner"] * 4
+    results = [U.fit_part(c, "afterburner")[0] for _ in range(4)]
+    assert results == [True, True, True, False]
+
+
+def test_buy_a_ship_at_a_shipyard_only():
+    c = pilot(12, ship=True, gold=10_000)
+    assert not U.buy_hull(c, "mule")[0]  # no shipyard at Port Calder
+    dock_at(c, "aurel_exchange")
+    assert U.buy_hull(c, "mule")[0] and len(c.ships) == 2
+    c.cargo = {"veldite": 300}
+    ok, _ = U.switch_ship(c, 1)
+    assert ok and U.cargo_capacity(c) == 2500
+
+
+# ---------------------------------------------------------------- market
+def test_prices_are_the_same_for_everyone_but_move_over_time():
+    from game import market as M
+    assert U.market_price("teshra", "spirits", NOW) == U.market_price("teshra", "spirits", NOW)
+    week = [U.market_price("teshra", "spirits", NOW + h * 3600) for h in range(0, 168, 3)]
+    assert max(week) / min(week) > 1.15  # it wanders...
+    assert abs(week[1] / week[0] - 1) < 0.06  # ...smoothly, not jumping every hour
+    # spirits are made in Teshra (export) and wanted in Aurel (import), but only by ~20%:
+    # whether the route pays after spread and tax depends on the day
+    assert M.regional("teshra", "spirits") == M.EXPORT_MOD and M.regional("aurel", "spirits") == M.IMPORT_MOD
+    gaps = [U.market_price("aurel", "spirits", NOW + h * 3600) / U.market_price("teshra", "spirits", NOW + h * 3600)
+            for h in range(0, 24 * 14, 6)]
+    friction = (1 + M.SPREAD) / ((1 - M.SPREAD) * (1 - M.SALES_TAX))
+    assert min(gaps) < friction < max(gaps)
+
+
+def test_buy_and_sell_goods():
+    c = pilot(12, ship=True, gold=5000)
+    ok, msg = U.buy_goods(c, "spirits", 50, NOW)
+    assert ok and c.cargo["spirits"] == 50 and c.gold < 5000
+    gold = c.gold
+    ok, msg = U.sell_goods(c, "spirits", 10**9, NOW)
+    assert ok and "spirits" not in c.cargo and c.gold > gold
+    assert not U.buy_goods(c, "veldite", 10, NOW)[0]  # ore can't be bought
+
+
+def test_cargo_hold_limits_purchases():
+    c = pilot(12, ship=True, gold=10**7)
+    U.buy_goods(c, "reactor_coolant", 10**6, NOW)  # 4 m3 each, 400 m3 hold
+    assert c.cargo["reactor_coolant"] == 100 and U.cargo_free(c) == 0
+
+
+def test_trade_perks_lower_tax():
+    c = pilot(12, ship=True)
+    before = U.sell_price(c, "teshra", "spirits", NOW)
+    own_node(c, "trade", "sales_tax")
+    assert U.sell_price(c, "teshra", "spirits", NOW) > before
+
+
+# ---------------------------------------------------------------- mining and refining
+def test_mining_run_fills_with_time_and_refines():
+    c = pilot(12, ship=True)
+    assert not U.start_mining(c, "veldite", NOW)[0]  # docked
+    U.undock(c)
+    assert not U.start_mining(c, "veldite", NOW)[0]  # not at a belt
+    U.warp(c, "belt:veldite", NOW)
+    ok, _ = U.start_mining(c, "veldite", NOW)
+    assert ok
+    units, _ = U.mining_yield(c, NOW + 600)
+    assert units == int(10 * U.MINING_RATE * U.mining_power(c))
+    ok, _ = U.collect_mining(c, NOW + 600)
+    assert ok and c.cargo["veldite"] == units and c.mining is None
+    assert not U.refine(c, "veldite")[0]  # refineries are in stations
+    U.warp(c, "station:port_calder", NOW)
+    assert U.dock(c)[0]
+    ok, msg = U.refine(c, "veldite")
+    assert ok and c.cargo["tritan"] == units // 10 * 8 and c.cargo.get("veldite", 0) == units % 10
+
+
+def test_mining_needs_licenses_and_caps_at_the_hold():
+    c = pilot(12, ship=True)
+    in_space(c, "morrows_rest", "belt:korvium")
+    assert not U.start_mining(c, "korvium", NOW)[0]
+    own_node(c, "mining", "ore_korvium")
+    assert U.start_mining(c, "korvium", NOW)[0]
+    units, _ = U.mining_yield(c, NOW + 10**6)
+    assert units <= U.cargo_capacity(c)
+
+
+# ---------------------------------------------------------------- industry
+def test_industry_job_consumes_materials_and_delivers():
+    c = pilot(12, ship=True)
+    dock_at(c, "aurel_exchange")
+    assert U.buy_blueprint(c, "bp_med_gel")[0]
+    assert not U.start_job(c, "bp_med_gel", NOW)[0]  # no materials yet
+    c.cargo = {"tritan": 12, "pyron": 4}
+    ok, _ = U.start_job(c, "bp_med_gel", NOW)
+    assert ok and not c.cargo and len(c.jobs) == 1
+    assert U.collect_jobs(c, NOW + 1) == [] or c.jobs  # not ready yet
+    done = U.collect_jobs(c, NOW + 3600)
+    assert done and c.supplies.get("med_gel") == 2 and not c.jobs
+
+
+def test_advanced_blueprints_need_the_industry_node():
+    c = pilot(12, ship=True)
+    dock_at(c, "aurel_exchange")
+    c.blueprints.append("bp_plasma_cannon")
+    c.cargo = {m: n for m, n in BLUEPRINTS["bp_plasma_cannon"]["mats"].items()}
+    assert "license" in U.start_job(c, "bp_plasma_cannon", NOW)[1]
+    own_node(c, "industry", "bp_tier2")
+    assert U.start_job(c, "bp_plasma_cannon", NOW)[0]
+
+
+def test_hull_blueprint_builds_a_ship():
+    c = pilot(12, ship=True)
+    dock_at(c, "aurel_exchange")
+    c.blueprints.append("bp_mule")
+    own_node(c, "industry", "bp_ships")
+    c.ships[0]["rigs"] = []
+    c.active_ship = 0
+    c.cargo = {}
+    for m, n in U.job_mats(c, "bp_mule").items():
+        c.cargo[m] = n
+    assert U.cargo_volume(c) <= U.cargo_capacity(c)
+    assert U.start_job(c, "bp_mule", NOW)[0]
+    U.collect_jobs(c, NOW + 10**5)
+    assert [s["hull"] for s in c.ships] == ["rustwing", "mule"]
+
+
+# ---------------------------------------------------------------- wormholes: J-space, probes, towers
+def _kspace_hole(start=NOW):
+    """A time and a wormhole from known space into J-space."""
+    from game import jspace as J
+    for h in range(0, 24 * 7):
+        t = start + h * 3600
+        for w in J.connections(t):
+            k = w["a"] if not J.is_j(w["a"]) else w["b"] if not J.is_j(w["b"]) else None
+            if k and w["end"] - t > 6 * 3600:
+                return t, w, k
+    raise AssertionError("no k-space wormhole in a week")
+
+
+def test_jspace_has_30_systems_and_shared_connections():
+    from game import jspace as J
+    assert len(J.JSYS) == 30 and sorted(s["cls"] for s in J.JSYS.values()).count("3") == 10
+    assert all(s["moons"] and s["gases"] for s in J.JSYS.values())
+    assert J.connections(NOW) == J.connections(NOW)  # the same for everyone
+    for j in J.JSYS:  # every J-system always has its static
+        assert sum(w["static"] and w["a"] == j for w in J.connections(NOW)) == 1
+    later = {w["id"] for w in J.connections(NOW + 30 * 3600)}
+    assert not ({w["id"] for w in J.connections(NOW)} & later)  # a day and more later it's all new
+    assert all(J.kind_of(w["b"]) == J.JSYS[w["a"]]["static"] for w in J.connections(NOW) if w["static"])
+
+
+def test_probes_find_wormholes_and_get_used_up():
+    from game import jspace as J
+    t, w, k = _kspace_hole()
+    c = pilot(16, ship=True)
+    in_space(c, k)
+    assert not U.scan(c, t, random.Random(1))[0] and "out of" in U.scan(c, t, random.Random(1))[1]
+    c.cargo["probes"] = 30
+    rng = random.Random(4)
+    while w["id"] not in c.bookmarks:
+        U.scan(c, t, rng)
+    assert c.cargo["probes"] < 30
+    assert any(x["id"] == f"sig:{w['id']}" for x in U.sites(c, t))
+
+
+def test_jump_in_stay_when_it_collapses_and_self_destruct():
+    from game import jspace as J
+    t, w, k = _kspace_hole()
+    c = pilot(16, ship=True)
+    in_space(c, k, f"sig:{w['id']}")
+    c.bookmarks = [w["id"]]
+    ok, msg = U.enter_wormhole(c, w["id"], t)
+    assert ok and J.is_j(c.location) and c.site == f"sig:{w['id']}" and U.system(c)["sec"] < 0
+    j = c.location
+    gases = [x for x in U.sites(c, t) if x["kind"] == "belt"]
+    assert gases and all(x["ore"] in ("hollow_gas", "ember_haze", "veil_mist") for x in gases)
+    assert [x for x in U.sites(c, t) if x["kind"] == "moon"]
+    assert not U.travel(c, "teshra", t)[0]  # no gates out here
+    note = U.check_collapse(c, w["end"] + 1)
+    assert note and "stranded" in note and c.location == j and J.stranded(c, w["end"] + 1)
+    ok, msg, lost, wreck = U.self_destruct(c, w["end"] + 1, random.Random(1))
+    assert ok and not U.in_wormhole(c) and c.docked == "port_calder" and lost["ship"] == "Rustwing"
+
+
+def test_tower_burns_fuel_mines_the_moon_and_holds_your_clone(tmp_path):
+    from game import jspace as J, pos as P
+    db = Database(str(tmp_path / "p.db"))
+    c = pilot(16, ship=True, gold=100_000)
+    j = next(iter(J.JSYS))
+    in_space(c, j, "moon:0")
+    c.ships[0]["hull"] = "mule"
+    assert not P.anchor(c, 0, NOW, False, False)[0]  # no kit
+    c.cargo.update(tower_kit=1, fuel_blocks=30)
+    in_space(c, "teshra")
+    assert not P.anchor(c, 0, NOW, False, False)[0]  # known space
+    in_space(c, j, "moon:0")
+    ok, msg, t = P.anchor(c, 0, NOW, False, False)
+    t = db.add_tower(t)
+    assert ok and "tower_kit" not in c.cargo and db.towers(j)[0]["id"] == t["id"]
+    assert not P.clone_here(c, t, t["id"], 100)[0]  # offline: no power
+    assert P.add_fuel(c, t)[0] and t["fuel"] == 30
+    P.settle(t, NOW + 5 * 3600)
+    mat = P.material(t)
+    assert t["fuel"] == 30 - 5 * P.FUEL_PER_HOUR and t["hangar"][mat] == 5 * P.MOON_RATE[mat]
+    P.settle(t, NOW + 20 * 3600)  # ran dry after 10 h
+    assert not P.online(t) and t["hangar"][mat] == 10 * P.MOON_RATE[mat]
+    t["fuel"] = 50
+    db.save_tower(t)
+    assert P.clone_here(c, t, t["id"], 100)[0] and c.clone["pos"]["id"] == t["id"]
+    assert db.clone_tower(c, NOW + 20 * 3600)
+    lost, _ = U.die(c, NOW + 20 * 3600, random.Random(1), pos=db.clone_tower(c, NOW + 20 * 3600))
+    assert lost.get("pos") and c.location == j and c.site == "moon:0" and not c.docked
+    assert "tower" in U.death_note(c, lost)
+    assert db.clone_tower(c, NOW + 60 * 3600) is None  # out of fuel again: you'd wake in known space
+
+
+def test_stranded_pilots_can_be_helped(tmp_path):
+    from game import jspace as J
+    db = Database(str(tmp_path / "h.db"))
+    t, w, k = _kspace_hole()
+    a, b = pilot(16, ship=True), pilot(16, ship=True)
+    b.user_id, b.name = 2, "Helper"
+    for c in (a, b):
+        in_space(c, k, f"sig:{w['id']}")
+        c.bookmarks = [w["id"]]
+        U.enter_wormhole(c, w["id"], t)
+    a.bookmarks = []
+    db.save(a), db.save(b)
+    assert [p.name for p in db.pilots_in(a.location, exclude=1)] == ["Helper"]
+    assert J.stranded(a, t) and not J.stranded(b, t)
+
+
+def test_loot_goes_to_cargo_or_is_sold_without_a_ship():
+    loot = {"salvaged_parts": 3}
+    c = pilot(5)
+    gold = c.gold
+    assert "sold" in U.take_loot(c, loot) and c.gold > gold
+    c = pilot(12, ship=True)
+    U.take_loot(c, loot)
+    assert c.cargo == {"salvaged_parts": 3}
+
+
+# ---------------------------------------------------------------- professions
+def test_professions_level_and_unlock_nodes():
+    c = pilot()
+    note = earn_pp(c, "mining", 2)
+    assert "+2 PP" in note and prof(c, "mining")["pp"] == 4 and earn_pp(c, "mining", 0) == ""
+    tree = PROF_TREES["mining"]
+    first = tree.available(set(prof(c, "mining")["unlocked"]))[0]
+    ok, _ = unlock_prof(c, "mining", first)
+    assert ok and perk(c, "mining_yield") + perk(c, "refine_yield") + perk(c, "mining_minutes") > 0
+    far = next(n for n, node in tree.nodes.items() if node["kind"] == "ability")
+    assert not unlock_prof(c, "mining", far)[0]
+
+
+# ---------------------------------------------------------------- space, docking and factions
+def test_jumping_drops_you_at_the_gate_not_a_station():
+    c = pilot(12, ship=True)
+    ok, msg = U.travel(c, "aurel", NOW)
+    assert ok and c.location == "aurel" and c.docked is None and c.site == "gate:teshra"
+    kinds = {x["kind"] for x in U.sites(c, NOW)}
+    assert {"station", "gate", "combat"} <= kinds
+    assert U.warp(c, "station:aurel_consulate", NOW)[0]
+    assert U.dock(c)[0] and U.station(c)["owner"] == "compact"
+    assert not U.has_service(c, "shipyard")  # the consulate has no shipyard; the Exchange does
+    U.undock(c)
+    U.warp(c, "gate:kessra", NOW)
+    assert U.jump_gate(c, NOW)[0] and c.location == "kessra" and c.site == "gate:aurel"
+
+
+def test_no_undocking_without_a_ship():
+    c = pilot(5)
+    assert not U.undock(c)[0] and c.docked == "port_calder"
+
+
+def test_standing_follows_the_triangle():
+    from game.data import FACTIONS
+    c = pilot()
+    lines = U.work_for(c, "concord", 1.0)
+    target, third = U.triangle("concord")
+    assert FACTIONS["concord"]["target"] == target
+    assert U.standing(c, "concord") == 1.0 and U.standing(c, target) == -1.0 and U.standing(c, third) > 0
+    assert len(lines) == 3
+    # the triangle closes: each faction's target is a different faction
+    assert sorted(f["target"] for f in FACTIONS.values()) == sorted(FACTIONS)
+
+
+def test_hated_pilots_cant_dock_and_friends_get_discounts():
+    c = pilot(12, ship=True)
+    in_space(c, "aurel", "station:aurel_exchange")
+    c.standing["concord"] = -6
+    assert not U.dock(c)[0]
+    c.standing["concord"] = 5
+    assert U.dock(c)[0]
+    friendly = U.buy_price(c, "aurel", "data_cores", NOW)
+    c.standing["concord"] = 0
+    assert friendly < U.buy_price(c, "aurel", "data_cores", NOW)
+
+
+def test_compact_friends_pay_no_sales_tax():
+    c = pilot(12, ship=True)
+    dock_at(c, "vashti_port")
+    assert U.sales_tax(c) > 0
+    c.standing["compact"] = 3
+    assert U.sales_tax(c) == 0
+
+
+def test_anomalies_are_daily_and_the_same_for_everyone():
+    day = U.day_of(NOW)
+    a = U.anomalies("grave_drift", day)
+    assert len(a) == 3 and a == U.anomalies("grave_drift", day)
+    assert U.anomalies("teshra", day) == []
+
+
+def test_relic_sites_once_a_day():
+    c = pilot(16, ship=True)
+    relic = {"id": "anom:x", "kind": "relic", "anomaly": "x", "name": "Cache"}
+    in_space(c, "grave_drift", "anom:x")
+    assert U.analyze(c, relic, NOW, random.Random(0))[0]
+    assert not U.analyze(c, relic, NOW, random.Random(0))[0]
+    assert U.analyze(c, relic, NOW + 86400, random.Random(0))[0]
+
+
+def test_ore_pockets_mine_faster():
+    c = pilot(12, ship=True)
+    in_space(c, "kessra", "anom:x")
+    assert U.start_mining(c, "veldite", NOW, {"kind": "ore", "ore": "veldite"})[0]
+    pocket, _ = U.mining_yield(c, NOW + 300)
+    c.mining = None
+    in_space(c, "kessra", "belt:veldite")
+    U.start_mining(c, "veldite", NOW)
+    belt, _ = U.mining_yield(c, NOW + 300)
+    assert pocket == 2 * belt
+
+
+def test_influence_moves_control(tmp_path):
+    db = Database(str(tmp_path / "i.db"))
+    start = db.influence("morrows_rest")
+    assert U.controller(start) == "covenant"
+    db.add_influence("morrows_rest", "concord", 20)
+    assert U.controller(db.influence("morrows_rest")) == "concord"
+
+
+def test_screens_docked_and_in_space(tmp_path):
+    """The hub draws as a station when docked and as an overview in space, at every kind of site."""
+    import cogs.menu as M
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    def rows(screen):
+        count = {}
+        for it in screen["view"].children:
+            count[it.row] = count.get(it.row, 0) + (5 if hasattr(it, "options") else 1)
+        return count
+
+    bot = Bot()
+    c = pilot(level=12, ship=True)
+    bot.db.save(c)
+    screen = M.hub_screen(bot, User())
+    assert "PORT CALDER" in screen["content"] and all(n <= 5 for n in rows(screen).values())
+    ok, _ = U.undock(c)
+    assert ok
+    for site in U.sites(c, NOW):
+        c.site = site["id"]
+        bot.db.save(c)
+        screen = M.hub_screen(bot, User())
+        assert "In space" in screen["content"] and len(screen["content"]) <= 2000
+        assert all(n <= 5 for n in rows(screen).values()), (site["id"], rows(screen))
+    assert "Halcyon Concord" in str(M.standings_screen(bot, c)["embed"].to_dict())
+
+
+# ---------------------------------------------------------------- death, wrecks, ambushes, mini-games, class combos
+def test_death_loses_ship_and_drops_a_wreck():
+    c = pilot(level=12, ship=True)
+    c.ships.append(U.new_ship("mule"))
+    in_space(c, "kessra")
+    U.add_cargo(c, "veldite", 100)
+    U.add_cargo(c, "spirits", 10)
+    lost, wreck = U.die(c, NOW, random.Random(1))
+    assert lost["ship"] == "Rustwing" and [s["hull"] for s in c.ships] == ["mule"] and not c.cargo
+    assert c.docked == "port_calder" and c.location == "teshra"  # woke up at the clone
+    if wreck:
+        assert wreck["system"] == "kessra" and all(0 < n <= 100 for n in wreck["items"].values())
+    assert "Rustwing" in U.death_note(c, lost)
+
+
+def test_last_ship_lost_gets_a_skiff_and_wrecks_can_be_looted(tmp_path):
+    c = pilot(level=12, ship=True)
+    in_space(c, "kessra")
+    U.add_cargo(c, "veldite", 200)
+    rng = random.Random(0)
+    while True:  # find a seed where cargo survives
+        test = pilot(level=12, ship=True)
+        U.add_cargo(test, "veldite", 200)
+        lost, wreck = U.die(test, NOW, rng)
+        if wreck:
+            break
+    assert lost["skiff"] and test.ships[0]["hull"] == "skiff" and "Calder Skiff" in U.death_note(test, lost)
+    db = Database(str(tmp_path / "t.db"))
+    w = db.add_wreck(dict(wreck, system="kessra"))
+    other = pilot(level=12, ship=True)
+    in_space(other, "kessra")
+    site = next(x for x in U.sites(other, NOW, wrecks=db.wrecks("kessra", NOW)) if x["kind"] == "wreck")
+    assert not U.loot_wreck(other, site["wreck"])[0]  # not there yet
+    assert U.warp(other, site["id"], NOW, wrecks=db.wrecks("kessra", NOW))[0]
+    ok, msg, left = U.loot_wreck(other, site["wreck"])
+    assert ok and other.cargo["veldite"] == wreck["items"]["veldite"] and not left
+    db.set_wreck_items(w["id"], left)
+    assert db.wrecks("kessra", NOW) == []
+    assert db.wrecks("kessra", NOW + U.WRECK_MINUTES * 60 + 1) == []
+
+
+def test_low_security_is_more_dangerous():
+    hi, lo = pilot(ship=True), pilot(ship=True)
+    in_space(hi, "aurel")
+    in_space(lo, "grave_drift")
+    assert U.threat_step(hi) == 0 and U.threat_step(lo) > 0.01
+    assert U.gate_camp_chance("aurel") == 0 < U.gate_camp_chance("kessra") < U.gate_camp_chance("grave_drift")
+
+
+def test_gate_camp_stops_the_autopilot():
+    class Always(random.Random):
+        def random(self):
+            return 0.0
+    c = pilot(level=12, ship=True)
+    in_space(c, "teshra")
+    ok, msg = U.travel(c, "grave_drift", NOW, Always())
+    assert ok and "GATE CAMP" in msg and c.ambush and c.ambush["ambush"]
+    assert c.location != "grave_drift" and SYSTEMS[c.location]["sec"] < 1  # stopped at the first camped system
+    c2 = pilot(level=12, ship=True)
+    in_space(c2, "teshra")
+    assert U.travel(c2, "grave_drift", NOW)[0] and c2.location == "grave_drift" and not c2.ambush  # no rng, no camps
+
+
+def test_hacking_game():
+    from game import minigames as G
+    c = pilot(level=12, ship=True)
+    in_space(c, "aurel")  # 1.0 security: no pirates
+    site = {"kind": "relic", "name": "Test Cache", "anomaly": "a1"}
+    rng = random.Random(3)
+    assert G.start_hack(c, site, NOW, rng)[0]
+    assert not G.start_hack(c, site, NOW, rng)[0]  # once a day
+    g = c.game
+    assert g["cells"].count("core") == 1 and g["cells"].count("firewall") == 3 and len(g["open"]) == 1
+    core = g["cells"].index("core")
+    far = next(i for i in range(G.CELLS) if i not in G.hack_clickable(g) and i not in g["open"])
+    assert not G.hack(c, far, rng)[0] and len(g["open"]) == 1  # can't reach it yet
+    over = False
+    while not over:  # walk towards the core, always picking the reachable node closest to it
+        step = min(G.hack_clickable(c.game), key=lambda i: G.dist(i, core))
+        over, msg = G.hack(c, step, rng)
+    assert c.game is None and ("Core cracked" in msg or "purged" in msg)
+    if "Core cracked" in msg:
+        assert sum(c.cargo.values()) > 0
+
+
+def test_mining_game():
+    from game import minigames as G
+    c = pilot(level=12, ship=True)
+    in_space(c, "teshra", "belt:veldite")
+    site = U.here(c, NOW)
+    pp = prof(c, "mining")["pp"]
+    assert G.start_mine(c, site, random.Random(5))[0]
+    g = c.game
+    assert len(g["rich"]) == G.CELLS and g["cycles"] == G.MINE_CYCLES and max(g["rich"]) == 3
+    best = g["rich"].index(3)
+    over, msg = G.mine(c, best, random.Random(5))
+    assert "Rich vein" in msg and c.cargo["veldite"] == 3 * g["unit"]
+    assert not G.mine(c, best, random.Random(5))[0] and c.game["cycles"] == G.MINE_CYCLES - 1  # can't mine it twice
+    while c.game:
+        i = next(i for i in range(G.CELLS) if i not in c.game["mined"])
+        G.mine(c, i, random.Random(5))
+    assert c.cargo["veldite"] > 3 * g["unit"]
+    assert prof(c, "mining")["pp"] == pp  # mining pays in ore; PP comes from corp jobs
+
+
+def test_pirates_end_the_game_in_nullsec():
+    from game import minigames as G
+    c = pilot(level=12, ship=True)
+    in_space(c, "grave_drift", "belt:korvium")
+    c.game = {"type": "mine", "site": c.site, "name": "x", "ore": "veldite", "rich": [1] * G.CELLS, "volatile": [],
+              "mined": [], "cycles": 99, "unit": 1, "threat": 0.0, "got": 0, "log": ""}
+    rng = random.Random(2)
+    for i in range(G.CELLS):
+        if not c.game:
+            break
+        G.mine(c, i, rng)
+    assert c.ambush or c.game  # very likely ambushed within 20 cycles in 0.0
+    if c.ambush:
+        assert c.ambush["kind"] == "combat" and c.game is None and c.cargo.get("veldite", 0) > 0
+
+
+def test_every_class_combo_has_a_name():
+    import itertools
+    from game.character import combo_title
+    from game.data import CLASSES
+    names = set()
+    for n in (2, 3):
+        for combo in itertools.combinations(CLASSES, n):
+            names.add(combo_title(combo))
+    assert None not in names and len(names) == 28 + 56
+    c = pilot()
+    assert c.title == "Gunner"
+    c.unlocked |= {CLASSES["medic"]["keystone"]}
+    assert c.title == "Combat Corpsman" and c.licenses == ["gunner", "medic"]
+
+
+# ---------------------------------------------------------------- the market: spreads, news, pressure, orders
+def test_flipping_in_place_loses_money():
+    from game import market as M
+    c = pilot(12, ship=True, gold=100_000)
+    dock_at(c, "port_calder")
+    book = M.MemoryBook()
+    U.buy_goods(c, "spirits", 100, NOW, book)
+    U.sell_goods(c, "spirits", 100, NOW, book)
+    assert c.gold < 100_000 - 100 * 40 * 0.1  # spread + tax
+
+
+def test_dumping_cargo_pushes_the_price_down_and_it_recovers():
+    from game import market as M
+    book = M.MemoryBook()
+    c = pilot(12, ship=True, gold=0)
+    dock_at(c, "port_calder")
+    c.cargo["spirits"] = 2000
+    first = U.sell_price(c, "teshra", "spirits", NOW, book.get("teshra", "spirits", NOW))
+    ok, msg = U.sell_goods(c, "spirits", 2000, NOW, book)
+    assert ok and "dropped the price" in msg and c.gold < first * 2000
+    after = U.sell_price(c, "teshra", "spirits", NOW, book.get("teshra", "spirits", NOW))
+    assert after < first * 0.6
+    assert abs(book.get("teshra", "spirits", NOW + 36 * 3600)) < abs(book.get("teshra", "spirits", NOW)) / 50
+
+
+def test_news_events_move_prices_and_are_rumored_first():
+    from game import market as M
+    slot = int(NOW // M.EVENT_SLOT)
+    e = next(M._event(s) for s in range(slot, slot + 40) if M._event(s)["kind"] == "shortage")
+    assert e == M._event(e["id"])  # the same news for everyone
+    t = (e["start"] + e["end"]) / 2
+    assert e in M.events(t)
+    assert M.event_mod(e["system"], e["item"], t) == pytest.approx(e["mult"])
+    assert M.event_mod(e["system"], e["item"], e["end"] + 1) == pytest.approx(1.0)
+    assert any(r["id"] == e["id"] for r in M.events(e["start"] - 3600, rumors=True))
+    assert not any(r["id"] == e["id"] for r in M.events(e["start"] - 3600))
+
+
+def test_station_trading_takes_time_and_pays():
+    from game import market as M
+    c = pilot(12, ship=True, gold=50_000)
+    dock_at(c, "port_calder")
+    c.cargo["spirits"] = 300
+    assert U.place_order(c, "buy", "spirits", 0, 300, NOW)[0]
+    assert U.place_order(c, "sell", "spirits", 0, 300, NOW)[0]
+    bid, ask = (o["price"] for o in c.orders)
+    gold = c.gold
+    U.settle_orders(c, NOW + 600)
+    assert len(c.orders) == 2  # nothing completes in ten minutes
+    notes = U.settle_orders(c, NOW + 2 * 86400)
+    assert not c.orders and sum("complete" in n for n in notes) == 2
+    assert c.stash["port_calder"]["spirits"] == 300 and "spirits" not in c.cargo
+    assert c.gold - gold == pytest.approx(300 * ask * (1 - U.order_tax(c)), abs=10)  # paid as it fills
+    profit = 300 * (ask * (1 - U.order_tax(c)) - bid) - 300 * (ask + bid) * M.BROKER_FEE
+    assert profit > 300 * 40 * 0.03  # a few % per cycle, for waiting
+    ok, msg = U.collect_stash(c)
+    assert ok and c.cargo["spirits"] == 200 and c.stash["port_calder"]["spirits"] == 100  # the hold holds 200
+
+
+def test_orders_far_from_the_market_barely_fill_and_can_be_cancelled():
+    from game import market as M
+    c = pilot(12, ship=True, gold=50_000)
+    dock_at(c, "port_calder")
+    U.place_order(c, "buy", "spirits", 3, 300, NOW)  # 7% under the best bid
+    o = c.orders[0]
+    assert M.fill_rate("buy", o["price"], "teshra", "spirits", NOW) < M.flow("spirits") * 0.1
+    gold = c.gold
+    ok, _ = U.cancel_order(c, o["id"])
+    assert ok and c.gold == gold + int(300 * o["price"]) and not c.orders
+    for _ in range(M.MAX_ORDERS):
+        assert U.place_order(c, "buy", "spirits", 0, 10, NOW)[0]
+    assert not U.place_order(c, "buy", "spirits", 0, 10, NOW)[0]
+
+
+def test_remote_prices_are_only_what_you_saw():
+    c = pilot(12, ship=True)
+    dock_at(c, "port_calder")
+    U.see_market(c, NOW)
+    assert c.intel["teshra"]["_t"] == NOW and "spirits" in c.intel["teshra"] and "aurel" not in c.intel
+
+
+# ---------------------------------------------------------------- corp jobs
+def _find_job(station, kind, start=NOW):
+    from game import missions as MS
+    for k in range(60):
+        t = start + k * MS.BOARD_HOURS * 3600
+        job = next((j for j in MS.offers(station, t) if j["kind"] == kind), None)
+        if job:
+            return job, t
+    raise AssertionError(f"no {kind} job at {station}")
+
+
+def test_corp_boards_are_shared_and_refresh():
+    from game import missions as MS
+    a = MS.offers("port_calder", NOW)
+    assert a == MS.offers("port_calder", NOW) and len(a) == MS.OFFERS
+    assert {j["corp"] for j in a} == {"ferrocline", "lantern"}
+    later = MS.offers("port_calder", NOW + MS.BOARD_HOURS * 3600)
+    assert [j["id"] for j in later] != [j["id"] for j in a]
+    assert MS.offers("morrow_mission", NOW) == []  # no corp office there
+
+
+def test_delivery_job_pays_credits_and_pp():
+    from game import missions as MS
+    c = pilot(12, ship=True, gold=10_000)
+    dock_at(c, "port_calder")
+    job, t = _find_job("port_calder", "deliver")
+    ok, _ = MS.accept(c, job["id"], t)
+    assert ok and not MS.accept(c, job["id"], t)[0]  # once
+    assert not MS.deliver(c, job["id"], t)[0]  # nothing to deliver yet
+    c.cargo[job["item"]] = job["qty"] + 5
+    gold, pp = c.gold, prof(c, job["prof"])["pp"]
+    ok, msg = MS.deliver(c, job["id"], t + 60)
+    assert ok and c.gold == gold + job["reward"] and prof(c, job["prof"])["pp"] == pp + job["pp"]
+    assert c.cargo[job["item"]] == 5 and not c.missions
+
+
+def test_courier_job_needs_collateral_and_fails_if_late():
+    from game import missions as MS
+    c = pilot(12, ship=True, gold=10_000)
+    dock_at(c, "port_calder")
+    job, t = _find_job("port_calder", "courier")
+    ok, _ = MS.accept(c, job["id"], t)
+    assert ok and c.cargo[MS.CRATES] == job["qty"] and c.gold == 10_000 - job["collateral"]
+    assert not MS.deliver(c, job["id"], t)[0]  # wrong station
+    dock_at(c, job["to"])
+    ok, _ = MS.deliver(c, job["id"], t + 3600)
+    assert ok and c.gold == 10_000 + job["reward"] and MS.CRATES not in c.cargo
+    late = pilot(12, ship=True, gold=10_000)
+    dock_at(late, "port_calder")
+    MS.accept(late, job["id"], t)
+    notes = MS.expire(late, t + MS.COURIER_HOURS * 3600 + 1)
+    assert notes and not late.missions and late.gold == 10_000 - job["collateral"] and MS.CRATES not in late.cargo
+
+
+def test_job_limit_and_abandon():
+    from game import missions as MS
+    c = pilot(12, ship=True, gold=100_000)
+    dock_at(c, "aurel_exchange")
+    taken = 0
+    for k in range(10):
+        for j in MS.offers("aurel_exchange", NOW + k * MS.BOARD_HOURS * 3600):
+            if j["kind"] != "courier" and taken < MS.MAX_ACTIVE:
+                assert MS.accept(c, j["id"], NOW + k * MS.BOARD_HOURS * 3600)[0]
+                taken += 1
+    extra = MS.offers("aurel_exchange", NOW + 20 * MS.BOARD_HOURS * 3600)[0]
+    assert not MS.accept(c, extra["id"], NOW + 20 * MS.BOARD_HOURS * 3600)[0]
+    assert MS.abandon(c, c.missions[0]["id"])[0] and len(c.missions) == MS.MAX_ACTIVE - 1
+
+
+def test_old_saves_get_their_lp_scaled_to_the_new_costs(tmp_path):
+    import json
+    db = Database(str(tmp_path / "t.db"))
+    c = pilot(5)
+    c.ap = 7
+    db.save(c)
+    state = json.loads(db.conn.execute("SELECT state FROM characters").fetchone()[0])
+    del state["lp_v"]  # as saved before the change
+    db.conn.execute("UPDATE characters SET state = ?", (json.dumps(state),))
+    assert db.get(1).ap == 700
+    db.save(db.get(1))
+    assert db.get(1).ap == 700  # only once
+
+
+# ---------------------------------------------------------------- ships, ship licenses, ground vs ship fights
+def test_every_hull_license_is_on_the_ship_board():
+    from game.professions import SHIP_TREE
+    keys = {k for n in SHIP_TREE.nodes.values() for k in n.get("passive", {})}
+    for hid, h in HULLS.items():
+        assert not h.get("license") or h["license"] in keys, hid
+    for pid, p in PARTS.items():
+        assert not p.get("license") or p["license"] in keys, pid
+    for f in ("concord", "compact", "covenant"):
+        mine = {h["class"].split()[-1] for h in HULLS.values() if h.get("faction") == f}
+        assert mine == {"Frigate", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f
+    licenses = [h["license"] for h in HULLS.values() if h.get("license")] + [p["license"] for p in PARTS.values()]
+    assert len(licenses) == len(set(licenses))  # a node of its own for every ship and every part
+    assert all(h.get("license") for h in HULLS.values() if h.get("price"))
+    for pid, p in PARTS.items():  # every T1 module and rig has a T2
+        assert p["tier"] != 1 or f"{pid}_t2" in PARTS, pid
+
+
+def test_t1_hulls_are_free_and_everything_else_costs_lp():
+    from game.professions import SHIP_TREE
+    c = pilot(1)
+    for hull in ("lancer", "mule", "prospector", "wayfinder"):
+        assert U.can_fly(c, hull)[0], hull
+    for hull in ("halberd", "bedrock", "siphon", "aegis_throne"):
+        assert not U.can_fly(c, hull)[0], hull
+    paid = [n for n in SHIP_TREE.nodes if n not in c.ship_nodes]
+    assert paid and all(SHIP_TREE.cost(n) > 0 for n in paid)
+
+
+def _in_hull(c, hull):
+    c.ships.append(U.new_ship(hull))
+    c.active_ship = len(c.ships) - 1
+    return c
+
+
+def test_each_faction_has_its_own_ship_style():
+    """Concord tanks and runs drones, Covenant hits hardest, Compact is fast and repairs the squad. Their perks
+    count only in that faction's hulls."""
+    from game.professions import SHIP_TREE, grant_ship_node
+
+    def fighter(hull, region):
+        c = _in_hull(pilot(12, ship=True), hull)
+        before = U.ship_combat(c), U.ship_passives(c)
+        for n, node in SHIP_TREE.nodes.items():
+            if node["region"] == region:
+                grant_ship_node(c, n)
+        return before, (U.ship_combat(c), U.ship_passives(c))
+
+    (s0, p0), (s1, p1) = fighter("halberd", "concord")
+    assert p1["drones"] > 0 and s1["hp"] > s0["hp"] and s1["def"] > s0["def"]
+    (s0, p0), (s1, p1) = fighter("cinder", "covenant")
+    assert s1["str"] > s0["str"] and s1["crit"] > s0["crit"] and p1["pierce"] > 0
+    (s0, p0), (s1, p1) = fighter("gadfly", "compact")
+    assert p1["remote_repair"] > 0 and s1["spd"] > s0["spd"] and s1["eva"] > s0["eva"]
+    (s0, p0), (s1, p1) = fighter("cinder", "concord")  # Concord perks in a Covenant hull: nothing
+    assert p1 == p0 and s1 == s0
+
+
+def test_piloting_skills_add_ship_fight_stats():
+    from game.professions import grant_ship_node
+    c = pilot(12, ship=True)
+    before = U.ship_combat(c)
+    for n in ("sk_gunnery2", "sk_motion", "sk_evasive", "sk_shield2"):
+        grant_ship_node(c, n)
+    after = U.ship_combat(c)
+    assert after["str"] == before.get("str", 0) + 30 and after["acc"] == before.get("acc", 0) + 4
+    assert after["eva"] > before.get("eva", 0) and after["spd"] > before.get("spd", 0)
+    assert after["hp"] == before["hp"] + 350
+
+
+def test_drones_and_remote_repair_work_in_ship_fights():
+    import random
+    from game import combat as C
+    from game.data import ENEMIES
+    from game.professions import grant_ship_node
+    c = _in_hull(pilot(12, ship=True), "gadfly")
+    for n in ("con_drones2", "cmp_rr1"):
+        grant_ship_node(c, n)
+    me = C.Fighter.from_character(c, in_ship=True)
+    assert "drones" not in me.passives and me.passives["remote_repair"] > 0  # Concord drones: not in a Gadfly
+    _in_hull(c, "halberd")
+    me = C.Fighter.from_character(c, in_ship=True)
+    assert me.passives["drones"] > 0 and "remote_repair" not in me.passives
+    foe = C.Fighter.from_enemy(ENEMIES[0])
+    log = []
+    C._ship_extras(me, [me], [foe], log, random.Random(1), {})
+    assert foe.hp < foe.max_hp and any("drones" in line for line in log)
+    me.passives["remote_repair"] = 0.05
+    me.hp -= 50
+    hp = me.hp
+    C._ship_extras(me, [me], [foe], log, random.Random(1), {})
+    assert me.hp > hp
+
+
+def test_old_ship_board_saves_move_across():
+    from game.data import SHIP_BOARD_V1
+    from game.professions import SHIP_TREE, migrate_ship_board, perk
+    c = pilot(12, ship=True)
+    old = SHIP_BOARD_V1["nodes"]
+    frig = next(n for n, node in old.items() if node["passive"].get("hull_frigate"))
+    stat = next(n for n, node in old.items() if node["kind"] == "stat")
+    c.ship_nodes = ["ship_root", frig, stat]
+    c.parts = ["shield_booster"]
+    c.ships[0]["rigs"] = ["cargo_rig"]
+    c.ap = 0
+    refund = migrate_ship_board(c, SHIP_BOARD_V1)
+    assert refund == SHIP_BOARD_V1["costs"]["stat"] and c.ap == refund
+    assert all(n in SHIP_TREE.nodes for n in c.ship_nodes)
+    for hull in ("halberd", "cinder", "gadfly"):
+        assert U.can_fly(c, hull)[0]
+    assert perk(c, "part_shield_booster") and perk(c, "part_cargo_rig")
+
+
+def test_ship_board_costs_lp():
+    from game.professions import SHIP_TREE, perk, unlock_ship
+    c = pilot(12, ship=True)
+    c.ap = 1000
+    ok, _ = unlock_ship(c, "lic_halberd")
+    assert ok and c.ap == 1000 - SHIP_TREE.cost("lic_halberd") and perk(c, "hull_halberd") == 1
+    assert U.can_fly(c, "halberd")[0] and not U.can_fly(c, "rampart")[0]
+    c.ap = 0
+    assert not unlock_ship(c, SHIP_TREE.available(set(c.ship_nodes))[0])[0]
+
+
+def test_faction_hulls_need_license_standing_and_their_shipyard():
+    from game.professions import SHIP_TREE
+    c = pilot(20, ship=True, gold=10**7)
+    dock_at(c, "aurel_exchange")  # a Concord shipyard
+    ok, msg = U.buy_hull(c, "halberd")
+    assert not ok and "friends" in msg  # no standing yet
+    c.standing["concord"] = 3
+    ok, msg = U.buy_hull(c, "halberd")
+    assert not ok and "License board" in msg
+    c.ship_nodes = list(SHIP_TREE.nodes)  # every license
+    assert U.buy_hull(c, "halberd")[0]
+    assert not U.buy_hull(c, "gadfly")[0]  # a Compact hull: only at Compact shipyards
+    dock_at(c, "vashti_port")
+    c.standing["compact"] = 3
+    assert U.buy_hull(c, "gadfly")[0]
+    c.ship_nodes = ["ship_root"]
+    i = next(i for i, s in enumerate(c.ships) if s["hull"] == "gadfly")
+    assert not U.switch_ship(c, i)[0]  # can own it, can't fly it without the license
+
+
+def test_gas_ships_harvest_gas_better_and_titans_skip_wormholes():
+    from game import jspace as J
+    c = pilot(20, ship=True)
+    c.ships[0]["hull"] = "prospector"
+    ore, gas = U.mining_power(c, "veldite"), U.mining_power(c, "hollow_gas")
+    c.ships[0]["hull"] = "vortex"
+    assert U.mining_power(c, "hollow_gas") > gas * 4 and U.mining_power(c, "veldite") < ore
+    t, w, k = _kspace_hole()
+    c.ships[0]["hull"] = "last_rite"
+    in_space(c, k, f"sig:{w['id']}")
+    ok, msg = U.enter_wormhole(c, w["id"], t)
+    assert not ok and "too massive" in msg
+    c.ships[0]["hull"] = "cinder"
+    assert U.enter_wormhole(c, w["id"], t)[0]
+
+
+def test_ground_missions_pay_sp_and_ship_fights_pay_lp():
+    from game.combat import Fighter, merc_lp, merc_sp
+    c = pilot(10, ship=True)
+    assert Fighter.from_character(c).stats["hp"] < Fighter.from_character(c, in_ship=True).stats["hp"]
+    assert merc_sp(10, 1) > 50 and merc_sp(10, 4) == pytest.approx(4 * merc_sp(10, 1), abs=4) and merc_lp(1) == 25
+
+
+def test_junos_last_run_is_three_fights_with_juno_and_the_third_gives_the_rustwing():
+    import random
+    from game import juno as J
+    from game.combat import contract_enemies, run_battle, Fighter
+    c = pilot(STARTER_CAP)
+    for i, cid in enumerate(J.CHAPTERS):
+        assert J.chapter(c) == cid and not c.flags.get("rustwing")
+        assert not J.clear(c, J.CHAPTERS[-1]) or i == 2  # can't skip ahead
+        enemies = J.enemies(cid, [c.level], random.Random(i))
+        assert len(enemies) == (1, 3, 3)[i]  # the lieutenant alone, then the boss and two escorts
+        juno = J.ally(c.level)
+        assert juno.side == "players" and juno.user_id is None and juno.sprite["shape"] == "pilot"
+        run_battle([Fighter.from_character(c), juno], enemies, seed=i)  # plays without errors
+        if i < 2:
+            assert J.clear(c, cid)
+    assert c.flags.get("rustwing") and J.chapter(c) is None
+    assert any(s["hull"] == "rustwing" for s in c.ships)
+
+
+def test_juno_fights_scale_with_level_and_get_harder_each_chapter():
+    import random
+    from game import juno as J
+    c = pilot(2)
+    assert J.chapter(c) == "juno_1"
+    low = J.enemies("juno_3", [2], random.Random(1))[0].stats["hp"]
+    high = J.enemies("juno_3", [20], random.Random(1))[0].stats["hp"]
+    assert low < high  # scaled to the squad's level
+    assert all(CONTRACTS[cid]["difficulty"] > 1 for cid in J.CHAPTERS)
+
+
+def test_combat_priority_order_is_followed_and_skips_useless_moves():
+    import random
+    from cogs.priority import move
+    from game.combat import Fighter, _choose_action
+    from game.data import ABILITIES, ENEMIES
+    c = pilot(10)
+    order = c.ability_order()
+    assert len(order) >= 2 and not c.priority
+    last = order[-1]
+    assert move(c, last, "top") and c.ability_order()[0] == last and c.priority
+    assert move(c, last, "down") and c.ability_order()[1] == last
+    me = Fighter.from_character(c)
+    assert me.priority == c.ability_order()
+    foe = Fighter.from_enemy(ENEMIES[0])
+    first = next(a for a in me.priority if ABILITIES[a]["kind"] == "damage")
+    c.priority = [first] + [a for a in c.ability_order() if a != first]
+    me = Fighter.from_character(c)
+    assert _choose_action(me, [me], [foe], random.Random(1))[0] == first
+    me.cooldowns[first] = 2  # on cooldown: the next useful one in the order
+    pick = _choose_action(me, [me], [foe], random.Random(1))[0]
+    assert pick != first
+    c.priority = []
+    assert Fighter.from_character(c).priority == []  # smart auto
+
+
+def test_each_faction_has_a_highsec_home_walled_off_by_low_and_null():
+    from game.data import SYSTEMS
+    def owner(sid):
+        infl = SYSTEMS[sid]["influence"]
+        return max(infl, key=infl.get)
+    hi = {sid for sid, s in SYSTEMS.items() if s["sec"] >= 0.5}
+    for f in ("concord", "compact", "covenant"):
+        assert 3 <= sum(1 for sid in hi if owner(sid) == f) <= 5, f
+    for sid in hi:  # high-sec gates lead to your own faction's high-sec or to a low-sec border, never across
+        for g in SYSTEMS[sid]["gates"]:
+            assert g not in hi or owner(g) == owner(sid), (sid, g)
+            assert SYSTEMS[g]["sec"] > 0, (sid, g)  # no high-sec system opens straight onto null-sec
+            assert sid in SYSTEMS[g]["gates"]  # gates go both ways
+    assert any(s["sec"] <= 0 for s in SYSTEMS.values())
+    for sid in SYSTEMS:  # everything is reachable from where pilots start
+        assert sid == U.HOME or U.route(U.HOME, sid), sid
+    for f in ("concord", "compact", "covenant"):  # each faction's capital has its shipyard
+        assert any(st["owner"] == f and "shipyard" in st["services"]
+                   for sid in hi if owner(sid) == f for st in SYSTEMS[sid]["stations"]), f

@@ -1,4 +1,5 @@
 """Starts the bot. Run with:  python bot.py"""
+import asyncio
 import logging
 import os
 
@@ -7,19 +8,26 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 from game.db import Database
+from web.server import WebServer
 
 load_dotenv()
-logging.basicConfig(level=logging.INFO)
+# Log to the terminal and to bot.log (so problems can be checked after the fact).
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S",
+                    handlers=[logging.StreamHandler(), logging.FileHandler("bot.log", mode="w", encoding="utf-8")])
 
-EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle", "cogs.menu"]
+EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle", "cogs.contracts", "cogs.shop", "cogs.station", "cogs.menu", "cogs.duel"]
 
 
 class RPGBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=discord.Intents.default())
         self.db = Database(os.getenv("DB_PATH", "game.db"))
+        # The clickable skill grid web page. Listens on this PC only unless WEB_HOST says otherwise.
+        self.web = WebServer(self.db, host=os.getenv("WEB_HOST", "127.0.0.1"), port=int(os.getenv("WEB_PORT", "8080")),
+                             public_url=os.getenv("PUBLIC_URL") or None)
 
     async def setup_hook(self):
+        await self.web.start()
         for ext in EXTENSIONS:
             await self.load_extension(ext)
         guild_id = os.getenv("DEV_GUILD_ID")
@@ -31,6 +39,30 @@ class RPGBot(commands.Bot):
         else:
             await self.tree.sync()
 
+    async def close(self):
+        await self.web.stop()
+        await super().close()
+
+    async def on_interaction(self, interaction: discord.Interaction):
+        # One line per click, to make "didn't respond" problems easy to track down.
+        cid = (interaction.data or {}).get("custom_id") or (interaction.data or {}).get("name")
+        logging.info("Interaction from %s: %s %s", interaction.user, interaction.type.name, cid)
+        if interaction.type == discord.InteractionType.component:
+            asyncio.create_task(self._answer_if_unhandled(interaction))
+
+    async def _answer_if_unhandled(self, interaction: discord.Interaction):
+        """Buttons on menus from an old run of the bot have no handler, and Discord would just say
+        "didn't respond". If nothing has answered after a moment, tell the player what to do instead."""
+        await asyncio.sleep(2)
+        if not interaction.response.is_done():
+            logging.info("Nothing handled that click (expired or old menu); telling the player to press Play")
+            try:
+                await interaction.response.send_message(
+                    "⌛ That button has expired (a lobby that already launched or closed, or a menu from before "
+                    "the bot restarted). Press **🎮 Play** (or type `/play`) to open a fresh one.", ephemeral=True)
+            except discord.HTTPException:
+                pass
+
     async def on_ready(self):
         logging.info("Logged in as %s", self.user)
 
@@ -39,4 +71,4 @@ if __name__ == "__main__":
     token = os.getenv("DISCORD_TOKEN")
     if not token:
         raise SystemExit("Set DISCORD_TOKEN in a .env file (see .env.example)")
-    RPGBot().run(token)
+    RPGBot().run(token, log_handler=None)  # use the logging set up above

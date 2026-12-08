@@ -1,0 +1,2087 @@
+{
+ "name": "License Board",
+ "emoji": "🚀",
+ "color": [
+  120,
+  200,
+  255
+ ],
+ "start": "ship_root",
+ "free": [
+  "ship_root",
+  "lic_lancer",
+  "lic_prospector",
+  "lic_mule",
+  "lic_wayfinder"
+ ],
+ "blurb": "Spend LP from ship fights on hulls, modules, rigs and piloting skills.",
+ "legend": {
+  "stat": "Skill",
+  "ability": "License",
+  "passive": "Big skill",
+  "keystone": "Start"
+ },
+ "regions": {
+  "piloting": {
+   "name": "Piloting",
+   "emoji": "🎯",
+   "color": [
+    255,
+    205,
+    110
+   ],
+   "label_pos": [
+    14,
+    5
+   ]
+  },
+  "concord": {
+   "name": "Concord",
+   "emoji": "🛡️",
+   "color": [
+    120,
+    190,
+    255
+   ],
+   "label_pos": [
+    49.37,
+    5
+   ]
+  },
+  "covenant": {
+   "name": "Covenant",
+   "emoji": "🔥",
+   "color": [
+    255,
+    140,
+    70
+   ],
+   "label_pos": [
+    86,
+    5
+   ]
+  },
+  "compact": {
+   "name": "Compact",
+   "emoji": "🪽",
+   "color": [
+    230,
+    120,
+    200
+   ],
+   "label_pos": [
+    86,
+    43.65
+   ]
+  },
+  "modules": {
+   "name": "Modules",
+   "emoji": "🔧",
+   "color": [
+    140,
+    230,
+    160
+   ],
+   "label_pos": [
+    86,
+    95
+   ]
+  },
+  "rigs": {
+   "name": "Rigs",
+   "emoji": "🔩",
+   "color": [
+    190,
+    160,
+    255
+   ],
+   "label_pos": [
+    36.04,
+    95
+   ]
+  },
+  "industry": {
+   "name": "Industry",
+   "emoji": "⛏️",
+   "color": [
+    240,
+    200,
+    90
+   ],
+   "label_pos": [
+    14,
+    77.35
+   ]
+  },
+  "explore": {
+   "name": "Exploration",
+   "emoji": "🛰️",
+   "color": [
+    90,
+    220,
+    210
+   ],
+   "label_pos": [
+    14,
+    46.36
+   ]
+  }
+ },
+ "costs": {
+  "stat": 150,
+  "passive": 400,
+  "ability": 800,
+  "keystone": 0
+ },
+ "max_keystones": 1,
+ "nodes": {
+  "ship_root": {
+   "kind": "keystone",
+   "name": "Capsuleer License",
+   "short": "Ships",
+   "region": "piloting",
+   "pos": [
+    50,
+    50
+   ],
+   "passive": {},
+   "cost": 0,
+   "glyph": "LP",
+   "desc": "Every capsuleer starts here. The free T1 hulls (Lancer, Mule, Prospector, Wayfinder) branch off it."
+  },
+  "lic_lancer": {
+   "name": "Lancer",
+   "kind": "ability",
+   "cost": 0,
+   "passive": {
+    "hull_lancer": 1
+   },
+   "desc": "Fly the Lancer (Assault Frigate). Free: every pilot holds it.",
+   "region": "piloting",
+   "parent": "ship_root",
+   "pos": [
+    42.12,
+    42.33
+   ]
+  },
+  "sk_gunnery1": {
+   "name": "Gunnery I",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "ship_dmg": 10
+   },
+   "desc": "+10 ATK and TECH in ship fights",
+   "short": "GUN",
+   "region": "piloting",
+   "parent": "lic_lancer",
+   "pos": [
+    34.58,
+    42.17
+   ]
+  },
+  "sk_gunnery2": {
+   "name": "Gunnery II",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "ship_dmg": 20
+   },
+   "desc": "+20 ATK and TECH in ship fights",
+   "short": "GUN",
+   "region": "piloting",
+   "parent": "sk_gunnery1",
+   "pos": [
+    28.96,
+    39.31
+   ]
+  },
+  "sk_gunnery3": {
+   "name": "Gunnery III",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "ship_dmg": 40
+   },
+   "desc": "+40 ATK and TECH in ship fights",
+   "region": "piloting",
+   "parent": "sk_gunnery2",
+   "pos": [
+    22.57,
+    38.1
+   ]
+  },
+  "sk_capital_gunnery": {
+   "name": "Capital Gunnery",
+   "kind": "passive",
+   "cost": 1000,
+   "passive": {
+    "ship_combat": 0.08
+   },
+   "desc": "+8% to all your ship's combat stats",
+   "region": "piloting",
+   "parent": "sk_gunnery3",
+   "pos": [
+    16.79,
+    35.59
+   ]
+  },
+  "sk_fleet_command": {
+   "name": "Fleet Command",
+   "kind": "passive",
+   "cost": 1500,
+   "passive": {
+    "ship_combat": 0.12
+   },
+   "desc": "+12% to all your ship's combat stats",
+   "region": "piloting",
+   "parent": "sk_capital_gunnery",
+   "pos": [
+    11.01,
+    33.08
+   ]
+  },
+  "sk_surgical": {
+   "name": "Surgical Strike",
+   "kind": "stat",
+   "cost": 400,
+   "passive": {
+    "ship_crit": 3,
+    "ship_critdmg": 10
+   },
+   "desc": "+3% CRIT and +10% CRIT DMG in ship fights",
+   "short": "CRT",
+   "region": "piloting",
+   "parent": "sk_gunnery2",
+   "pos": [
+    24.21,
+    34.88
+   ]
+  },
+  "sk_motion": {
+   "name": "Motion Prediction",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "ship_acc": 4
+   },
+   "desc": "+4% ACC in ship fights",
+   "short": "ACC",
+   "region": "piloting",
+   "parent": "lic_lancer",
+   "pos": [
+    34.24,
+    37.99
+   ]
+  },
+  "sk_sharpshooter": {
+   "name": "Sharpshooter",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "ship_acc": 6,
+    "ship_crit": 2
+   },
+   "desc": "+6% ACC and +2% CRIT in ship fights",
+   "region": "piloting",
+   "parent": "sk_motion",
+   "pos": [
+    31.23,
+    35.7
+   ]
+  },
+  "sk_navigation": {
+   "name": "Navigation",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "ship_spd": 1
+   },
+   "desc": "+1 SPD in ship fights (act sooner)",
+   "short": "SPD",
+   "region": "piloting",
+   "parent": "lic_lancer",
+   "pos": [
+    38.36,
+    37.21
+   ]
+  },
+  "sk_evasive": {
+   "name": "Evasive Maneuvering",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "ship_eva": 3
+   },
+   "desc": "+3% EVA in ship fights",
+   "short": "EVA",
+   "region": "piloting",
+   "parent": "sk_navigation",
+   "pos": [
+    33.09,
+    33.54
+   ]
+  },
+  "sk_evasive2": {
+   "name": "Evasive Maneuvering II",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "ship_eva": 5,
+    "ship_spd": 1
+   },
+   "desc": "+5% EVA and +1 SPD in ship fights",
+   "region": "piloting",
+   "parent": "sk_evasive",
+   "pos": [
+    28.58,
+    29.14
+   ]
+  },
+  "sk_warp": {
+   "name": "Warp Drive Tuning",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "fuel_eff": 0.06
+   },
+   "desc": "-6% fuel per jump",
+   "short": "FUEL",
+   "region": "piloting",
+   "parent": "sk_navigation",
+   "pos": [
+    35.2,
+    31.62
+   ]
+  },
+  "sk_shield1": {
+   "name": "Shield Operation",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "ship_hp": 100
+   },
+   "desc": "+100 HP in ship fights",
+   "short": "HP",
+   "region": "piloting",
+   "parent": "lic_lancer",
+   "pos": [
+    40.55,
+    32.58
+   ]
+  },
+  "sk_shield2": {
+   "name": "Shield Operation II",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "ship_hp": 250
+   },
+   "desc": "+250 HP in ship fights",
+   "short": "HP",
+   "region": "piloting",
+   "parent": "sk_shield1",
+   "pos": [
+    37.52,
+    29.97
+   ]
+  },
+  "sk_hull_upgrades": {
+   "name": "Hull Upgrades",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "ship_hp": 500,
+    "ship_def": 20
+   },
+   "desc": "+500 HP and +20 DEF in ship fights",
+   "region": "piloting",
+   "parent": "sk_shield2",
+   "pos": [
+    34.19,
+    24.62
+   ]
+  },
+  "sk_armor": {
+   "name": "Armor Layering",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "ship_def": 15
+   },
+   "desc": "+15 DEF in ship fights",
+   "short": "DEF",
+   "region": "piloting",
+   "parent": "sk_shield1",
+   "pos": [
+    40.03,
+    28.61
+   ]
+  },
+  "sk_resist": {
+   "name": "Resistance Phasing",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "ship_res": 4
+   },
+   "desc": "+4% RES in ship fights (shrugs off debuffs)",
+   "region": "piloting",
+   "parent": "sk_armor",
+   "pos": [
+    37.36,
+    22.9
+   ]
+  },
+  "lic_halberd": {
+   "name": "Halberd",
+   "kind": "ability",
+   "cost": 300,
+   "passive": {
+    "hull_halberd": 1
+   },
+   "desc": "Fly the Halberd (Concord Frigate). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "ship_root",
+   "pos": [
+    49.85,
+    39.0
+   ]
+  },
+  "lic_rampart": {
+   "name": "Rampart",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_rampart": 1
+   },
+   "desc": "Fly the Rampart (Concord Battlecruiser). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "lic_halberd",
+   "pos": [
+    48.61,
+    31.18
+   ]
+  },
+  "lic_sovereign": {
+   "name": "Sovereign",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "hull_sovereign": 1
+   },
+   "desc": "Fly the Sovereign (Concord Battleship). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "lic_rampart",
+   "pos": [
+    44.83,
+    23.76
+   ]
+  },
+  "lic_arbiter": {
+   "name": "Arbiter",
+   "kind": "ability",
+   "cost": 2000,
+   "passive": {
+    "hull_arbiter": 1
+   },
+   "desc": "Fly the Arbiter (Concord Marauder). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "lic_sovereign",
+   "pos": [
+    41.26,
+    16.5
+   ]
+  },
+  "lic_aegis_throne": {
+   "name": "Aegis Throne",
+   "kind": "ability",
+   "cost": 3000,
+   "passive": {
+    "hull_aegis_throne": 1
+   },
+   "desc": "Fly the Aegis Throne (Concord Titan). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "lic_arbiter",
+   "pos": [
+    36.81,
+    9.6
+   ]
+  },
+  "con_bastion": {
+   "name": "Bastion Protocols",
+   "kind": "passive",
+   "cost": 1500,
+   "passive": {
+    "concord.ship_res": 6,
+    "concord.ship_hp": 800
+   },
+   "desc": "In Concord hulls: +800 HP and +6% RES",
+   "region": "concord",
+   "parent": "lic_arbiter",
+   "pos": [
+    41.78,
+    8.3
+   ]
+  },
+  "con_heavy_drones": {
+   "name": "Heavy Drone Ops",
+   "kind": "passive",
+   "cost": 1000,
+   "passive": {
+    "concord.drones": 0.2
+   },
+   "desc": "In Concord hulls: your drones hit harder (+20% of your attack stat)",
+   "region": "concord",
+   "parent": "lic_sovereign",
+   "pos": [
+    47.45,
+    15.47
+   ]
+  },
+  "con_shield": {
+   "name": "Shield Doctrine",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "concord.ship_hp": 400
+   },
+   "desc": "In Concord hulls: +400 HP",
+   "region": "concord",
+   "parent": "lic_rampart",
+   "pos": [
+    51.4,
+    20.13
+   ]
+  },
+  "con_armor": {
+   "name": "Armor Hardening",
+   "kind": "stat",
+   "cost": 400,
+   "passive": {
+    "concord.ship_def": 30
+   },
+   "desc": "In Concord hulls: +30 DEF",
+   "short": "DEF",
+   "region": "concord",
+   "parent": "lic_rampart",
+   "pos": [
+    54.47,
+    23.63
+   ]
+  },
+  "con_drones": {
+   "name": "Drone Interfacing",
+   "kind": "passive",
+   "cost": 500,
+   "passive": {
+    "concord.drones": 0.15
+   },
+   "desc": "In Concord hulls: launch combat drones. Each turn they hit a foe for 15% of your attack stat",
+   "region": "concord",
+   "parent": "lic_halberd",
+   "pos": [
+    55.37,
+    31.91
+   ]
+  },
+  "con_drones2": {
+   "name": "Drone Durability",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "concord.drones": 0.05
+   },
+   "desc": "In Concord hulls: drones +5% of your attack stat",
+   "short": "DRN",
+   "region": "concord",
+   "parent": "con_drones",
+   "pos": [
+    57.61,
+    24.36
+   ]
+  },
+  "lic_cinder": {
+   "name": "Cinder",
+   "kind": "ability",
+   "cost": 300,
+   "passive": {
+    "hull_cinder": 1
+   },
+   "desc": "Fly the Cinder (Covenant Frigate). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "ship_root",
+   "pos": [
+    57.18,
+    41.67
+   ]
+  },
+  "lic_penitent": {
+   "name": "Penitent",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_penitent": 1
+   },
+   "desc": "Fly the Penitent (Covenant Battlecruiser). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "lic_cinder",
+   "pos": [
+    61.44,
+    34.99
+   ]
+  },
+  "lic_reliquary": {
+   "name": "Reliquary",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "hull_reliquary": 1
+   },
+   "desc": "Fly the Reliquary (Covenant Battleship). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "lic_penitent",
+   "pos": [
+    63.53,
+    26.92
+   ]
+  },
+  "lic_pyre_saint": {
+   "name": "Pyre Saint",
+   "kind": "ability",
+   "cost": 2000,
+   "passive": {
+    "hull_pyre_saint": 1
+   },
+   "desc": "Fly the Pyre Saint (Covenant Marauder). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "lic_reliquary",
+   "pos": [
+    65.68,
+    19.13
+   ]
+  },
+  "lic_last_rite": {
+   "name": "Last Rite",
+   "kind": "ability",
+   "cost": 3000,
+   "passive": {
+    "hull_last_rite": 1
+   },
+   "desc": "Fly the Last Rite (Covenant Titan). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "lic_pyre_saint",
+   "pos": [
+    66.92,
+    11.01
+   ]
+  },
+  "cov_martyr": {
+   "name": "Martyr's Fury",
+   "kind": "passive",
+   "cost": 1500,
+   "passive": {
+    "covenant.ship_dmg": 120,
+    "covenant.ship_critdmg": 25
+   },
+   "desc": "In Covenant hulls: +120 ATK and TECH, +25% CRIT DMG",
+   "region": "covenant",
+   "parent": "lic_pyre_saint",
+   "pos": [
+    71.5,
+    13.34
+   ]
+  },
+  "cov_burn": {
+   "name": "Burn-Through",
+   "kind": "passive",
+   "cost": 1000,
+   "passive": {
+    "covenant.pierce": 0.15
+   },
+   "desc": "In Covenant hulls: your hits ignore 15% of the target's DEF",
+   "region": "covenant",
+   "parent": "lic_reliquary",
+   "pos": [
+    70.99,
+    22.46
+   ]
+  },
+  "cov_pyre": {
+   "name": "Pyre Targeting",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "covenant.ship_crit": 5,
+    "covenant.ship_acc": 4
+   },
+   "desc": "In Covenant hulls: +5% CRIT, +4% ACC",
+   "region": "covenant",
+   "parent": "lic_penitent",
+   "pos": [
+    70.86,
+    28.58
+   ]
+  },
+  "cov_zealot2": {
+   "name": "Zealot Gunnery II",
+   "kind": "stat",
+   "cost": 400,
+   "passive": {
+    "covenant.ship_dmg": 30
+   },
+   "desc": "In Covenant hulls: +30 ATK and TECH",
+   "short": "ATK",
+   "region": "covenant",
+   "parent": "lic_penitent",
+   "pos": [
+    70.83,
+    33.22
+   ]
+  },
+  "cov_zealot": {
+   "name": "Zealot Gunnery",
+   "kind": "passive",
+   "cost": 500,
+   "passive": {
+    "covenant.ship_dmg": 40
+   },
+   "desc": "In Covenant hulls: +40 ATK and TECH",
+   "region": "covenant",
+   "parent": "lic_cinder",
+   "pos": [
+    66.02,
+    40.02
+   ]
+  },
+  "cov_heat": {
+   "name": "Heat Sinks",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "covenant.ship_crit": 2
+   },
+   "desc": "In Covenant hulls: +2% CRIT",
+   "short": "CRT",
+   "region": "covenant",
+   "parent": "cov_zealot",
+   "pos": [
+    72.7,
+    35.86
+   ]
+  },
+  "lic_gadfly": {
+   "name": "Gadfly",
+   "kind": "ability",
+   "cost": 300,
+   "passive": {
+    "hull_gadfly": 1
+   },
+   "desc": "Fly the Gadfly (Compact Frigate). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "ship_root",
+   "pos": [
+    60.9,
+    48.53
+   ]
+  },
+  "lic_privateer": {
+   "name": "Privateer",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_privateer": 1
+   },
+   "desc": "Fly the Privateer (Compact Battlecruiser). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "lic_gadfly",
+   "pos": [
+    68.52,
+    46.35
+   ]
+  },
+  "lic_free_admiral": {
+   "name": "Free Admiral",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "hull_free_admiral": 1
+   },
+   "desc": "Fly the Free Admiral (Compact Battleship). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "lic_privateer",
+   "pos": [
+    75.43,
+    41.7
+   ]
+  },
+  "lic_liberator": {
+   "name": "Liberator",
+   "kind": "ability",
+   "cost": 2000,
+   "passive": {
+    "hull_liberator": 1
+   },
+   "desc": "Fly the Liberator (Compact Marauder). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "lic_free_admiral",
+   "pos": [
+    82.21,
+    37.29
+   ]
+  },
+  "lic_open_sky": {
+   "name": "Open Sky",
+   "kind": "ability",
+   "cost": 3000,
+   "passive": {
+    "hull_open_sky": 1
+   },
+   "desc": "Fly the Open Sky (Compact Titan). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "lic_liberator",
+   "pos": [
+    88.52,
+    32.04
+   ]
+  },
+  "cmp_logistics": {
+   "name": "Logistics Wing",
+   "kind": "passive",
+   "cost": 1500,
+   "passive": {
+    "compact.remote_repair": 0.04,
+    "compact.aura_guard": 0.08
+   },
+   "desc": "In Compact hulls: repairs heal 4% more, and your squad takes 8% less damage",
+   "region": "compact",
+   "parent": "lic_liberator",
+   "pos": [
+    90.4,
+    36.81
+   ]
+  },
+  "cmp_rr2": {
+   "name": "Remote Repair II",
+   "kind": "passive",
+   "cost": 1000,
+   "passive": {
+    "compact.remote_repair": 0.04
+   },
+   "desc": "In Compact hulls: remote repairs heal 4% more of max HP",
+   "region": "compact",
+   "parent": "lic_free_admiral",
+   "pos": [
+    83.97,
+    43.3
+   ]
+  },
+  "cmp_evasive": {
+   "name": "Evasive Doctrine",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "compact.ship_eva": 6,
+    "compact.ship_spd": 1
+   },
+   "desc": "In Compact hulls: +6% EVA and +1 SPD",
+   "region": "compact",
+   "parent": "lic_privateer",
+   "pos": [
+    79.82,
+    47.79
+   ]
+  },
+  "cmp_ab": {
+   "name": "Afterburner Tuning",
+   "kind": "stat",
+   "cost": 400,
+   "passive": {
+    "compact.ship_spd": 1
+   },
+   "desc": "In Compact hulls: +1 SPD",
+   "short": "SPD",
+   "region": "compact",
+   "parent": "lic_privateer",
+   "pos": [
+    76.72,
+    51.26
+   ]
+  },
+  "cmp_rr1": {
+   "name": "Remote Repair",
+   "kind": "passive",
+   "cost": 500,
+   "passive": {
+    "compact.remote_repair": 0.05
+   },
+   "desc": "In Compact hulls: each turn, repair the most damaged squadmate (or you) for 5% of their max HP",
+   "region": "compact",
+   "parent": "lic_gadfly",
+   "pos": [
+    68.61,
+    53.15
+   ]
+  },
+  "cmp_flight": {
+   "name": "Flight Surgeon",
+   "kind": "stat",
+   "cost": 250,
+   "passive": {
+    "compact.ship_hp": 150
+   },
+   "desc": "In Compact hulls: +150 HP",
+   "short": "HP",
+   "region": "compact",
+   "parent": "cmp_rr1",
+   "pos": [
+    76.37,
+    54.47
+   ]
+  },
+  "sk_combat_mods": {
+   "name": "Combat Module Fitting",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_hp": 50
+   },
+   "desc": "+50 HP in ship fights. Opens the combat modules.",
+   "short": "MOD",
+   "region": "modules",
+   "parent": "ship_root",
+   "pos": [
+    58.75,
+    56.67
+   ]
+  },
+  "lic_weapon_battery": {
+   "name": "Weapon Battery",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_weapon_battery": 1
+   },
+   "desc": "Fit the Weapon Battery: In fights: +25 ATK and TECH",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    75.14,
+    59.15
+   ]
+  },
+  "lic_weapon_battery_t2": {
+   "name": "Weapon Battery II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_weapon_battery_t2": 1
+   },
+   "desc": "Fit the Weapon Battery II: In fights: +40 ATK and TECH",
+   "region": "modules",
+   "parent": "lic_weapon_battery",
+   "pos": [
+    89.94,
+    64.54
+   ]
+  },
+  "lic_targeting_uplink": {
+   "name": "Targeting Uplink",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_targeting_uplink": 1
+   },
+   "desc": "Fit the Targeting Uplink: In fights: +5% ACC, +2% CRIT",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    79.47,
+    64.96
+   ]
+  },
+  "lic_targeting_uplink_t2": {
+   "name": "Targeting Uplink II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_targeting_uplink_t2": 1
+   },
+   "desc": "Fit the Targeting Uplink II: In fights: +8% ACC, +3% CRIT",
+   "region": "modules",
+   "parent": "lic_targeting_uplink",
+   "pos": [
+    87.89,
+    69.24
+   ]
+  },
+  "lic_shield_booster": {
+   "name": "Shield Booster",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_shield_booster": 1
+   },
+   "desc": "Fit the Shield Booster: In fights: +200 HP",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    72.22,
+    64.9
+   ]
+  },
+  "lic_shield_booster_t2": {
+   "name": "Shield Booster II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_shield_booster_t2": 1
+   },
+   "desc": "Fit the Shield Booster II: In fights: +320 HP",
+   "region": "modules",
+   "parent": "lic_shield_booster",
+   "pos": [
+    85.3,
+    73.67
+   ]
+  },
+  "lic_armor_plates": {
+   "name": "Armor Plates",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_armor_plates": 1
+   },
+   "desc": "Fit the Armor Plates: In fights: +25 DEF · -5% cargo space",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    75.03,
+    71.58
+   ]
+  },
+  "lic_armor_plates_t2": {
+   "name": "Armor Plates II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_armor_plates_t2": 1
+   },
+   "desc": "Fit the Armor Plates II: In fights: +40 DEF · -5% cargo space",
+   "region": "modules",
+   "parent": "lic_armor_plates",
+   "pos": [
+    82.19,
+    77.75
+   ]
+  },
+  "lic_afterburner": {
+   "name": "Afterburner",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_afterburner": 1
+   },
+   "desc": "Fit the Afterburner: In fights: +1 SPD, +4% EVA",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    68.01,
+    69.78
+   ]
+  },
+  "lic_afterburner_t2": {
+   "name": "Afterburner II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_afterburner_t2": 1
+   },
+   "desc": "Fit the Afterburner II: In fights: +2 SPD, +6% EVA",
+   "region": "modules",
+   "parent": "lic_afterburner",
+   "pos": [
+    78.61,
+    81.43
+   ]
+  },
+  "sk_fitting_mastery": {
+   "name": "Fitting Mastery",
+   "kind": "ability",
+   "cost": 2000,
+   "passive": {
+    "extra_upgrade": 1
+   },
+   "desc": "+1 upgrade slot on every ship",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    69.14,
+    76.95
+   ]
+  },
+  "sk_ind_mods": {
+   "name": "Industrial Module Fitting",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "cargo_bonus": 0.02
+   },
+   "desc": "+2% cargo space. Opens the industrial modules.",
+   "short": "MOD",
+   "region": "modules",
+   "parent": "ship_root",
+   "pos": [
+    56.35,
+    66.09
+   ]
+  },
+  "lic_mining_laser_ii": {
+   "name": "Mining Laser Upgrade",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_mining_laser_ii": 1
+   },
+   "desc": "Fit the Mining Laser Upgrade: +25% mining yield",
+   "region": "modules",
+   "parent": "sk_ind_mods",
+   "pos": [
+    62.75,
+    73.52
+   ]
+  },
+  "lic_mining_laser_ii_t2": {
+   "name": "Mining Laser Upgrade II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_mining_laser_ii_t2": 1
+   },
+   "desc": "Fit the Mining Laser Upgrade II: +40% mining yield",
+   "region": "modules",
+   "parent": "lic_mining_laser_ii",
+   "pos": [
+    70.25,
+    87.36
+   ]
+  },
+  "lic_cargo_expander": {
+   "name": "Cargo Expander",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_cargo_expander": 1
+   },
+   "desc": "Fit the Cargo Expander: +25% cargo space",
+   "region": "modules",
+   "parent": "sk_ind_mods",
+   "pos": [
+    62.13,
+    80.74
+   ]
+  },
+  "lic_cargo_expander_t2": {
+   "name": "Cargo Expander II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_cargo_expander_t2": 1
+   },
+   "desc": "Fit the Cargo Expander II: +40% cargo space",
+   "region": "modules",
+   "parent": "lic_cargo_expander",
+   "pos": [
+    65.6,
+    89.53
+   ]
+  },
+  "lic_survey_scanner": {
+   "name": "Survey Scanner",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_survey_scanner": 1
+   },
+   "desc": "Fit the Survey Scanner: +40% scan strength",
+   "region": "modules",
+   "parent": "sk_ind_mods",
+   "pos": [
+    56.75,
+    75.88
+   ]
+  },
+  "lic_survey_scanner_t2": {
+   "name": "Survey Scanner II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_survey_scanner_t2": 1
+   },
+   "desc": "Fit the Survey Scanner II: +64% scan strength",
+   "region": "modules",
+   "parent": "lic_survey_scanner",
+   "pos": [
+    60.72,
+    91.12
+   ]
+  },
+  "sk_rigging": {
+   "name": "Rigging",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_def": 5
+   },
+   "desc": "+5 DEF in ship fights. Opens the rigs.",
+   "short": "RIG",
+   "region": "rigs",
+   "parent": "ship_root",
+   "pos": [
+    46.87,
+    60.54
+   ]
+  },
+  "lic_hull_reinforcer": {
+   "name": "Hull Reinforcer Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_hull_reinforcer": 1
+   },
+   "desc": "Fit the Hull Reinforcer Rig: In fights: +350 HP · -10% cargo space",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    51.97,
+    76.68
+   ]
+  },
+  "lic_hull_reinforcer_t2": {
+   "name": "Hull Reinforcer Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_hull_reinforcer_t2": 1
+   },
+   "desc": "Fit the Hull Reinforcer Rig II: In fights: +560 HP · -10% cargo space",
+   "region": "rigs",
+   "parent": "lic_hull_reinforcer",
+   "pos": [
+    53.14,
+    92.38
+   ]
+  },
+  "lic_mining_rig": {
+   "name": "Ore Processing Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_mining_rig": 1
+   },
+   "desc": "Fit the Ore Processing Rig: +20% mining yield",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    48.45,
+    83.01
+   ]
+  },
+  "lic_mining_rig_t2": {
+   "name": "Ore Processing Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_mining_rig_t2": 1
+   },
+   "desc": "Fit the Ore Processing Rig II: +32% mining yield",
+   "region": "rigs",
+   "parent": "lic_mining_rig",
+   "pos": [
+    48.0,
+    92.45
+   ]
+  },
+  "lic_cargo_rig": {
+   "name": "Bulkhead Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_cargo_rig": 1
+   },
+   "desc": "Fit the Bulkhead Rig: +20% cargo space",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    45.53,
+    76.37
+   ]
+  },
+  "lic_cargo_rig_t2": {
+   "name": "Bulkhead Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_cargo_rig_t2": 1
+   },
+   "desc": "Fit the Bulkhead Rig II: +32% cargo space",
+   "region": "rigs",
+   "parent": "lic_cargo_rig",
+   "pos": [
+    42.9,
+    91.9
+   ]
+  },
+  "sk_adv_rigging": {
+   "name": "Advanced Rigging",
+   "kind": "passive",
+   "cost": 500,
+   "passive": {
+    "ship_combat": 0.03
+   },
+   "desc": "+3% to all your ship's combat stats. Opens the advanced rigs.",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    35.04,
+    79.47
+   ]
+  },
+  "lic_fire_control_rig": {
+   "name": "Fire Control Rig",
+   "kind": "ability",
+   "cost": 700,
+   "passive": {
+    "part_fire_control_rig": 1
+   },
+   "desc": "Fit the Fire Control Rig: In fights: +15% CRIT DMG, +3% ACC",
+   "region": "rigs",
+   "parent": "sk_adv_rigging",
+   "pos": [
+    37.9,
+    90.74
+   ]
+  },
+  "lic_gravimetric_rig": {
+   "name": "Gravimetric Rig",
+   "kind": "ability",
+   "cost": 700,
+   "passive": {
+    "part_gravimetric_rig": 1
+   },
+   "desc": "Fit the Gravimetric Rig: +30% scan strength · 25% chance to recover each probe",
+   "region": "rigs",
+   "parent": "sk_adv_rigging",
+   "pos": [
+    30.57,
+    94.77
+   ]
+  },
+  "lic_sleeper_core_rig": {
+   "name": "Sleeper Core Rig",
+   "kind": "ability",
+   "cost": 700,
+   "passive": {
+    "part_sleeper_core_rig": 1
+   },
+   "desc": "Fit the Sleeper Core Rig: In fights: +40 ATK and TECH, +5% RES (built from Sleeper relics)",
+   "region": "rigs",
+   "parent": "sk_adv_rigging",
+   "pos": [
+    28.5,
+    86.66
+   ]
+  },
+  "sk_rig_mastery": {
+   "name": "Rigging Mastery",
+   "kind": "ability",
+   "cost": 2000,
+   "passive": {
+    "extra_rig": 1
+   },
+   "desc": "+1 rig slot on every ship",
+   "region": "rigs",
+   "parent": "sk_adv_rigging",
+   "pos": [
+    20.42,
+    88.82
+   ]
+  },
+  "lic_prospector": {
+   "name": "Prospector",
+   "kind": "ability",
+   "cost": 0,
+   "passive": {
+    "hull_prospector": 1
+   },
+   "desc": "Fly the Prospector (Mining Barge). Free: every pilot holds it.",
+   "region": "industry",
+   "parent": "ship_root",
+   "pos": [
+    41.23,
+    56.64
+   ]
+  },
+  "lic_bedrock": {
+   "name": "Bedrock",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_bedrock": 1
+   },
+   "desc": "Fly the Bedrock (Exhumer (Mining II)).",
+   "region": "industry",
+   "parent": "lic_prospector",
+   "pos": [
+    29.68,
+    67.4
+   ]
+  },
+  "lic_maw": {
+   "name": "Maw",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "hull_maw": 1
+   },
+   "desc": "Fly the Maw (Industrial Excavator (Mining III)).",
+   "region": "industry",
+   "parent": "lic_bedrock",
+   "pos": [
+    17.72,
+    77.64
+   ]
+  },
+  "sk_mining": {
+   "name": "Mining Drone Ops",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "mining_yield": 0.05
+   },
+   "desc": "+5% mining yield",
+   "short": "MINE",
+   "region": "industry",
+   "parent": "lic_prospector",
+   "pos": [
+    27.73,
+    64.82
+   ]
+  },
+  "sk_mining2": {
+   "name": "Mining Barge Ops",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "mining_yield": 0.12
+   },
+   "desc": "+12% mining yield",
+   "region": "industry",
+   "parent": "sk_mining",
+   "pos": [
+    14.62,
+    73.55
+   ]
+  },
+  "lic_mule": {
+   "name": "Mule",
+   "kind": "ability",
+   "cost": 0,
+   "passive": {
+    "hull_mule": 1
+   },
+   "desc": "Fly the Mule (Industrial Hauler). Free: every pilot holds it.",
+   "region": "industry",
+   "parent": "ship_root",
+   "pos": [
+    34.11,
+    56.83
+   ]
+  },
+  "lic_packhorse": {
+   "name": "Packhorse",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_packhorse": 1
+   },
+   "desc": "Fly the Packhorse (Deep-Space Transport (Transport II)).",
+   "region": "industry",
+   "parent": "lic_mule",
+   "pos": [
+    26.11,
+    62.03
+   ]
+  },
+  "lic_atlas": {
+   "name": "Atlas",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "hull_atlas": 1
+   },
+   "desc": "Fly the Atlas (Freighter (Transport III)).",
+   "region": "industry",
+   "parent": "lic_packhorse",
+   "pos": [
+    12.04,
+    69.12
+   ]
+  },
+  "sk_cargo": {
+   "name": "Cargo Optimization",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "cargo_bonus": 0.05
+   },
+   "desc": "+5% cargo space",
+   "short": "CRGO",
+   "region": "industry",
+   "parent": "lic_mule",
+   "pos": [
+    24.83,
+    59.06
+   ]
+  },
+  "sk_cargo2": {
+   "name": "Expanded Holds",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "cargo_bonus": 0.12
+   },
+   "desc": "+12% cargo space",
+   "region": "industry",
+   "parent": "sk_cargo",
+   "pos": [
+    10.01,
+    64.4
+   ]
+  },
+  "lic_wayfinder": {
+   "name": "Wayfinder",
+   "kind": "ability",
+   "cost": 0,
+   "passive": {
+    "hull_wayfinder": 1
+   },
+   "desc": "Fly the Wayfinder (Explorer). Free: every pilot holds it.",
+   "region": "explore",
+   "parent": "ship_root",
+   "pos": [
+    39.03,
+    49.15
+   ]
+  },
+  "lic_siphon": {
+   "name": "Siphon",
+   "kind": "ability",
+   "cost": 300,
+   "passive": {
+    "hull_siphon": 1
+   },
+   "desc": "Fly the Siphon (Gas Skimmer (Gas I)).",
+   "region": "explore",
+   "parent": "lic_wayfinder",
+   "pos": [
+    28.5,
+    49.64
+   ]
+  },
+  "lic_mistcaller": {
+   "name": "Mistcaller",
+   "kind": "ability",
+   "cost": 600,
+   "passive": {
+    "hull_mistcaller": 1
+   },
+   "desc": "Fly the Mistcaller (Gas Harvester (Gas II)).",
+   "region": "explore",
+   "parent": "lic_siphon",
+   "pos": [
+    18.03,
+    51.4
+   ]
+  },
+  "lic_vortex": {
+   "name": "Vortex",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "hull_vortex": 1
+   },
+   "desc": "Fly the Vortex (Gas Refinery Ship (Gas III)).",
+   "region": "explore",
+   "parent": "lic_mistcaller",
+   "pos": [
+    7.54,
+    51.85
+   ]
+  },
+  "sk_gas": {
+   "name": "Gas Cloud Skimming",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "gas_yield": 0.06
+   },
+   "desc": "+6% gas yield",
+   "short": "GAS",
+   "region": "explore",
+   "parent": "lic_siphon",
+   "pos": [
+    18.1,
+    47.53
+   ]
+  },
+  "sk_gas2": {
+   "name": "Gas Refining",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "gas_yield": 0.15
+   },
+   "desc": "+15% gas yield",
+   "region": "explore",
+   "parent": "sk_gas",
+   "pos": [
+    7.63,
+    46.72
+   ]
+  },
+  "sk_scan": {
+   "name": "Signal Processing",
+   "kind": "stat",
+   "cost": 150,
+   "passive": {
+    "scan_strength": 0.06
+   },
+   "desc": "+6% scan strength",
+   "short": "SCAN",
+   "region": "explore",
+   "parent": "lic_wayfinder",
+   "pos": [
+    28.92,
+    45.77
+   ]
+  },
+  "sk_scan2": {
+   "name": "Astrometrics",
+   "kind": "passive",
+   "cost": 600,
+   "passive": {
+    "scan_strength": 0.15
+   },
+   "desc": "+15% scan strength",
+   "region": "explore",
+   "parent": "sk_scan",
+   "pos": [
+    18.63,
+    43.7
+   ]
+  }
+ },
+ "links": [
+  [
+   "cmp_ab",
+   "lic_privateer"
+  ],
+  [
+   "cmp_evasive",
+   "lic_privateer"
+  ],
+  [
+   "cmp_flight",
+   "cmp_rr1"
+  ],
+  [
+   "cmp_logistics",
+   "lic_liberator"
+  ],
+  [
+   "cmp_rr1",
+   "lic_gadfly"
+  ],
+  [
+   "cmp_rr2",
+   "lic_free_admiral"
+  ],
+  [
+   "con_armor",
+   "lic_rampart"
+  ],
+  [
+   "con_bastion",
+   "lic_arbiter"
+  ],
+  [
+   "con_drones",
+   "con_drones2"
+  ],
+  [
+   "con_drones",
+   "lic_halberd"
+  ],
+  [
+   "con_heavy_drones",
+   "lic_sovereign"
+  ],
+  [
+   "con_shield",
+   "lic_rampart"
+  ],
+  [
+   "cov_burn",
+   "lic_reliquary"
+  ],
+  [
+   "cov_heat",
+   "cov_zealot"
+  ],
+  [
+   "cov_martyr",
+   "lic_pyre_saint"
+  ],
+  [
+   "cov_pyre",
+   "lic_penitent"
+  ],
+  [
+   "cov_zealot",
+   "lic_cinder"
+  ],
+  [
+   "cov_zealot2",
+   "lic_penitent"
+  ],
+  [
+   "lic_aegis_throne",
+   "lic_arbiter"
+  ],
+  [
+   "lic_afterburner",
+   "lic_afterburner_t2"
+  ],
+  [
+   "lic_afterburner",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_arbiter",
+   "lic_sovereign"
+  ],
+  [
+   "lic_armor_plates",
+   "lic_armor_plates_t2"
+  ],
+  [
+   "lic_armor_plates",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_atlas",
+   "lic_packhorse"
+  ],
+  [
+   "lic_bedrock",
+   "lic_maw"
+  ],
+  [
+   "lic_bedrock",
+   "lic_prospector"
+  ],
+  [
+   "lic_cargo_expander",
+   "lic_cargo_expander_t2"
+  ],
+  [
+   "lic_cargo_expander",
+   "sk_ind_mods"
+  ],
+  [
+   "lic_cargo_rig",
+   "lic_cargo_rig_t2"
+  ],
+  [
+   "lic_cargo_rig",
+   "sk_rigging"
+  ],
+  [
+   "lic_cinder",
+   "lic_penitent"
+  ],
+  [
+   "lic_cinder",
+   "ship_root"
+  ],
+  [
+   "lic_fire_control_rig",
+   "sk_adv_rigging"
+  ],
+  [
+   "lic_free_admiral",
+   "lic_liberator"
+  ],
+  [
+   "lic_free_admiral",
+   "lic_privateer"
+  ],
+  [
+   "lic_gadfly",
+   "lic_privateer"
+  ],
+  [
+   "lic_gadfly",
+   "ship_root"
+  ],
+  [
+   "lic_gravimetric_rig",
+   "sk_adv_rigging"
+  ],
+  [
+   "lic_halberd",
+   "lic_rampart"
+  ],
+  [
+   "lic_halberd",
+   "ship_root"
+  ],
+  [
+   "lic_hull_reinforcer",
+   "lic_hull_reinforcer_t2"
+  ],
+  [
+   "lic_hull_reinforcer",
+   "sk_rigging"
+  ],
+  [
+   "lic_lancer",
+   "ship_root"
+  ],
+  [
+   "lic_lancer",
+   "sk_gunnery1"
+  ],
+  [
+   "lic_lancer",
+   "sk_motion"
+  ],
+  [
+   "lic_lancer",
+   "sk_navigation"
+  ],
+  [
+   "lic_lancer",
+   "sk_shield1"
+  ],
+  [
+   "lic_last_rite",
+   "lic_pyre_saint"
+  ],
+  [
+   "lic_liberator",
+   "lic_open_sky"
+  ],
+  [
+   "lic_mining_laser_ii",
+   "lic_mining_laser_ii_t2"
+  ],
+  [
+   "lic_mining_laser_ii",
+   "sk_ind_mods"
+  ],
+  [
+   "lic_mining_rig",
+   "lic_mining_rig_t2"
+  ],
+  [
+   "lic_mining_rig",
+   "sk_rigging"
+  ],
+  [
+   "lic_mistcaller",
+   "lic_siphon"
+  ],
+  [
+   "lic_mistcaller",
+   "lic_vortex"
+  ],
+  [
+   "lic_mule",
+   "lic_packhorse"
+  ],
+  [
+   "lic_mule",
+   "ship_root"
+  ],
+  [
+   "lic_mule",
+   "sk_cargo"
+  ],
+  [
+   "lic_penitent",
+   "lic_reliquary"
+  ],
+  [
+   "lic_prospector",
+   "ship_root"
+  ],
+  [
+   "lic_prospector",
+   "sk_mining"
+  ],
+  [
+   "lic_pyre_saint",
+   "lic_reliquary"
+  ],
+  [
+   "lic_rampart",
+   "lic_sovereign"
+  ],
+  [
+   "lic_shield_booster",
+   "lic_shield_booster_t2"
+  ],
+  [
+   "lic_shield_booster",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_siphon",
+   "lic_wayfinder"
+  ],
+  [
+   "lic_siphon",
+   "sk_gas"
+  ],
+  [
+   "lic_sleeper_core_rig",
+   "sk_adv_rigging"
+  ],
+  [
+   "lic_survey_scanner",
+   "lic_survey_scanner_t2"
+  ],
+  [
+   "lic_survey_scanner",
+   "sk_ind_mods"
+  ],
+  [
+   "lic_targeting_uplink",
+   "lic_targeting_uplink_t2"
+  ],
+  [
+   "lic_targeting_uplink",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_wayfinder",
+   "ship_root"
+  ],
+  [
+   "lic_wayfinder",
+   "sk_scan"
+  ],
+  [
+   "lic_weapon_battery",
+   "lic_weapon_battery_t2"
+  ],
+  [
+   "lic_weapon_battery",
+   "sk_combat_mods"
+  ],
+  [
+   "ship_root",
+   "sk_combat_mods"
+  ],
+  [
+   "ship_root",
+   "sk_ind_mods"
+  ],
+  [
+   "ship_root",
+   "sk_rigging"
+  ],
+  [
+   "sk_adv_rigging",
+   "sk_rig_mastery"
+  ],
+  [
+   "sk_adv_rigging",
+   "sk_rigging"
+  ],
+  [
+   "sk_armor",
+   "sk_resist"
+  ],
+  [
+   "sk_armor",
+   "sk_shield1"
+  ],
+  [
+   "sk_capital_gunnery",
+   "sk_fleet_command"
+  ],
+  [
+   "sk_capital_gunnery",
+   "sk_gunnery3"
+  ],
+  [
+   "sk_cargo",
+   "sk_cargo2"
+  ],
+  [
+   "sk_combat_mods",
+   "sk_fitting_mastery"
+  ],
+  [
+   "sk_evasive",
+   "sk_evasive2"
+  ],
+  [
+   "sk_evasive",
+   "sk_navigation"
+  ],
+  [
+   "sk_gas",
+   "sk_gas2"
+  ],
+  [
+   "sk_gunnery1",
+   "sk_gunnery2"
+  ],
+  [
+   "sk_gunnery2",
+   "sk_gunnery3"
+  ],
+  [
+   "sk_gunnery2",
+   "sk_surgical"
+  ],
+  [
+   "sk_hull_upgrades",
+   "sk_shield2"
+  ],
+  [
+   "sk_mining",
+   "sk_mining2"
+  ],
+  [
+   "sk_motion",
+   "sk_sharpshooter"
+  ],
+  [
+   "sk_navigation",
+   "sk_warp"
+  ],
+  [
+   "sk_scan",
+   "sk_scan2"
+  ],
+  [
+   "sk_shield1",
+   "sk_shield2"
+  ]
+ ]
+}

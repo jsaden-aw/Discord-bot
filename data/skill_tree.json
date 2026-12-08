@@ -1,84 +1,4316 @@
 {
-  "regions": {
-    "might":  {"name": "Might",  "emoji": "🟥"},
-    "shadow": {"name": "Shadow", "emoji": "🟪"},
-    "arcana": {"name": "Arcana", "emoji": "🟦"},
-    "faith":  {"name": "Faith",  "emoji": "🟨"},
-    "bridge": {"name": "Bridge", "emoji": "⬜"}
+ "regions": {
+  "vanguard": {
+   "name": "Vanguard",
+   "emoji": "🛡️",
+   "color": [
+    240,
+    140,
+    60
+   ],
+   "label_pos": [
+    61.49,
+    3.91
+   ]
   },
-  "nodes": {
-    "might_core":    {"pos": [18, 18], "name": "Might Core",       "region": "might", "kind": "stat",    "stats": {"hp": 10}},
-    "might_str1":    {"pos": [26, 12], "name": "Strength I",       "region": "might", "kind": "stat",    "stats": {"str": 2}},
-    "might_hp1":     {"pos": [12, 26], "name": "Vitality I",       "region": "might", "kind": "stat",    "stats": {"hp": 15}},
-    "might_cleave":  {"pos": [34, 10], "name": "Cleave",           "region": "might", "kind": "ability", "ability": "cleave"},
-    "might_def1":    {"pos": [10, 34], "name": "Iron Skin I",      "region": "might", "kind": "stat",    "stats": {"def": 2}},
-    "might_str2":    {"pos": [42, 12], "name": "Strength II",      "region": "might", "kind": "stat",    "stats": {"str": 3}},
-    "might_hp2":     {"pos": [12, 42], "name": "Vitality II",      "region": "might", "kind": "stat",    "stats": {"hp": 25}},
-    "might_crush":   {"pos": [36, 22], "name": "Crushing Blow",    "region": "might", "kind": "ability", "ability": "crush"},
-    "might_berserk": {"pos": [26, 32], "name": "Berserker",        "region": "might", "kind": "passive", "passive": {"berserk": 0.25},
-                      "desc": "+25% damage while below 30% HP"},
-
-    "shadow_core":   {"pos": [82, 18], "name": "Shadow Core",      "region": "shadow", "kind": "stat",    "stats": {"spd": 2}},
-    "shadow_spd1":   {"pos": [88, 26], "name": "Agility I",        "region": "shadow", "kind": "stat",    "stats": {"spd": 2}},
-    "shadow_str1":   {"pos": [74, 12], "name": "Precision I",      "region": "shadow", "kind": "stat",    "stats": {"str": 2}},
-    "shadow_backstab": {"pos": [90, 34], "name": "Backstab",       "region": "shadow", "kind": "ability", "ability": "backstab"},
-    "shadow_crit1":  {"pos": [66, 10], "name": "Keen Eye",         "region": "shadow", "kind": "passive", "passive": {"crit": 0.10},
-                      "desc": "+10% critical hit chance"},
-    "shadow_spd2":   {"pos": [88, 42], "name": "Agility II",       "region": "shadow", "kind": "stat",    "stats": {"spd": 3}},
-    "shadow_fan":    {"pos": [58, 12], "name": "Fan of Knives",    "region": "shadow", "kind": "ability", "ability": "fan"},
-    "shadow_crit2":  {"pos": [74, 32], "name": "Assassin's Mark",  "region": "shadow", "kind": "passive", "passive": {"crit": 0.10},
-                      "desc": "+10% critical hit chance"},
-
-    "arcana_core":   {"pos": [82, 82], "name": "Arcana Core",      "region": "arcana", "kind": "stat",    "stats": {"mag": 2}},
-    "arcana_mag1":   {"pos": [88, 74], "name": "Intellect I",      "region": "arcana", "kind": "stat",    "stats": {"mag": 2}},
-    "arcana_hp1":    {"pos": [74, 88], "name": "Warded Body",      "region": "arcana", "kind": "stat",    "stats": {"hp": 10}},
-    "arcana_fireball": {"pos": [90, 66], "name": "Fireball",       "region": "arcana", "kind": "ability", "ability": "fireball"},
-    "arcana_spd1":   {"pos": [66, 90], "name": "Quickcast",        "region": "arcana", "kind": "stat",    "stats": {"spd": 2}},
-    "arcana_mag2":   {"pos": [88, 58], "name": "Intellect II",     "region": "arcana", "kind": "stat",    "stats": {"mag": 3}},
-    "arcana_blizzard": {"pos": [58, 88], "name": "Blizzard",       "region": "arcana", "kind": "ability", "ability": "blizzard"},
-    "arcana_focus":  {"pos": [74, 68], "name": "Arcane Focus",     "region": "arcana", "kind": "passive", "passive": {"spell_power": 0.15},
-                      "desc": "+15% damage and healing from abilities"},
-
-    "faith_core":    {"pos": [18, 82], "name": "Faith Core",       "region": "faith", "kind": "stat",    "stats": {"hp": 10}},
-    "faith_mag1":    {"pos": [26, 88], "name": "Devotion I",       "region": "faith", "kind": "stat",    "stats": {"mag": 2}},
-    "faith_def1":    {"pos": [12, 74], "name": "Blessed Guard",    "region": "faith", "kind": "stat",    "stats": {"def": 2}},
-    "faith_heal":    {"pos": [34, 90], "name": "Heal",             "region": "faith", "kind": "ability", "ability": "heal"},
-    "faith_smite":   {"pos": [10, 66], "name": "Smite",            "region": "faith", "kind": "ability", "ability": "smite"},
-    "faith_sanctuary": {"pos": [42, 88], "name": "Sanctuary",      "region": "faith", "kind": "ability", "ability": "sanctuary"},
-    "faith_def2":    {"pos": [12, 58], "name": "Bulwark",          "region": "faith", "kind": "stat",    "stats": {"def": 3}},
-    "faith_regen":   {"pos": [26, 68], "name": "Renewal",          "region": "faith", "kind": "passive", "passive": {"regen": 0.05},
-                      "desc": "Recover 5% max HP at the start of each turn"},
-
-    "bridge_might_shadow": {"pos": [50, 8], "name": "Path of the Duelist", "region": "bridge", "kind": "bridge", "stats": {"str": 1, "spd": 1}},
-    "bridge_shadow_arcana": {"pos": [92, 50], "name": "Path of the Trickster", "region": "bridge", "kind": "bridge", "stats": {"spd": 1, "mag": 1}},
-    "bridge_arcana_faith": {"pos": [50, 92], "name": "Path of the Sage", "region": "bridge", "kind": "bridge", "stats": {"mag": 2}},
-    "bridge_faith_might": {"pos": [8, 50], "name": "Path of the Paladin", "region": "bridge", "kind": "bridge", "stats": {"hp": 10, "def": 1}}
+  "warden": {
+   "name": "Warden",
+   "emoji": "⚜️",
+   "color": [
+    255,
+    220,
+    120
+   ],
+   "label_pos": [
+    90.72,
+    25.54
+   ]
   },
-  "links": [
-    ["might_core", "might_str1"], ["might_core", "might_hp1"],
-    ["might_str1", "might_cleave"], ["might_hp1", "might_def1"],
-    ["might_cleave", "might_str2"], ["might_def1", "might_hp2"],
-    ["might_str2", "might_crush"], ["might_crush", "might_berserk"], ["might_hp2", "might_berserk"],
-
-    ["shadow_core", "shadow_spd1"], ["shadow_core", "shadow_str1"],
-    ["shadow_spd1", "shadow_backstab"], ["shadow_str1", "shadow_crit1"],
-    ["shadow_backstab", "shadow_spd2"], ["shadow_crit1", "shadow_fan"],
-    ["shadow_spd2", "shadow_crit2"], ["shadow_fan", "shadow_crit2"],
-
-    ["arcana_core", "arcana_mag1"], ["arcana_core", "arcana_hp1"],
-    ["arcana_mag1", "arcana_fireball"], ["arcana_hp1", "arcana_spd1"],
-    ["arcana_fireball", "arcana_mag2"], ["arcana_spd1", "arcana_blizzard"],
-    ["arcana_mag2", "arcana_focus"], ["arcana_blizzard", "arcana_focus"],
-
-    ["faith_core", "faith_mag1"], ["faith_core", "faith_def1"],
-    ["faith_mag1", "faith_heal"], ["faith_def1", "faith_smite"],
-    ["faith_heal", "faith_sanctuary"], ["faith_smite", "faith_def2"],
-    ["faith_sanctuary", "faith_regen"], ["faith_def2", "faith_regen"],
-
-    ["might_str2", "bridge_might_shadow"], ["bridge_might_shadow", "shadow_fan"],
-    ["shadow_spd2", "bridge_shadow_arcana"], ["bridge_shadow_arcana", "arcana_mag2"],
-    ["arcana_blizzard", "bridge_arcana_faith"], ["bridge_arcana_faith", "faith_sanctuary"],
-    ["faith_def2", "bridge_faith_might"], ["bridge_faith_might", "might_hp2"]
+  "medic": {
+   "name": "Medic",
+   "emoji": "💉",
+   "color": [
+    90,
+    220,
+    130
+   ],
+   "label_pos": [
+    91,
+    61.49
+   ]
+  },
+  "psion": {
+   "name": "Psion",
+   "emoji": "🔮",
+   "color": [
+    255,
+    110,
+    200
+   ],
+   "label_pos": [
+    74.46,
+    90.72
+   ]
+  },
+  "hacker": {
+   "name": "Hacker",
+   "emoji": "💻",
+   "color": [
+    180,
+    100,
+    240
+   ],
+   "label_pos": [
+    38.51,
+    96.09
+   ]
+  },
+  "shade": {
+   "name": "Shade",
+   "emoji": "🗡️",
+   "color": [
+    150,
+    150,
+    190
+   ],
+   "label_pos": [
+    9.28,
+    74.46
+   ]
+  },
+  "gunner": {
+   "name": "Gunner",
+   "emoji": "🎯",
+   "color": [
+    70,
+    200,
+    240
+   ],
+   "label_pos": [
+    9,
+    38.51
+   ]
+  },
+  "engineer": {
+   "name": "Engineer",
+   "emoji": "🔧",
+   "color": [
+    255,
+    170,
+    60
+   ],
+   "label_pos": [
+    25.54,
+    9.28
+   ]
+  }
+ },
+ "costs": {
+  "stat": 100,
+  "ability": 250,
+  "passive": 400,
+  "keystone": 1000
+ },
+ "max_keystones": 3,
+ "nodes": {
+  "vanguard_00": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "vanguard",
+   "pos": [
+    50.0,
+    45.0
+   ]
+  },
+  "vanguard_10": {
+   "kind": "stat",
+   "name": "Lethality",
+   "stats": {
+    "critdmg": 10
+   },
+   "region": "vanguard",
+   "pos": [
+    48.17,
+    40.78
+   ]
+  },
+  "vanguard_leg_sweep": {
+   "kind": "ability",
+   "ability": "leg_sweep",
+   "name": "Leg Sweep",
+   "region": "vanguard",
+   "pos": [
+    51.83,
+    40.78
+   ]
+  },
+  "vanguard_20": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "vanguard",
+   "pos": [
+    46.43,
+    36.67
+   ]
+  },
+  "vanguard_seismic_slam": {
+   "kind": "ability",
+   "ability": "seismic_slam",
+   "name": "Seismic Slam",
+   "region": "vanguard",
+   "pos": [
+    50.0,
+    36.2
+   ]
+  },
+  "vanguard_22": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "vanguard",
+   "pos": [
+    53.57,
+    36.67
+   ]
+  },
+  "vanguard_iron_will": {
+   "kind": "ability",
+   "ability": "iron_will",
+   "name": "Iron Will",
+   "region": "vanguard",
+   "pos": [
+    44.72,
+    32.58
+   ]
+  },
+  "vanguard_31": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "vanguard",
+   "pos": [
+    48.22,
+    31.89
+   ]
+  },
+  "vanguard_32": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "vanguard",
+   "pos": [
+    51.78,
+    31.89
+   ]
+  },
+  "vanguard_p1": {
+   "kind": "passive",
+   "name": "Thick Plating",
+   "passive": {
+    "guard": 0.05
+   },
+   "desc": "Take 5% less damage",
+   "region": "vanguard",
+   "pos": [
+    55.28,
+    32.58
+   ]
+  },
+  "vanguard_40": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "vanguard",
+   "pos": [
+    43.44,
+    28.37
+   ]
+  },
+  "vanguard_41": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "vanguard",
+   "pos": [
+    47.78,
+    27.51
+   ]
+  },
+  "vanguard_42": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "vanguard",
+   "pos": [
+    52.22,
+    27.51
+   ]
+  },
+  "vanguard_pile_driver": {
+   "kind": "ability",
+   "ability": "pile_driver",
+   "name": "Pile Driver",
+   "region": "vanguard",
+   "pos": [
+    56.56,
+    28.37
+   ]
+  },
+  "vanguard_50": {
+   "kind": "stat",
+   "name": "Power II",
+   "stats": {
+    "str": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    41.66,
+    24.32
+   ]
+  },
+  "vanguard_p2": {
+   "kind": "passive",
+   "name": "Riposte",
+   "passive": {
+    "counter": 0.15
+   },
+   "desc": "15% chance to counter single-target attacks",
+   "region": "vanguard",
+   "pos": [
+    45.78,
+    23.33
+   ]
+  },
+  "vanguard_52": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    50.0,
+    23.0
+   ]
+  },
+  "vanguard_53": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    54.22,
+    23.33
+   ]
+  },
+  "vanguard_54": {
+   "kind": "stat",
+   "name": "Lethality II",
+   "stats": {
+    "critdmg": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    58.34,
+    24.32
+   ]
+  },
+  "vanguard_60": {
+   "kind": "stat",
+   "name": "Resolve II",
+   "stats": {
+    "res": 4
+   },
+   "region": "vanguard",
+   "pos": [
+    40.3,
+    20.14
+   ]
+  },
+  "vanguard_61": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    45.09,
+    18.99
+   ]
+  },
+  "ks_vanguard": {
+   "kind": "keystone",
+   "name": "Vanguard License: Bulwark",
+   "short": "Bulwark",
+   "cls": "vanguard",
+   "stats": {
+    "hp": 200,
+    "def": 10
+   },
+   "passive": {
+    "guard": 0.1,
+    "counter": 0.25
+   },
+   "abilities": [
+    "provoke",
+    "shield_bash"
+   ],
+   "desc": "Take 10% less damage · 25% chance to counter single-target attacks",
+   "region": "vanguard",
+   "pos": [
+    50.0,
+    18.6
+   ]
+  },
+  "vanguard_63": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "vanguard",
+   "pos": [
+    54.91,
+    18.99
+   ]
+  },
+  "vanguard_p3": {
+   "kind": "passive",
+   "name": "Last Stand",
+   "passive": {
+    "last_stand": 0.3
+   },
+   "desc": "+30% damage while below 30% HP",
+   "region": "vanguard",
+   "pos": [
+    59.7,
+    20.14
+   ]
+  },
+  "warden_00": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "warden",
+   "pos": [
+    53.54,
+    46.46
+   ]
+  },
+  "warden_10": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "warden",
+   "pos": [
+    55.22,
+    42.18
+   ]
+  },
+  "warden_radiant_lance": {
+   "kind": "ability",
+   "ability": "radiant_lance",
+   "name": "Radiant Lance",
+   "region": "warden",
+   "pos": [
+    57.82,
+    44.78
+   ]
+  },
+  "warden_20": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "warden",
+   "pos": [
+    56.9,
+    38.05
+   ]
+  },
+  "warden_guardian_pulse": {
+   "kind": "ability",
+   "ability": "guardian_pulse",
+   "name": "Guardian Pulse",
+   "region": "warden",
+   "pos": [
+    59.76,
+    40.24
+   ]
+  },
+  "warden_22": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "warden",
+   "pos": [
+    61.95,
+    43.1
+   ]
+  },
+  "warden_bastion": {
+   "kind": "ability",
+   "ability": "bastion",
+   "name": "Bastion",
+   "region": "warden",
+   "pos": [
+    58.58,
+    33.95
+   ]
+  },
+  "warden_31": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "warden",
+   "pos": [
+    61.55,
+    35.93
+   ]
+  },
+  "warden_32": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "warden",
+   "pos": [
+    64.07,
+    38.45
+   ]
+  },
+  "warden_p1": {
+   "kind": "passive",
+   "name": "Spiked Ward",
+   "passive": {
+    "thorns": 0.1
+   },
+   "desc": "Reflect 10% of damage you take",
+   "region": "warden",
+   "pos": [
+    66.05,
+    41.42
+   ]
+  },
+  "warden_40": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "warden",
+   "pos": [
+    60.65,
+    30.07
+   ]
+  },
+  "warden_41": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "warden",
+   "pos": [
+    64.34,
+    32.53
+   ]
+  },
+  "warden_42": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "warden",
+   "pos": [
+    67.47,
+    35.66
+   ]
+  },
+  "warden_purge": {
+   "kind": "ability",
+   "ability": "purge",
+   "name": "Purge",
+   "region": "warden",
+   "pos": [
+    69.93,
+    39.35
+   ]
+  },
+  "warden_50": {
+   "kind": "stat",
+   "name": "Vitality II",
+   "stats": {
+    "hp": 150
+   },
+   "region": "warden",
+   "pos": [
+    62.26,
+    25.94
+   ]
+  },
+  "warden_p2": {
+   "kind": "passive",
+   "name": "Shield Wall",
+   "passive": {
+    "aura_guard": 0.04
+   },
+   "desc": "Your whole side takes 4% less damage",
+   "region": "warden",
+   "pos": [
+    65.87,
+    28.16
+   ]
+  },
+  "warden_52": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "warden",
+   "pos": [
+    69.09,
+    30.91
+   ]
+  },
+  "warden_53": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "warden",
+   "pos": [
+    71.84,
+    34.13
+   ]
+  },
+  "warden_54": {
+   "kind": "stat",
+   "name": "Vitality II",
+   "stats": {
+    "hp": 150
+   },
+   "region": "warden",
+   "pos": [
+    74.06,
+    37.74
+   ]
+  },
+  "warden_60": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "warden",
+   "pos": [
+    64.26,
+    22.02
+   ]
+  },
+  "warden_61": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "warden",
+   "pos": [
+    68.46,
+    24.6
+   ]
+  },
+  "ks_warden": {
+   "kind": "keystone",
+   "name": "Warden License: Aegis",
+   "short": "Aegis",
+   "cls": "warden",
+   "stats": {
+    "def": 10,
+    "res": 10
+   },
+   "passive": {
+    "aura_guard": 0.1,
+    "thorns": 0.1
+   },
+   "abilities": [
+    "mirror_ward",
+    "sanctuary"
+   ],
+   "desc": "Your whole side takes 10% less damage · reflect 10% of damage you take",
+   "region": "warden",
+   "pos": [
+    72.2,
+    27.8
+   ]
+  },
+  "warden_63": {
+   "kind": "stat",
+   "name": "Resolve II",
+   "stats": {
+    "res": 4
+   },
+   "region": "warden",
+   "pos": [
+    75.4,
+    31.54
+   ]
+  },
+  "warden_p3": {
+   "kind": "passive",
+   "name": "Steadfast",
+   "passive": {
+    "cc_resist": 0.25
+   },
+   "desc": "25% chance to shrug off Stun, Silence and other crowd control",
+   "region": "warden",
+   "pos": [
+    77.98,
+    35.74
+   ]
+  },
+  "medic_00": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "medic",
+   "pos": [
+    55.0,
+    50.0
+   ]
+  },
+  "medic_10": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "medic",
+   "pos": [
+    59.22,
+    48.17
+   ]
+  },
+  "medic_toxin_dart": {
+   "kind": "ability",
+   "ability": "toxin_dart",
+   "name": "Toxin Dart",
+   "region": "medic",
+   "pos": [
+    59.22,
+    51.83
+   ]
+  },
+  "medic_20": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "medic",
+   "pos": [
+    63.33,
+    46.43
+   ]
+  },
+  "medic_barrier_field": {
+   "kind": "ability",
+   "ability": "barrier_field",
+   "name": "Barrier Field",
+   "region": "medic",
+   "pos": [
+    63.8,
+    50.0
+   ]
+  },
+  "medic_22": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "medic",
+   "pos": [
+    63.33,
+    53.57
+   ]
+  },
+  "medic_adrenal_surge": {
+   "kind": "ability",
+   "ability": "adrenal_surge",
+   "name": "Adrenal Surge",
+   "region": "medic",
+   "pos": [
+    67.42,
+    44.72
+   ]
+  },
+  "medic_31": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "medic",
+   "pos": [
+    68.11,
+    48.22
+   ]
+  },
+  "medic_32": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "medic",
+   "pos": [
+    68.11,
+    51.78
+   ]
+  },
+  "medic_p1": {
+   "kind": "passive",
+   "name": "Field Surgeon",
+   "passive": {
+    "heal_power": 0.15
+   },
+   "desc": "+15% healing",
+   "region": "medic",
+   "pos": [
+    67.42,
+    55.28
+   ]
+  },
+  "medic_40": {
+   "kind": "stat",
+   "name": "Evasion",
+   "stats": {
+    "eva": 2
+   },
+   "region": "medic",
+   "pos": [
+    71.63,
+    43.44
+   ]
+  },
+  "medic_41": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "medic",
+   "pos": [
+    72.49,
+    47.78
+   ]
+  },
+  "medic_42": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "medic",
+   "pos": [
+    72.49,
+    52.22
+   ]
+  },
+  "medic_nanite_swarm": {
+   "kind": "ability",
+   "ability": "nanite_swarm",
+   "name": "Nanite Swarm",
+   "region": "medic",
+   "pos": [
+    71.63,
+    56.56
+   ]
+  },
+  "medic_50": {
+   "kind": "stat",
+   "name": "Resolve II",
+   "stats": {
+    "res": 4
+   },
+   "region": "medic",
+   "pos": [
+    75.68,
+    41.66
+   ]
+  },
+  "medic_p2": {
+   "kind": "passive",
+   "name": "Nanite Blood",
+   "passive": {
+    "regen": 0.03
+   },
+   "desc": "Regenerate 3% of max HP every turn",
+   "region": "medic",
+   "pos": [
+    76.67,
+    45.78
+   ]
+  },
+  "medic_52": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "medic",
+   "pos": [
+    77.0,
+    50.0
+   ]
+  },
+  "medic_53": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "medic",
+   "pos": [
+    76.67,
+    54.22
+   ]
+  },
+  "medic_54": {
+   "kind": "stat",
+   "name": "Plating II",
+   "stats": {
+    "def": 15
+   },
+   "region": "medic",
+   "pos": [
+    75.68,
+    58.34
+   ]
+  },
+  "medic_60": {
+   "kind": "stat",
+   "name": "Evasion II",
+   "stats": {
+    "eva": 3
+   },
+   "region": "medic",
+   "pos": [
+    79.86,
+    40.3
+   ]
+  },
+  "medic_61": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "medic",
+   "pos": [
+    81.01,
+    45.09
+   ]
+  },
+  "ks_medic": {
+   "kind": "keystone",
+   "name": "Medic License: Triage",
+   "short": "Triage",
+   "cls": "medic",
+   "stats": {
+    "mag": 10,
+    "hp": 100
+   },
+   "passive": {
+    "heal_power": 0.25,
+    "cleanse_on_heal": 1
+   },
+   "abilities": [
+    "nano_patch",
+    "combat_stims"
+   ],
+   "desc": "+25% healing · every heal also removes a debuff",
+   "region": "medic",
+   "pos": [
+    81.4,
+    50.0
+   ]
+  },
+  "medic_63": {
+   "kind": "stat",
+   "name": "Vitality II",
+   "stats": {
+    "hp": 150
+   },
+   "region": "medic",
+   "pos": [
+    81.01,
+    54.91
+   ]
+  },
+  "medic_p3": {
+   "kind": "passive",
+   "name": "Antibodies",
+   "passive": {
+    "cc_resist": 0.15,
+    "regen": 0.01
+   },
+   "desc": "15% chance to shrug off crowd control · 1% regen",
+   "region": "medic",
+   "pos": [
+    79.86,
+    59.7
+   ]
+  },
+  "psion_00": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "psion",
+   "pos": [
+    53.54,
+    53.54
+   ]
+  },
+  "psion_10": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "psion",
+   "pos": [
+    57.82,
+    55.22
+   ]
+  },
+  "psion_cryokinesis": {
+   "kind": "ability",
+   "ability": "cryokinesis",
+   "name": "Cryokinesis",
+   "region": "psion",
+   "pos": [
+    55.22,
+    57.82
+   ]
+  },
+  "psion_20": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "psion",
+   "pos": [
+    61.95,
+    56.9
+   ]
+  },
+  "psion_dread": {
+   "kind": "ability",
+   "ability": "dread",
+   "name": "Dread",
+   "region": "psion",
+   "pos": [
+    59.76,
+    59.76
+   ]
+  },
+  "psion_22": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "psion",
+   "pos": [
+    56.9,
+    61.95
+   ]
+  },
+  "psion_mind_blast": {
+   "kind": "ability",
+   "ability": "mind_blast",
+   "name": "Mind Blast",
+   "region": "psion",
+   "pos": [
+    66.05,
+    58.58
+   ]
+  },
+  "psion_31": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "psion",
+   "pos": [
+    64.07,
+    61.55
+   ]
+  },
+  "psion_32": {
+   "kind": "stat",
+   "name": "Reflexes",
+   "stats": {
+    "spd": 1
+   },
+   "region": "psion",
+   "pos": [
+    61.55,
+    64.07
+   ]
+  },
+  "psion_p1": {
+   "kind": "passive",
+   "name": "Lingering Thoughts",
+   "passive": {
+    "debuff_extend": 1
+   },
+   "desc": "Your debuffs last 1 turn longer",
+   "region": "psion",
+   "pos": [
+    58.58,
+    66.05
+   ]
+  },
+  "psion_40": {
+   "kind": "stat",
+   "name": "Lethality",
+   "stats": {
+    "critdmg": 10
+   },
+   "region": "psion",
+   "pos": [
+    69.93,
+    60.65
+   ]
+  },
+  "psion_41": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "psion",
+   "pos": [
+    67.47,
+    64.34
+   ]
+  },
+  "psion_42": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "psion",
+   "pos": [
+    64.34,
+    67.47
+   ]
+  },
+  "psion_psionic_shatter": {
+   "kind": "ability",
+   "ability": "psionic_shatter",
+   "name": "Psionic Shatter",
+   "region": "psion",
+   "pos": [
+    60.65,
+    69.93
+   ]
+  },
+  "psion_50": {
+   "kind": "stat",
+   "name": "Precision II",
+   "stats": {
+    "crit": 3
+   },
+   "region": "psion",
+   "pos": [
+    74.06,
+    62.26
+   ]
+  },
+  "psion_p2": {
+   "kind": "passive",
+   "name": "Echo",
+   "passive": {
+    "stack_bonus": 0.25
+   },
+   "desc": "Debuffs you apply get +25% stacks",
+   "region": "psion",
+   "pos": [
+    71.84,
+    65.87
+   ]
+  },
+  "psion_52": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "psion",
+   "pos": [
+    69.09,
+    69.09
+   ]
+  },
+  "psion_53": {
+   "kind": "stat",
+   "name": "Targeting II",
+   "stats": {
+    "acc": 3
+   },
+   "region": "psion",
+   "pos": [
+    65.87,
+    71.84
+   ]
+  },
+  "psion_54": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "psion",
+   "pos": [
+    62.26,
+    74.06
+   ]
+  },
+  "psion_60": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "psion",
+   "pos": [
+    77.98,
+    64.26
+   ]
+  },
+  "psion_61": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "psion",
+   "pos": [
+    75.4,
+    68.46
+   ]
+  },
+  "ks_psion": {
+   "kind": "keystone",
+   "name": "Psion License: Resonance",
+   "short": "Resonance",
+   "cls": "psion",
+   "stats": {
+    "mag": 10,
+    "res": 5
+   },
+   "passive": {
+    "stack_bonus": 0.5,
+    "spell_power": 0.05
+   },
+   "abilities": [
+    "mind_spike",
+    "psychic_rupture"
+   ],
+   "desc": "Debuffs you apply get +50% stacks · +5% ability power",
+   "region": "psion",
+   "pos": [
+    72.2,
+    72.2
+   ]
+  },
+  "psion_63": {
+   "kind": "stat",
+   "name": "Resolve II",
+   "stats": {
+    "res": 4
+   },
+   "region": "psion",
+   "pos": [
+    68.46,
+    75.4
+   ]
+  },
+  "psion_p3": {
+   "kind": "passive",
+   "name": "Mind Over Matter",
+   "passive": {
+    "spell_power": 0.1
+   },
+   "desc": "+10% ability power",
+   "region": "psion",
+   "pos": [
+    64.26,
+    77.98
+   ]
+  },
+  "hacker_00": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "hacker",
+   "pos": [
+    50.0,
+    55.0
+   ]
+  },
+  "hacker_10": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "hacker",
+   "pos": [
+    51.83,
+    59.22
+   ]
+  },
+  "hacker_virus": {
+   "kind": "ability",
+   "ability": "virus",
+   "name": "Virus Upload",
+   "region": "hacker",
+   "pos": [
+    48.17,
+    59.22
+   ]
+  },
+  "hacker_20": {
+   "kind": "stat",
+   "name": "Reflexes",
+   "stats": {
+    "spd": 1
+   },
+   "region": "hacker",
+   "pos": [
+    53.57,
+    63.33
+   ]
+  },
+  "hacker_emp": {
+   "kind": "ability",
+   "ability": "emp",
+   "name": "EMP Burst",
+   "region": "hacker",
+   "pos": [
+    50.0,
+    63.8
+   ]
+  },
+  "hacker_22": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "hacker",
+   "pos": [
+    46.43,
+    63.33
+   ]
+  },
+  "hacker_system_lockout": {
+   "kind": "ability",
+   "ability": "system_lockout",
+   "name": "System Lockout",
+   "region": "hacker",
+   "pos": [
+    55.28,
+    67.42
+   ]
+  },
+  "hacker_31": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "hacker",
+   "pos": [
+    51.78,
+    68.11
+   ]
+  },
+  "hacker_32": {
+   "kind": "stat",
+   "name": "Evasion",
+   "stats": {
+    "eva": 2
+   },
+   "region": "hacker",
+   "pos": [
+    48.22,
+    68.11
+   ]
+  },
+  "hacker_p1": {
+   "kind": "passive",
+   "name": "Backdoor",
+   "passive": {
+    "exploit": 0.03
+   },
+   "desc": "+3% damage per different debuff on the target",
+   "region": "hacker",
+   "pos": [
+    44.72,
+    67.42
+   ]
+  },
+  "hacker_40": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "hacker",
+   "pos": [
+    56.56,
+    71.63
+   ]
+  },
+  "hacker_41": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "hacker",
+   "pos": [
+    52.22,
+    72.49
+   ]
+  },
+  "hacker_42": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "hacker",
+   "pos": [
+    47.78,
+    72.49
+   ]
+  },
+  "hacker_overload": {
+   "kind": "ability",
+   "ability": "overload",
+   "name": "Overload",
+   "region": "hacker",
+   "pos": [
+    43.44,
+    71.63
+   ]
+  },
+  "hacker_50": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "hacker",
+   "pos": [
+    58.34,
+    75.68
+   ]
+  },
+  "hacker_p2": {
+   "kind": "passive",
+   "name": "Zero-Day",
+   "passive": {
+    "debuff_extend": 1
+   },
+   "desc": "Your debuffs last 1 turn longer",
+   "region": "hacker",
+   "pos": [
+    54.22,
+    76.67
+   ]
+  },
+  "hacker_52": {
+   "kind": "stat",
+   "name": "Targeting II",
+   "stats": {
+    "acc": 3
+   },
+   "region": "hacker",
+   "pos": [
+    50.0,
+    77.0
+   ]
+  },
+  "hacker_53": {
+   "kind": "stat",
+   "name": "Precision II",
+   "stats": {
+    "crit": 3
+   },
+   "region": "hacker",
+   "pos": [
+    45.78,
+    76.67
+   ]
+  },
+  "hacker_54": {
+   "kind": "stat",
+   "name": "Evasion II",
+   "stats": {
+    "eva": 3
+   },
+   "region": "hacker",
+   "pos": [
+    41.66,
+    75.68
+   ]
+  },
+  "hacker_60": {
+   "kind": "stat",
+   "name": "Resolve II",
+   "stats": {
+    "res": 4
+   },
+   "region": "hacker",
+   "pos": [
+    59.7,
+    79.86
+   ]
+  },
+  "hacker_61": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "hacker",
+   "pos": [
+    54.91,
+    81.01
+   ]
+  },
+  "ks_hacker": {
+   "kind": "keystone",
+   "name": "Hacker License: Exploit",
+   "short": "Exploit",
+   "cls": "hacker",
+   "stats": {
+    "mag": 10,
+    "acc": 3
+   },
+   "passive": {
+    "exploit": 0.15,
+    "debuff_extend": 1
+   },
+   "abilities": [
+    "corrode",
+    "static_field"
+   ],
+   "desc": "+15% damage per different debuff on the target · your debuffs last 1 turn longer",
+   "region": "hacker",
+   "pos": [
+    50.0,
+    81.4
+   ]
+  },
+  "hacker_63": {
+   "kind": "stat",
+   "name": "Targeting II",
+   "stats": {
+    "acc": 3
+   },
+   "region": "hacker",
+   "pos": [
+    45.09,
+    81.01
+   ]
+  },
+  "hacker_p3": {
+   "kind": "passive",
+   "name": "Root Access",
+   "passive": {
+    "spell_power": 0.08
+   },
+   "desc": "+8% ability power",
+   "region": "hacker",
+   "pos": [
+    40.3,
+    79.86
+   ]
+  },
+  "shade_00": {
+   "kind": "stat",
+   "name": "Evasion",
+   "stats": {
+    "eva": 2
+   },
+   "region": "shade",
+   "pos": [
+    46.46,
+    53.54
+   ]
+  },
+  "shade_10": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "shade",
+   "pos": [
+    44.78,
+    57.82
+   ]
+  },
+  "shade_garrote": {
+   "kind": "ability",
+   "ability": "garrote",
+   "name": "Garrote",
+   "region": "shade",
+   "pos": [
+    42.18,
+    55.22
+   ]
+  },
+  "shade_20": {
+   "kind": "stat",
+   "name": "Power",
+   "stats": {
+    "str": 10
+   },
+   "region": "shade",
+   "pos": [
+    43.1,
+    61.95
+   ]
+  },
+  "shade_hemorrhage": {
+   "kind": "ability",
+   "ability": "hemorrhage",
+   "name": "Hemorrhage",
+   "region": "shade",
+   "pos": [
+    40.24,
+    59.76
+   ]
+  },
+  "shade_22": {
+   "kind": "stat",
+   "name": "Reflexes",
+   "stats": {
+    "spd": 1
+   },
+   "region": "shade",
+   "pos": [
+    38.05,
+    56.9
+   ]
+  },
+  "shade_vanish": {
+   "kind": "ability",
+   "ability": "vanish",
+   "name": "Vanish",
+   "region": "shade",
+   "pos": [
+    41.42,
+    66.05
+   ]
+  },
+  "shade_31": {
+   "kind": "stat",
+   "name": "Lethality",
+   "stats": {
+    "critdmg": 10
+   },
+   "region": "shade",
+   "pos": [
+    38.45,
+    64.07
+   ]
+  },
+  "shade_32": {
+   "kind": "stat",
+   "name": "Evasion",
+   "stats": {
+    "eva": 2
+   },
+   "region": "shade",
+   "pos": [
+    35.93,
+    61.55
+   ]
+  },
+  "shade_p1": {
+   "kind": "passive",
+   "name": "Finisher",
+   "passive": {
+    "execute": 0.25
+   },
+   "desc": "+25% damage to targets below 30% HP",
+   "region": "shade",
+   "pos": [
+    33.95,
+    58.58
+   ]
+  },
+  "shade_40": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "shade",
+   "pos": [
+    39.35,
+    69.93
+   ]
+  },
+  "shade_41": {
+   "kind": "stat",
+   "name": "Evasion",
+   "stats": {
+    "eva": 2
+   },
+   "region": "shade",
+   "pos": [
+    35.66,
+    67.47
+   ]
+  },
+  "shade_42": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "shade",
+   "pos": [
+    32.53,
+    64.34
+   ]
+  },
+  "shade_flashbang": {
+   "kind": "ability",
+   "ability": "flashbang",
+   "name": "Flashbang",
+   "region": "shade",
+   "pos": [
+    30.07,
+    60.65
+   ]
+  },
+  "shade_50": {
+   "kind": "stat",
+   "name": "Evasion II",
+   "stats": {
+    "eva": 3
+   },
+   "region": "shade",
+   "pos": [
+    37.74,
+    74.06
+   ]
+  },
+  "shade_p2": {
+   "kind": "passive",
+   "name": "Blood Siphon",
+   "passive": {
+    "lifesteal": 0.08
+   },
+   "desc": "Heal for 8% of the damage you deal",
+   "region": "shade",
+   "pos": [
+    34.13,
+    71.84
+   ]
+  },
+  "shade_52": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "shade",
+   "pos": [
+    30.91,
+    69.09
+   ]
+  },
+  "shade_53": {
+   "kind": "stat",
+   "name": "Lethality II",
+   "stats": {
+    "critdmg": 15
+   },
+   "region": "shade",
+   "pos": [
+    28.16,
+    65.87
+   ]
+  },
+  "shade_54": {
+   "kind": "stat",
+   "name": "Power II",
+   "stats": {
+    "str": 15
+   },
+   "region": "shade",
+   "pos": [
+    25.94,
+    62.26
+   ]
+  },
+  "shade_60": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "shade",
+   "pos": [
+    35.74,
+    77.98
+   ]
+  },
+  "shade_61": {
+   "kind": "stat",
+   "name": "Evasion II",
+   "stats": {
+    "eva": 3
+   },
+   "region": "shade",
+   "pos": [
+    31.54,
+    75.4
+   ]
+  },
+  "ks_shade": {
+   "kind": "keystone",
+   "name": "Shade License: Shadowstep",
+   "short": "Shadowstep",
+   "cls": "shade",
+   "stats": {
+    "eva": 10,
+    "crit": 5
+   },
+   "passive": {
+    "stealth_start": 1,
+    "ambush": 0.3
+   },
+   "abilities": [
+    "smoke_bomb",
+    "eviscerate"
+   ],
+   "desc": "Start every fight in Stealth · hits from Stealth deal +30% more",
+   "region": "shade",
+   "pos": [
+    27.8,
+    72.2
+   ]
+  },
+  "shade_63": {
+   "kind": "stat",
+   "name": "Precision II",
+   "stats": {
+    "crit": 3
+   },
+   "region": "shade",
+   "pos": [
+    24.6,
+    68.46
+   ]
+  },
+  "shade_p3": {
+   "kind": "passive",
+   "name": "Ambusher",
+   "passive": {
+    "ambush": 0.2
+   },
+   "desc": "Hits from Stealth deal +20% more",
+   "region": "shade",
+   "pos": [
+    22.02,
+    64.26
+   ]
+  },
+  "gunner_00": {
+   "kind": "stat",
+   "name": "Power",
+   "stats": {
+    "str": 10
+   },
+   "region": "gunner",
+   "pos": [
+    45.0,
+    50.0
+   ]
+  },
+  "gunner_10": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "gunner",
+   "pos": [
+    40.78,
+    51.83
+   ]
+  },
+  "gunner_cryo_round": {
+   "kind": "ability",
+   "ability": "cryo_round",
+   "name": "Cryo Round",
+   "region": "gunner",
+   "pos": [
+    40.78,
+    48.17
+   ]
+  },
+  "gunner_20": {
+   "kind": "stat",
+   "name": "Lethality",
+   "stats": {
+    "critdmg": 10
+   },
+   "region": "gunner",
+   "pos": [
+    36.67,
+    53.57
+   ]
+  },
+  "gunner_incendiary_round": {
+   "kind": "ability",
+   "ability": "incendiary_round",
+   "name": "Incendiary Round",
+   "region": "gunner",
+   "pos": [
+    36.2,
+    50.0
+   ]
+  },
+  "gunner_22": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "gunner",
+   "pos": [
+    36.67,
+    46.43
+   ]
+  },
+  "gunner_steady_aim": {
+   "kind": "ability",
+   "ability": "steady_aim",
+   "name": "Steady Aim",
+   "region": "gunner",
+   "pos": [
+    32.58,
+    55.28
+   ]
+  },
+  "gunner_31": {
+   "kind": "stat",
+   "name": "Power",
+   "stats": {
+    "str": 10
+   },
+   "region": "gunner",
+   "pos": [
+    31.89,
+    51.78
+   ]
+  },
+  "gunner_32": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "gunner",
+   "pos": [
+    31.89,
+    48.22
+   ]
+  },
+  "gunner_p1": {
+   "kind": "passive",
+   "name": "AP Rounds",
+   "passive": {
+    "pierce": 0.2
+   },
+   "desc": "Ignore 20% of the target's DEF",
+   "region": "gunner",
+   "pos": [
+    32.58,
+    44.72
+   ]
+  },
+  "gunner_40": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "gunner",
+   "pos": [
+    28.37,
+    56.56
+   ]
+  },
+  "gunner_41": {
+   "kind": "stat",
+   "name": "Power",
+   "stats": {
+    "str": 10
+   },
+   "region": "gunner",
+   "pos": [
+    27.51,
+    52.22
+   ]
+  },
+  "gunner_42": {
+   "kind": "stat",
+   "name": "Precision",
+   "stats": {
+    "crit": 2
+   },
+   "region": "gunner",
+   "pos": [
+    27.51,
+    47.78
+   ]
+  },
+  "gunner_railgun": {
+   "kind": "ability",
+   "ability": "railgun",
+   "name": "Railgun",
+   "region": "gunner",
+   "pos": [
+    28.37,
+    43.44
+   ]
+  },
+  "gunner_50": {
+   "kind": "stat",
+   "name": "Lethality II",
+   "stats": {
+    "critdmg": 15
+   },
+   "region": "gunner",
+   "pos": [
+    24.32,
+    58.34
+   ]
+  },
+  "gunner_p2": {
+   "kind": "passive",
+   "name": "Executioner",
+   "passive": {
+    "execute": 0.2
+   },
+   "desc": "+20% damage to targets below 30% HP",
+   "region": "gunner",
+   "pos": [
+    23.33,
+    54.22
+   ]
+  },
+  "gunner_52": {
+   "kind": "stat",
+   "name": "Targeting II",
+   "stats": {
+    "acc": 3
+   },
+   "region": "gunner",
+   "pos": [
+    23.0,
+    50.0
+   ]
+  },
+  "gunner_53": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "gunner",
+   "pos": [
+    23.33,
+    45.78
+   ]
+  },
+  "gunner_bullet_storm": {
+   "kind": "ability",
+   "ability": "bullet_storm",
+   "name": "Bullet Storm",
+   "region": "gunner",
+   "pos": [
+    24.32,
+    41.66
+   ]
+  },
+  "gunner_60": {
+   "kind": "stat",
+   "name": "Reflexes II",
+   "stats": {
+    "spd": 2
+   },
+   "region": "gunner",
+   "pos": [
+    20.14,
+    59.7
+   ]
+  },
+  "gunner_61": {
+   "kind": "stat",
+   "name": "Precision II",
+   "stats": {
+    "crit": 3
+   },
+   "region": "gunner",
+   "pos": [
+    18.99,
+    54.91
+   ]
+  },
+  "ks_gunner": {
+   "kind": "keystone",
+   "name": "Gunner License: Deadeye",
+   "short": "Deadeye",
+   "cls": "gunner",
+   "stats": {
+    "str": 10,
+    "critdmg": 25
+   },
+   "passive": {
+    "focus_on_hit": 1
+   },
+   "abilities": [
+    "precision_shot",
+    "paint_target"
+   ],
+   "desc": "Every hit you land gives you a stack of Focus (+2% CRIT, +2% ACC each)",
+   "region": "gunner",
+   "pos": [
+    18.6,
+    50.0
+   ]
+  },
+  "gunner_63": {
+   "kind": "stat",
+   "name": "Power II",
+   "stats": {
+    "str": 15
+   },
+   "region": "gunner",
+   "pos": [
+    18.99,
+    45.09
+   ]
+  },
+  "gunner_p3": {
+   "kind": "passive",
+   "name": "Trigger Discipline",
+   "passive": {
+    "spell_power": 0.08
+   },
+   "desc": "+8% ability power",
+   "region": "gunner",
+   "pos": [
+    20.14,
+    40.3
+   ]
+  },
+  "engineer_00": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "engineer",
+   "pos": [
+    46.46,
+    46.46
+   ]
+  },
+  "engineer_10": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "engineer",
+   "pos": [
+    42.18,
+    44.78
+   ]
+  },
+  "engineer_fuel_spray": {
+   "kind": "ability",
+   "ability": "fuel_spray",
+   "name": "Fuel Spray",
+   "region": "engineer",
+   "pos": [
+    44.78,
+    42.18
+   ]
+  },
+  "engineer_20": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "engineer",
+   "pos": [
+    38.05,
+    43.1
+   ]
+  },
+  "engineer_shield_drone": {
+   "kind": "ability",
+   "ability": "shield_drone",
+   "name": "Shield Drone",
+   "region": "engineer",
+   "pos": [
+    40.24,
+    40.24
+   ]
+  },
+  "engineer_22": {
+   "kind": "stat",
+   "name": "Vitality",
+   "stats": {
+    "hp": 100
+   },
+   "region": "engineer",
+   "pos": [
+    43.1,
+    38.05
+   ]
+  },
+  "engineer_tesla_coil": {
+   "kind": "ability",
+   "ability": "tesla_coil",
+   "name": "Tesla Coil",
+   "region": "engineer",
+   "pos": [
+    33.95,
+    41.42
+   ]
+  },
+  "engineer_31": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "engineer",
+   "pos": [
+    35.93,
+    38.45
+   ]
+  },
+  "engineer_32": {
+   "kind": "stat",
+   "name": "Resolve",
+   "stats": {
+    "res": 3
+   },
+   "region": "engineer",
+   "pos": [
+    38.45,
+    35.93
+   ]
+  },
+  "engineer_p1": {
+   "kind": "passive",
+   "name": "Capacitors",
+   "passive": {
+    "gadget_power": 0.2
+   },
+   "desc": "Turrets, bombs and shields are 20% stronger",
+   "region": "engineer",
+   "pos": [
+    41.42,
+    33.95
+   ]
+  },
+  "engineer_40": {
+   "kind": "stat",
+   "name": "Plating",
+   "stats": {
+    "def": 10
+   },
+   "region": "engineer",
+   "pos": [
+    30.07,
+    39.35
+   ]
+  },
+  "engineer_41": {
+   "kind": "stat",
+   "name": "Tech Core",
+   "stats": {
+    "mag": 10
+   },
+   "region": "engineer",
+   "pos": [
+    32.53,
+    35.66
+   ]
+  },
+  "engineer_42": {
+   "kind": "stat",
+   "name": "Targeting",
+   "stats": {
+    "acc": 2
+   },
+   "region": "engineer",
+   "pos": [
+    35.66,
+    32.53
+   ]
+  },
+  "engineer_flamethrower": {
+   "kind": "ability",
+   "ability": "flamethrower",
+   "name": "Flamethrower",
+   "region": "engineer",
+   "pos": [
+    39.35,
+    30.07
+   ]
+  },
+  "engineer_overclock_rig": {
+   "kind": "ability",
+   "ability": "overclock_rig",
+   "name": "Overclock Rig",
+   "region": "engineer",
+   "pos": [
+    25.94,
+    37.74
+   ]
+  },
+  "engineer_p2": {
+   "kind": "passive",
+   "name": "Long-Life Cells",
+   "passive": {
+    "buff_extend": 1
+   },
+   "desc": "Your buffs last 1 turn longer",
+   "region": "engineer",
+   "pos": [
+    28.16,
+    34.13
+   ]
+  },
+  "engineer_52": {
+   "kind": "stat",
+   "name": "Targeting II",
+   "stats": {
+    "acc": 3
+   },
+   "region": "engineer",
+   "pos": [
+    30.91,
+    30.91
+   ]
+  },
+  "engineer_53": {
+   "kind": "stat",
+   "name": "Vitality II",
+   "stats": {
+    "hp": 150
+   },
+   "region": "engineer",
+   "pos": [
+    34.13,
+    28.16
+   ]
+  },
+  "engineer_54": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "engineer",
+   "pos": [
+    37.74,
+    25.94
+   ]
+  },
+  "engineer_60": {
+   "kind": "stat",
+   "name": "Vitality II",
+   "stats": {
+    "hp": 150
+   },
+   "region": "engineer",
+   "pos": [
+    22.02,
+    35.74
+   ]
+  },
+  "engineer_61": {
+   "kind": "stat",
+   "name": "Power II",
+   "stats": {
+    "str": 15
+   },
+   "region": "engineer",
+   "pos": [
+    24.6,
+    31.54
+   ]
+  },
+  "ks_engineer": {
+   "kind": "keystone",
+   "name": "Engineer License: Overclock",
+   "short": "Overclock",
+   "cls": "engineer",
+   "stats": {
+    "mag": 10,
+    "def": 10
+   },
+   "passive": {
+    "buff_extend": 1,
+    "gadget_power": 0.3
+   },
+   "abilities": [
+    "sentry_turret",
+    "sticky_charge"
+   ],
+   "desc": "Your buffs last 1 turn longer · turrets, bombs and shields are 30% stronger",
+   "region": "engineer",
+   "pos": [
+    27.8,
+    27.8
+   ]
+  },
+  "engineer_63": {
+   "kind": "stat",
+   "name": "Tech Core II",
+   "stats": {
+    "mag": 15
+   },
+   "region": "engineer",
+   "pos": [
+    31.54,
+    24.6
+   ]
+  },
+  "engineer_p3": {
+   "kind": "passive",
+   "name": "Reinforced Frame",
+   "passive": {
+    "guard": 0.04,
+    "cc_resist": 0.1
+   },
+   "desc": "Take 4% less damage · 10% crowd control resist",
+   "region": "engineer",
+   "pos": [
+    35.74,
+    22.02
+   ]
+  },
+  "vanguard_w1": {
+   "kind": "stat",
+   "name": "Vitality III",
+   "stats": {
+    "hp": 400
+   },
+   "region": "vanguard",
+   "pos": [
+    45.55,
+    13.77
+   ]
+  },
+  "vanguard_w2": {
+   "kind": "stat",
+   "name": "Plating III",
+   "stats": {
+    "def": 30
+   },
+   "region": "vanguard",
+   "pos": [
+    54.45,
+    13.77
+   ]
+  },
+  "vanguard_mastery": {
+   "kind": "passive",
+   "name": "Juggernaut",
+   "passive": {
+    "guard": 0.08,
+    "last_stand": 0.2
+   },
+   "desc": "Take 8% less damage · +20% damage while below 30% HP",
+   "region": "vanguard",
+   "pos": [
+    50.0,
+    7.5
+   ]
+  },
+  "warden_w1": {
+   "kind": "stat",
+   "name": "Resolve III",
+   "stats": {
+    "res": 10
+   },
+   "region": "warden",
+   "pos": [
+    72.47,
+    21.24
+   ]
+  },
+  "warden_w2": {
+   "kind": "stat",
+   "name": "Plating III",
+   "stats": {
+    "def": 30
+   },
+   "region": "warden",
+   "pos": [
+    78.76,
+    27.53
+   ]
+  },
+  "warden_mastery": {
+   "kind": "passive",
+   "name": "Living Fortress",
+   "passive": {
+    "aura_guard": 0.06,
+    "thorns": 0.1
+   },
+   "desc": "Your whole side takes 6% less damage · reflect 10% of damage taken",
+   "region": "warden",
+   "pos": [
+    80.05,
+    19.95
+   ]
+  },
+  "medic_w1": {
+   "kind": "stat",
+   "name": "Tech Core III",
+   "stats": {
+    "mag": 30
+   },
+   "region": "medic",
+   "pos": [
+    86.23,
+    45.55
+   ]
+  },
+  "medic_w2": {
+   "kind": "stat",
+   "name": "Vitality III",
+   "stats": {
+    "hp": 300
+   },
+   "region": "medic",
+   "pos": [
+    86.23,
+    54.45
+   ]
+  },
+  "medic_mastery": {
+   "kind": "passive",
+   "name": "Miracle Worker",
+   "passive": {
+    "heal_power": 0.25,
+    "regen": 0.02
+   },
+   "desc": "+25% healing · regenerate 2% of max HP every turn",
+   "region": "medic",
+   "pos": [
+    92.5,
+    50.0
+   ]
+  },
+  "psion_w1": {
+   "kind": "stat",
+   "name": "Tech Core III",
+   "stats": {
+    "mag": 30
+   },
+   "region": "psion",
+   "pos": [
+    78.76,
+    72.47
+   ]
+  },
+  "psion_w2": {
+   "kind": "stat",
+   "name": "Precision III",
+   "stats": {
+    "crit": 6
+   },
+   "region": "psion",
+   "pos": [
+    72.47,
+    78.76
+   ]
+  },
+  "psion_mastery": {
+   "kind": "passive",
+   "name": "Overmind",
+   "passive": {
+    "spell_power": 0.12,
+    "stack_bonus": 0.25
+   },
+   "desc": "+12% ability power · debuffs you apply get +25% stacks",
+   "region": "psion",
+   "pos": [
+    80.05,
+    80.05
+   ]
+  },
+  "hacker_w1": {
+   "kind": "stat",
+   "name": "Tech Core III",
+   "stats": {
+    "mag": 30
+   },
+   "region": "hacker",
+   "pos": [
+    54.45,
+    86.23
+   ]
+  },
+  "hacker_w2": {
+   "kind": "stat",
+   "name": "Targeting III",
+   "stats": {
+    "acc": 6
+   },
+   "region": "hacker",
+   "pos": [
+    45.55,
+    86.23
+   ]
+  },
+  "hacker_mastery": {
+   "kind": "passive",
+   "name": "Rootkit",
+   "passive": {
+    "exploit": 0.05,
+    "spell_power": 0.08
+   },
+   "desc": "+5% damage per different debuff on the target · +8% ability power",
+   "region": "hacker",
+   "pos": [
+    50.0,
+    92.5
+   ]
+  },
+  "shade_w1": {
+   "kind": "stat",
+   "name": "Precision III",
+   "stats": {
+    "crit": 6
+   },
+   "region": "shade",
+   "pos": [
+    27.53,
+    78.76
+   ]
+  },
+  "shade_w2": {
+   "kind": "stat",
+   "name": "Evasion III",
+   "stats": {
+    "eva": 8
+   },
+   "region": "shade",
+   "pos": [
+    21.24,
+    72.47
+   ]
+  },
+  "shade_mastery": {
+   "kind": "passive",
+   "name": "Death Mark",
+   "passive": {
+    "execute": 0.3,
+    "lifesteal": 0.06
+   },
+   "desc": "+30% damage to targets below 30% HP · heal for 6% of damage dealt",
+   "region": "shade",
+   "pos": [
+    19.95,
+    80.05
+   ]
+  },
+  "gunner_w1": {
+   "kind": "stat",
+   "name": "Power III",
+   "stats": {
+    "str": 30
+   },
+   "region": "gunner",
+   "pos": [
+    13.77,
+    54.45
+   ]
+  },
+  "gunner_w2": {
+   "kind": "stat",
+   "name": "Lethality III",
+   "stats": {
+    "critdmg": 30
+   },
+   "region": "gunner",
+   "pos": [
+    13.77,
+    45.55
+   ]
+  },
+  "gunner_mastery": {
+   "kind": "passive",
+   "name": "Marksman",
+   "passive": {
+    "pierce": 0.2,
+    "spell_power": 0.08
+   },
+   "desc": "Ignore 20% of the target's DEF · +8% ability power",
+   "region": "gunner",
+   "pos": [
+    7.5,
+    50.0
+   ]
+  },
+  "engineer_w1": {
+   "kind": "stat",
+   "name": "Tech Core III",
+   "stats": {
+    "mag": 30
+   },
+   "region": "engineer",
+   "pos": [
+    21.24,
+    27.53
+   ]
+  },
+  "engineer_w2": {
+   "kind": "stat",
+   "name": "Plating III",
+   "stats": {
+    "def": 25
+   },
+   "region": "engineer",
+   "pos": [
+    27.53,
+    21.24
+   ]
+  },
+  "engineer_mastery": {
+   "kind": "passive",
+   "name": "Master Artificer",
+   "passive": {
+    "gadget_power": 0.3,
+    "buff_extend": 1
+   },
+   "desc": "Turrets, bombs and shields are 30% stronger · your buffs last 1 turn longer",
+   "region": "engineer",
+   "pos": [
+    19.95,
+    19.95
+   ]
+  }
+ },
+ "links": [
+  [
+   "engineer_00",
+   "engineer_10"
   ],
-  "costs": {"stat": 1, "ability": 2, "passive": 3, "bridge": 3}
+  [
+   "engineer_00",
+   "engineer_fuel_spray"
+  ],
+  [
+   "engineer_00",
+   "gunner_00"
+  ],
+  [
+   "engineer_00",
+   "vanguard_00"
+  ],
+  [
+   "engineer_10",
+   "engineer_20"
+  ],
+  [
+   "engineer_10",
+   "engineer_fuel_spray"
+  ],
+  [
+   "engineer_10",
+   "engineer_shield_drone"
+  ],
+  [
+   "engineer_10",
+   "gunner_cryo_round"
+  ],
+  [
+   "engineer_20",
+   "engineer_shield_drone"
+  ],
+  [
+   "engineer_20",
+   "engineer_tesla_coil"
+  ],
+  [
+   "engineer_20",
+   "gunner_22"
+  ],
+  [
+   "engineer_22",
+   "engineer_fuel_spray"
+  ],
+  [
+   "engineer_22",
+   "engineer_p1"
+  ],
+  [
+   "engineer_22",
+   "engineer_shield_drone"
+  ],
+  [
+   "engineer_22",
+   "vanguard_20"
+  ],
+  [
+   "engineer_31",
+   "engineer_32"
+  ],
+  [
+   "engineer_31",
+   "engineer_41"
+  ],
+  [
+   "engineer_31",
+   "engineer_shield_drone"
+  ],
+  [
+   "engineer_31",
+   "engineer_tesla_coil"
+  ],
+  [
+   "engineer_32",
+   "engineer_42"
+  ],
+  [
+   "engineer_32",
+   "engineer_p1"
+  ],
+  [
+   "engineer_32",
+   "engineer_shield_drone"
+  ],
+  [
+   "engineer_40",
+   "engineer_41"
+  ],
+  [
+   "engineer_40",
+   "engineer_overclock_rig"
+  ],
+  [
+   "engineer_40",
+   "engineer_tesla_coil"
+  ],
+  [
+   "engineer_41",
+   "engineer_42"
+  ],
+  [
+   "engineer_41",
+   "engineer_p2"
+  ],
+  [
+   "engineer_42",
+   "engineer_52"
+  ],
+  [
+   "engineer_42",
+   "engineer_53"
+  ],
+  [
+   "engineer_42",
+   "engineer_flamethrower"
+  ],
+  [
+   "engineer_52",
+   "engineer_53"
+  ],
+  [
+   "engineer_52",
+   "engineer_p2"
+  ],
+  [
+   "engineer_52",
+   "ks_engineer"
+  ],
+  [
+   "engineer_53",
+   "engineer_54"
+  ],
+  [
+   "engineer_53",
+   "engineer_63"
+  ],
+  [
+   "engineer_54",
+   "engineer_flamethrower"
+  ],
+  [
+   "engineer_54",
+   "engineer_p3"
+  ],
+  [
+   "engineer_60",
+   "engineer_61"
+  ],
+  [
+   "engineer_60",
+   "engineer_overclock_rig"
+  ],
+  [
+   "engineer_61",
+   "engineer_p2"
+  ],
+  [
+   "engineer_61",
+   "ks_engineer"
+  ],
+  [
+   "engineer_63",
+   "engineer_p3"
+  ],
+  [
+   "engineer_63",
+   "ks_engineer"
+  ],
+  [
+   "engineer_flamethrower",
+   "engineer_p1"
+  ],
+  [
+   "engineer_fuel_spray",
+   "vanguard_10"
+  ],
+  [
+   "engineer_mastery",
+   "engineer_w1"
+  ],
+  [
+   "engineer_mastery",
+   "engineer_w2"
+  ],
+  [
+   "engineer_overclock_rig",
+   "engineer_p2"
+  ],
+  [
+   "engineer_p1",
+   "vanguard_iron_will"
+  ],
+  [
+   "engineer_tesla_coil",
+   "gunner_p1"
+  ],
+  [
+   "engineer_w1",
+   "ks_engineer"
+  ],
+  [
+   "engineer_w2",
+   "ks_engineer"
+  ],
+  [
+   "gunner_00",
+   "gunner_10"
+  ],
+  [
+   "gunner_00",
+   "gunner_cryo_round"
+  ],
+  [
+   "gunner_00",
+   "shade_00"
+  ],
+  [
+   "gunner_10",
+   "gunner_20"
+  ],
+  [
+   "gunner_10",
+   "gunner_cryo_round"
+  ],
+  [
+   "gunner_10",
+   "gunner_incendiary_round"
+  ],
+  [
+   "gunner_10",
+   "shade_garrote"
+  ],
+  [
+   "gunner_20",
+   "gunner_incendiary_round"
+  ],
+  [
+   "gunner_20",
+   "gunner_steady_aim"
+  ],
+  [
+   "gunner_20",
+   "shade_22"
+  ],
+  [
+   "gunner_22",
+   "gunner_cryo_round"
+  ],
+  [
+   "gunner_22",
+   "gunner_incendiary_round"
+  ],
+  [
+   "gunner_22",
+   "gunner_p1"
+  ],
+  [
+   "gunner_31",
+   "gunner_32"
+  ],
+  [
+   "gunner_31",
+   "gunner_41"
+  ],
+  [
+   "gunner_31",
+   "gunner_incendiary_round"
+  ],
+  [
+   "gunner_31",
+   "gunner_steady_aim"
+  ],
+  [
+   "gunner_32",
+   "gunner_42"
+  ],
+  [
+   "gunner_32",
+   "gunner_incendiary_round"
+  ],
+  [
+   "gunner_32",
+   "gunner_p1"
+  ],
+  [
+   "gunner_40",
+   "gunner_41"
+  ],
+  [
+   "gunner_40",
+   "gunner_50"
+  ],
+  [
+   "gunner_40",
+   "gunner_steady_aim"
+  ],
+  [
+   "gunner_41",
+   "gunner_42"
+  ],
+  [
+   "gunner_41",
+   "gunner_52"
+  ],
+  [
+   "gunner_41",
+   "gunner_p2"
+  ],
+  [
+   "gunner_42",
+   "gunner_53"
+  ],
+  [
+   "gunner_42",
+   "gunner_railgun"
+  ],
+  [
+   "gunner_50",
+   "gunner_60"
+  ],
+  [
+   "gunner_50",
+   "gunner_p2"
+  ],
+  [
+   "gunner_52",
+   "gunner_53"
+  ],
+  [
+   "gunner_52",
+   "gunner_p2"
+  ],
+  [
+   "gunner_52",
+   "ks_gunner"
+  ],
+  [
+   "gunner_53",
+   "gunner_63"
+  ],
+  [
+   "gunner_53",
+   "gunner_bullet_storm"
+  ],
+  [
+   "gunner_60",
+   "gunner_61"
+  ],
+  [
+   "gunner_61",
+   "gunner_p2"
+  ],
+  [
+   "gunner_61",
+   "ks_gunner"
+  ],
+  [
+   "gunner_63",
+   "gunner_p3"
+  ],
+  [
+   "gunner_63",
+   "ks_gunner"
+  ],
+  [
+   "gunner_bullet_storm",
+   "gunner_p3"
+  ],
+  [
+   "gunner_bullet_storm",
+   "gunner_railgun"
+  ],
+  [
+   "gunner_mastery",
+   "gunner_w1"
+  ],
+  [
+   "gunner_mastery",
+   "gunner_w2"
+  ],
+  [
+   "gunner_p1",
+   "gunner_railgun"
+  ],
+  [
+   "gunner_steady_aim",
+   "shade_p1"
+  ],
+  [
+   "gunner_w1",
+   "ks_gunner"
+  ],
+  [
+   "gunner_w2",
+   "ks_gunner"
+  ],
+  [
+   "hacker_00",
+   "hacker_10"
+  ],
+  [
+   "hacker_00",
+   "hacker_virus"
+  ],
+  [
+   "hacker_00",
+   "psion_00"
+  ],
+  [
+   "hacker_00",
+   "shade_00"
+  ],
+  [
+   "hacker_10",
+   "hacker_20"
+  ],
+  [
+   "hacker_10",
+   "hacker_emp"
+  ],
+  [
+   "hacker_10",
+   "hacker_virus"
+  ],
+  [
+   "hacker_10",
+   "psion_cryokinesis"
+  ],
+  [
+   "hacker_20",
+   "hacker_emp"
+  ],
+  [
+   "hacker_20",
+   "hacker_system_lockout"
+  ],
+  [
+   "hacker_20",
+   "psion_22"
+  ],
+  [
+   "hacker_22",
+   "hacker_emp"
+  ],
+  [
+   "hacker_22",
+   "hacker_p1"
+  ],
+  [
+   "hacker_22",
+   "hacker_virus"
+  ],
+  [
+   "hacker_22",
+   "shade_20"
+  ],
+  [
+   "hacker_31",
+   "hacker_32"
+  ],
+  [
+   "hacker_31",
+   "hacker_41"
+  ],
+  [
+   "hacker_31",
+   "hacker_emp"
+  ],
+  [
+   "hacker_31",
+   "hacker_system_lockout"
+  ],
+  [
+   "hacker_32",
+   "hacker_42"
+  ],
+  [
+   "hacker_32",
+   "hacker_emp"
+  ],
+  [
+   "hacker_32",
+   "hacker_p1"
+  ],
+  [
+   "hacker_40",
+   "hacker_41"
+  ],
+  [
+   "hacker_40",
+   "hacker_50"
+  ],
+  [
+   "hacker_40",
+   "hacker_system_lockout"
+  ],
+  [
+   "hacker_41",
+   "hacker_42"
+  ],
+  [
+   "hacker_41",
+   "hacker_52"
+  ],
+  [
+   "hacker_41",
+   "hacker_p2"
+  ],
+  [
+   "hacker_42",
+   "hacker_53"
+  ],
+  [
+   "hacker_42",
+   "hacker_overload"
+  ],
+  [
+   "hacker_50",
+   "hacker_60"
+  ],
+  [
+   "hacker_50",
+   "hacker_p2"
+  ],
+  [
+   "hacker_52",
+   "hacker_53"
+  ],
+  [
+   "hacker_52",
+   "hacker_p2"
+  ],
+  [
+   "hacker_52",
+   "ks_hacker"
+  ],
+  [
+   "hacker_53",
+   "hacker_54"
+  ],
+  [
+   "hacker_53",
+   "hacker_63"
+  ],
+  [
+   "hacker_54",
+   "hacker_overload"
+  ],
+  [
+   "hacker_54",
+   "hacker_p3"
+  ],
+  [
+   "hacker_60",
+   "hacker_61"
+  ],
+  [
+   "hacker_61",
+   "hacker_p2"
+  ],
+  [
+   "hacker_61",
+   "ks_hacker"
+  ],
+  [
+   "hacker_63",
+   "hacker_p3"
+  ],
+  [
+   "hacker_63",
+   "ks_hacker"
+  ],
+  [
+   "hacker_mastery",
+   "hacker_w1"
+  ],
+  [
+   "hacker_mastery",
+   "hacker_w2"
+  ],
+  [
+   "hacker_overload",
+   "hacker_p1"
+  ],
+  [
+   "hacker_p1",
+   "shade_vanish"
+  ],
+  [
+   "hacker_system_lockout",
+   "psion_p1"
+  ],
+  [
+   "hacker_virus",
+   "shade_10"
+  ],
+  [
+   "hacker_w1",
+   "ks_hacker"
+  ],
+  [
+   "hacker_w2",
+   "ks_hacker"
+  ],
+  [
+   "ks_medic",
+   "medic_52"
+  ],
+  [
+   "ks_medic",
+   "medic_61"
+  ],
+  [
+   "ks_medic",
+   "medic_63"
+  ],
+  [
+   "ks_medic",
+   "medic_w1"
+  ],
+  [
+   "ks_medic",
+   "medic_w2"
+  ],
+  [
+   "ks_psion",
+   "psion_52"
+  ],
+  [
+   "ks_psion",
+   "psion_61"
+  ],
+  [
+   "ks_psion",
+   "psion_63"
+  ],
+  [
+   "ks_psion",
+   "psion_w1"
+  ],
+  [
+   "ks_psion",
+   "psion_w2"
+  ],
+  [
+   "ks_shade",
+   "shade_52"
+  ],
+  [
+   "ks_shade",
+   "shade_61"
+  ],
+  [
+   "ks_shade",
+   "shade_63"
+  ],
+  [
+   "ks_shade",
+   "shade_w1"
+  ],
+  [
+   "ks_shade",
+   "shade_w2"
+  ],
+  [
+   "ks_vanguard",
+   "vanguard_52"
+  ],
+  [
+   "ks_vanguard",
+   "vanguard_61"
+  ],
+  [
+   "ks_vanguard",
+   "vanguard_63"
+  ],
+  [
+   "ks_vanguard",
+   "vanguard_w1"
+  ],
+  [
+   "ks_vanguard",
+   "vanguard_w2"
+  ],
+  [
+   "ks_warden",
+   "warden_52"
+  ],
+  [
+   "ks_warden",
+   "warden_61"
+  ],
+  [
+   "ks_warden",
+   "warden_63"
+  ],
+  [
+   "ks_warden",
+   "warden_w1"
+  ],
+  [
+   "ks_warden",
+   "warden_w2"
+  ],
+  [
+   "medic_00",
+   "medic_10"
+  ],
+  [
+   "medic_00",
+   "medic_toxin_dart"
+  ],
+  [
+   "medic_00",
+   "psion_00"
+  ],
+  [
+   "medic_00",
+   "warden_00"
+  ],
+  [
+   "medic_10",
+   "medic_20"
+  ],
+  [
+   "medic_10",
+   "medic_barrier_field"
+  ],
+  [
+   "medic_10",
+   "medic_toxin_dart"
+  ],
+  [
+   "medic_10",
+   "warden_radiant_lance"
+  ],
+  [
+   "medic_20",
+   "medic_adrenal_surge"
+  ],
+  [
+   "medic_20",
+   "medic_barrier_field"
+  ],
+  [
+   "medic_20",
+   "warden_22"
+  ],
+  [
+   "medic_22",
+   "medic_barrier_field"
+  ],
+  [
+   "medic_22",
+   "medic_p1"
+  ],
+  [
+   "medic_22",
+   "medic_toxin_dart"
+  ],
+  [
+   "medic_22",
+   "psion_20"
+  ],
+  [
+   "medic_31",
+   "medic_32"
+  ],
+  [
+   "medic_31",
+   "medic_41"
+  ],
+  [
+   "medic_31",
+   "medic_adrenal_surge"
+  ],
+  [
+   "medic_31",
+   "medic_barrier_field"
+  ],
+  [
+   "medic_32",
+   "medic_42"
+  ],
+  [
+   "medic_32",
+   "medic_barrier_field"
+  ],
+  [
+   "medic_32",
+   "medic_p1"
+  ],
+  [
+   "medic_40",
+   "medic_41"
+  ],
+  [
+   "medic_40",
+   "medic_50"
+  ],
+  [
+   "medic_40",
+   "medic_adrenal_surge"
+  ],
+  [
+   "medic_41",
+   "medic_42"
+  ],
+  [
+   "medic_41",
+   "medic_52"
+  ],
+  [
+   "medic_41",
+   "medic_p2"
+  ],
+  [
+   "medic_42",
+   "medic_53"
+  ],
+  [
+   "medic_42",
+   "medic_nanite_swarm"
+  ],
+  [
+   "medic_50",
+   "medic_60"
+  ],
+  [
+   "medic_50",
+   "medic_p2"
+  ],
+  [
+   "medic_52",
+   "medic_53"
+  ],
+  [
+   "medic_52",
+   "medic_p2"
+  ],
+  [
+   "medic_53",
+   "medic_54"
+  ],
+  [
+   "medic_53",
+   "medic_63"
+  ],
+  [
+   "medic_54",
+   "medic_nanite_swarm"
+  ],
+  [
+   "medic_54",
+   "medic_p3"
+  ],
+  [
+   "medic_60",
+   "medic_61"
+  ],
+  [
+   "medic_61",
+   "medic_p2"
+  ],
+  [
+   "medic_63",
+   "medic_p3"
+  ],
+  [
+   "medic_adrenal_surge",
+   "warden_p1"
+  ],
+  [
+   "medic_mastery",
+   "medic_w1"
+  ],
+  [
+   "medic_mastery",
+   "medic_w2"
+  ],
+  [
+   "medic_nanite_swarm",
+   "medic_p1"
+  ],
+  [
+   "medic_p1",
+   "psion_mind_blast"
+  ],
+  [
+   "medic_toxin_dart",
+   "psion_10"
+  ],
+  [
+   "psion_00",
+   "psion_10"
+  ],
+  [
+   "psion_00",
+   "psion_cryokinesis"
+  ],
+  [
+   "psion_10",
+   "psion_20"
+  ],
+  [
+   "psion_10",
+   "psion_cryokinesis"
+  ],
+  [
+   "psion_10",
+   "psion_dread"
+  ],
+  [
+   "psion_20",
+   "psion_dread"
+  ],
+  [
+   "psion_20",
+   "psion_mind_blast"
+  ],
+  [
+   "psion_22",
+   "psion_cryokinesis"
+  ],
+  [
+   "psion_22",
+   "psion_dread"
+  ],
+  [
+   "psion_22",
+   "psion_p1"
+  ],
+  [
+   "psion_31",
+   "psion_32"
+  ],
+  [
+   "psion_31",
+   "psion_41"
+  ],
+  [
+   "psion_31",
+   "psion_dread"
+  ],
+  [
+   "psion_31",
+   "psion_mind_blast"
+  ],
+  [
+   "psion_32",
+   "psion_42"
+  ],
+  [
+   "psion_32",
+   "psion_dread"
+  ],
+  [
+   "psion_32",
+   "psion_p1"
+  ],
+  [
+   "psion_40",
+   "psion_41"
+  ],
+  [
+   "psion_40",
+   "psion_50"
+  ],
+  [
+   "psion_40",
+   "psion_mind_blast"
+  ],
+  [
+   "psion_41",
+   "psion_42"
+  ],
+  [
+   "psion_41",
+   "psion_52"
+  ],
+  [
+   "psion_41",
+   "psion_p2"
+  ],
+  [
+   "psion_42",
+   "psion_53"
+  ],
+  [
+   "psion_42",
+   "psion_psionic_shatter"
+  ],
+  [
+   "psion_50",
+   "psion_60"
+  ],
+  [
+   "psion_50",
+   "psion_p2"
+  ],
+  [
+   "psion_52",
+   "psion_53"
+  ],
+  [
+   "psion_52",
+   "psion_p2"
+  ],
+  [
+   "psion_53",
+   "psion_54"
+  ],
+  [
+   "psion_53",
+   "psion_63"
+  ],
+  [
+   "psion_54",
+   "psion_p3"
+  ],
+  [
+   "psion_54",
+   "psion_psionic_shatter"
+  ],
+  [
+   "psion_60",
+   "psion_61"
+  ],
+  [
+   "psion_61",
+   "psion_p2"
+  ],
+  [
+   "psion_63",
+   "psion_p3"
+  ],
+  [
+   "psion_mastery",
+   "psion_w1"
+  ],
+  [
+   "psion_mastery",
+   "psion_w2"
+  ],
+  [
+   "psion_p1",
+   "psion_psionic_shatter"
+  ],
+  [
+   "shade_00",
+   "shade_10"
+  ],
+  [
+   "shade_00",
+   "shade_garrote"
+  ],
+  [
+   "shade_10",
+   "shade_20"
+  ],
+  [
+   "shade_10",
+   "shade_garrote"
+  ],
+  [
+   "shade_10",
+   "shade_hemorrhage"
+  ],
+  [
+   "shade_20",
+   "shade_hemorrhage"
+  ],
+  [
+   "shade_20",
+   "shade_vanish"
+  ],
+  [
+   "shade_22",
+   "shade_garrote"
+  ],
+  [
+   "shade_22",
+   "shade_hemorrhage"
+  ],
+  [
+   "shade_22",
+   "shade_p1"
+  ],
+  [
+   "shade_31",
+   "shade_32"
+  ],
+  [
+   "shade_31",
+   "shade_41"
+  ],
+  [
+   "shade_31",
+   "shade_hemorrhage"
+  ],
+  [
+   "shade_31",
+   "shade_vanish"
+  ],
+  [
+   "shade_32",
+   "shade_42"
+  ],
+  [
+   "shade_32",
+   "shade_hemorrhage"
+  ],
+  [
+   "shade_32",
+   "shade_p1"
+  ],
+  [
+   "shade_40",
+   "shade_41"
+  ],
+  [
+   "shade_40",
+   "shade_50"
+  ],
+  [
+   "shade_40",
+   "shade_vanish"
+  ],
+  [
+   "shade_41",
+   "shade_42"
+  ],
+  [
+   "shade_41",
+   "shade_52"
+  ],
+  [
+   "shade_41",
+   "shade_p2"
+  ],
+  [
+   "shade_42",
+   "shade_53"
+  ],
+  [
+   "shade_42",
+   "shade_flashbang"
+  ],
+  [
+   "shade_50",
+   "shade_60"
+  ],
+  [
+   "shade_50",
+   "shade_p2"
+  ],
+  [
+   "shade_52",
+   "shade_53"
+  ],
+  [
+   "shade_52",
+   "shade_p2"
+  ],
+  [
+   "shade_53",
+   "shade_54"
+  ],
+  [
+   "shade_53",
+   "shade_63"
+  ],
+  [
+   "shade_54",
+   "shade_flashbang"
+  ],
+  [
+   "shade_54",
+   "shade_p3"
+  ],
+  [
+   "shade_60",
+   "shade_61"
+  ],
+  [
+   "shade_61",
+   "shade_p2"
+  ],
+  [
+   "shade_63",
+   "shade_p3"
+  ],
+  [
+   "shade_flashbang",
+   "shade_p1"
+  ],
+  [
+   "shade_mastery",
+   "shade_w1"
+  ],
+  [
+   "shade_mastery",
+   "shade_w2"
+  ],
+  [
+   "vanguard_00",
+   "vanguard_10"
+  ],
+  [
+   "vanguard_00",
+   "vanguard_leg_sweep"
+  ],
+  [
+   "vanguard_00",
+   "warden_00"
+  ],
+  [
+   "vanguard_10",
+   "vanguard_20"
+  ],
+  [
+   "vanguard_10",
+   "vanguard_leg_sweep"
+  ],
+  [
+   "vanguard_10",
+   "vanguard_seismic_slam"
+  ],
+  [
+   "vanguard_20",
+   "vanguard_iron_will"
+  ],
+  [
+   "vanguard_20",
+   "vanguard_seismic_slam"
+  ],
+  [
+   "vanguard_22",
+   "vanguard_leg_sweep"
+  ],
+  [
+   "vanguard_22",
+   "vanguard_p1"
+  ],
+  [
+   "vanguard_22",
+   "vanguard_seismic_slam"
+  ],
+  [
+   "vanguard_22",
+   "warden_20"
+  ],
+  [
+   "vanguard_31",
+   "vanguard_32"
+  ],
+  [
+   "vanguard_31",
+   "vanguard_41"
+  ],
+  [
+   "vanguard_31",
+   "vanguard_iron_will"
+  ],
+  [
+   "vanguard_31",
+   "vanguard_seismic_slam"
+  ],
+  [
+   "vanguard_32",
+   "vanguard_42"
+  ],
+  [
+   "vanguard_32",
+   "vanguard_p1"
+  ],
+  [
+   "vanguard_32",
+   "vanguard_seismic_slam"
+  ],
+  [
+   "vanguard_40",
+   "vanguard_41"
+  ],
+  [
+   "vanguard_40",
+   "vanguard_50"
+  ],
+  [
+   "vanguard_40",
+   "vanguard_iron_will"
+  ],
+  [
+   "vanguard_41",
+   "vanguard_42"
+  ],
+  [
+   "vanguard_41",
+   "vanguard_p2"
+  ],
+  [
+   "vanguard_42",
+   "vanguard_52"
+  ],
+  [
+   "vanguard_42",
+   "vanguard_53"
+  ],
+  [
+   "vanguard_42",
+   "vanguard_pile_driver"
+  ],
+  [
+   "vanguard_50",
+   "vanguard_60"
+  ],
+  [
+   "vanguard_50",
+   "vanguard_p2"
+  ],
+  [
+   "vanguard_52",
+   "vanguard_53"
+  ],
+  [
+   "vanguard_52",
+   "vanguard_p2"
+  ],
+  [
+   "vanguard_53",
+   "vanguard_54"
+  ],
+  [
+   "vanguard_53",
+   "vanguard_63"
+  ],
+  [
+   "vanguard_54",
+   "vanguard_p3"
+  ],
+  [
+   "vanguard_54",
+   "vanguard_pile_driver"
+  ],
+  [
+   "vanguard_60",
+   "vanguard_61"
+  ],
+  [
+   "vanguard_61",
+   "vanguard_p2"
+  ],
+  [
+   "vanguard_63",
+   "vanguard_p3"
+  ],
+  [
+   "vanguard_leg_sweep",
+   "warden_10"
+  ],
+  [
+   "vanguard_mastery",
+   "vanguard_w1"
+  ],
+  [
+   "vanguard_mastery",
+   "vanguard_w2"
+  ],
+  [
+   "vanguard_p1",
+   "vanguard_pile_driver"
+  ],
+  [
+   "vanguard_p1",
+   "warden_bastion"
+  ],
+  [
+   "warden_00",
+   "warden_10"
+  ],
+  [
+   "warden_00",
+   "warden_radiant_lance"
+  ],
+  [
+   "warden_10",
+   "warden_20"
+  ],
+  [
+   "warden_10",
+   "warden_guardian_pulse"
+  ],
+  [
+   "warden_10",
+   "warden_radiant_lance"
+  ],
+  [
+   "warden_20",
+   "warden_bastion"
+  ],
+  [
+   "warden_20",
+   "warden_guardian_pulse"
+  ],
+  [
+   "warden_22",
+   "warden_guardian_pulse"
+  ],
+  [
+   "warden_22",
+   "warden_p1"
+  ],
+  [
+   "warden_22",
+   "warden_radiant_lance"
+  ],
+  [
+   "warden_31",
+   "warden_32"
+  ],
+  [
+   "warden_31",
+   "warden_41"
+  ],
+  [
+   "warden_31",
+   "warden_bastion"
+  ],
+  [
+   "warden_31",
+   "warden_guardian_pulse"
+  ],
+  [
+   "warden_32",
+   "warden_42"
+  ],
+  [
+   "warden_32",
+   "warden_guardian_pulse"
+  ],
+  [
+   "warden_32",
+   "warden_p1"
+  ],
+  [
+   "warden_40",
+   "warden_41"
+  ],
+  [
+   "warden_40",
+   "warden_50"
+  ],
+  [
+   "warden_40",
+   "warden_bastion"
+  ],
+  [
+   "warden_41",
+   "warden_42"
+  ],
+  [
+   "warden_41",
+   "warden_52"
+  ],
+  [
+   "warden_41",
+   "warden_p2"
+  ],
+  [
+   "warden_42",
+   "warden_53"
+  ],
+  [
+   "warden_42",
+   "warden_purge"
+  ],
+  [
+   "warden_50",
+   "warden_60"
+  ],
+  [
+   "warden_50",
+   "warden_p2"
+  ],
+  [
+   "warden_52",
+   "warden_53"
+  ],
+  [
+   "warden_52",
+   "warden_p2"
+  ],
+  [
+   "warden_53",
+   "warden_54"
+  ],
+  [
+   "warden_53",
+   "warden_63"
+  ],
+  [
+   "warden_54",
+   "warden_p3"
+  ],
+  [
+   "warden_54",
+   "warden_purge"
+  ],
+  [
+   "warden_60",
+   "warden_61"
+  ],
+  [
+   "warden_61",
+   "warden_p2"
+  ],
+  [
+   "warden_63",
+   "warden_p3"
+  ],
+  [
+   "warden_mastery",
+   "warden_w1"
+  ],
+  [
+   "warden_mastery",
+   "warden_w2"
+  ],
+  [
+   "warden_p1",
+   "warden_purge"
+  ]
+ ]
 }

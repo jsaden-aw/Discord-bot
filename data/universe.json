@@ -1,0 +1,1707 @@
+{
+  "_doc": "Star systems. sec = security (1.0 safe ... 0.0 lawless). pos = place on the star map (0-100). gates = systems you can jump to (each is a gate you can warp to in the system). stations: id, name, owner (a faction id from factions.json, or null for independent) and services: merc (merc contracts), guild (guild jobs), clone (cloning bay), outfit (gear shop), market, refinery, industry, shipyard. belts = ores in the system's asteroid belts. sites = fixed combat sites (enemies, level = minimum enemy level, pay = reward multiplier). enemies = who shows up on merc contracts. exports are cheap here, imports sell high. wormholes = chance (0-1) that a scan finds a wormhole. anomalies = how many anomalies spawn here each day. influence = each faction's starting influence; the one with the most controls the system.",
+  "halcyon": {
+    "name": "Halcyon Prime",
+    "sec": 1.0,
+    "color": [
+      150,
+      205,
+      255
+    ],
+    "blurb": "The Concord's capital: white towers, polite customs drones and the biggest shipyard in the Reach. Nothing happens here that the Concord didn't schedule.",
+    "belts": [
+      "veldite"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker"
+    ],
+    "exports": [
+      "data_cores",
+      "medical_supplies"
+    ],
+    "imports": [
+      "spirits",
+      "pyroxite"
+    ],
+    "wormholes": 0.0,
+    "anomalies": 0,
+    "influence": {
+      "concord": 95,
+      "compact": 3,
+      "covenant": 2
+    },
+    "stations": [
+      {
+        "id": "halcyon_bastion",
+        "name": "Halcyon Bastion",
+        "owner": "concord",
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "shipyard",
+          "industry"
+        ]
+      },
+      {
+        "id": "halcyon_academy",
+        "name": "Concord Flight Academy",
+        "owner": "concord",
+        "services": [
+          "guild",
+          "market",
+          "clone"
+        ]
+      }
+    ],
+    "sites": [],
+    "pos": [
+      8,
+      38
+    ],
+    "gates": [
+      "aurel",
+      "teshra",
+      "verity"
+    ]
+  },
+  "aurel": {
+    "name": "Aurel",
+    "sec": 1.0,
+    "pos": [
+      24,
+      24
+    ],
+    "color": [
+      140,
+      200,
+      255
+    ],
+    "blurb": "The Reach's trade hub. Every corporation keeps an office here, every price is negotiable, and the shipyard never sleeps.",
+    "gates": [
+      "halcyon",
+      "teshra",
+      "kessra",
+      "brightwater"
+    ],
+    "belts": [],
+    "enemies": [
+      "space_pirate",
+      "rogue_ai",
+      "crimson_reaver",
+      "drone_swarm"
+    ],
+    "exports": [
+      "consumer_goods",
+      "data_cores"
+    ],
+    "imports": [
+      "spirits",
+      "refined_isogen"
+    ],
+    "wormholes": 0.0,
+    "stations": [
+      {
+        "id": "aurel_exchange",
+        "name": "Aurel Prime Exchange",
+        "owner": "concord",
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "shipyard",
+          "industry"
+        ]
+      },
+      {
+        "id": "aurel_consulate",
+        "name": "Free Compact Consulate",
+        "owner": "compact",
+        "services": [
+          "guild",
+          "market"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "aurel_pirates",
+        "name": "Pirate Gate Camp",
+        "enemies": [
+          "space_pirate",
+          "crimson_reaver"
+        ],
+        "level": 10,
+        "pay": 1.3
+      }
+    ],
+    "anomalies": 1,
+    "influence": {
+      "concord": 80,
+      "compact": 15,
+      "covenant": 5
+    }
+  },
+  "teshra": {
+    "name": "Teshra",
+    "sec": 0.9,
+    "pos": [
+      20,
+      52
+    ],
+    "color": [
+      255,
+      170,
+      110
+    ],
+    "blurb": "A gas-giant moon at the edge of Reach space. Freight yards, refinery work and short-term mercenary contracts keep Port Calder running.",
+    "gates": [
+      "halcyon",
+      "aurel",
+      "kessra",
+      "verity"
+    ],
+    "belts": [
+      "veldite",
+      "scordane"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler",
+      "war_mech",
+      "void_wraith"
+    ],
+    "exports": [
+      "veldite",
+      "spirits"
+    ],
+    "imports": [
+      "medical_supplies",
+      "reactor_coolant"
+    ],
+    "wormholes": 0.0,
+    "stations": [
+      {
+        "id": "port_calder",
+        "name": "Port Calder",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "refinery"
+        ]
+      },
+      {
+        "id": "teshra_customs",
+        "name": "Concord Customs Post",
+        "owner": "concord",
+        "services": [
+          "guild",
+          "market"
+        ]
+      }
+    ],
+    "sites": [],
+    "anomalies": 0,
+    "influence": {
+      "concord": 60,
+      "compact": 20,
+      "covenant": 20
+    }
+  },
+  "verity": {
+    "name": "Verity",
+    "sec": 0.8,
+    "color": [
+      170,
+      220,
+      240
+    ],
+    "blurb": "An archive world. The Concord keeps every record it has ever made here, and the miners who feed its refineries keep their heads down.",
+    "belts": [
+      "veldite",
+      "scordane"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler"
+    ],
+    "exports": [
+      "refined_isogen",
+      "veldite"
+    ],
+    "imports": [
+      "consumer_goods",
+      "reactor_coolant"
+    ],
+    "wormholes": 0.05,
+    "anomalies": 1,
+    "influence": {
+      "concord": 80,
+      "compact": 10,
+      "covenant": 10
+    },
+    "stations": [
+      {
+        "id": "verity_archive",
+        "name": "Verity Archive",
+        "owner": "concord",
+        "services": [
+          "guild",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      },
+      {
+        "id": "verity_dig",
+        "name": "Deepcut Dig Site",
+        "owner": null,
+        "services": [
+          "merc",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "verity_scavs",
+        "name": "Archive Scavengers",
+        "enemies": [
+          "space_pirate",
+          "rogue_ai"
+        ],
+        "level": 8,
+        "pay": 1.2
+      }
+    ],
+    "pos": [
+      8,
+      70
+    ],
+    "gates": [
+      "halcyon",
+      "teshra",
+      "kessra"
+    ]
+  },
+  "kessra": {
+    "name": "Kessra",
+    "sec": 0.7,
+    "pos": [
+      28,
+      72
+    ],
+    "color": [
+      255,
+      210,
+      120
+    ],
+    "blurb": "Smelters the size of moons. Kessra buys ore from anyone and sells refined minerals to everyone else.",
+    "gates": [
+      "teshra",
+      "aurel",
+      "verity",
+      "saltmarch"
+    ],
+    "belts": [
+      "veldite",
+      "scordane",
+      "pyroxite"
+    ],
+    "enemies": [
+      "acid_crawler",
+      "war_mech",
+      "drone_swarm",
+      "crimson_reaver"
+    ],
+    "exports": [
+      "reactor_coolant",
+      "tritan"
+    ],
+    "imports": [
+      "veldite",
+      "consumer_goods"
+    ],
+    "wormholes": 0.15,
+    "stations": [
+      {
+        "id": "kessra_complex",
+        "name": "Kessra Refinery Complex",
+        "owner": "concord",
+        "services": [
+          "merc",
+          "clone",
+          "market",
+          "refinery",
+          "industry",
+          "shipyard"
+        ]
+      },
+      {
+        "id": "kessra_smelters",
+        "name": "Kessra Independent Smelters",
+        "owner": null,
+        "services": [
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "kessra_drones",
+        "name": "Rogue Drone Nest",
+        "enemies": [
+          "drone_swarm",
+          "scrap_drone",
+          "rogue_ai"
+        ],
+        "level": 11,
+        "pay": 1.3
+      }
+    ],
+    "anomalies": 1,
+    "influence": {
+      "concord": 75,
+      "compact": 5,
+      "covenant": 20
+    }
+  },
+  "brightwater": {
+    "name": "Brightwater",
+    "sec": 0.4,
+    "color": [
+      140,
+      220,
+      230
+    ],
+    "blurb": "An ice field on the Concord-Compact border. Both sides patrol it; neither side protects you.",
+    "belts": [
+      "pyroxite",
+      "korvium"
+    ],
+    "enemies": [
+      "space_pirate",
+      "war_mech",
+      "void_wraith",
+      "crimson_reaver",
+      "drone_swarm"
+    ],
+    "exports": [
+      "korvium",
+      "salvaged_parts"
+    ],
+    "imports": [
+      "medical_supplies",
+      "spirits"
+    ],
+    "wormholes": 0.25,
+    "anomalies": 2,
+    "influence": {
+      "concord": 45,
+      "compact": 45,
+      "covenant": 10
+    },
+    "stations": [
+      {
+        "id": "brightwater_post",
+        "name": "Brightwater Post",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "brightwater_camp",
+        "name": "Border Gate Camp",
+        "enemies": [
+          "space_pirate",
+          "crimson_reaver"
+        ],
+        "level": 13,
+        "pay": 1.4
+      }
+    ],
+    "pos": [
+      38,
+      12
+    ],
+    "gates": [
+      "aurel",
+      "hollow_spire"
+    ]
+  },
+  "hollow_spire": {
+    "name": "Hollow Spire",
+    "sec": 0.2,
+    "pos": [
+      54,
+      12
+    ],
+    "color": [
+      255,
+      110,
+      110
+    ],
+    "blurb": "A station abandoned mid-construction and reclaimed by salvagers, smugglers and whatever the old AI cores became.",
+    "gates": [
+      "brightwater",
+      "rosemark",
+      "grave_drift"
+    ],
+    "belts": [
+      "pyroxite",
+      "korvium"
+    ],
+    "enemies": [
+      "rogue_ai",
+      "drone_swarm",
+      "sentinel_drone",
+      "crimson_reaver"
+    ],
+    "exports": [
+      "data_cores",
+      "salvaged_parts"
+    ],
+    "imports": [
+      "reactor_coolant",
+      "medical_supplies"
+    ],
+    "wormholes": 0.4,
+    "stations": [
+      {
+        "id": "hollow_derelict",
+        "name": "Hollow Spire Derelict",
+        "owner": null,
+        "services": [
+          "merc",
+          "clone",
+          "market",
+          "industry"
+        ]
+      },
+      {
+        "id": "hollow_yard",
+        "name": "Compact Salvage Yard",
+        "owner": "compact",
+        "services": [
+          "guild",
+          "market",
+          "outfit"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "spire_core",
+        "name": "Spire AI Core",
+        "enemies": [
+          "rogue_ai",
+          "sentinel_drone",
+          "drone_swarm"
+        ],
+        "level": 15,
+        "pay": 1.5
+      }
+    ],
+    "anomalies": 2,
+    "influence": {
+      "concord": 35,
+      "compact": 50,
+      "covenant": 15
+    }
+  },
+  "rosemark": {
+    "name": "Rosemark",
+    "sec": 0.8,
+    "color": [
+      230,
+      170,
+      200
+    ],
+    "blurb": "Garden habitats and smugglers' warehouses, in roughly equal measure. The Compact calls it a trade hub; the Concord calls it evidence.",
+    "belts": [
+      "veldite",
+      "scordane"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler"
+    ],
+    "exports": [
+      "consumer_goods",
+      "salvaged_parts"
+    ],
+    "imports": [
+      "medical_supplies",
+      "refined_isogen"
+    ],
+    "wormholes": 0.05,
+    "anomalies": 1,
+    "influence": {
+      "concord": 10,
+      "compact": 80,
+      "covenant": 10
+    },
+    "stations": [
+      {
+        "id": "rosemark_gardens",
+        "name": "Rosemark Gardens",
+        "owner": "compact",
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market"
+        ]
+      },
+      {
+        "id": "rosemark_docks",
+        "name": "Free Docks",
+        "owner": null,
+        "services": [
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "rosemark_raiders",
+        "name": "Raider Ambush Point",
+        "enemies": [
+          "space_pirate",
+          "xeno_stalker"
+        ],
+        "level": 8,
+        "pay": 1.2
+      }
+    ],
+    "pos": [
+      70,
+      8
+    ],
+    "gates": [
+      "hollow_spire",
+      "vashti_prime",
+      "lantern"
+    ]
+  },
+  "vashti_prime": {
+    "name": "Vashti Prime",
+    "sec": 1.0,
+    "color": [
+      240,
+      150,
+      210
+    ],
+    "blurb": "The Free Compact's heart: a free port where every flag is welcome and every price is a starting offer. Its yards build the fastest hulls in the Reach.",
+    "belts": [
+      "scordane"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker"
+    ],
+    "exports": [
+      "spirits",
+      "consumer_goods"
+    ],
+    "imports": [
+      "data_cores",
+      "tritan"
+    ],
+    "wormholes": 0.0,
+    "anomalies": 0,
+    "influence": {
+      "concord": 2,
+      "compact": 95,
+      "covenant": 3
+    },
+    "stations": [
+      {
+        "id": "vashti_exchange",
+        "name": "Vashti Free Exchange",
+        "owner": "compact",
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "shipyard",
+          "industry"
+        ]
+      },
+      {
+        "id": "rose_court",
+        "name": "The Rose Court",
+        "owner": "compact",
+        "services": [
+          "guild",
+          "market"
+        ]
+      }
+    ],
+    "sites": [],
+    "pos": [
+      88,
+      10
+    ],
+    "gates": [
+      "rosemark",
+      "lantern",
+      "freeholm"
+    ]
+  },
+  "lantern": {
+    "name": "Lantern",
+    "sec": 0.6,
+    "color": [
+      255,
+      200,
+      140
+    ],
+    "blurb": "A beacon station on the Compact's edge, where freight convoys gather before running the border.",
+    "belts": [
+      "veldite",
+      "pyroxite"
+    ],
+    "enemies": [
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler",
+      "war_mech"
+    ],
+    "exports": [
+      "reactor_coolant",
+      "tritan"
+    ],
+    "imports": [
+      "consumer_goods",
+      "spirits"
+    ],
+    "wormholes": 0.1,
+    "anomalies": 1,
+    "influence": {
+      "concord": 15,
+      "compact": 70,
+      "covenant": 15
+    },
+    "stations": [
+      {
+        "id": "lantern_beacon",
+        "name": "Lantern Beacon",
+        "owner": "compact",
+        "services": [
+          "merc",
+          "clone",
+          "market",
+          "industry"
+        ]
+      },
+      {
+        "id": "convoy_yard",
+        "name": "Convoy Yard",
+        "owner": null,
+        "services": [
+          "guild",
+          "market"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "lantern_wreckers",
+        "name": "Convoy Wreckers",
+        "enemies": [
+          "space_pirate",
+          "war_mech"
+        ],
+        "level": 11,
+        "pay": 1.3
+      }
+    ],
+    "pos": [
+      72,
+      26
+    ],
+    "gates": [
+      "rosemark",
+      "vashti_prime",
+      "freeholm"
+    ]
+  },
+  "freeholm": {
+    "name": "Freeholm",
+    "sec": 0.7,
+    "color": [
+      210,
+      160,
+      230
+    ],
+    "blurb": "Homestead moons settled by people who wanted nobody's rules. They got the Compact's instead, which are mostly about tariffs.",
+    "belts": [
+      "scordane",
+      "pyroxite"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler"
+    ],
+    "exports": [
+      "pyroxite",
+      "spirits"
+    ],
+    "imports": [
+      "reactor_coolant",
+      "data_cores"
+    ],
+    "wormholes": 0.1,
+    "anomalies": 1,
+    "influence": {
+      "concord": 10,
+      "compact": 80,
+      "covenant": 10
+    },
+    "stations": [
+      {
+        "id": "freeholm_hall",
+        "name": "Freeholm Hall",
+        "owner": "compact",
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "freeholm_drones",
+        "name": "Feral Mining Drones",
+        "enemies": [
+          "scrap_drone",
+          "rogue_ai",
+          "drone_swarm"
+        ],
+        "level": 10,
+        "pay": 1.25
+      }
+    ],
+    "pos": [
+      90,
+      30
+    ],
+    "gates": [
+      "vashti_prime",
+      "lantern",
+      "vashti_reach"
+    ]
+  },
+  "vashti_reach": {
+    "name": "Vashti Reach",
+    "sec": 0.3,
+    "pos": [
+      92,
+      50
+    ],
+    "color": [
+      230,
+      120,
+      200
+    ],
+    "blurb": "No law past the gate but the Free Port's own. Reaver crews drink here between raids, and pay well for anything that floats.",
+    "gates": [
+      "freeholm",
+      "redline"
+    ],
+    "belts": [
+      "korvium",
+      "aetherite"
+    ],
+    "enemies": [
+      "crimson_reaver",
+      "hive_warden",
+      "null_specter"
+    ],
+    "exports": [
+      "spirits",
+      "salvaged_parts"
+    ],
+    "imports": [
+      "data_cores",
+      "refined_isogen"
+    ],
+    "wormholes": 0.3,
+    "stations": [
+      {
+        "id": "vashti_port",
+        "name": "Vashti Free Port",
+        "owner": "compact",
+        "services": [
+          "shipyard",
+          "merc",
+          "guild",
+          "clone",
+          "outfit",
+          "market",
+          "industry"
+        ]
+      },
+      {
+        "id": "black_rose",
+        "name": "The Black Rose",
+        "owner": null,
+        "services": [
+          "market",
+          "merc"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "vashti_den",
+        "name": "Reaver Hideout",
+        "enemies": [
+          "crimson_reaver",
+          "null_specter"
+        ],
+        "level": 15,
+        "pay": 1.5
+      }
+    ],
+    "anomalies": 2,
+    "influence": {
+      "concord": 5,
+      "compact": 75,
+      "covenant": 20
+    }
+  },
+  "redline": {
+    "name": "Redline",
+    "sec": 0.2,
+    "color": [
+      255,
+      110,
+      110
+    ],
+    "blurb": "The front line of the Compact-Covenant war. The wrecks are fresh, the salvage is good and the life expectancy is not.",
+    "belts": [
+      "korvium",
+      "pyroxite"
+    ],
+    "enemies": [
+      "space_pirate",
+      "war_mech",
+      "void_wraith",
+      "crimson_reaver",
+      "drone_swarm",
+      "hive_warden"
+    ],
+    "exports": [
+      "salvaged_parts",
+      "reaver_tags"
+    ],
+    "imports": [
+      "medical_supplies",
+      "reactor_coolant"
+    ],
+    "wormholes": 0.35,
+    "anomalies": 2,
+    "influence": {
+      "concord": 10,
+      "compact": 45,
+      "covenant": 45
+    },
+    "stations": [
+      {
+        "id": "redline_outpost",
+        "name": "Redline Outpost",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "redline_front",
+        "name": "Abandoned Front Line",
+        "enemies": [
+          "war_mech",
+          "crimson_reaver",
+          "drone_swarm"
+        ],
+        "level": 15,
+        "pay": 1.5
+      }
+    ],
+    "pos": [
+      78,
+      56
+    ],
+    "gates": [
+      "vashti_reach",
+      "cinderhold",
+      "obsidian_gulf"
+    ]
+  },
+  "cinderhold": {
+    "name": "Cinderhold",
+    "sec": 0.7,
+    "color": [
+      240,
+      130,
+      80
+    ],
+    "blurb": "Foundry moons that turn ore into Covenant armour plate around the clock. The sky never gets dark.",
+    "belts": [
+      "scordane",
+      "pyroxite",
+      "veldite"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler"
+    ],
+    "exports": [
+      "tritan",
+      "refined_isogen"
+    ],
+    "imports": [
+      "veldite",
+      "medical_supplies"
+    ],
+    "wormholes": 0.1,
+    "anomalies": 1,
+    "influence": {
+      "concord": 10,
+      "compact": 10,
+      "covenant": 80
+    },
+    "stations": [
+      {
+        "id": "cinder_foundry",
+        "name": "Cinder Foundry",
+        "owner": "covenant",
+        "services": [
+          "guild",
+          "market",
+          "refinery",
+          "industry"
+        ]
+      },
+      {
+        "id": "cinder_camp",
+        "name": "Slag Camp",
+        "owner": null,
+        "services": [
+          "merc",
+          "clone",
+          "market"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "cinder_mechs",
+        "name": "Runaway Foundry Mechs",
+        "enemies": [
+          "war_mech",
+          "rogue_ai"
+        ],
+        "level": 11,
+        "pay": 1.3
+      }
+    ],
+    "pos": [
+      90,
+      72
+    ],
+    "gates": [
+      "redline",
+      "pyre",
+      "ashfall"
+    ]
+  },
+  "pyre": {
+    "name": "Pyre",
+    "sec": 0.6,
+    "pos": [
+      72,
+      74
+    ],
+    "color": [
+      255,
+      150,
+      70
+    ],
+    "blurb": "The Covenant's holy system: a dead colony world still glowing from the fire that killed it, ringed by cathedral-ships that never land.",
+    "gates": [
+      "cinderhold",
+      "ashfall",
+      "vigil"
+    ],
+    "belts": [
+      "scordane",
+      "pyroxite"
+    ],
+    "enemies": [
+      "war_mech",
+      "crimson_reaver",
+      "drone_swarm",
+      "hive_warden"
+    ],
+    "exports": [
+      "medical_supplies",
+      "spirits"
+    ],
+    "imports": [
+      "data_cores",
+      "consumer_goods"
+    ],
+    "wormholes": 0.1,
+    "stations": [
+      {
+        "id": "ashen_cathedral",
+        "name": "The Ashen Cathedral",
+        "owner": "covenant",
+        "services": [
+          "merc",
+          "guild",
+          "outfit",
+          "market",
+          "industry",
+          "shipyard"
+        ]
+      },
+      {
+        "id": "pilgrims_rest",
+        "name": "Pilgrim's Rest",
+        "owner": "covenant",
+        "services": [
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "pyre_wreck",
+        "name": "Burning Colony Wreck",
+        "enemies": [
+          "war_mech",
+          "hive_warden"
+        ],
+        "level": 13,
+        "pay": 1.4
+      }
+    ],
+    "anomalies": 1,
+    "influence": {
+      "concord": 5,
+      "compact": 10,
+      "covenant": 85
+    }
+  },
+  "ashfall": {
+    "name": "Ashfall",
+    "sec": 0.9,
+    "color": [
+      255,
+      140,
+      90
+    ],
+    "blurb": "The Ashen Covenant's sanctum, a world burned black long ago and kept that way on purpose. Pilgrims come to see the fire; pilots come for the warships.",
+    "belts": [
+      "scordane",
+      "pyroxite"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker"
+    ],
+    "exports": [
+      "medical_supplies",
+      "tritan"
+    ],
+    "imports": [
+      "data_cores",
+      "consumer_goods"
+    ],
+    "wormholes": 0.0,
+    "anomalies": 0,
+    "influence": {
+      "concord": 2,
+      "compact": 3,
+      "covenant": 95
+    },
+    "stations": [
+      {
+        "id": "ashfall_sanctum",
+        "name": "Ashfall Sanctum",
+        "owner": "covenant",
+        "services": [
+          "merc",
+          "guild",
+          "outfit",
+          "market",
+          "shipyard",
+          "industry"
+        ]
+      },
+      {
+        "id": "ash_hospice",
+        "name": "Pilgrims' Hospice",
+        "owner": null,
+        "services": [
+          "clone",
+          "market"
+        ]
+      }
+    ],
+    "sites": [],
+    "pos": [
+      86,
+      90
+    ],
+    "gates": [
+      "cinderhold",
+      "pyre",
+      "vigil"
+    ]
+  },
+  "vigil": {
+    "name": "Vigil",
+    "sec": 0.8,
+    "color": [
+      255,
+      170,
+      120
+    ],
+    "blurb": "Watchtower stations line the Covenant's western approach, every one of them pointed at Concord space.",
+    "belts": [
+      "veldite",
+      "scordane"
+    ],
+    "enemies": [
+      "scrap_drone",
+      "void_mite",
+      "space_pirate",
+      "xeno_stalker",
+      "rogue_ai",
+      "acid_crawler"
+    ],
+    "exports": [
+      "spirits",
+      "refined_isogen"
+    ],
+    "imports": [
+      "reactor_coolant",
+      "salvaged_parts"
+    ],
+    "wormholes": 0.05,
+    "anomalies": 1,
+    "influence": {
+      "concord": 10,
+      "compact": 10,
+      "covenant": 80
+    },
+    "stations": [
+      {
+        "id": "vigil_tower",
+        "name": "Vigil Watchtower",
+        "owner": "covenant",
+        "services": [
+          "merc",
+          "guild",
+          "market"
+        ]
+      },
+      {
+        "id": "vigil_refuge",
+        "name": "Ember Refuge",
+        "owner": null,
+        "services": [
+          "clone",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "vigil_heretics",
+        "name": "Heretic Camp",
+        "enemies": [
+          "space_pirate",
+          "acid_crawler"
+        ],
+        "level": 9,
+        "pay": 1.2
+      }
+    ],
+    "pos": [
+      64,
+      90
+    ],
+    "gates": [
+      "pyre",
+      "ashfall",
+      "morrows_rest"
+    ]
+  },
+  "morrows_rest": {
+    "name": "Morrow's Rest",
+    "sec": 0.3,
+    "pos": [
+      48,
+      88
+    ],
+    "color": [
+      190,
+      230,
+      140
+    ],
+    "blurb": "A colony of miners who stayed past their contracts. The belts are rich and the patrols are thin.",
+    "gates": [
+      "vigil",
+      "saltmarch"
+    ],
+    "belts": [
+      "scordane",
+      "pyroxite",
+      "korvium"
+    ],
+    "enemies": [
+      "crimson_reaver",
+      "hive_warden",
+      "drone_swarm",
+      "war_mech"
+    ],
+    "exports": [
+      "pyroxite",
+      "medical_supplies"
+    ],
+    "imports": [
+      "consumer_goods",
+      "spirits"
+    ],
+    "wormholes": 0.25,
+    "stations": [
+      {
+        "id": "morrow_colony",
+        "name": "Morrow Mining Colony",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      },
+      {
+        "id": "morrow_mission",
+        "name": "Covenant Mission Hall",
+        "owner": "covenant",
+        "services": [
+          "guild",
+          "market"
+        ]
+      },
+      {
+        "id": "morrow_survey",
+        "name": "Concord Survey Outpost",
+        "owner": "concord",
+        "services": [
+          "guild",
+          "clone"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "morrow_hive",
+        "name": "Hive Warden Burrows",
+        "enemies": [
+          "hive_warden",
+          "acid_crawler"
+        ],
+        "level": 13,
+        "pay": 1.4
+      }
+    ],
+    "anomalies": 2,
+    "influence": {
+      "concord": 40,
+      "compact": 15,
+      "covenant": 45
+    }
+  },
+  "saltmarch": {
+    "name": "Saltmarch",
+    "sec": 0.4,
+    "color": [
+      220,
+      210,
+      170
+    ],
+    "blurb": "Salt-crusted moons between Concord and Covenant space. The truce here holds only because nobody can afford to break it.",
+    "belts": [
+      "pyroxite",
+      "korvium"
+    ],
+    "enemies": [
+      "space_pirate",
+      "war_mech",
+      "void_wraith",
+      "crimson_reaver",
+      "drone_swarm"
+    ],
+    "exports": [
+      "pyroxite",
+      "spirits"
+    ],
+    "imports": [
+      "data_cores",
+      "consumer_goods"
+    ],
+    "wormholes": 0.25,
+    "anomalies": 2,
+    "influence": {
+      "concord": 45,
+      "compact": 10,
+      "covenant": 45
+    },
+    "stations": [
+      {
+        "id": "saltmarch_truce",
+        "name": "Truce Station",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "saltmarch_reavers",
+        "name": "Reaver Hideout",
+        "enemies": [
+          "crimson_reaver",
+          "space_pirate"
+        ],
+        "level": 13,
+        "pay": 1.4
+      }
+    ],
+    "pos": [
+      40,
+      66
+    ],
+    "gates": [
+      "kessra",
+      "morrows_rest",
+      "dead_meridian"
+    ]
+  },
+  "dead_meridian": {
+    "name": "Dead Meridian",
+    "sec": 0.0,
+    "color": [
+      170,
+      120,
+      220
+    ],
+    "blurb": "A dead star nobody claims for long. Its belts are rich, its signatures are many, and its graveyard of ships keeps growing.",
+    "belts": [
+      "korvium",
+      "aetherite"
+    ],
+    "enemies": [
+      "void_wraith",
+      "crimson_reaver",
+      "hive_warden",
+      "sentinel_drone",
+      "null_specter"
+    ],
+    "exports": [
+      "aetherite",
+      "salvaged_parts"
+    ],
+    "imports": [
+      "medical_supplies",
+      "reactor_coolant",
+      "consumer_goods"
+    ],
+    "wormholes": 0.55,
+    "anomalies": 3,
+    "influence": {
+      "concord": 34,
+      "compact": 33,
+      "covenant": 33
+    },
+    "stations": [
+      {
+        "id": "meridian_hulk",
+        "name": "The Meridian Hulk",
+        "owner": null,
+        "services": [
+          "merc",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "meridian_graveyard",
+        "name": "Ship Graveyard",
+        "enemies": [
+          "void_wraith",
+          "sentinel_drone"
+        ],
+        "level": 17,
+        "pay": 1.6
+      }
+    ],
+    "pos": [
+      46,
+      44
+    ],
+    "gates": [
+      "saltmarch",
+      "grave_drift",
+      "obsidian_gulf"
+    ]
+  },
+  "grave_drift": {
+    "name": "Grave Drift",
+    "sec": 0.0,
+    "pos": [
+      60,
+      32
+    ],
+    "color": [
+      140,
+      120,
+      255
+    ],
+    "blurb": "Unclaimed space past the last beacon. The wraiths came from here. So do the richest ores in the Reach.",
+    "gates": [
+      "hollow_spire",
+      "dead_meridian",
+      "obsidian_gulf"
+    ],
+    "belts": [
+      "korvium",
+      "aetherite"
+    ],
+    "enemies": [
+      "void_wraith",
+      "null_specter",
+      "hive_warden",
+      "sentinel_drone"
+    ],
+    "exports": [
+      "aetherite"
+    ],
+    "imports": [
+      "medical_supplies",
+      "reactor_coolant",
+      "consumer_goods"
+    ],
+    "wormholes": 0.6,
+    "stations": [
+      {
+        "id": "grave_relay",
+        "name": "Graveyard Relay",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "clone",
+          "market",
+          "refinery"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "grave_wraiths",
+        "name": "Wraith Graveyard",
+        "enemies": [
+          "void_wraith",
+          "null_specter"
+        ],
+        "level": 18,
+        "pay": 1.7
+      }
+    ],
+    "anomalies": 3,
+    "influence": {
+      "concord": 33,
+      "compact": 34,
+      "covenant": 33
+    }
+  },
+  "obsidian_gulf": {
+    "name": "Obsidian Gulf",
+    "sec": 0.0,
+    "color": [
+      130,
+      100,
+      200
+    ],
+    "blurb": "Black glass asteroids and no law at all. Sleeper drones drift in from somewhere nobody has found.",
+    "belts": [
+      "aetherite",
+      "korvium"
+    ],
+    "enemies": [
+      "void_wraith",
+      "crimson_reaver",
+      "hive_warden",
+      "sentinel_drone",
+      "null_specter"
+    ],
+    "exports": [
+      "aetherite",
+      "data_cores"
+    ],
+    "imports": [
+      "spirits",
+      "medical_supplies"
+    ],
+    "wormholes": 0.6,
+    "anomalies": 3,
+    "influence": {
+      "concord": 30,
+      "compact": 35,
+      "covenant": 35
+    },
+    "stations": [
+      {
+        "id": "obsidian_den",
+        "name": "Glass Den",
+        "owner": null,
+        "services": [
+          "merc",
+          "guild",
+          "market"
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "id": "obsidian_sleepers",
+        "name": "Sleeper Drift",
+        "enemies": [
+          "sentinel_drone",
+          "null_specter"
+        ],
+        "level": 19,
+        "pay": 1.8
+      }
+    ],
+    "pos": [
+      62,
+      52
+    ],
+    "gates": [
+      "redline",
+      "dead_meridian",
+      "grave_drift"
+    ]
+  },
+  "_wormhole": {
+    "name": "Unknown space",
+    "station": null,
+    "sec": -1,
+    "color": [
+      90,
+      220,
+      210
+    ],
+    "blurb": "No beacons, no stations, no local channel. Something built structures here long before anyone came.",
+    "belts": [
+      "hollow_gas"
+    ],
+    "enemies": [
+      "sentinel_drone",
+      "sleeper_warden",
+      "null_specter"
+    ],
+    "classes": {
+      "1": {
+        "level": 14,
+        "life": 60
+      },
+      "2": {
+        "level": 18,
+        "life": 45
+      },
+      "3": {
+        "level": 22,
+        "life": 30
+      }
+    },
+    "stations": []
+  }
+}

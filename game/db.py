@@ -2,7 +2,22 @@
 import json
 import sqlite3
 
-from .character import Character
+from .character import SP_VERSION, Character, xp_to_next
+from .data import CLASSES, ITEMS, LEGACY_TREE, SHIP_BOARD_V1, SYSTEMS
+from .professions import ensure_free_ship_nodes, migrate_ship_board
+LP_SCALE_V2 = 100  # unspent LP from before license costs were ×100
+from .skilltree import TREE
+
+
+def legacy_refund(saved: list[str], cls: str) -> int:
+    """AP spent on nodes of the old 37-node grid (which no longer exist), handed back.
+
+    The class's old start node was free, so it isn't refunded. Once the character is saved again the old
+    node ids are gone, so this only ever pays out once.
+    """
+    start = CLASSES[cls].get("legacy_start")
+    costs, old = LEGACY_TREE["costs"], LEGACY_TREE["nodes"]
+    return sum(costs[old[n]["kind"]] for n in saved if n in old and n not in TREE.nodes and n != start)
 
 
 class Database:
@@ -20,29 +35,333 @@ class Database:
                 unlocked TEXT NOT NULL
             )"""
         )
+        # Who wants an @ping when someone launches a mission, per Discord server.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS mission_alerts (
+                user_id  INTEGER NOT NULL,
+                guild_id INTEGER NOT NULL,
+                PRIMARY KEY (user_id, guild_id)
+            )"""
+        )
+        # Added later: gear columns, for databases made before the shop existed.
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(characters)")}
+        if "gear" not in cols:
+            self.conn.execute("ALTER TABLE characters ADD COLUMN gear TEXT NOT NULL DEFAULT '[]'")
+        if "equipped" not in cols:
+            self.conn.execute("ALTER TABLE characters ADD COLUMN equipped TEXT NOT NULL DEFAULT '{}'")
+        if "supplies" not in cols:
+            self.conn.execute("ALTER TABLE characters ADD COLUMN supplies TEXT NOT NULL DEFAULT '{}'")
+        if "state" not in cols:  # SP, clone, location, ships, cargo, industry, professions, story flags
+            self.conn.execute("ALTER TABLE characters ADD COLUMN state TEXT NOT NULL DEFAULT '{}'")
+        # Faction influence per system, moved by the guild jobs players finish.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS influence (
+                system  TEXT NOT NULL,
+                faction TEXT NOT NULL,
+                points  REAL NOT NULL,
+                PRIMARY KEY (system, faction)
+            )"""
+        )
+        # Wormhole signatures found by scanning. Shared, so a squad can fly in together.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS signatures (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                system  TEXT NOT NULL,
+                cls     TEXT NOT NULL,
+                expires REAL NOT NULL
+            )"""
+        )
+        # How much players have pushed each market's prices (see game/market.py). Fades over time.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS market_pressure (
+                system TEXT NOT NULL,
+                item   TEXT NOT NULL,
+                value  REAL NOT NULL,
+                at     REAL NOT NULL,
+                PRIMARY KEY (system, item)
+            )"""
+        )
+        # Wrecks of destroyed ships, with whatever cargo survived. Anyone can loot them until they expire.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS wrecks (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                system  TEXT NOT NULL,
+                name    TEXT NOT NULL,
+                items   TEXT NOT NULL,
+                expires REAL NOT NULL
+            )"""
+        )
+        # Control towers in wormhole space (game/pos.py): one per pilot, one per moon.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS towers (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner   INTEGER NOT NULL UNIQUE,
+                system  TEXT NOT NULL,
+                moon    INTEGER NOT NULL,
+                state   TEXT NOT NULL,
+                UNIQUE (system, moon)
+            )"""
+        )
+        # Characters you're not playing right now (up to MAX_CHARACTERS per Discord account, counting the
+        # active one in `characters`). Switching moves rows between the two tables, so everything else in the
+        # game keeps finding "your" character by your Discord id.
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS character_slots (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                row     TEXT NOT NULL
+            )"""
+        )
         self.conn.commit()
+
+    # ---------------------------------------------------------------- character slots
+    _COLS = "name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state"
+
+    def benched(self, user_id: int) -> list[dict]:
+        """Your other characters: [{id, name, cls, level}], oldest first."""
+        rows = self.conn.execute("SELECT id, row FROM character_slots WHERE user_id = ? ORDER BY id",
+                                 (user_id,)).fetchall()
+        out = []
+        for sid, raw in rows:
+            r = json.loads(raw)
+            out.append({"id": sid, "name": r["name"], "cls": r["cls"], "level": r["level"]})
+        return out
+
+    def character_count(self, user_id: int) -> int:
+        active = self.conn.execute("SELECT 1 FROM characters WHERE user_id = ?", (user_id,)).fetchone()
+        return (1 if active else 0) + len(self.benched(user_id))
+
+    def bench(self, user_id: int) -> bool:
+        """Put your active character aside (it keeps everything). Returns False if you had none."""
+        cols = self._COLS.split(", ")
+        r = self.conn.execute(f"SELECT {self._COLS} FROM characters WHERE user_id = ?", (user_id,)).fetchone()
+        if not r:
+            return False
+        self.conn.execute("INSERT INTO character_slots (user_id, row) VALUES (?, ?)",
+                          (user_id, json.dumps(dict(zip(cols, r)))))
+        self.conn.execute("DELETE FROM characters WHERE user_id = ?", (user_id,))
+        self.conn.commit()
+        return True
+
+    def switch_to(self, user_id: int, slot_id: int) -> bool:
+        """Bench the active character and play the one in slot_id instead."""
+        r = self.conn.execute("SELECT row FROM character_slots WHERE id = ? AND user_id = ?",
+                              (slot_id, user_id)).fetchone()
+        if not r:
+            return False
+        self.bench(user_id)
+        row = json.loads(r[0])
+        cols = self._COLS.split(", ")
+        self.conn.execute(f"INSERT INTO characters (user_id, {self._COLS}) VALUES (?{', ?' * len(cols)})",
+                          (user_id, *[row[k] for k in cols]))
+        self.conn.execute("DELETE FROM character_slots WHERE id = ?", (slot_id,))
+        self.conn.commit()
+        return True
+
+    def alerts_on(self, user_id: int, guild_id: int) -> bool:
+        return self.conn.execute("SELECT 1 FROM mission_alerts WHERE user_id = ? AND guild_id = ?",
+                                 (user_id, guild_id)).fetchone() is not None
+
+    def set_alerts(self, user_id: int, guild_id: int, on: bool) -> None:
+        if on:
+            self.conn.execute("INSERT OR IGNORE INTO mission_alerts (user_id, guild_id) VALUES (?, ?)",
+                              (user_id, guild_id))
+        else:
+            self.conn.execute("DELETE FROM mission_alerts WHERE user_id = ? AND guild_id = ?", (user_id, guild_id))
+        self.conn.commit()
+
+    def alert_users(self, guild_id: int) -> list[int]:
+        rows = self.conn.execute("SELECT user_id FROM mission_alerts WHERE guild_id = ?", (guild_id,)).fetchall()
+        return [r[0] for r in rows]
 
     def get(self, user_id: int) -> Character | None:
         row = self.conn.execute(
-            "SELECT user_id, name, cls, level, xp, ap, gold, unlocked FROM characters WHERE user_id = ?",
+            "SELECT user_id, name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state "
+            "FROM characters WHERE user_id = ?",
             (user_id,),
         ).fetchone()
         if not row:
             return None
-        uid, name, cls, level, xp, ap, gold, unlocked = row
-        return Character(uid, name, cls, level, xp, ap, gold, set(json.loads(unlocked)))
+        uid, name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state = row
+        if cls not in CLASSES:  # saved under a class that no longer exists: treat as no character
+            return None
+        saved = json.loads(unlocked)
+        ap += legacy_refund(saved, cls)
+        nodes = {n for n in saved if n in TREE.nodes} | {CLASSES[cls]["keystone"]}
+        owned = [i for i in json.loads(gear) if i in ITEMS]  # skip items that were removed from the shop
+        worn = {slot: i for slot, i in json.loads(equipped).items() if i in owned}
+        bag = {i: int(n) for i, n in json.loads(supplies).items() if i in ITEMS and int(n) > 0}
+        c = Character(uid, name, cls, level, xp, ap, gold, nodes, owned, worn, bag)
+        state = json.loads(state or "{}")
+        if state.get("lp_v", 1) < 2:  # saved when nodes cost 1-8 LP: scale unspent LP to the new prices
+            c.ap *= LP_SCALE_V2
+            state["lp_v"] = 2
+        if "clone" not in state:  # made before clones existed
+            state["clone"] = {"station": "port_calder"}
+        if state["clone"].get("station") in SYSTEMS:  # older saves kept a system, not a station
+            state["clone"]["station"] = SYSTEMS[state["clone"]["station"]]["stations"][0]["id"]
+        if "docked" not in state and not str(state.get("location", "teshra")).startswith("wh-"):
+            loc = state.get("location", "teshra")
+            state["docked"] = SYSTEMS.get(loc, SYSTEMS["teshra"])["stations"][0]["id"]
+        c.load_state(state)
+        if state.get("sp_v", 1) < SP_VERSION:  # injected levels and the old board prices: refund, then re-derive
+            c.sp += sum(xp_to_next(lv) for lv in range(1, c.level)) + c.xp  # the SP you injected into levels
+            c.clone = {"station": c.clone.get("station", "port_calder"), "insured": 0,
+                       **({"pos": c.clone["pos"]} if c.clone.get("pos") else {})}
+            c.sp_v = SP_VERSION
+            c.sync_level()
+        if c.lp_v < 3:  # the first ship board: per-hull and per-part licenses now
+            migrate_ship_board(c, SHIP_BOARD_V1)
+            c.lp_v = 3
+        ensure_free_ship_nodes(c)
+        return c
+
+    # ---------------------------------------------------------------- faction influence
+    def influence(self, system: str) -> dict[str, float]:
+        pts = dict(SYSTEMS[system].get("influence", {})) if system in SYSTEMS else {}
+        for f, p in self.conn.execute("SELECT faction, points FROM influence WHERE system = ?", (system,)):
+            pts[f] = p
+        return pts
+
+    def add_influence(self, system: str, faction: str, delta: float) -> None:
+        pts = self.influence(system)
+        new = max(0.0, pts.get(faction, 0) + delta)
+        self.conn.execute("INSERT INTO influence (system, faction, points) VALUES (?, ?, ?) "
+                          "ON CONFLICT(system, faction) DO UPDATE SET points = excluded.points", (system, faction, new))
+        self.conn.commit()
 
     def save(self, c: Character) -> None:
         self.conn.execute(
-            """INSERT INTO characters (user_id, name, cls, level, xp, ap, gold, unlocked)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO characters (user_id, name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(user_id) DO UPDATE SET
                  name=excluded.name, cls=excluded.cls, level=excluded.level, xp=excluded.xp,
-                 ap=excluded.ap, gold=excluded.gold, unlocked=excluded.unlocked""",
-            (c.user_id, c.name, c.cls, c.level, c.xp, c.ap, c.gold, json.dumps(sorted(c.unlocked))),
+                 ap=excluded.ap, gold=excluded.gold, unlocked=excluded.unlocked,
+                 gear=excluded.gear, equipped=excluded.equipped, supplies=excluded.supplies,
+                 state=excluded.state""",
+            (c.user_id, c.name, c.cls, c.level, c.xp, c.ap, c.gold, json.dumps(sorted(c.unlocked)),
+             json.dumps(c.gear), json.dumps(c.equipped), json.dumps(c.supplies), json.dumps(c.to_state())),
         )
+        self.conn.commit()
+
+    # ---------------------------------------------------------------- wormhole signatures
+    def add_signature(self, sig: dict) -> dict:
+        cur = self.conn.execute("INSERT INTO signatures (system, cls, expires) VALUES (?, ?, ?)",
+                                (sig["system"], sig["cls"], sig["expires"]))
+        self.conn.commit()
+        return dict(sig, id=cur.lastrowid)
+
+    def signatures(self, system: str, now: float) -> list[dict]:
+        self.conn.execute("DELETE FROM signatures WHERE expires <= ?", (now,))
+        self.conn.commit()
+        rows = self.conn.execute("SELECT id, system, cls, expires FROM signatures WHERE system = ? ORDER BY expires",
+                                 (system,)).fetchall()
+        return [{"id": i, "system": s, "cls": c, "expires": e} for i, s, c, e in rows]
+
+    def signature(self, sig_id: int) -> dict | None:
+        r = self.conn.execute("SELECT id, system, cls, expires FROM signatures WHERE id = ?", (sig_id,)).fetchone()
+        return {"id": r[0], "system": r[1], "cls": r[2], "expires": r[3]} if r else None
+
+    # ---------------------------------------------------------------- market pressure
+    @property
+    def book(self) -> "PressureBook":
+        """Price pressure from player trades, in the get/add shape game/market.py expects."""
+        return PressureBook(self.conn)
+
+    # ---------------------------------------------------------------- wrecks
+    def add_wreck(self, wreck: dict) -> dict:
+        cur = self.conn.execute("INSERT INTO wrecks (system, name, items, expires) VALUES (?, ?, ?, ?)",
+                                (wreck["system"], wreck["name"], json.dumps(wreck["items"]), wreck["expires"]))
+        self.conn.commit()
+        return dict(wreck, id=cur.lastrowid)
+
+    def wrecks(self, system: str, now: float) -> list[dict]:
+        self.conn.execute("DELETE FROM wrecks WHERE expires <= ?", (now,))
+        self.conn.commit()
+        rows = self.conn.execute("SELECT id, system, name, items, expires FROM wrecks WHERE system = ? ORDER BY id",
+                                 (system,)).fetchall()
+        return [{"id": i, "system": s, "name": n, "items": json.loads(it), "expires": e} for i, s, n, it, e in rows]
+
+    # ---------------------------------------------------------------- control towers
+    def add_tower(self, pos: dict) -> dict:
+        cur = self.conn.execute("INSERT INTO towers (owner, system, moon, state) VALUES (?, ?, ?, ?)",
+                                (pos["owner"], pos["system"], pos["moon"], json.dumps(pos)))
+        self.conn.commit()
+        return dict(pos, id=cur.lastrowid)
+
+    def _towers(self, where: str, args: tuple) -> list[dict]:
+        rows = self.conn.execute(f"SELECT id, state FROM towers WHERE {where} ORDER BY id", args).fetchall()
+        return [dict(json.loads(st), id=i) for i, st in rows]
+
+    def tower(self, tower_id: int, now: float | None = None) -> dict | None:
+        """A tower, with fuel burned and its drill run up to now (when given)."""
+        t = next(iter(self._towers("id = ?", (tower_id,))), None)
+        if t and now is not None:
+            from .pos import settle
+            settle(t, now)
+            self.save_tower(t)
+        return t
+
+    def towers(self, system: str) -> list[dict]:
+        return self._towers("system = ?", (system,))
+
+    def tower_of(self, owner: int) -> dict | None:
+        return next(iter(self._towers("owner = ?", (owner,))), None)
+
+    def save_tower(self, pos: dict) -> None:
+        self.conn.execute("UPDATE towers SET state = ? WHERE id = ?",
+                          (json.dumps({k: v for k, v in pos.items() if k != "id"}), pos["id"]))
+        self.conn.commit()
+
+    def delete_tower(self, tower_id: int) -> None:
+        self.conn.execute("DELETE FROM towers WHERE id = ?", (tower_id,))
+        self.conn.commit()
+
+    def clone_tower(self, c, now: float) -> dict | None:
+        """The tower holding c's clone, if it still stands and is online (else you wake in known space)."""
+        ref = c.clone.get("pos")
+        if not ref:
+            return None
+        from .pos import online
+        t = self.tower(ref["id"], now)
+        return t if t and t["owner"] == c.user_id and online(t) else None
+
+    # ---------------------------------------------------------------- who's where
+    def pilots_in(self, location: str, exclude: int | None = None) -> list[Character]:
+        """Everyone in a system (docked or in space)."""
+        rows = self.conn.execute("SELECT user_id FROM characters WHERE state LIKE ?",
+                                 (f'%"location": {json.dumps(location)}%',)).fetchall()
+        out = [self.get(uid) for (uid,) in rows if uid != exclude]
+        return [c for c in out if c and c.location == location]
+
+    def set_wreck_items(self, wreck_id: int, items: dict) -> None:
+        """Update what's left in a wreck; an empty wreck is gone."""
+        if items:
+            self.conn.execute("UPDATE wrecks SET items = ? WHERE id = ?", (json.dumps(items), wreck_id))
+        else:
+            self.conn.execute("DELETE FROM wrecks WHERE id = ?", (wreck_id,))
         self.conn.commit()
 
     def delete(self, user_id: int) -> None:
         self.conn.execute("DELETE FROM characters WHERE user_id = ?", (user_id,))
+        self.conn.commit()
+
+
+class PressureBook:
+    """How much players have pushed each market's prices. It fades back to 0 (see game/market.py)."""
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def get(self, system: str, item: str, now: float) -> float:
+        from .market import decay
+        r = self.conn.execute("SELECT value, at FROM market_pressure WHERE system = ? AND item = ?",
+                              (system, item)).fetchone()
+        return decay(r[0], now - r[1]) if r else 0.0
+
+    def add(self, system: str, item: str, delta: float, now: float) -> None:
+        value = self.get(system, item, now) + delta
+        self.conn.execute("INSERT INTO market_pressure (system, item, value, at) VALUES (?, ?, ?, ?) "
+                          "ON CONFLICT(system, item) DO UPDATE SET value = excluded.value, at = excluded.at",
+                          (system, item, value, now))
         self.conn.commit()

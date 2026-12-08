@@ -1,36 +1,39 @@
-"""/create, /profile and /delete: character setup with Discord menus, buttons and forms."""
+"""Character screens: class select, naming, the character card, /create, /profile and /delete."""
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs.common import NavButton, OwnedView, action, class_color, for_send, image_screen, nav_view, show
 from game.character import Character, xp_to_next
-from game.data import ABILITIES, CLASSES
-from game.skilltree import TREE
+from game.data import STARTER_CLASSES as CLASSES  # only the 4 starters can be picked
+from game.render import render_card, render_class_select
 
 
-def profile_embed(c: Character, user: discord.abc.User | None = None) -> discord.Embed:
-    info = c.class_info
-    s = c.stats()
-    e = discord.Embed(title=f"{info['emoji']} {c.name}", description=f"Level {c.level} {info['name']}",
-                      color=discord.Color.gold())
-    if user:
-        e.set_thumbnail(url=user.display_avatar.url)
-    e.add_field(name="Stats", value=(
-        f"❤️ HP **{s['hp']}**\n💪 STR **{s['str']}**\n🔮 MAG **{s['mag']}**\n"
-        f"🛡️ DEF **{s['def']}**\n💨 SPD **{s['spd']}**"), inline=True)
-    e.add_field(name="Progress", value=(
-        f"XP {c.xp}/{xp_to_next(c.level)}\nAP **{c.ap}**\nGold {c.gold}\n"
-        f"Grid nodes {len(c.unlocked)}/{len(TREE.nodes)}"), inline=True)
-    abilities = ", ".join(ABILITIES[a]["name"] for a in c.abilities()) or "Attack only"
-    e.add_field(name="Abilities", value=abilities, inline=False)
-    passives = [TREE.nodes[n]["name"] for n in sorted(c.unlocked) if TREE.nodes[n].get("passive")]
-    if passives:
-        e.add_field(name="Passives", value=", ".join(passives), inline=False)
-    return e
+def card_screen(c: Character, view: discord.ui.View | None, note: str | None = None) -> dict:
+    return image_screen(render_card(c, xp_to_next(c.level)), view, note=note, color=class_color(c.class_info),
+                        filename="card.png")
+
+
+def class_select_screen(bot, owner_id: int, selected: str | None = None) -> dict:
+    text = None
+    if selected:
+        info = CLASSES[selected]
+        text = (f"{info['emoji']} **{info['name']}** selected. Press **Confirm** to name your hero.\n"
+                "-# You start with your class's license. Later you can buy 2 more class licenses on the board, "
+                "including the 4 advanced ones: 🔧 Engineer, 🔮 Psion, 🗡️ Shade and ⚜️ Warden.")
+    view = nav_view(*[NavButton("pick", cid, label=info["name"], emoji=info["emoji"], row=0,
+                                style=discord.ButtonStyle.primary if cid == selected else discord.ButtonStyle.secondary)
+                      for cid, info in CLASSES.items()],
+                    NavButton("confirm", selected or "", label="Confirm & name", emoji="✅", row=1,
+                              style=discord.ButtonStyle.success, disabled=selected is None),
+                    NavButton("hub", label="Back", emoji="⬅️", row=1))
+    return image_screen(render_class_select(selected), view, text=text,
+                        color=class_color(CLASSES[selected]) if selected else discord.Color.blurple(),
+                        filename="classes.png")
 
 
 class NameModal(discord.ui.Modal, title="Name your hero"):
-    hero_name = discord.ui.TextInput(label="Character name", min_length=2, max_length=24)
+    hero_name = discord.ui.TextInput(label="Character name", min_length=2, max_length=20)
 
     def __init__(self, bot, class_id: str):
         super().__init__()
@@ -38,72 +41,45 @@ class NameModal(discord.ui.Modal, title="Name your hero"):
         self.class_id = class_id
 
     async def on_submit(self, interaction: discord.Interaction):
-        if self.bot.db.get(interaction.user.id):
-            await interaction.response.send_message("You already have a character.", ephemeral=True)
+        from cogs.menu import MAX_CHARACTERS  # imported here to avoid a circular import
+        if self.bot.db.character_count(interaction.user.id) >= MAX_CHARACTERS:
+            await interaction.response.send_message(f"You already have {MAX_CHARACTERS} characters.", ephemeral=True)
             return
+        if interaction.user.id in self.bot.get_cog("BattleCog").busy:
+            await interaction.response.send_message("Finish your fight first.", ephemeral=True)
+            return
+        self.bot.db.bench(interaction.user.id)  # your current character waits on the Characters screen
         c = Character.new(interaction.user.id, str(self.hero_name.value).strip(), self.class_id)
         self.bot.db.save(c)
-        from cogs.menu import hub_screen  # imported here to avoid a circular import
-        note = (f"🎉 **{c.name}** the {c.class_info['name']} is ready! You have **{c.ap} AP**. "
-                "Open the 🗺️ Skill Grid to spend it, then ⚔️ Fight!")
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user, note))
+        from cogs.menu import story_screen  # imported here to avoid a circular import
+        note = (f"🚀 **{c.name}** the {c.class_info['name']} is ready. Missions on foot pay **SP** for the 🧠 "
+                f"Skill board; ship fights pay **LP** for the 🚀 License board (you start with {c.ap} LP).")
+        await show(interaction, lambda: story_screen(0, note))
 
 
-class ClassSelect(discord.ui.Select):
-    def __init__(self):
-        options = [discord.SelectOption(label=c["name"], value=cid, emoji=c["emoji"], description=c["description"][:100])
-                   for cid, c in CLASSES.items()]
-        super().__init__(placeholder="Choose your starting class…", options=options)
-
-    async def callback(self, interaction: discord.Interaction):
-        view: CreateView = self.view
-        view.class_id = self.values[0]
-        info = CLASSES[view.class_id]
-        b = info["base"]
-        start = info["start_node"]
-        e = discord.Embed(title=f"{info['emoji']} {info['name']}", description=info["description"],
-                          color=discord.Color.blurple())
-        e.add_field(name="Base stats", value=f"HP {b['hp']} · STR {b['str']} · MAG {b['mag']} · DEF {b['def']} · SPD {b['spd']}")
-        e.add_field(name="Starting node", value=f"{TREE.nodes[start]['name']} ({TREE.region_label(start)})", inline=False)
-        e.set_footer(text="You can still reach every region of the skill grid. Your class only sets where you start.")
-        view.confirm.disabled = False
-        await interaction.response.edit_message(embed=e, view=view)
+@action("pick")
+async def _pick(interaction: discord.Interaction, class_id: str):
+    if class_id not in CLASSES:
+        return
+    await show(interaction, lambda: class_select_screen(interaction.client, interaction.user.id, class_id))
 
 
-class CreateView(discord.ui.View):
+@action("confirm")
+async def _confirm(interaction: discord.Interaction, class_id: str):
+    if class_id not in CLASSES:
+        return await interaction.response.send_message("Pick a class first.", ephemeral=True)
+    await interaction.response.send_modal(NameModal(interaction.client, class_id))
+
+
+class ConfirmDeleteView(OwnedView):
     def __init__(self, bot, owner_id: int):
-        super().__init__(timeout=300)
-        self.bot = bot
-        self.owner_id = owner_id
-        self.class_id: str | None = None
-        self.add_item(ClassSelect())
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user.id == self.owner_id
-
-    @discord.ui.button(label="Confirm & name", emoji="✅", style=discord.ButtonStyle.success, disabled=True, row=1)
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(NameModal(self.bot, self.class_id))
-
-    @discord.ui.button(label="Back", emoji="⬅️", style=discord.ButtonStyle.secondary, row=1)
-    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
-        from cogs.menu import hub_screen
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user))
-
-
-class ConfirmDeleteView(discord.ui.View):
-    def __init__(self, bot, owner_id: int):
-        super().__init__(timeout=60)
-        self.bot = bot
-        self.owner_id = owner_id
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user.id == self.owner_id
+        super().__init__(bot, owner_id, timeout=60)
 
     @discord.ui.button(label="Yes, delete my character", style=discord.ButtonStyle.danger)
     async def yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.bot.db.delete(interaction.user.id)
-        await interaction.response.edit_message(content="Character deleted. Use `/create` to start again.", view=None)
+        await interaction.response.edit_message(content="Character deleted. Press **Play** to pick another or start again.",
+                                                embed=None, attachments=[], view=None)
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def no(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -114,30 +90,34 @@ class CharacterCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="create", description="Create your RPG character")
+    @app_commands.command(name="create", description="Create your character")
     async def create(self, interaction: discord.Interaction):
-        if self.bot.db.get(interaction.user.id):
-            await interaction.response.send_message("You already have a character. See `/profile`.", ephemeral=True)
+        from cogs.menu import MAX_CHARACTERS  # imported here to avoid a circular import
+        if self.bot.db.character_count(interaction.user.id) >= MAX_CHARACTERS:
+            await interaction.response.send_message(
+                f"You already have {MAX_CHARACTERS} characters (see 👥 **Characters** on your Profile). "
+                "Delete one with `/delete` to make room.", ephemeral=True)
             return
-        await interaction.response.send_message("Pick a starting class:", view=CreateView(self.bot, interaction.user.id),
-                                                ephemeral=True)
+        await show(interaction, lambda: class_select_screen(self.bot, interaction.user.id), new=True)
 
-    @app_commands.command(name="profile", description="Show your character, or another player's")
+    @app_commands.command(name="profile", description="Show your character card, or another player's")
     async def profile(self, interaction: discord.Interaction, player: discord.User | None = None):
         target = player or interaction.user
         c = self.bot.db.get(target.id)
         if not c:
-            await interaction.response.send_message(f"{target.display_name} has no character yet. Use `/create`.",
+            await interaction.response.send_message(f"{target.display_name} has no character yet. Press **Play**.",
                                                     ephemeral=True)
             return
-        await interaction.response.send_message(embed=profile_embed(c, target))
+        await show(interaction, lambda: card_screen(c, None), new=True, ephemeral=False)
 
-    @app_commands.command(name="delete", description="Delete your character and start over")
+    @app_commands.command(name="delete", description="Delete the character you're playing now")
     async def delete(self, interaction: discord.Interaction):
         if not self.bot.db.get(interaction.user.id):
             await interaction.response.send_message("You don't have a character.", ephemeral=True)
             return
-        await interaction.response.send_message("Are you sure? This can't be undone.",
+        c = self.bot.db.get(interaction.user.id)
+        await interaction.response.send_message(f"Delete **{c.name}** (Lv {c.level})? This can't be undone. "
+                                                "Your other characters are kept.",
                                                 view=ConfirmDeleteView(self.bot, interaction.user.id), ephemeral=True)
 
 

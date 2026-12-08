@@ -1,0 +1,71 @@
+{
+  "regions": {
+    "bulwark":    {"name": "Bulwark",    "emoji": "🟧", "color": [240, 140, 60],  "label_pos": [24, 24]},
+    "ballistics": {"name": "Ballistics", "emoji": "🟦", "color": [70, 200, 240],  "label_pos": [76, 24]},
+    "cyberwar":   {"name": "Cyberwar",   "emoji": "🟪", "color": [180, 100, 240], "label_pos": [76, 76]},
+    "biotech":    {"name": "Biotech",    "emoji": "🟩", "color": [90, 220, 130],  "label_pos": [24, 76]},
+    "bridge":     {"name": "Bridge",     "emoji": "⬜", "color": [210, 210, 210]}
+  },
+  "costs": {"stat": 1, "ability": 2, "passive": 3, "bridge": 3},
+  "nodes": {
+    "bw_core":   {"pos": [18, 18], "name": "Bulwark Core",    "region": "bulwark", "kind": "stat", "stats": {"hp": 20, "def": 1}, "ability": "provoke"},
+    "bw_str1":   {"pos": [26, 12], "name": "Servo Arms I",    "region": "bulwark", "kind": "stat", "stats": {"str": 2}},
+    "bw_hp1":    {"pos": [12, 26], "name": "Hull Plating I",  "region": "bulwark", "kind": "stat", "stats": {"hp": 30}},
+    "bw_bash":   {"pos": [34, 10], "name": "Shield Bash",     "region": "bulwark", "kind": "ability", "ability": "shield_bash"},
+    "bw_def1":   {"pos": [10, 34], "name": "Ablative Armor",  "region": "bulwark", "kind": "stat", "stats": {"def": 2}},
+    "bw_str2":   {"pos": [42, 12], "name": "Servo Arms II",   "region": "bulwark", "kind": "stat", "stats": {"str": 3}},
+    "bw_hp2":    {"pos": [12, 42], "name": "Hull Plating II", "region": "bulwark", "kind": "stat", "stats": {"hp": 50}},
+    "bw_slam":   {"pos": [36, 22], "name": "Seismic Slam",    "region": "bulwark", "kind": "ability", "ability": "seismic_slam"},
+    "bw_guard":  {"pos": [26, 32], "name": "Reactive Plating","region": "bulwark", "kind": "passive", "passive": {"guard": 0.15}, "desc": "Take 15% less damage"},
+
+    "ba_core":   {"pos": [82, 18], "name": "Ballistics Core", "region": "ballistics", "kind": "stat", "stats": {"str": 1, "spd": 1}, "ability": "precision_shot"},
+    "ba_spd1":   {"pos": [88, 26], "name": "Reflex Boost I",  "region": "ballistics", "kind": "stat", "stats": {"spd": 2}},
+    "ba_str1":   {"pos": [74, 12], "name": "Targeting I",     "region": "ballistics", "kind": "stat", "stats": {"str": 2}},
+    "ba_rail":   {"pos": [90, 34], "name": "Railgun",         "region": "ballistics", "kind": "ability", "ability": "railgun"},
+    "ba_crit1":  {"pos": [66, 10], "name": "Scope Lock",      "region": "ballistics", "kind": "passive", "passive": {"crit": 0.1}, "desc": "+10% critical hit chance"},
+    "ba_spd2":   {"pos": [88, 42], "name": "Reflex Boost II", "region": "ballistics", "kind": "stat", "stats": {"spd": 3}},
+    "ba_storm":  {"pos": [58, 12], "name": "Bullet Storm",    "region": "ballistics", "kind": "ability", "ability": "bullet_storm"},
+    "ba_crit2":  {"pos": [74, 32], "name": "Deadeye",         "region": "ballistics", "kind": "passive", "passive": {"crit": 0.1}, "desc": "+10% critical hit chance"},
+
+    "cy_core":   {"pos": [82, 82], "name": "Cyberwar Core",   "region": "cyberwar", "kind": "stat", "stats": {"mag": 2}, "ability": "corrode"},
+    "cy_mag1":   {"pos": [88, 74], "name": "Processing I",    "region": "cyberwar", "kind": "stat", "stats": {"mag": 2}},
+    "cy_hp1":    {"pos": [74, 88], "name": "Firewall",        "region": "cyberwar", "kind": "stat", "stats": {"hp": 20}},
+    "cy_virus":  {"pos": [90, 66], "name": "Virus Upload",    "region": "cyberwar", "kind": "ability", "ability": "virus"},
+    "cy_spd1":   {"pos": [66, 90], "name": "Overclocked Cores","region": "cyberwar", "kind": "stat", "stats": {"spd": 2}},
+    "cy_mag2":   {"pos": [88, 58], "name": "Processing II",   "region": "cyberwar", "kind": "stat", "stats": {"mag": 3}},
+    "cy_emp":    {"pos": [58, 88], "name": "EMP Burst",       "region": "cyberwar", "kind": "ability", "ability": "emp"},
+    "cy_zeroday":{"pos": [74, 68], "name": "Zero-Day Exploit","region": "cyberwar", "kind": "passive", "passive": {"debuff_extend": 1}, "desc": "Your debuffs last 1 extra turn"},
+
+    "bio_core":  {"pos": [18, 82], "name": "Biotech Core",    "region": "biotech", "kind": "stat", "stats": {"hp": 20}, "ability": "nano_patch"},
+    "bio_mag1":  {"pos": [26, 88], "name": "Biosynthesis I",  "region": "biotech", "kind": "stat", "stats": {"mag": 2}},
+    "bio_def1":  {"pos": [12, 74], "name": "Kevlar Weave I",  "region": "biotech", "kind": "stat", "stats": {"def": 2}},
+    "bio_stims": {"pos": [34, 90], "name": "Combat Stims",    "region": "biotech", "kind": "ability", "ability": "combat_stims"},
+    "bio_barrier":{"pos": [10, 66], "name": "Barrier Field",  "region": "biotech", "kind": "ability", "ability": "barrier_field"},
+    "bio_swarm": {"pos": [42, 88], "name": "Nanite Swarm",    "region": "biotech", "kind": "ability", "ability": "nanite_swarm"},
+    "bio_def2":  {"pos": [12, 58], "name": "Kevlar Weave II", "region": "biotech", "kind": "stat", "stats": {"def": 3}},
+    "bio_regen": {"pos": [26, 68], "name": "Regen Nanites",   "region": "biotech", "kind": "passive", "passive": {"regen": 0.05}, "desc": "Recover 5% max HP at the start of each turn"},
+
+    "bridge_bw_ba":  {"pos": [50, 8],  "name": "Breacher Protocol",    "region": "bridge", "kind": "bridge", "stats": {"str": 1, "spd": 1}},
+    "bridge_ba_cy":  {"pos": [92, 50], "name": "Smart Munitions",      "region": "bridge", "kind": "bridge", "stats": {"spd": 1, "mag": 1}},
+    "bridge_cy_bio": {"pos": [50, 92], "name": "Neural Interface",     "region": "bridge", "kind": "bridge", "stats": {"mag": 2}},
+    "bridge_bio_bw": {"pos": [8, 50],  "name": "Field Medic Training", "region": "bridge", "kind": "bridge", "stats": {"hp": 20, "def": 1}}
+  },
+  "links": [
+    ["bw_core", "bw_str1"], ["bw_core", "bw_hp1"], ["bw_str1", "bw_bash"], ["bw_hp1", "bw_def1"],
+    ["bw_bash", "bw_str2"], ["bw_def1", "bw_hp2"], ["bw_str2", "bw_slam"], ["bw_slam", "bw_guard"], ["bw_hp2", "bw_guard"],
+
+    ["ba_core", "ba_spd1"], ["ba_core", "ba_str1"], ["ba_spd1", "ba_rail"], ["ba_str1", "ba_crit1"],
+    ["ba_rail", "ba_spd2"], ["ba_crit1", "ba_storm"], ["ba_spd2", "ba_crit2"], ["ba_storm", "ba_crit2"],
+
+    ["cy_core", "cy_mag1"], ["cy_core", "cy_hp1"], ["cy_mag1", "cy_virus"], ["cy_hp1", "cy_spd1"],
+    ["cy_virus", "cy_mag2"], ["cy_spd1", "cy_emp"], ["cy_mag2", "cy_zeroday"], ["cy_emp", "cy_zeroday"],
+
+    ["bio_core", "bio_mag1"], ["bio_core", "bio_def1"], ["bio_mag1", "bio_stims"], ["bio_def1", "bio_barrier"],
+    ["bio_stims", "bio_swarm"], ["bio_barrier", "bio_def2"], ["bio_swarm", "bio_regen"], ["bio_def2", "bio_regen"],
+
+    ["bw_str2", "bridge_bw_ba"], ["bridge_bw_ba", "ba_storm"],
+    ["ba_spd2", "bridge_ba_cy"], ["bridge_ba_cy", "cy_mag2"],
+    ["cy_emp", "bridge_cy_bio"], ["bridge_cy_bio", "bio_swarm"],
+    ["bio_def2", "bridge_bio_bw"], ["bridge_bio_bw", "bw_hp2"]
+  ]
+}

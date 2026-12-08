@@ -1,34 +1,63 @@
 {
-  "warrior": {
-    "name": "Warrior",
-    "emoji": "⚔️",
-    "description": "Tough frontliner. Starts in the Might region.",
-    "base": {"hp": 60, "str": 8, "mag": 2, "def": 5, "spd": 4},
-    "growth": "str",
-    "start_node": "might_core"
+  "_doc": "starter classes can be picked when you make a character. Every class has a keystone license on the board (a passive and 2 abilities); you can hold 3 keystones, your starting one included. base = level 1 stats, growth = added every level after 1.",
+
+  "vanguard": {
+    "name": "Vanguard", "emoji": "🛡️", "role": "Tank · Melee", "starter": true,
+    "description": "Armored frontliner with a plasma blade. Provokes enemies so they hit him instead of the crew.",
+    "base":   {"hp": 1500, "str": 70, "mag": 10, "def": 70, "spd": 3, "crit": 5, "critdmg": 150, "acc": 0, "eva": 0, "res": 10},
+    "growth": {"hp": 150, "str": 8, "def": 10, "res": 0.5},
+    "keystone": "ks_vanguard", "legacy_start": "bw_core",
+    "sprite": {"shape": "vanguard", "color": [240, 140, 60]}
   },
-  "rogue": {
-    "name": "Rogue",
-    "emoji": "🗡️",
-    "description": "Fast critical striker. Starts in the Shadow region.",
-    "base": {"hp": 45, "str": 7, "mag": 2, "def": 3, "spd": 8},
-    "growth": "spd",
-    "start_node": "shadow_core"
+  "medic": {
+    "name": "Medic", "emoji": "💉", "role": "Healer · Buffer", "starter": true,
+    "description": "Keeps the crew alive with nanite patches and pumps them full of combat stims.",
+    "base":   {"hp": 1000, "str": 30, "mag": 80, "def": 40, "spd": 5, "crit": 5, "critdmg": 150, "acc": 0, "eva": 5, "res": 15},
+    "growth": {"hp": 120, "mag": 13, "def": 5, "res": 0.5},
+    "attack_stat": "mag",
+    "keystone": "ks_medic", "legacy_start": "bio_core",
+    "sprite": {"shape": "medic", "color": [90, 220, 130]}
   },
-  "mage": {
-    "name": "Mage",
-    "emoji": "🔮",
-    "description": "Fragile spellcaster with area damage. Starts in the Arcana region.",
-    "base": {"hp": 40, "str": 2, "mag": 9, "def": 2, "spd": 5},
-    "growth": "mag",
-    "start_node": "arcana_core"
+  "hacker": {
+    "name": "Hacker", "emoji": "💻", "role": "Debuffer", "starter": true,
+    "description": "Breaks into enemy systems: corrodes armor, builds up static and jams their weapons.",
+    "base":   {"hp": 1050, "str": 30, "mag": 95, "def": 40, "spd": 7, "crit": 5, "critdmg": 150, "acc": 5, "eva": 5, "res": 10},
+    "growth": {"hp": 125, "mag": 15, "def": 5, "acc": 0.5},
+    "attack_stat": "mag",
+    "keystone": "ks_hacker", "legacy_start": "cy_core",
+    "sprite": {"shape": "hacker", "color": [180, 100, 240]}
   },
-  "cleric": {
-    "name": "Cleric",
-    "emoji": "✨",
-    "description": "Healer and support. Starts in the Faith region.",
-    "base": {"hp": 50, "str": 4, "mag": 7, "def": 4, "spd": 4},
-    "growth": "mag",
-    "start_node": "faith_core"
+  "gunner": {
+    "name": "Gunner", "emoji": "🎯", "role": "Ranged DPS", "starter": true,
+    "description": "Long-range damage dealer. Paints targets, builds focus and lands huge critical hits.",
+    "base":   {"hp": 900, "str": 90, "mag": 20, "def": 30, "spd": 6, "crit": 8, "critdmg": 160, "acc": 5, "eva": 5, "res": 5},
+    "growth": {"hp": 110, "str": 14, "def": 4, "crit": 0.25},
+    "keystone": "ks_gunner", "legacy_start": "ba_core",
+    "sprite": {"shape": "gunner", "color": [70, 200, 240]}
+  },
+
+  "engineer": {
+    "name": "Engineer", "emoji": "🔧", "role": "Gadgets · Support", "starter": false,
+    "description": "Deploys sentry turrets and sticky charges, and makes every buff on the crew last longer.",
+    "keystone": "ks_engineer",
+    "sprite": {"shape": "gunner", "color": [255, 190, 70]}
+  },
+  "psion": {
+    "name": "Psion", "emoji": "🔮", "role": "Mind · Combos", "starter": false,
+    "description": "Stacks every debuff higher, confuses minds and ruptures all the stacks at once.",
+    "keystone": "ks_psion",
+    "sprite": {"shape": "hacker", "color": [255, 110, 200]}
+  },
+  "shade": {
+    "name": "Shade", "emoji": "🗡️", "role": "Stealth · Burst", "starter": false,
+    "description": "Starts every fight in stealth, blinds the enemy with smoke and eviscerates bleeding targets.",
+    "keystone": "ks_shade",
+    "sprite": {"shape": "vanguard", "color": [120, 120, 150]}
+  },
+  "warden": {
+    "name": "Warden", "emoji": "⚜️", "role": "Protector", "starter": false,
+    "description": "Shields the whole crew, reflects damage and makes everyone around them harder to hurt.",
+    "keystone": "ks_warden",
+    "sprite": {"shape": "medic", "color": [255, 230, 140]}
   }
 }

@@ -1,68 +1,222 @@
 # Game Design
 
-A multiplayer Discord RPG. Players build a character with Discord UI
-(buttons, menus, forms), grow it through a large shared **skill grid** and
-fight **auto-battles** with other players.
+A multiplayer space RPG on Discord, in a cold corporate-frontier setting with a few favourite systems
+borrowed from EVE-style games: clones and skill points, stations, trading, mining, manufacturing,
+ships with upgrades and rigs, and wormholes. Every screen is a drawn picture (or a short text panel)
+with buttons under it. Players grow a character across a big shared **skill board** and fight
+**auto-battles** with other players.
 
 ## Core loop
-1. `/create`: pick a starting class and a name.
-2. `/fight`: open a battle lobby. Other players click **Join** (party of up
-   to 4). The battle then plays itself out turn by turn, and everyone sees
-   the result.
-3. Earn XP and gold. Each level gives **AP** (ability points).
-4. `/skilltree`: spend AP to unlock nodes next to ones you already own.
-5. Repeat, against harder enemies as your level rises.
+1. Pick one of 4 starting classes and a name. You start at Port Calder, Teshra (0.9 security).
+2. Three kinds of points:
+   - **SP** from **ground missions** (on foot, pilot stats only): **merc contracts** on station decks and
+     planets (one fight) and **guild jobs** (3-5 fights in a row). SP buys **Skill board** nodes, and
+     nothing else.
+   - **LP** from **ship fights** (combat sites, anomalies, ambushes, wormhole enclaves; the active ship's
+     combat stats are added to the pilot). LP buys the **License board**: a node per hull, module and rig,
+     and piloting skills.
+   - **PP** from **corp jobs** buys the profession board.
+3. Merc SP = average fight value at your level × fight size × site pay × squad share. Guild SP = average
+   fight value × stages × (0.8 + 0.1 × job weight) × squad share. Ship-fight LP = 25 × site pay (×1.6
+   anomalies, ×1.5 wormholes, ×1.2 ambushes) × squad share, rounded.
+   **Level = SP spent on the Skill board** (`Character.sync_level`): level L needs 25 × L × (L − 1) SP
+   spent in total (50 × L from L to L + 1), and every level adds the class's stat growth. No cap; a board
+   reset refunds the SP and the levels go with it. There's no injecting.
+   **Death** costs only unspent SP. **Clone insurance** (cloning bay) keeps up to 2,500 or 10,000 unspent SP
+   through one death for 150 or 300 Cr (half price at Concord stations with good standing).
+   Moving your clone to a station is free.
+4. Spend SP on the 🧠 Skill board and LP on the 🚀 License board, unlocking nodes next to ones you own.
+5. At any level, talk to Juno for **Juno's Last Run** (`game/juno.py`; tuned for level 10 and scaled to the squad's level): three one-fight chapters with Juno as an
+   NPC gunner on your side (she doesn't count toward enemy scaling; each chapter adds fixed `escorts` instead).
+   Progress is `flags["juno"]`; squadmates on the same chapter advance too. Juno dies in chapter 3 and every
+   crew member who clears it gets the Rustwing
+   and opens the Reach.
+6. Then: undock, warp between the sites in each system, travel, trade, mine, manufacture, buy and fit
+   ships, scan wormholes, pick sides among the three factions, and level the four professions (Mining,
+   Industry, Trade, Navigation), each with its own small board paid in PP. PP comes only from corp jobs
+   (`game/missions.py`): deliveries for the corp that hires for that profession. Rank goes up every 5 PP earned.
+
+**Squads.** More players means more and tougher enemies (normalized so the enemy group's value matches the
+squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split evenly: ×1, ×1.5, ×3 or ×4 each.
+
+## The Reach
+- **Systems** (`data/universe.json`, laid out by `tools/expand_universe.py`): 22 systems joined by gates.
+  High-sec homes: Concord (Halcyon Prime capital, Aurel, Teshra, Verity, Kessra), Compact (Vashti Prime capital,
+  Rosemark, Lantern, Freeholm) and Covenant (Ashfall capital, Vigil, Pyre, Cinderhold). Between each pair a
+  low-sec border of two systems (Brightwater/Hollow Spire, Vashti Reach/Redline, Saltmarch/Morrow's Rest), and
+  every border opens onto the null-sec core (Grave Drift, Dead Meridian, Obsidian Gulf). Each capital has its
+  faction's shipyard. Security from 1.0 down to 0.0. Lower security: tougher hostiles, richer belts, more wormholes, and dying
+  there costs your cargo.
+- **Inside a system:** you're either docked at a station or in space at a site. Sites are the system's
+  stations (1-3 each, faction-owned or independent, each with its own services: merc, guild, clone,
+  outfit, market, refinery, industry, shipyard), its jump gates, asteroid belts, fixed combat sites,
+  daily **anomalies** (seeded per system per day; combat ×1.6 pay, ore pockets ×2 mining, relic caches you
+  hack once a day) and wormhole signatures. You warp between sites; jumping a gate lands you at the
+  next system's gate. You need your own ship to undock.
+- **Factions** (`data/factions.json`): Halcyon Concord → Vashti Free Compact → Ashen Covenant → Concord, each
+  at war with the next. A guild job for faction X: standing +a with X, −a with X's target, +a/3 with the
+  third (a = 0.3 + 0.1 × LP). Standing runs −10 to +10. At −5 or worse X's stations refuse docking; from
+  +2 you get X's perk (Concord: clone insurance half price; Compact: 0% sales tax; Covenant: +25% guild SP); every
+  point above 0 is 1% off at X's stations (max 10%). Each job also adds influence for X in that system (and
+  removes half as much from X's target); the faction with the most influence holds the system and its
+  jobs there pay +10% SP. Influence is shared by every player, so the map shifts with what people take on.
+- **Market** (`game/market.py`): mid = base × regional (exports 0.9, imports 1.12) × drift (three sine waves:
+  9 h ±3%, 41 h ±6%, 7 d ±6%, phase per system and item) × news event × e^pressure. Instant buys pay mid +6%,
+  instant sells get mid −6%, minus 4% sales tax, so a route needs a ~17% gap to pay; that happens on ~16% of
+  route-days, mostly when news hits. **Events:** one per 6 h slot (seeded by slot), 60% shortages ×1.35-1.9,
+  the rest gluts ×0.5-0.75, lasting 18-54 h, ramping in 3 h and out 6 h, rumored 4 h early on the Newswire.
+  **Pressure:** a trade of V credits moves the price by e^(V/120,000), averaged over the trade; it decays with
+  a 6 h half-life (shared by all players, `market_pressure` table). **Orders:** buy orders at the bid (or 1%
+  over / 3% / 7% under), sell orders at the ask (or 1% under / 3% / 7% over); 1.5% broker fee up front, max 5.
+  They fill at 5,000 Cr of NPC flow an hour × min(3, e^(−gap/2%)) where gap is how far from the best price
+  they sit, checked in 15-minute steps whenever you load your character. Buys go to that station's hangar.
+  **Intel:** you see other systems' prices only as of your last visit (the market scanner perk shows all).
+- **Corp jobs** (`game/missions.py`, `data/corps.json`): Ferrocline (mining), Halvorsen-Teague (industry),
+  Lantern Line (trade) and Quietus (navigation). Each station with an office posts 3 jobs every 8 h, seeded by
+  station and slot. Rewards are ~1.3-2× the goods' value plus a flat sum, and 1-3 PP. Couriers carry sealed
+  crates (no market value) and put up 25 Cr/m³ collateral, lost if late, dropped or killed.
+- **Mining** (mini-game, `game/minigames.py`): a 4×5 rock face with 8 laser cycles (+1 per 15 minutes of
+  Mining-board time perks). Rock richness 0-3 comes from 2 vein centres (3 in ore anomalies); each cycle mines
+  one rock for richness × 12 × mining power (×2 in ore anomalies). 1-3 gas pockets (more in low security) cost
+  2 extra cycles; a rock next to one "hisses". Korvium, Aetherite and Hollow Gas need Mining board unlocks.
+  Refineries turn 10 ore into minerals. (Old timed runs still collect.)
+- **Hacking** (mini-game, relic sites once a day): a 4×5 node grid. You start on an edge node and can only
+  open nodes next to opened ones. Empty nodes show the distance to the core. 3-5 firewalls (22-40 coherence
+  each), 3 data caches, 1 restoration node (+30). Coherence = 60 + 40 × scan strength. The core pays two
+  rolls of the relic table and ends the hack; 0 coherence ends it with what you have.
+- **Pirates:** each mini-game action adds threat 0.015 × (1 − sec)² (wormholes count as 0.0) and pirates
+  arrive with probability = threat so far. Jumping into a system has a gate camp chance of 0.3 × (1 − sec)²,
+  which stops the autopilot there. Either way you get a 30-second distress lobby that launches by itself.
+- **Death:** the active ship and all its cargo are destroyed. Each cargo stack has a 50% chance that 25-75% of
+  it survives in a wreck (2 hours, lootable by anyone). No ships left: a free Calder Skiff. You wake up at the
+  station where your clone is (move it for free at any cloning bay).
+- **Class combos:** 28 pair titles and 56 trio titles for the class licenses you hold (`data/class_combos.json`).
+- **Industry:** blueprints are bought once; each job takes minerals from your hold, a station fee and
+  time, and delivers gear, supplies, ship parts, trade goods or whole hulls.
+- **Ships** (`data/ships.json`): T1 hulls anyone can fly: Rustwing (story), Mule (hauler), Prospector
+  (mining barge), Lancer (combat), Wayfinder (explorer). Industrial tiers (License board node, sold
+  at any shipyard): mining Bedrock 40k / Maw 260k, transport Packhorse 45k / Atlas 400k, gas Siphon 7k /
+  Mistcaller 45k / Vortex 260k (`gas` rating = gas yield; other hulls harvest gas at half their mining).
+  Each faction (Concord, Compact, Covenant) has its own frigate (14k), battlecruiser (70k), battleship
+  (220k), marauder (650k) and titan (5M), sold only at that faction's shipyards (Halcyon Bastion,
+  Aurel and Kessra for the Concord; Vashti Free Exchange and Vashti Free Port for the Compact; Ashfall Sanctum
+  and the Ashen Cathedral for the Covenant) and only with standing +2 and the matching license. Upgrades swap freely; rigs are destroyed
+  when removed. Every T1 upgrade and rig has a T2 (`<id>_t2`: bonuses ×1.6, price ×3); Fire Control,
+  Gravimetric and Sleeper Core are the advanced rigs. Fitting any part needs its License board node. Ship
+  combat stats count only in ship fights, never in ground missions.
+- **Hull size and wormholes:** frigates, T1 hulls and the Siphon 1; BCs and tier II industrials 2;
+  battleships and tier III industrials 3; marauders 4; titans 5. C1 holes pass up to
+  BCs, C2 up to battleships, C3 up to marauders; titans never fit a wormhole.
+- **Wormholes** (`game/jspace.py`): 30 fixed J-systems (`wh-j01`…`wh-j30`, 10 per class, seeded). Each has a
+  static (kind fixed per system: highsec/lowsec/nullsec/Class N) living 20 h with a per-system phase; when it
+  dies the next generation opens to a new random system of that kind. Every 4 h slot opens 6 wandering
+  wormholes (16-24 h): 40% J↔known space (weighted by each system's `wormholes`), 60% J↔J. All seeded by time,
+  so everyone sees the same network. Last 3 h = end of life. Scanning uses 1 probe (Wayfinder/Gravimetric
+  Rig/Wormhole Theory give a chance to recover it) and resolves each hidden wormhole here with
+  min(95%, 50% × scan strength); found ones are per-pilot bookmarks. Jumping lands you on the same wormhole's
+  far side. Collapses never move you; stranded = in J-space with no live bookmark and no probes. Self-destruct
+  = a normal death that always wakes you in known space. Helpers in the same system share bookmarks, and give
+  up to 4 probes to pilots who have none.
+- **Control towers** (`game/pos.py`, `towers` table): anchored at a moon (unique per moon and per owner).
+  Fuel burns 3/h; online time runs the drill (silicates 10/h, cobaltine 6/h, ichor 4/h) into a 20,000 m³
+  hangar, settled whenever someone looks. The clone bay stores `clone.pos`; on death you wake at the tower
+  only if it's online (`db.clone_tower`). Unanchoring needs an empty hangar and returns kit and whole fuel.
 
 ## Combat: turn-based autoplay
 - Every round, all fighters act in speed (SPD) order.
-- No player input during a fight. Each fighter picks an action itself:
-  1. Heal if an ally is below 50% HP and a heal is ready
-  2. Hit all enemies if 2+ are alive and an area attack is ready
-  3. Otherwise use the strongest single-target ability that's ready
-  4. Otherwise do a basic attack
+- No player input during a fight. Players can set a **combat priority** (🪪 Profile → ⚔️ Combat priority,
+  `cogs/priority.py`): each turn they use the first ability in their order that's off cooldown and would do
+  something (heals wait for someone under 50% HP, buffs aren't recast while active, debuffs skip targets that
+  have them), else the smart choice below. Cooldowns are 2-5 of the fighter's own turns.
+  Otherwise each fighter picks an action itself:
+  1. Heal if an ally is below 50% HP (or cleanse an ally locked down by crowd control)
+  2. Fire a **combo finisher** if a target is primed for at least ×1.5 damage
+  3. Self-buff (e.g. Provoke, Sentry Turret) if it isn't already active
+  4. Debuff enemies that don't have that debuff yet (or have few stacks)
+  5. Buff allies that don't have that buff yet
+  6. Hit all enemies if 2+ are alive and an area attack is ready
+  7. Otherwise use the strongest single-target ability (preferring Marked targets), or a basic attack
 - Abilities have cooldowns (in rounds).
-- Damage = `stat × power − DEF × 0.5`, ±10% random, ×1.5 on a crit.
+- **Hit chance** = 90% + attacker ACC − target EVA, kept between 20% and 100%. Stunned/frozen targets can't dodge.
+- **Damage** = `stat × power − DEF × 0.5` (at least 10% of the hit), ±10% random, then multipliers:
+  combo bonuses, Exposed stacks, passives, guard; a crit multiplies by CRIT DMG (base 150%).
+- **RES** is the chance to shrug off a debuff (at most 75%). Crowd control (Stun, Freeze, Silence, Disarm,
+  Confuse, Berserk, Fear) also can't land on a **Steady** fighter, which you become after a Stun or Freeze ends.
+- **Status effects** (`data/statuses.json`) last a few of the target's turns and tick down at the start of each.
+  Many **stack** (Blind up to 50, Bleed 20, Poison 25, Corroded 10, Static 10, Focus 10...), and re-applying
+  adds stacks and refreshes the duration.
+- **Combos:** primers + finishers. Static → Overload (stun at 5+), Fuel-Soaked → fire attacks (Ignite),
+  5 Chill → Frozen → Psionic Shatter, Bleed → Eviscerate, Prone → Pile Driver, Marked → any sure crit,
+  Psychic Rupture eats every debuff stack, Sticky Charge explodes on the next hit.
 - The fight ends when one side is wiped out, or after 30 rounds (a draw).
 
-## Skill grid (like a license board / sphere grid)
-- One connected map of nodes split into 4 **regions**: Might, Shadow,
-  Arcana and Faith.
-- Each class starts on its region's core node (already unlocked).
-- You can unlock a node only if it **links** to one you already own, so you
-  "travel" across the grid.
-- **Bridge** nodes join neighbouring regions in a ring:
-  Might ↔ Shadow ↔ Arcana ↔ Faith ↔ Might.
-  A Warrior can head into Shadow for crits, or into Faith to pick up healing.
-- Node kinds:
-  - **stat**: e.g. +2 STR (1 AP)
-  - **ability**: a new combat move (2 AP)
-  - **passive**: an always-on effect (3 AP)
-  - **bridge**: a gateway into another region (3 AP)
-- All grid content lives in `data/skill_tree.json`. Adding nodes needs no
-  code changes.
+## Character board (SP)
+- 216 nodes in 8 wedge-shaped **regions**, one per class, in rings:
+  Vanguard, Warden, Medic, Psion, Hacker, Shade, Gunner, Engineer.
+  The inner rings link across wedges; the outer rings only link inside their own wedge.
+- Each region has a **class license** (keystone, 1,000 SP) on the **outer rim**: a passive and 2 unique
+  abilities, 9-16 steps from any other license. Behind it are 3 nodes reachable only through it: two
+  "III" stat nodes and a mastery passive. You start owning your class's license and may hold **3**.
+- Node kinds: **stat** (100 SP, e.g. +100 HP, +10 ATK, +2% CRIT; outer rings give 1.5×),
+  **ability** (250 SP), **passive** (400 SP), **class license** (1,000 SP); 43,500 SP for the whole board
+  (about level 42). Every SP spent also counts toward your level. Saves from the inject era get the SP they
+  injected back as unspent SP, and their level is recomputed from the board (`sp_v` 2).
+- **Reset board:** 250 Cr + 50 Cr × level refunds every SP spent and lets you pick a new starting class.
+
+## License board (LP)
+- 101 nodes in trees around `ship_root` (`tools/gen_shipboard.py` → `data/ship_board.json`), one wedge per
+  region, each node with its own `cost` (64,150 LP for all of it):
+  - **Piloting**: Lancer (free), then Gunnery I-III (+ATK/TECH), Motion Prediction and Sharpshooter (ACC,
+    CRIT), Navigation and Evasive Maneuvering (SPD, EVA), Shield Operation, Armor Layering, Hull Upgrades,
+    Resistance Phasing, Capital Gunnery and Fleet Command (+8% / +12% to all ship stats).
+  - **Concord / Covenant / Compact**: frigate 300 → battlecruiser 600 → battleship 1,200 → marauder 2,000 →
+    titan 3,000 LP, with faction skills that count only in that faction's hulls (keys like
+    `concord.ship_hp`): Concord drones (each turn they hit a foe for a share of your attack stat) and tank,
+    Covenant damage, crits and Burn-Through (ignores DEF), Compact speed, evasion, Remote Repair (heals the
+    most damaged squadmate each turn) and Logistics Wing (squad damage reduction).
+  - **Modules / Rigs**: a gateway skill, then every T1 part (100 / 150 LP) with its T2 behind it (400 / 500),
+    the advanced rigs (700) and Fitting / Rigging Mastery (+1 slot, 2,000).
+  - **Industry / Exploration**: Prospector, Mule and Wayfinder (free) lead to the mining, transport and gas
+    tiers (300-1,500 LP) and yield, cargo and scan skills.
+  - Perks: `ship_hp/def/dmg/acc/crit/critdmg/spd/eva/res` add to your ship's fight stats
+    (`universe.ship_combat`); `drones`, `remote_repair`, `pierce`, `aura_guard` become fight passives in
+    ship fights (`universe.ship_passives`, `combat._ship_extras`).
+  - Free nodes (`"free"` in the board file) are owned by everyone. Saves from the first board (`lp_v` < 3) keep
+    their old licenses as the matching new nodes (a hull-class license gives all three factions' hulls of
+    that class), get the LP for every other old node back, and get the nodes for ships and parts they own.
+- The board is generated by `tools/gen_board.py` into `data/skill_tree.json`.
+- Characters from the old 37-node grid get their spent points back the first time they load.
 
 ## Stats
 | Stat | Meaning |
 |------|---------|
 | HP   | Health |
-| STR  | Physical damage |
-| MAG  | Spell damage and healing |
-| DEF  | Lowers damage taken |
+| ATK  | Basic attacks (most classes) and weapon abilities (`str` in the data files) |
+| TECH | Tech abilities, heals, damage over time, shields, turrets, bombs (`mag` in the data files) |
+| DEF  | Each hit is cut by half your DEF |
 | SPD  | Who acts first each round |
+| CRIT / CRIT DMG | Crit chance (base 5%) / crit multiplier (base 150%) |
+| ACC / EVA | Added to / taken off the 90% base hit chance |
+| RES  | Chance to resist debuffs |
 
-Each level gives +5 HP, +1 to the class's main stat and +3 AP.
+Each level (from SP spent on the board) gives the class's `growth` (e.g. Vanguard +150 HP, +8 ATK, +10 DEF,
++0.5% RES).
 
 ## Classes
-| Class   | Starts in | Main stat |
-|---------|-----------|-----------|
-| Warrior | Might     | STR |
-| Rogue   | Shadow    | STR/SPD |
-| Mage    | Arcana    | MAG |
-| Cleric  | Faith     | MAG (healing) |
+| Class    | Starter? | Role           | License    |
+|----------|----------|----------------|------------|
+| Vanguard | yes      | Tank, melee    | Bulwark: guard + counter; Provoke, Shield Bash |
+| Medic    | yes      | Healer, buffer | Triage: +healing, heals cleanse; Nano-Patch, Combat Stims |
+| Hacker   | yes      | Debuffer       | Exploit: +dmg per debuff type; Corrode, Static Field |
+| Gunner   | yes      | Ranged damage  | Deadeye: hits build Focus; Precision Shot, Paint Target |
+| Engineer | no       | Gadgets        | Overclock: longer buffs, stronger gadgets; Sentry Turret, Sticky Charge |
+| Psion    | no       | Mind, combos   | Resonance: +50% debuff stacks; Mind Spike, Psychic Rupture |
+| Shade    | no       | Stealth, burst | Shadowstep: start in Stealth; Smoke Bomb, Eviscerate |
+| Warden   | no       | Protector      | Aegis: team damage reduction, thorns; Mirror Ward, Sanctuary |
+
+Medic and Hacker basic attacks use TECH (`attack_stat` in classes.json).
 
 ## Roadmap ideas
-- Skill grid shown as a picture (drawn with Pillow)
-- Gear and a `/shop`
-- Zones/dungeons with bosses (`/explore`)
 - PvP duels
+- Picking an advanced class as your starting class after reaching some milestone
 - Locked "gate" nodes that need a key item or a level

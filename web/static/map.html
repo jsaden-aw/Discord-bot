@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Nebulizer · Star Map</title>
+<style>
+  :root {
+    --panel: rgba(12, 16, 32, 0.86);
+    --edge: rgba(110, 125, 190, 0.45);
+    --text: #eef2ff;
+    --muted: #96a0bf;
+    --accent: #7c8cff;
+    --font: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060f; color: var(--text); font-family: var(--font); }
+  canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
+  canvas.pointing { cursor: pointer; }
+  canvas.dragging { cursor: grabbing; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+           backdrop-filter: blur(6px); box-shadow: 0 10px 40px rgba(0,0,0,.45); }
+
+  #hud { top: 70px; left: 16px; padding: 14px 18px; width: 280px; }
+  #hud .name { font-size: 22px; font-weight: 700; }
+  #hud .sub { color: var(--muted); font-size: 13px; margin-top: 4px; line-height: 1.5; }
+  #hud .sub b { color: var(--text); }
+  .stand { margin-top: 12px; }
+  .stand .row { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 13px; }
+  .stand .lbl { width: 86px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,.07); position: relative; overflow: hidden; }
+  .bar .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.3); }
+  .bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+  .stand .val { width: 40px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  #info { top: 70px; right: 16px; width: 340px; max-height: calc(100% - 150px); overflow-y: auto; padding: 18px 20px;
+          display: none; }
+  #info .title { font-size: 28px; font-weight: 700; letter-spacing: .5px; }
+  #info .sec { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
+               border: 1px solid; letter-spacing: 1px; }
+  #info .blurb { margin-top: 12px; color: #cfd6f5; font-size: 14px; line-height: 1.5; }
+  #info h4 { margin: 18px 0 8px; font-size: 12px; letter-spacing: 2px; color: var(--muted); }
+  .station { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border-left: 3px solid; margin-top: 8px; }
+  .station .sn { font-weight: 700; font-size: 15px; }
+  .station .so { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .tag { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: rgba(124,140,255,.12); border: 1px solid rgba(124,140,255,.3); }
+  .infl { display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .inflkey { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .route { font-size: 14px; line-height: 1.6; }
+  .route b { color: #ffe08a; }
+
+  #legend { left: 16px; bottom: 20px; padding: 10px 14px; font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; max-width: 560px; }
+  #legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+  #gate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  #gate .panel { position: static; padding: 30px 36px; max-width: 460px; }
+  #gate h1 { margin: 0 0 10px; letter-spacing: 3px; }
+  #gate p { color: var(--muted); font-size: 17px; line-height: 1.5; margin: 6px 0; }
+  @media (max-width: 1100px) {
+    #hud { top: 12px; width: 230px; }
+    #info { top: auto; bottom: 74px; left: 12px; right: 12px; width: auto; max-height: 45%; }
+    #legend { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="panel" style="display:none">
+  <div class="name" id="hname"></div>
+  <div class="sub" id="hsub"></div>
+  <div class="stand" id="stand"></div>
+</div>
+<div id="info" class="panel"></div>
+<div id="legend" class="panel" style="display:none">
+  <span><i style="background:#6ee7b7"></i>High security</span>
+  <span><i style="background:#fbbf24"></i>Low security</span>
+  <span><i style="background:#f87171"></i>Null security</span>
+  <span>◎ You · 🧬 Your clone · lines are stargates</span>
+  <span>Click a system · drag to move · scroll to zoom</span>
+</div>
+<div id="gate"><div class="panel"><h1>NEBULIZER</h1>
+  <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p></div></div>
+
+<script src="/static/nav.js"></script>
+<script>
+"use strict";
+const WORLD = 1000, MARGIN = 90;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+let W = 0, H = 0, DPR = 1, data = null, cam = { x: 0, y: 0, s: 1 }, tween = null;
+let hover = null, selected = null, stars = [], dust = [], route = [];
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const mix = (c, d, t) => c.map((v, i) => Math.round(v + (d[i] - v) * t));
+const secColor = s => s >= 0.5 ? [110, 231, 183] : s > 0 ? [251, 191, 36] : [248, 113, 113];
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+
+function wpos(id) { const [x, y] = data.systems[id].pos; return [MARGIN + x / 100 * (WORLD - 2 * MARGIN), MARGIN + y / 100 * (WORLD - 2 * MARGIN)]; }
+const toScreen = (x, y) => [x * cam.s + cam.x, y * cam.s + cam.y];
+const toWorld = (x, y) => [(x - cam.x) / cam.s, (y - cam.y) / cam.s];
+
+function resize() {
+  DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  stars = Array.from({ length: Math.round(W * H / 1800) }, () => ({ x: Math.random() * W, y: Math.random() * H,
+    r: Math.random() < .88 ? .7 : 1.5, a: .25 + Math.random() * .75, p: Math.random() * 6.28, d: .2 + Math.random() * .8 }));
+}
+function fit(animate) {
+  const s = Math.min(W / WORLD, H / WORLD) * 0.95;
+  const t = { s, x: (W - WORLD * s) / 2, y: (H - WORLD * s) / 2 + (W < 1100 ? -40 : 10) };
+  animate ? (tween = { from: { ...cam }, to: t, t0: performance.now(), ms: 400 }) : (cam = t);
+}
+
+// shortest gate route from where you are (breadth-first: every jump costs the same)
+function pathTo(target) {
+  const start = data.me.location;
+  if (!start || !data.systems[start] || start === target) return start === target ? [start] : [];
+  const prev = { [start]: null }, q = [start];
+  while (q.length) {
+    const s = q.shift();
+    if (s === target) break;
+    for (const g of data.systems[s].gates) if (!(g in prev)) { prev[g] = s; q.push(g); }
+  }
+  if (!(target in prev)) return [];
+  const out = []; for (let s = target; s; s = prev[s]) out.unshift(s); return out;
+}
+
+function draw(t) {
+  if (tween) {
+    const k = Math.min(1, (t - tween.t0) / tween.ms), e = 1 - Math.pow(1 - k, 3);
+    for (const p of ["x", "y", "s"]) cam[p] = tween.from[p] + (tween.to[p] - tween.from[p]) * e;
+    if (k >= 1) tween = null;
+  }
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#070917"); g.addColorStop(.6, "#0c0a20"); g.addColorStop(1, "#160a22");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    ctx.fillStyle = `rgba(220,225,255,${s.a * (.6 + .4 * Math.sin(t / 900 * s.d + s.p))})`;
+    const px = ((s.x + cam.x * s.d * .04) % W + W) % W, py = ((s.y + cam.y * s.d * .04) % H + H) % H;
+    ctx.fillRect(px, py, s.r, s.r);
+  }
+  if (!data) return;
+  const S = cam.s, ids = Object.keys(data.systems);
+
+  // faction nebulas: each system glows in its leading faction's colour
+  ctx.globalCompositeOperation = "lighter";
+  for (const id of ids) {
+    const sys = data.systems[id], lead = Object.keys(sys.influence)[0];
+    const col = lead ? data.factions[lead].color : sys.color;
+    const [x, y] = toScreen(...wpos(id)), r = 230 * S;
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, rgb(col, .13)); rg.addColorStop(1, rgb(col, 0));
+    ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalCompositeOperation = "source-over";
+
+  // gates
+  const onRoute = new Set(); for (let i = 1; i < route.length; i++) onRoute.add([route[i - 1], route[i]].sort().join("|"));
+  const drawn = new Set();
+  for (const id of ids) for (const gto of data.systems[id].gates) {
+    if (!data.systems[gto]) continue;
+    const key = [id, gto].sort().join("|"); if (drawn.has(key)) continue; drawn.add(key);
+    const [ax, ay] = toScreen(...wpos(id)), [bx, by] = toScreen(...wpos(gto));
+    const hot = onRoute.has(key);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = hot ? "rgba(255,224,138,.95)" : "rgba(140,155,230,.35)";
+    ctx.lineWidth = hot ? Math.max(2.5, 5 * S) : Math.max(1, 2 * S);
+    ctx.shadowColor = hot ? "rgba(255,210,90,.9)" : "transparent"; ctx.shadowBlur = hot ? 14 : 0;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // traffic: little lights travelling along every gate line
+    const n = hot ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const k = ((t / (hot ? 1400 : 4000) + i / n + (key.length % 7) / 7) % 1);
+      const [px, py] = [ax + (bx - ax) * k, ay + (by - ay) * k];
+      ctx.fillStyle = hot ? "rgba(255,240,190,.95)" : "rgba(190,200,255,.55)";
+      ctx.beginPath(); ctx.arc(px, py, hot ? 3 : 2, 0, 6.28); ctx.fill();
+    }
+  }
+
+  // systems
+  const pulse = .5 + .5 * Math.sin(t / 420);
+  for (const id of ids) {
+    const sys = data.systems[id], [x, y] = toScreen(...wpos(id));
+    const col = secColor(sys.sec), big = (id === hover || id === selected) ? 1.25 : 1;
+    const r = (11 + 4 * sys.stations.length) * Math.max(.6, S) * big;
+    // star corona
+    const cg = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
+    cg.addColorStop(0, rgb(sys.color, .55)); cg.addColorStop(.35, rgb(sys.color, .18)); cg.addColorStop(1, rgb(sys.color, 0));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, y, r * 3.2, 0, 6.28); ctx.fill();
+    const core = ctx.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r);
+    core.addColorStop(0, "#ffffff"); core.addColorStop(.4, rgb(mix(sys.color, [255, 255, 255], .4))); core.addColorStop(1, rgb(sys.color));
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.28); ctx.fill();
+    // security ring
+    ctx.strokeStyle = rgb(col, .9); ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 6.28); ctx.stroke();
+    // stations orbiting
+    sys.stations.forEach((st, i) => {
+      const a = t / 3000 + i * 6.28 / sys.stations.length, d = r + 16 * Math.max(.7, S);
+      const owner = st.owner && data.factions[st.owner] ? data.factions[st.owner].color : [210, 215, 230];
+      ctx.fillStyle = rgb(owner); ctx.fillRect(x + Math.cos(a) * d - 3, y + Math.sin(a) * d - 3, 6, 6);
+    });
+    // you are here
+    if (id === data.me.location) {
+      ctx.strokeStyle = `rgba(255,255,255,${.4 + .6 * pulse})`; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -t / 60;
+      ctx.beginPath(); ctx.arc(x, y, r + 26 + 6 * pulse, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = "800 12px Bahnschrift, Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#ffffff"; ctx.fillText(data.me.in_wormhole ? "YOUR WORMHOLE'S GATEWAY" : "YOU ARE HERE", x, y - r - 34);
+    }
+    if (id === data.me.clone) {
+      ctx.font = `${Math.max(14, 18 * S)}px Segoe UI Emoji, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("🧬", x + r + 24, y - r - 6);
+    }
+    if (id === selected) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(t / 1000);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([5, 7]);
+      ctx.beginPath(); ctx.arc(0, 0, r + 14, 0, 6.28); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+    }
+    // name
+    ctx.font = `700 ${Math.max(13, 20 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(5,6,16,.9)";
+    const ly = y + r + 14 * Math.max(.8, S);
+    ctx.strokeText(sys.name, x, ly); ctx.fillStyle = "#eef2ff"; ctx.fillText(sys.name, x, ly);
+    ctx.font = `700 ${Math.max(10, 13 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+    const sl = sys.sec_label;
+    ctx.strokeText(sl, x, ly + Math.max(16, 23 * S)); ctx.fillStyle = rgb(col); ctx.fillText(sl, x, ly + Math.max(16, 23 * S));
+  }
+}
+function loop(t) { draw(t); requestAnimationFrame(loop); }
+
+function standingBars(list) {
+  return list.map(([name, color, v]) => {
+    const w = Math.min(50, Math.abs(v) * 5);
+    const fill = v >= 0 ? `left:50%;width:${w}%;background:${rgb(color)}` : `right:50%;width:${w}%;background:#f87171`;
+    return `<div class="row"><div class="lbl" style="color:${rgb(color)}">${esc(name)}</div>
+      <div class="bar"><div class="mid"></div><div class="fill" style="${fill}"></div></div>
+      <div class="val">${v > 0 ? "+" : ""}${v.toFixed(1)}</div></div>`;
+  }).join("");
+}
+
+function renderHud() {
+  const m = data.me, here = data.systems[m.location];
+  $("hname").textContent = m.name;
+  $("hsub").innerHTML = `📍 <b>${here ? esc(here.name) : "Unknown space"}</b>${m.in_wormhole ? " (in a wormhole)" : m.docked ? " · docked" : " · in space"}<br>` +
+    `🚀 ${m.ship ? esc(m.ship) : "No ship yet"}<br>🧬 Clone in ${m.clone ? esc(data.systems[m.clone].name) : "?"}`;
+  $("stand").innerHTML = '<div style="font-size:12px;letter-spacing:2px;color:var(--muted);margin-top:6px">FACTION STANDING</div>' +
+    standingBars(Object.entries(m.standing).map(([f, v]) => [data.factions[f].short, data.factions[f].color, v]));
+  $("hud").style.display = ""; $("legend").style.display = "";
+}
+
+function renderInfo() {
+  const box = $("info");
+  if (!selected) { box.style.display = "none"; return; }
+  const s = data.systems[selected], col = secColor(s.sec);
+  route = pathTo(selected);
+  const jumps = route.length ? route.length - 1 : null;
+  const routeHtml = selected === data.me.location ? "You're here." :
+    jumps === null ? "No gate route from where you are." :
+    `<b>${jumps} jump${jumps === 1 ? "" : "s"}</b>: ${route.map(r => esc(data.systems[r].name)).join(" → ")}`;
+  const infl = Object.entries(s.influence);
+  box.innerHTML = `
+    <div class="title">${esc(s.name)}</div>
+    <span class="sec" style="color:${rgb(col)};border-color:${rgb(col, .6)}">${esc(s.sec_label).toUpperCase()}</span>
+    <div class="blurb">${esc(s.blurb)}</div>
+    <h4>ROUTE</h4><div class="route">${routeHtml}</div>
+    <h4>STATIONS</h4>
+    ${s.stations.map(st => {
+      const f = st.owner && data.factions[st.owner];
+      const c = f ? f.color : [200, 205, 220];
+      return `<div class="station" style="border-color:${rgb(c)}"><div class="sn">${esc(st.name)}</div>
+        <div class="so">${f ? `${esc(f.emoji)} ${esc(f.name)}` : "Independent"}</div>
+        <div class="tags">${st.services.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>`;
+    }).join("")}
+    ${infl.length ? `<h4>WHO HOLDS IT</h4>
+      <div class="infl">${infl.map(([f, p]) => `<div style="width:${p}%;background:${rgb(data.factions[f].color)}"></div>`).join("")}</div>
+      <div class="inflkey">${infl.map(([f, p]) => `<span style="color:${rgb(data.factions[f].color)}">${esc(data.factions[f].short)} ${p}%</span>`).join("")}</div>` : ""}
+    ${s.belts.length ? `<h4>ASTEROID BELTS</h4><div class="tags">${s.belts.map(b => `<span class="tag">⛏️ ${esc(b)}</span>`).join("")}</div>` : ""}
+    ${s.exports.length ? `<h4>CHEAP HERE (EXPORTS)</h4><div class="tags">${s.exports.map(b => `<span class="tag">📦 ${esc(b)}</span>`).join("")}</div>` : ""}
+    ${s.imports.length ? `<h4>SELLS HIGH (IMPORTS)</h4><div class="tags">${s.imports.map(b => `<span class="tag">💰 ${esc(b)}</span>`).join("")}</div>` : ""}
+    <h4>OUT IN SPACE</h4><div class="tags">
+      <span class="tag">🔀 ${s.gates.length} gate${s.gates.length === 1 ? "" : "s"}</span>
+      ${s.sites ? `<span class="tag">⚔️ ${s.sites} combat site${s.sites === 1 ? "" : "s"}</span>` : ""}
+      ${s.anomalies ? `<span class="tag">🌀 anomalies</span>` : ""}
+      ${s.wormholes ? `<span class="tag">🕳️ wormholes open here</span>` : ""}</div>`;
+  box.style.display = "block";
+}
+
+function systemAt(sx, sy) {
+  if (!data) return null;
+  let best = null, bd = Infinity;
+  for (const id of Object.keys(data.systems)) {
+    const [x, y] = toScreen(...wpos(id)), d = Math.hypot(x - sx, y - sy);
+    if (d < Math.max(28, 40 * cam.s) && d < bd) { best = id; bd = d; }
+  }
+  return best;
+}
+function zoomAt(f, sx, sy) {
+  const s = Math.min(4, Math.max(.3, cam.s * f)), [wx, wy] = toWorld(sx, sy);
+  tween = null; cam = { s, x: sx - wx * s, y: sy - wy * s };
+}
+let drag = null;
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; });
+cv.addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+    if (drag.moved) { tween = null; cam.x = drag.cx + dx; cam.y = drag.cy + dy; cv.classList.add("dragging"); return; }
+  }
+  hover = systemAt(e.clientX, e.clientY); cv.classList.toggle("pointing", !!hover);
+});
+cv.addEventListener("pointerup", e => {
+  if (drag && !drag.moved) { selected = systemAt(e.clientX, e.clientY); if (!selected) route = []; renderInfo(); }
+  drag = null; cv.classList.remove("dragging");
+});
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
+addEventListener("keydown", e => { if (e.key === "Escape") { selected = null; route = []; renderInfo(); } });
+addEventListener("resize", () => { resize(); if (data) fit(false); });
+
+async function load() {
+  const res = await fetch("/api/map", { credentials: "same-origin" });
+  if (res.status === 401 || res.status === 404) {
+    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. Press <b>Play</b> in Discord to create one."
+      : "Open this page from Discord: on the 🌌 Star map or 🧠 Skill board press <b>Open in browser</b>.";
+    $("gate").style.display = "flex"; return;
+  }
+  data = await res.json();
+  renderHud(); fit(false);
+  if (data.me.location && data.systems[data.me.location]) { selected = data.me.location; renderInfo(); }
+}
+resize(); requestAnimationFrame(loop); load();
+</script>
+</body>
+</html>

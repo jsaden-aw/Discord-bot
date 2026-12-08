@@ -3,84 +3,183 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs.common import NavButton, action, class_color, embed_screen, image_screen, nav_view, show
 from game.character import Character
+from game.describe import node_text
 from game.render import render_grid
+from game.data import CLASSES, STARTER_CLASSES
 from game.skilltree import TREE
 
-KIND_ICON = {"stat": "📈", "ability": "✴️", "passive": "🌀", "bridge": "🌉"}
+KIND_ICON = {"stat": "📈", "ability": "✴️", "passive": "🌀", "keystone": "🏅"}
 
 
-def grid_screen(bot, c: Character, note: str | None = None, back: bool = True) -> dict:
-    """Everything needed to show the grid screen. Use it as **kwargs for send/edit."""
-    frontier = TREE.available(c.unlocked)
-    e = discord.Embed(title=f"🗺️ {c.name}'s Skill Grid",
-                      description=f"**{c.ap} AP** to spend · {len(c.unlocked)}/{len(TREE.nodes)} nodes unlocked\n"
-                                  "Glowing nodes are next to ones you own. Pick one below to unlock it.",
-                      color=discord.Color.teal())
-    lines = [f"{KIND_ICON[TREE.nodes[n]['kind']]} **{TREE.nodes[n]['name']}** · {TREE.cost(n)} AP · {TREE.describe(n)}"
-             for n in frontier]
-    if lines:
-        e.add_field(name="Can unlock next", value="\n".join(lines)[:1024], inline=False)
-    e.set_image(url="attachment://grid.png")
-    file = discord.File(render_grid(c.unlocked, f"{c.name} - Skill Grid"), filename="grid.png")
-    return {"content": note, "embed": e, "view": SkillTreeView(bot, c, back), "attachments": [file]}
+def grid_screen(bot, c: Character, note: str | None = None, back: bool = True, full: bool = False) -> dict:
+    """Everything needed to show the skill board. Use it as **kwargs for edit (for_send() for send)."""
+    held = [TREE.nodes[n] for n in sorted(c.unlocked & TREE.keystones)]
+    licenses = ", ".join(f"{TREE.regions[k['region']]['emoji']} {k['short']}" for k in held)
+    text = (f"**{c.sp:,} SP** (skill points) to spend · {len(c.unlocked)}/{len(TREE.nodes)} nodes · "
+            f"class licenses **{len(held)}/{TREE.max_keystones}** ({licenses})\n"
+            "-# SP comes from missions on foot (merc contracts, guild runs). Every SP you spend here also raises your "
+            "**level** (your class's stat growth). Unspent SP is lost if you die, unless your clone is insured. "
+            "Glowing nodes connect to ones you own: pick one from the menu to see exactly what it gives, then "
+            "unlock it. 🏅 Class licenses sit on the rim of the "
+            "board and give a passive and 2 abilities, and open a wing of extra nodes behind them. "
+            f"You can hold {TREE.max_keystones}.")
+    items = [UnlockSelect(back, c),
+             NavButton("grid", "" if full else "full", label="Zoom in" if full else "Whole board",
+                       emoji="🔍" if full else "🗺️", row=1),
+             NavButton("guide", label="Stats & statuses", emoji="📘", row=1),
+             NavButton("web", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
+             NavButton("prio", label="My abilities", emoji="⚔️", row=2),
+             NavButton("respec", label="Reset board", emoji="♻️", row=2),
+             NavButton("ship_board", label="License board", emoji="🚀", row=2)]
+    if back:
+        items.append(NavButton("hub", label="Back to station", emoji="⬅️", row=2))
+    return image_screen(render_grid(c.unlocked, f"{c.name} · Skill Board", full=full), nav_view(*items),
+                        note=note, text=text, color=class_color(c.class_info), filename="grid.png")
 
 
-class UnlockSelect(discord.ui.Select):
-    def __init__(self, c: Character):
+WEB_PAGES = {"skill": ("🧠", "Skill board"), "licenses": ("🚀", "License board"), "map": ("🌌", "Star map"),
+             "profile": ("🪪", "Pilot profile")}
+
+
+async def send_browser_link(bot, interaction: discord.Interaction, page: str = "skill"):
+    """Reply (privately) with a one-time login link to one of the browser pages."""
+    emoji, label = WEB_PAGES.get(page, WEB_PAGES["skill"])
+    url = bot.web.login_link(interaction.user.id, page if page in WEB_PAGES else "skill")
+    text = (f"🌐 **Your {label.lower()} in the browser.** The tabs at the top switch between the Skill board, "
+            "License board, Star map and your profile. This link is just for you: it works once and expires in "
+            "10 minutes. Don't share it.")
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label=f"Open {label.lower()}", emoji=emoji, url=url))
+    try:
+        await interaction.response.send_message(text, view=view, ephemeral=True)
+    except discord.HTTPException:
+        # Discord can refuse some addresses for link buttons; a plain link always works.
+        await interaction.response.send_message(f"{text}\n{url}", ephemeral=True)
+
+
+def respec_screen(c: Character, note: str | None = None) -> dict:
+    cost = c.respec_cost()
+    start = CLASSES[c.cls]["keystone"]
+    refund = sum(TREE.cost(n) for n in c.unlocked if n != start)
+    body = (f"Wipe your whole skill board and start again from one of the four starting classes.\n\n"
+            f"♻️ Cost: **{cost:,} Cr** (you have {c.gold:,})\n"
+            f"🧠 Refund: **{refund:,} SP** (everything you spent, as pending SP on top of your {c.sp:,})\n"
+            "Your level, gear, credits and ship stay. Pick the class to restart as:")
+    items = [NavButton("respec_go", k, label=f"{v['name']}", emoji=v.get("emoji"),
+                       style=discord.ButtonStyle.danger, disabled=c.gold < cost, row=0)
+             for k, v in STARTER_CLASSES.items()]
+    items.append(NavButton("grid", label="Cancel", emoji="⬅️", row=1))
+    return embed_screen("♻️ Reset skill board", body, nav_view(*items), note)
+
+
+@action("respec")
+async def _respec(interaction: discord.Interaction, arg: str):
+    c = interaction.client.db.get(interaction.user.id)
+    if not c:
+        return await interaction.response.send_message("You don't have a character. Press **Play**.", ephemeral=True)
+    await show(interaction, lambda: respec_screen(c))
+
+
+@action("respec_go")
+async def _respec_go(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await interaction.response.send_message("You don't have a character. Press **Play**.", ephemeral=True)
+    ok, msg = c.respec(arg)
+    if not ok:
+        return await show(interaction, lambda: respec_screen(c, "❌ " + msg))
+    bot.db.save(c)
+    await show(interaction, lambda: grid_screen(bot, c, "✅ " + msg))
+
+
+@action("web")
+async def _web(interaction: discord.Interaction, arg: str):
+    await send_browser_link(interaction.client, interaction, arg or "skill")
+
+
+class UnlockSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:unlock:(?P<back>[01])"):
+    """The unlock menu. Like NavButton, it keeps working after the bot restarts."""
+
+    def __init__(self, back: bool, c: Character | None = None):
         options = []
-        for n in TREE.available(c.unlocked)[:25]:  # Discord allows 25 options per menu
+        # Discord allows 25 options per menu: licenses, abilities and passives first, then stats
+        for n in (sorted(TREE.available(c.unlocked), key=lambda n: -TREE.cost(n))[:25] if c else []):
             node = TREE.nodes[n]
-            affordable = c.ap >= TREE.cost(n)
+            affordable = c.sp >= TREE.cost(n)
             options.append(discord.SelectOption(
-                label=f"{node['name']} ({TREE.cost(n)} AP)"[:100], value=n,
+                label=f"{node['name']} ({TREE.cost(n):,} SP)"[:100], value=n,
                 description=TREE.describe(n)[:100], emoji=KIND_ICON[node["kind"]] if affordable else "🔒"))
-        super().__init__(placeholder="Unlock a node…", row=0, options=options or
-                         [discord.SelectOption(label="Nothing available", value="none")],
-                         disabled=not options)
+        super().__init__(discord.ui.Select(
+            custom_id=f"neb:unlock:{int(back)}", placeholder="Unlock a license node…", row=0,
+            options=options or [discord.SelectOption(label="Nothing available", value="none")],
+            disabled=c is not None and not options))
+        self.back = back
+
+    @classmethod
+    async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.Select, match):
+        return cls(match["back"] == "1")
 
     async def callback(self, interaction: discord.Interaction):
-        view: SkillTreeView = self.view
-        c = view.bot.db.get(interaction.user.id)
-        ok, msg = c.unlock(self.values[0])
-        if ok:
-            view.bot.db.save(c)
-        await interaction.response.edit_message(**grid_screen(view.bot, c, ("✅ " if ok else "❌ ") + msg, view.back))
+        bot = interaction.client
+        c = bot.db.get(interaction.user.id)
+        if not c:
+            return await interaction.response.send_message("You don't have a character. Press **Play**.",
+                                                           ephemeral=True)
+        node_id = self.item.values[0]
+        if node_id not in TREE.nodes:
+            return await show(interaction, lambda: grid_screen(bot, c, back=self.back))
+        await show(interaction, lambda: node_screen(c, node_id))
 
 
-class SkillTreeView(discord.ui.View):
-    def __init__(self, bot, c: Character, back: bool = True):
-        super().__init__(timeout=600)
-        self.bot = bot
-        self.owner_id = c.user_id
-        self.back = back
-        self.add_item(UnlockSelect(c))
-        if not back:
-            self.remove_item(self.back_button)
+def node_screen(c: Character, node_id: str, note: str | None = None) -> dict:
+    """One skill board node in full, with an Unlock button."""
+    node = TREE.nodes[node_id]
+    owned = node_id in c.unlocked
+    ok, why = TREE.can_unlock(node_id, c.unlocked, c.sp)
+    body = node_text(node_id, c.unlocked) + f"\n\n🧠 You have **{c.sp:,} SP**."
+    if owned:
+        body += " ✅ You own this node."
+    elif not ok:
+        body += f" ❌ {why.replace('AP', 'SP')}"
+    unlock = NavButton("node_unlock", node_id, label=f"Unlock for {TREE.cost(node_id):,} SP", emoji="🔓",
+                       style=discord.ButtonStyle.success, disabled=owned or not ok)
+    view = nav_view(unlock, NavButton("grid", label="Back to board", emoji="🗺️"),
+                    NavButton("prio", label="My abilities", emoji="⚔️"))
+    return embed_screen(f"{KIND_ICON.get(node['kind'], '')} {node['name']}", body, view, note,
+                        class_color(c.class_info))
 
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user.id == self.owner_id
 
-    @discord.ui.button(label="Back to menu", emoji="⬅️", style=discord.ButtonStyle.secondary, row=1)
-    async def back_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        from cogs.menu import hub_screen
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user))
+@action("node_unlock")
+async def _node_unlock(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await interaction.response.send_message("You don't have a character. Press **Play**.", ephemeral=True)
+    if arg not in TREE.nodes:
+        return await show(interaction, lambda: grid_screen(bot, c))
+    ok, msg = c.unlock(arg)
+    if ok:
+        bot.db.save(c)
+        return await show(interaction, lambda: grid_screen(bot, c, "✅ " + msg))
+    await show(interaction, lambda: node_screen(c, arg, "❌ " + msg))
 
 
 class SkillTreeCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="skilltree", description="View your skill grid and spend AP")
+    @app_commands.command(name="skilltree", description="View your skill board and spend SP")
     async def skilltree(self, interaction: discord.Interaction):
         c = self.bot.db.get(interaction.user.id)
         if not c:
             await interaction.response.send_message("Create a character first with `/play`.", ephemeral=True)
             return
-        screen = grid_screen(self.bot, c)
-        screen["files"] = screen.pop("attachments")
-        await interaction.response.send_message(**{k: v for k, v in screen.items() if v is not None}, ephemeral=True)
+        await show(interaction, lambda: grid_screen(self.bot, c, back=False), new=True)
 
 
 async def setup(bot):
+    bot.add_dynamic_items(UnlockSelect)
     await bot.add_cog(SkillTreeCog(bot))

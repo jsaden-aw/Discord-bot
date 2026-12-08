@@ -1,0 +1,2406 @@
+{
+ "mining": {
+  "name": "Mining",
+  "emoji": "⛏️",
+  "color": [
+   240,
+   190,
+   90
+  ],
+  "blurb": "Strip ore out of asteroid belts. Gain XP for every unit you bring back.",
+  "start": "mining_root",
+  "regions": {
+   "mining": {
+    "name": "Mining",
+    "emoji": "⛏️",
+    "color": [
+     240,
+     190,
+     90
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "mining_root": {
+    "kind": "keystone",
+    "name": "Mining Certification",
+    "passive": {
+     "mining_yield": 0.0
+    },
+    "desc": "Licensed to run mining lasers in Reach space",
+    "short": "Mining",
+    "region": "mining",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "mining_00": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "mining_01": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "mining_02": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "mining_03": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "mining_04": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "mining_05": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "mining_10": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "mining_11": {
+    "kind": "passive",
+    "name": "Deep Core Mining",
+    "passive": {
+     "mining_yield": 0.15
+    },
+    "desc": "+15% mining yield",
+    "region": "mining",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "mining_12": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "mining_13": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "mining_14": {
+    "kind": "passive",
+    "name": "Reprocessing Expert",
+    "passive": {
+     "refine_yield": 0.1
+    },
+    "desc": "+10% refining yield",
+    "region": "mining",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "mining_15": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "mining_16": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "mining_17": {
+    "kind": "ability",
+    "name": "Korvium Processing",
+    "passive": {
+     "ore_korvium": 1
+    },
+    "desc": "Lets you mine Korvium (low-security belts)",
+    "region": "mining",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "mining_18": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "mining_20": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "mining_21": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "mining_22": {
+    "kind": "passive",
+    "name": "Hardened Lasers",
+    "passive": {
+     "mining_yield": 0.2
+    },
+    "desc": "+20% mining yield",
+    "region": "mining",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "mining_23": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "mining_24": {
+    "kind": "stat",
+    "name": "Laser Calibration",
+    "passive": {
+     "mining_yield": 0.05
+    },
+    "desc": "+5% mining yield",
+    "short": "YLD",
+    "region": "mining",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "mining_25": {
+    "kind": "ability",
+    "name": "Aetherite Processing",
+    "passive": {
+     "ore_aetherite": 1
+    },
+    "desc": "Lets you mine Aetherite (the most dangerous belts)",
+    "region": "mining",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "mining_26": {
+    "kind": "stat",
+    "name": "Ore Sorting",
+    "passive": {
+     "refine_yield": 0.03
+    },
+    "desc": "+3% refining yield",
+    "short": "REF",
+    "region": "mining",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "mining_27": {
+    "kind": "stat",
+    "name": "Extended Shifts",
+    "passive": {
+     "mining_minutes": 10
+    },
+    "desc": "Mining runs can last 10 minutes longer",
+    "short": "MIN",
+    "region": "mining",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "mining_28": {
+    "kind": "ability",
+    "name": "Gas Harvesting",
+    "passive": {
+     "gas_harvest": 1
+    },
+    "desc": "Lets you harvest gas clouds in wormhole space",
+    "region": "mining",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "mining_00",
+    "mining_01"
+   ],
+   [
+    "mining_00",
+    "mining_05"
+   ],
+   [
+    "mining_00",
+    "mining_10"
+   ],
+   [
+    "mining_00",
+    "mining_18"
+   ],
+   [
+    "mining_00",
+    "mining_root"
+   ],
+   [
+    "mining_01",
+    "mining_02"
+   ],
+   [
+    "mining_01",
+    "mining_11"
+   ],
+   [
+    "mining_01",
+    "mining_root"
+   ],
+   [
+    "mining_02",
+    "mining_03"
+   ],
+   [
+    "mining_02",
+    "mining_12"
+   ],
+   [
+    "mining_02",
+    "mining_13"
+   ],
+   [
+    "mining_02",
+    "mining_root"
+   ],
+   [
+    "mining_03",
+    "mining_04"
+   ],
+   [
+    "mining_03",
+    "mining_14"
+   ],
+   [
+    "mining_03",
+    "mining_root"
+   ],
+   [
+    "mining_04",
+    "mining_05"
+   ],
+   [
+    "mining_04",
+    "mining_15"
+   ],
+   [
+    "mining_04",
+    "mining_16"
+   ],
+   [
+    "mining_04",
+    "mining_root"
+   ],
+   [
+    "mining_05",
+    "mining_17"
+   ],
+   [
+    "mining_05",
+    "mining_root"
+   ],
+   [
+    "mining_10",
+    "mining_11"
+   ],
+   [
+    "mining_10",
+    "mining_18"
+   ],
+   [
+    "mining_10",
+    "mining_20"
+   ],
+   [
+    "mining_10",
+    "mining_21"
+   ],
+   [
+    "mining_11",
+    "mining_12"
+   ],
+   [
+    "mining_11",
+    "mining_21"
+   ],
+   [
+    "mining_11",
+    "mining_22"
+   ],
+   [
+    "mining_12",
+    "mining_13"
+   ],
+   [
+    "mining_12",
+    "mining_22"
+   ],
+   [
+    "mining_12",
+    "mining_23"
+   ],
+   [
+    "mining_13",
+    "mining_14"
+   ],
+   [
+    "mining_13",
+    "mining_23"
+   ],
+   [
+    "mining_13",
+    "mining_24"
+   ],
+   [
+    "mining_14",
+    "mining_15"
+   ],
+   [
+    "mining_14",
+    "mining_24"
+   ],
+   [
+    "mining_14",
+    "mining_25"
+   ],
+   [
+    "mining_15",
+    "mining_16"
+   ],
+   [
+    "mining_15",
+    "mining_25"
+   ],
+   [
+    "mining_15",
+    "mining_26"
+   ],
+   [
+    "mining_16",
+    "mining_17"
+   ],
+   [
+    "mining_16",
+    "mining_26"
+   ],
+   [
+    "mining_16",
+    "mining_27"
+   ],
+   [
+    "mining_17",
+    "mining_18"
+   ],
+   [
+    "mining_17",
+    "mining_28"
+   ],
+   [
+    "mining_18",
+    "mining_20"
+   ],
+   [
+    "mining_20",
+    "mining_21"
+   ],
+   [
+    "mining_20",
+    "mining_28"
+   ],
+   [
+    "mining_21",
+    "mining_22"
+   ],
+   [
+    "mining_22",
+    "mining_23"
+   ],
+   [
+    "mining_23",
+    "mining_24"
+   ],
+   [
+    "mining_24",
+    "mining_25"
+   ],
+   [
+    "mining_25",
+    "mining_26"
+   ],
+   [
+    "mining_26",
+    "mining_27"
+   ],
+   [
+    "mining_27",
+    "mining_28"
+   ]
+  ]
+ },
+ "industry": {
+  "name": "Industry",
+  "emoji": "🏭",
+  "color": [
+   150,
+   200,
+   255
+  ],
+  "blurb": "Run blueprints in station factories. Gain XP for every job you finish.",
+  "start": "industry_root",
+  "regions": {
+   "industry": {
+    "name": "Industry",
+    "emoji": "🏭",
+    "color": [
+     150,
+     200,
+     255
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "industry_root": {
+    "kind": "keystone",
+    "name": "Industrial License",
+    "passive": {
+     "job_slots": 0
+    },
+    "desc": "Licensed to run manufacturing jobs (1 job at a time)",
+    "short": "Industry",
+    "region": "industry",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "industry_00": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "industry_01": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "industry_02": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "industry_03": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "industry_04": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "industry_05": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "industry_10": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "industry_11": {
+    "kind": "passive",
+    "name": "Mass Production",
+    "passive": {
+     "job_slots": 1
+    },
+    "desc": "+1 manufacturing job at a time",
+    "region": "industry",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "industry_12": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "industry_13": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "industry_14": {
+    "kind": "passive",
+    "name": "Lean Manufacturing",
+    "passive": {
+     "material_eff": 0.06
+    },
+    "desc": "Jobs use 6% fewer materials",
+    "region": "industry",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "industry_15": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "industry_16": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "industry_17": {
+    "kind": "ability",
+    "name": "Advanced Industry",
+    "passive": {
+     "bp_tier2": 1
+    },
+    "desc": "Run advanced blueprints (heavy gear, rigs, Sleeper tech)",
+    "region": "industry",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "industry_18": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "industry_20": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "industry_21": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "industry_22": {
+    "kind": "passive",
+    "name": "Factory Floor",
+    "passive": {
+     "job_slots": 1
+    },
+    "desc": "+1 manufacturing job at a time",
+    "region": "industry",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "industry_23": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "industry_24": {
+    "kind": "stat",
+    "name": "Material Efficiency",
+    "passive": {
+     "material_eff": 0.02
+    },
+    "desc": "Jobs use 2% fewer materials",
+    "short": "MAT",
+    "region": "industry",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "industry_25": {
+    "kind": "passive",
+    "name": "Assembly Lines",
+    "passive": {
+     "time_eff": 0.15
+    },
+    "desc": "Jobs finish 15% faster",
+    "region": "industry",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "industry_26": {
+    "kind": "stat",
+    "name": "Production Efficiency",
+    "passive": {
+     "time_eff": 0.05
+    },
+    "desc": "Jobs finish 5% faster",
+    "short": "TIME",
+    "region": "industry",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "industry_27": {
+    "kind": "stat",
+    "name": "Scrap Recovery",
+    "passive": {
+     "refine_yield": 0.02
+    },
+    "desc": "+2% refining yield",
+    "short": "REF",
+    "region": "industry",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "industry_28": {
+    "kind": "ability",
+    "name": "Ship Construction",
+    "passive": {
+     "bp_ships": 1
+    },
+    "desc": "Run ship hull blueprints",
+    "region": "industry",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "industry_00",
+    "industry_01"
+   ],
+   [
+    "industry_00",
+    "industry_05"
+   ],
+   [
+    "industry_00",
+    "industry_10"
+   ],
+   [
+    "industry_00",
+    "industry_18"
+   ],
+   [
+    "industry_00",
+    "industry_root"
+   ],
+   [
+    "industry_01",
+    "industry_02"
+   ],
+   [
+    "industry_01",
+    "industry_11"
+   ],
+   [
+    "industry_01",
+    "industry_root"
+   ],
+   [
+    "industry_02",
+    "industry_03"
+   ],
+   [
+    "industry_02",
+    "industry_12"
+   ],
+   [
+    "industry_02",
+    "industry_13"
+   ],
+   [
+    "industry_02",
+    "industry_root"
+   ],
+   [
+    "industry_03",
+    "industry_04"
+   ],
+   [
+    "industry_03",
+    "industry_14"
+   ],
+   [
+    "industry_03",
+    "industry_root"
+   ],
+   [
+    "industry_04",
+    "industry_05"
+   ],
+   [
+    "industry_04",
+    "industry_15"
+   ],
+   [
+    "industry_04",
+    "industry_16"
+   ],
+   [
+    "industry_04",
+    "industry_root"
+   ],
+   [
+    "industry_05",
+    "industry_17"
+   ],
+   [
+    "industry_05",
+    "industry_root"
+   ],
+   [
+    "industry_10",
+    "industry_11"
+   ],
+   [
+    "industry_10",
+    "industry_18"
+   ],
+   [
+    "industry_10",
+    "industry_20"
+   ],
+   [
+    "industry_10",
+    "industry_21"
+   ],
+   [
+    "industry_11",
+    "industry_12"
+   ],
+   [
+    "industry_11",
+    "industry_21"
+   ],
+   [
+    "industry_11",
+    "industry_22"
+   ],
+   [
+    "industry_12",
+    "industry_13"
+   ],
+   [
+    "industry_12",
+    "industry_22"
+   ],
+   [
+    "industry_12",
+    "industry_23"
+   ],
+   [
+    "industry_13",
+    "industry_14"
+   ],
+   [
+    "industry_13",
+    "industry_23"
+   ],
+   [
+    "industry_13",
+    "industry_24"
+   ],
+   [
+    "industry_14",
+    "industry_15"
+   ],
+   [
+    "industry_14",
+    "industry_24"
+   ],
+   [
+    "industry_14",
+    "industry_25"
+   ],
+   [
+    "industry_15",
+    "industry_16"
+   ],
+   [
+    "industry_15",
+    "industry_25"
+   ],
+   [
+    "industry_15",
+    "industry_26"
+   ],
+   [
+    "industry_16",
+    "industry_17"
+   ],
+   [
+    "industry_16",
+    "industry_26"
+   ],
+   [
+    "industry_16",
+    "industry_27"
+   ],
+   [
+    "industry_17",
+    "industry_18"
+   ],
+   [
+    "industry_17",
+    "industry_28"
+   ],
+   [
+    "industry_18",
+    "industry_20"
+   ],
+   [
+    "industry_20",
+    "industry_21"
+   ],
+   [
+    "industry_20",
+    "industry_28"
+   ],
+   [
+    "industry_21",
+    "industry_22"
+   ],
+   [
+    "industry_22",
+    "industry_23"
+   ],
+   [
+    "industry_23",
+    "industry_24"
+   ],
+   [
+    "industry_24",
+    "industry_25"
+   ],
+   [
+    "industry_25",
+    "industry_26"
+   ],
+   [
+    "industry_26",
+    "industry_27"
+   ],
+   [
+    "industry_27",
+    "industry_28"
+   ]
+  ]
+ },
+ "trade": {
+  "name": "Trade",
+  "emoji": "📈",
+  "color": [
+   120,
+   230,
+   150
+  ],
+  "blurb": "Buy low, haul, sell high. Gain XP for the value of everything you sell.",
+  "start": "trade_root",
+  "regions": {
+   "trade": {
+    "name": "Trade",
+    "emoji": "📈",
+    "color": [
+     120,
+     230,
+     150
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "trade_root": {
+    "kind": "keystone",
+    "name": "Broker License",
+    "passive": {
+     "sales_tax": 0.0
+    },
+    "desc": "Licensed to trade on station markets (5% sales tax)",
+    "short": "Trade",
+    "region": "trade",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "trade_00": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "trade_01": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "trade_02": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "trade_03": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "trade_04": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "trade_05": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "trade_10": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "trade_11": {
+    "kind": "passive",
+    "name": "Margin Trading",
+    "passive": {
+     "broker": 0.03
+    },
+    "desc": "Buy 3% cheaper",
+    "region": "trade",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "trade_12": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "trade_13": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "trade_14": {
+    "kind": "passive",
+    "name": "Tax Shelter",
+    "passive": {
+     "sales_tax": 0.015
+    },
+    "desc": "-1.5% sales tax",
+    "region": "trade",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "trade_15": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "trade_16": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "trade_17": {
+    "kind": "ability",
+    "name": "Regional Market Scanner",
+    "passive": {
+     "market_scan": 1
+    },
+    "desc": "See prices in every system from any station",
+    "region": "trade",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "trade_18": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "trade_20": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "trade_21": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "trade_22": {
+    "kind": "passive",
+    "name": "Bulk Contracts",
+    "passive": {
+     "sell_bonus": 0.04
+    },
+    "desc": "Sell for 4% more",
+    "region": "trade",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "trade_23": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "trade_24": {
+    "kind": "stat",
+    "name": "Accounting",
+    "passive": {
+     "sales_tax": 0.005
+    },
+    "desc": "-0.5% sales tax",
+    "short": "TAX",
+    "region": "trade",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "trade_25": {
+    "kind": "passive",
+    "name": "Fence Network",
+    "passive": {
+     "salvage_bonus": 0.2
+    },
+    "desc": "Salvage and loot sell for 20% more",
+    "region": "trade",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "trade_26": {
+    "kind": "stat",
+    "name": "Haggling",
+    "passive": {
+     "broker": 0.01
+    },
+    "desc": "Buy 1% cheaper",
+    "short": "BUY",
+    "region": "trade",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "trade_27": {
+    "kind": "stat",
+    "name": "Salesmanship",
+    "passive": {
+     "sell_bonus": 0.01
+    },
+    "desc": "Sell for 1% more",
+    "short": "SELL",
+    "region": "trade",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "trade_28": {
+    "kind": "ability",
+    "name": "Daytrader",
+    "passive": {
+     "trade_day": 1
+    },
+    "desc": "See tomorrow's price trend arrows on the market",
+    "region": "trade",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "trade_00",
+    "trade_01"
+   ],
+   [
+    "trade_00",
+    "trade_05"
+   ],
+   [
+    "trade_00",
+    "trade_10"
+   ],
+   [
+    "trade_00",
+    "trade_18"
+   ],
+   [
+    "trade_00",
+    "trade_root"
+   ],
+   [
+    "trade_01",
+    "trade_02"
+   ],
+   [
+    "trade_01",
+    "trade_11"
+   ],
+   [
+    "trade_01",
+    "trade_root"
+   ],
+   [
+    "trade_02",
+    "trade_03"
+   ],
+   [
+    "trade_02",
+    "trade_12"
+   ],
+   [
+    "trade_02",
+    "trade_13"
+   ],
+   [
+    "trade_02",
+    "trade_root"
+   ],
+   [
+    "trade_03",
+    "trade_04"
+   ],
+   [
+    "trade_03",
+    "trade_14"
+   ],
+   [
+    "trade_03",
+    "trade_root"
+   ],
+   [
+    "trade_04",
+    "trade_05"
+   ],
+   [
+    "trade_04",
+    "trade_15"
+   ],
+   [
+    "trade_04",
+    "trade_16"
+   ],
+   [
+    "trade_04",
+    "trade_root"
+   ],
+   [
+    "trade_05",
+    "trade_17"
+   ],
+   [
+    "trade_05",
+    "trade_root"
+   ],
+   [
+    "trade_10",
+    "trade_11"
+   ],
+   [
+    "trade_10",
+    "trade_18"
+   ],
+   [
+    "trade_10",
+    "trade_20"
+   ],
+   [
+    "trade_10",
+    "trade_21"
+   ],
+   [
+    "trade_11",
+    "trade_12"
+   ],
+   [
+    "trade_11",
+    "trade_21"
+   ],
+   [
+    "trade_11",
+    "trade_22"
+   ],
+   [
+    "trade_12",
+    "trade_13"
+   ],
+   [
+    "trade_12",
+    "trade_22"
+   ],
+   [
+    "trade_12",
+    "trade_23"
+   ],
+   [
+    "trade_13",
+    "trade_14"
+   ],
+   [
+    "trade_13",
+    "trade_23"
+   ],
+   [
+    "trade_13",
+    "trade_24"
+   ],
+   [
+    "trade_14",
+    "trade_15"
+   ],
+   [
+    "trade_14",
+    "trade_24"
+   ],
+   [
+    "trade_14",
+    "trade_25"
+   ],
+   [
+    "trade_15",
+    "trade_16"
+   ],
+   [
+    "trade_15",
+    "trade_25"
+   ],
+   [
+    "trade_15",
+    "trade_26"
+   ],
+   [
+    "trade_16",
+    "trade_17"
+   ],
+   [
+    "trade_16",
+    "trade_26"
+   ],
+   [
+    "trade_16",
+    "trade_27"
+   ],
+   [
+    "trade_17",
+    "trade_18"
+   ],
+   [
+    "trade_17",
+    "trade_28"
+   ],
+   [
+    "trade_18",
+    "trade_20"
+   ],
+   [
+    "trade_20",
+    "trade_21"
+   ],
+   [
+    "trade_20",
+    "trade_28"
+   ],
+   [
+    "trade_21",
+    "trade_22"
+   ],
+   [
+    "trade_22",
+    "trade_23"
+   ],
+   [
+    "trade_23",
+    "trade_24"
+   ],
+   [
+    "trade_24",
+    "trade_25"
+   ],
+   [
+    "trade_25",
+    "trade_26"
+   ],
+   [
+    "trade_26",
+    "trade_27"
+   ],
+   [
+    "trade_27",
+    "trade_28"
+   ]
+  ]
+ },
+ "navigation": {
+  "name": "Navigation",
+  "emoji": "🧭",
+  "color": [
+   140,
+   160,
+   255
+  ],
+  "blurb": "Fly further, scan deeper, fight better from the bridge. Gain XP for jumps and scans.",
+  "start": "navigation_root",
+  "regions": {
+   "navigation": {
+    "name": "Navigation",
+    "emoji": "🧭",
+    "color": [
+     140,
+     160,
+     255
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "navigation_root": {
+    "kind": "keystone",
+    "name": "Pilot's License",
+    "passive": {
+     "fuel_eff": 0.0
+    },
+    "desc": "Licensed to fly ships through Reach gates",
+    "short": "Navigation",
+    "region": "navigation",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "navigation_00": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "navigation_01": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "navigation_02": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "navigation_03": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "navigation_04": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "navigation_05": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "navigation_10": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "navigation_11": {
+    "kind": "passive",
+    "name": "Wormhole Theory",
+    "passive": {
+     "wh_stability": 0.25
+    },
+    "desc": "25% chance to recover each scanner probe",
+    "region": "navigation",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "navigation_12": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "navigation_13": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "navigation_14": {
+    "kind": "passive",
+    "name": "Gunnery Officer",
+    "passive": {
+     "ship_combat": 0.15
+    },
+    "desc": "+15% to your ship's combat bonuses",
+    "region": "navigation",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "navigation_15": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "navigation_16": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "navigation_17": {
+    "kind": "ability",
+    "name": "Advanced Fitting",
+    "passive": {
+     "extra_upgrade": 1
+    },
+    "desc": "+1 upgrade slot on every ship",
+    "region": "navigation",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "navigation_18": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "navigation_20": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "navigation_21": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "navigation_22": {
+    "kind": "passive",
+    "name": "Deep Space Probing",
+    "passive": {
+     "scan_strength": 0.3
+    },
+    "desc": "+30% scan strength",
+    "region": "navigation",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "navigation_23": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "navigation_24": {
+    "kind": "stat",
+    "name": "Fuel Conservation",
+    "passive": {
+     "fuel_eff": 0.1
+    },
+    "desc": "-10% jump fuel cost",
+    "short": "FUEL",
+    "region": "navigation",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "navigation_25": {
+    "kind": "passive",
+    "name": "Combat Helm",
+    "passive": {
+     "ship_combat": 0.2
+    },
+    "desc": "+20% to your ship's combat bonuses",
+    "region": "navigation",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "navigation_26": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.1
+    },
+    "desc": "+10% scan strength",
+    "short": "SCAN",
+    "region": "navigation",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "navigation_27": {
+    "kind": "stat",
+    "name": "Fire Support Drills",
+    "passive": {
+     "ship_combat": 0.05
+    },
+    "desc": "+5% to your ship's combat bonuses",
+    "short": "FIRE",
+    "region": "navigation",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "navigation_28": {
+    "kind": "ability",
+    "name": "Rigging",
+    "passive": {
+     "extra_rig": 1
+    },
+    "desc": "+1 rig slot on every ship",
+    "region": "navigation",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "navigation_00",
+    "navigation_01"
+   ],
+   [
+    "navigation_00",
+    "navigation_05"
+   ],
+   [
+    "navigation_00",
+    "navigation_10"
+   ],
+   [
+    "navigation_00",
+    "navigation_18"
+   ],
+   [
+    "navigation_00",
+    "navigation_root"
+   ],
+   [
+    "navigation_01",
+    "navigation_02"
+   ],
+   [
+    "navigation_01",
+    "navigation_11"
+   ],
+   [
+    "navigation_01",
+    "navigation_root"
+   ],
+   [
+    "navigation_02",
+    "navigation_03"
+   ],
+   [
+    "navigation_02",
+    "navigation_12"
+   ],
+   [
+    "navigation_02",
+    "navigation_13"
+   ],
+   [
+    "navigation_02",
+    "navigation_root"
+   ],
+   [
+    "navigation_03",
+    "navigation_04"
+   ],
+   [
+    "navigation_03",
+    "navigation_14"
+   ],
+   [
+    "navigation_03",
+    "navigation_root"
+   ],
+   [
+    "navigation_04",
+    "navigation_05"
+   ],
+   [
+    "navigation_04",
+    "navigation_15"
+   ],
+   [
+    "navigation_04",
+    "navigation_16"
+   ],
+   [
+    "navigation_04",
+    "navigation_root"
+   ],
+   [
+    "navigation_05",
+    "navigation_17"
+   ],
+   [
+    "navigation_05",
+    "navigation_root"
+   ],
+   [
+    "navigation_10",
+    "navigation_11"
+   ],
+   [
+    "navigation_10",
+    "navigation_18"
+   ],
+   [
+    "navigation_10",
+    "navigation_20"
+   ],
+   [
+    "navigation_10",
+    "navigation_21"
+   ],
+   [
+    "navigation_11",
+    "navigation_12"
+   ],
+   [
+    "navigation_11",
+    "navigation_21"
+   ],
+   [
+    "navigation_11",
+    "navigation_22"
+   ],
+   [
+    "navigation_12",
+    "navigation_13"
+   ],
+   [
+    "navigation_12",
+    "navigation_22"
+   ],
+   [
+    "navigation_12",
+    "navigation_23"
+   ],
+   [
+    "navigation_13",
+    "navigation_14"
+   ],
+   [
+    "navigation_13",
+    "navigation_23"
+   ],
+   [
+    "navigation_13",
+    "navigation_24"
+   ],
+   [
+    "navigation_14",
+    "navigation_15"
+   ],
+   [
+    "navigation_14",
+    "navigation_24"
+   ],
+   [
+    "navigation_14",
+    "navigation_25"
+   ],
+   [
+    "navigation_15",
+    "navigation_16"
+   ],
+   [
+    "navigation_15",
+    "navigation_25"
+   ],
+   [
+    "navigation_15",
+    "navigation_26"
+   ],
+   [
+    "navigation_16",
+    "navigation_17"
+   ],
+   [
+    "navigation_16",
+    "navigation_26"
+   ],
+   [
+    "navigation_16",
+    "navigation_27"
+   ],
+   [
+    "navigation_17",
+    "navigation_18"
+   ],
+   [
+    "navigation_17",
+    "navigation_28"
+   ],
+   [
+    "navigation_18",
+    "navigation_20"
+   ],
+   [
+    "navigation_20",
+    "navigation_21"
+   ],
+   [
+    "navigation_20",
+    "navigation_28"
+   ],
+   [
+    "navigation_21",
+    "navigation_22"
+   ],
+   [
+    "navigation_22",
+    "navigation_23"
+   ],
+   [
+    "navigation_23",
+    "navigation_24"
+   ],
+   [
+    "navigation_24",
+    "navigation_25"
+   ],
+   [
+    "navigation_25",
+    "navigation_26"
+   ],
+   [
+    "navigation_26",
+    "navigation_27"
+   ],
+   [
+    "navigation_27",
+    "navigation_28"
+   ]
+  ]
+ }
+}

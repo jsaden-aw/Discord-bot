@@ -1,104 +1,664 @@
 """The button-driven game UI.
 
-- An admin runs /setup_panel once to post a permanent Game Panel with a Play button.
-- Clicking Play (or typing /play) opens a private menu only that player can see.
-- Every screen after that is buttons and menus. No more typing needed.
+- An admin runs /setup_panel once to post a permanent panel with a Play button.
+- Clicking Play (or typing /play) opens a private screen only that player can see.
+- Every screen is one picture with buttons under it, and pressing a button redraws that same message.
 """
+import random
+import time
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from cogs.character import CreateView, profile_embed
+from cogs.character import card_screen, class_select_screen
+from cogs.common import NavButton, NavSelect, action, class_color, embed_screen, for_send, image_screen, nav_view, show
 from cogs.skilltree import grid_screen
+from game import universe as U
+from game.character import xp_to_next
+from game.data import FACTIONS, STATIONS, SYSTEMS
+from game.port_art import render_pilot, render_spaceport, render_station, render_story
+from game.render import render_title
+from cogs.guide import guide_embeds
+from cogs.minigames import extras, resolve
+import cogs.trade  # noqa: F401  (registers the market and corp job screens)
+import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress calls, self-destruct)
+import cogs.priority  # noqa: F401  (registers the combat priority screen)
+from game import jspace as J
+from game import missions as MS
+from game import juno as JR
+from game.story import INTRO, JUNO_CHAPTERS, JUNO_DEBRIEFS, LAST_RUN, PILOT, SHIP, SHIP_AI, pilot_line
 
 HOW_TO_PLAY = (
-    "**1. Create a hero.** Pick a class. It decides where you start on the skill grid.\n"
-    "**2. Fight.** Press ⚔️ to open a battle lobby in the channel. Friends press **Join**, "
-    "then the battle plays itself out.\n"
-    "**3. Level up.** Wins give XP and gold. Every level gives **3 AP**.\n"
-    "**4. Grow.** Spend AP on the 🗺️ skill grid. You can unlock any node linked to one you own, "
-    "and bridges let you cross into other classes' regions.\n\n"
-    "📈 stat (1 AP) · ✴️ ability (2 AP) · 🌀 passive (3 AP) · 🌉 bridge (3 AP)"
+    "*You're a cloned mercenary working out of Port Calder, at the edge of Reach space.*\n\n"
+    "**1. Pick a class.** 🛡️ Vanguard (tank), 💉 Medic (healer), 💻 Hacker (debuffs) or 🎯 Gunner (damage).\n"
+    "**Three kinds of points:** 🧠 **SP** from missions on foot (merc contracts, guild runs) buys 🧠 skill board "
+    "nodes (class skills and combat stats) or levels you up. ✨ **LP** from ship fights (combat sites, anomalies, "
+    "ambushes) buys 🚀 License board nodes: every hull, module and rig, and piloting skills. 🛠️ **PP** from **corp jobs** (📋 at stations with a corp office: deliver ore, build to order, "
+    "courier crates, recover relics) buys profession board nodes. Mining and hacking pay in what you find.\n"
+    "**2. Merc contracts** 🪖 are ground missions on station decks and planets: one fight on foot (no ship), pays "
+    "**credits and SP**. Friends press **Join**. Combat sites and anomalies out in space are **ship fights**: your "
+    "hull fights with you, and they pay **credits and LP**.\n"
+    "**3. Guild jobs** 🏛️ are 3-5 fights in a row that pay **SP**. HP and status effects "
+    "carry over; between fights you can use 🧪 supplies.\n"
+    "**4. Cloning bay** 🧬: if you die (your squad is wiped) you wake up in your clone and lose any **unspent SP**. "
+    "Your level and board nodes are never lost. Buy **insurance** there to keep up to 2,500 or 10,000 unspent SP through "
+    "one death, and move your clone to the station you want to wake up at.\n"
+    "**5. Skill board** 🧠: spend SP on stats, abilities and class licenses. Every SP you spend there also "
+    "raises your **level** (and each level gives your class's stat growth). The other classes' licenses sit on the far rim and "
+    "take a long walk to reach; each one opens a few rare nodes behind it. The 🚀 **License board** "
+    "takes LP: a node for every hull (faction frigates up to titans, bigger mining, hauling and gas ships), every "
+    "module and rig (T1, then T2), and piloting skills (damage, accuracy, speed, tanking). Each faction flies its "
+    "own way: Concord tanks with drones, Covenant hits hardest, Compact is fast and repairs the squad. "
+    "🪪 Profile → ⚔️ **Combat priority** sets the order you use your abilities in (abilities have cooldowns of "
+    "2-5 of your turns).\n"
+    "**6. Outfitter** 🛒: weapons, armor and supplies.\n"
+    "**7. Juno's Last Run.** Talk to 🚀 **Juno** at Port Calder: three story fights with her at your side "
+    "(they scale to your level). "
+    "Finish it to get your own ship and open the rest of the Reach.\n\n"
+    "**After that:** 🚀 **undock**. Each system has several stations (faction-owned or independent), jump gates, asteroid belts, daily anomalies (combat, rich ore, relic caches) and fixed combat sites. Warp between them from the overview, dock to trade or take jobs, and jump through a gate to reach the next system. 🌌 travel between systems (highsec is safer, lowsec and nullsec pay more), 📈 trade "
+    "commodities between station markets, ⛏️ mine and refine ore, 🏭 build gear, ship parts and ships from "
+    "blueprints, 🛸 buy ships and fit upgrades and rigs, and 📡 scan down wormholes into 30 systems of J-space (gas, moons, Sleepers; bring probes, they shift and collapse) and 🏰 anchor a control tower there. "
+    "🛠️ Professions (Mining, Industry, Trade, Navigation) level up as you do them and have their own boards.\n\n"
+    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). Lose your last ship and you get a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies but the total payout grows much faster: ×1 solo, ×3 for two, ×9 for three, ×16 for four, split evenly.\n**♻️ Reset board:** on the license board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the license board.\n"
+    "**🔔 Mission alerts:** get an @ping whenever someone launches a mission here."
 )
+
+SERVICE_LINES = [  # (service, line) shown on the station screen when the station offers it
+    ("merc", "🪖 **Merc contracts**: ground missions on foot, pays credits and SP (skill points)"),
+    ("guild", "🏛️ **Guild jobs**: 3-5 fights in a row, pays SP (skill points)"),
+    ("clone", "🧬 **Cloning bay**: insure your unspent SP and choose where you wake up when you die"),
+    ("outfit", "🛒 **Outfitter**: weapons, armor and field supplies"),
+    ("market", "📈 **Market**: trade commodities, place buy and sell orders, read the 📰 Newswire"),
+    ("refinery", "🔥 **Refinery**: turn ore into minerals (in ⛏️ Mining)"),
+    ("industry", "🏭 **Industry**: manufacture from blueprints"),
+    ("shipyard", "🚀 **Shipyard**: new hulls and parts (in 🛸 Hangar)"),
+]
+
+
+def story_ready(c) -> bool:
+    """Juno's Last Run is open from the start until you finish it."""
+    return not c.flags.get("rustwing")
+
+
+STORY_PAGES = {"i": INTRO, "a": JUNO_DEBRIEFS[1], "b": JUNO_DEBRIEFS[2], "l": LAST_RUN}
+DEBRIEF = {1: "a", 2: "b", 3: "l"}  # chapter cleared -> its story pages
+
+
+def story_seen(c) -> int:
+    """How many of Juno's chapter stories this pilot has read (old saves: the ending counts as read)."""
+    return 3 if c.flags.get("last_run_seen") else int(c.flags.get("juno_seen", 0))
+
+
+def story_pending(c) -> str | None:
+    """The story pages waiting for this pilot (a chapter of Juno's Last Run they cleared but haven't read)."""
+    seen = story_seen(c)
+    return DEBRIEF[seen + 1] if JR.done(c) > seen else None
+
+
+SITE_ICON = {"station": "🛰️", "gate": "🌀", "belt": "🪨", "ore": "💎", "combat": "⚔️", "relic": "🔐", "wreck": "⚙️",
+             "signature": "🕳️", "moon": "🌕"}
+SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("belt", "Asteroid belts"), ("ore", "Ore anomalies"),
+               ("combat", "Combat sites"), ("relic", "Relic sites"), ("signature", "Wormhole signatures"),
+               ("moon", "Moons"), ("wreck", "Wrecks")]
+
+
+def _status_line(c) -> str:
+    status = (f"**{c.name}** · {c.title} · Lv **{c.level}** · 💰 **{c.gold:,} Cr** · ✨ **{c.ap:,} LP**")
+    if c.sp:
+        status += f" · 🧠 **{c.sp:,} SP** to spend on the 🧠 Skill board"
+        if c.at_risk():
+            status += f" (⚠️ {c.at_risk():,} uninsured)"
+    if story_ready(c):
+        status += (f"\n📡 **Juno's Last Run** ({JR.done(c)}/3): talk to 🚀 **Juno** at Port Calder.")
+    return status
+
+
+def _standing_text(c, faction: str | None) -> str:
+    if not faction:
+        return "open to every pilot"
+    v = U.standing(c, faction)
+    mood = ("banned from docking" if v <= U.DOCK_BAN else "hostile" if v < 0 else
+            "trusted" if v >= U.GOOD_STANDING else "neutral")
+    return f"your standing {v:+.2f} ({mood})"
 
 
 def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
-    """The main menu. Returns kwargs for edit_message / send_message."""
-    c = bot.db.get(user.id)
+    """Where you are: the station you're docked at, or open space. Returns kwargs for edit_message / message.edit."""
+    from cogs.station import load  # imported here to avoid a circular import
+    c, event = load(bot, user.id)
+    note = "\n".join(n for n in (event, note) if n) or None
     if not c:
-        e = discord.Embed(title="⚔️ Welcome, adventurer!",
-                          description="You don't have a hero yet. Press **Create Character** to begin.",
-                          color=discord.Color.blurple())
-        return {"content": note, "embed": e, "view": NewPlayerView(bot, user.id), "attachments": []}
-    e = profile_embed(c, user)
-    e.set_footer(text="Use the buttons below to play")
-    return {"content": note, "embed": e, "view": HubView(bot, user.id), "attachments": []}
+        others = bot.db.benched(user.id)
+        items = [NavButton("create", label="Create Character", emoji="✨", style=discord.ButtonStyle.success, row=1,
+                           disabled=len(others) >= MAX_CHARACTERS),
+                 NavButton("how", label="How to Play", emoji="📖", row=1)]
+        text = "Port Calder is hiring. Press **Create Character** to sign a merc contract."
+        if others:
+            items.insert(0, character_select(others))
+            text = "Pick one of your characters to play, or make a new one."
+        return image_screen(render_title(), nav_view(*items), note=note, filename="title.png", text=text)
+    if c.docked:
+        return _docked_screen(bot, user, c, note)
+    return _space_screen(bot, user, c, note)
 
 
-def _for_send(screen: dict) -> dict:
-    """send_message takes files= rather than attachments=, and no None values."""
-    screen = dict(screen)
-    files = screen.pop("attachments", [])
-    if files:
-        screen["files"] = files
-    return {k: v for k, v in screen.items() if v is not None}
+MAX_CHARACTERS = 3
 
 
-class OwnedView(discord.ui.View):
-    """A view only its owner can click."""
-
-    def __init__(self, bot, owner_id: int, timeout: float = 600):
-        super().__init__(timeout=timeout)
-        self.bot = bot
-        self.owner_id = owner_id
-
-    async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message("This menu isn't yours. Press **Play** to open your own.",
-                                                    ephemeral=True)
-            return False
-        return True
+def character_select(others: list[dict], row: int = 0):
+    from game.data import CLASSES
+    opts = []
+    for o in others:
+        info = CLASSES.get(o["cls"], {"emoji": "❔", "name": o["cls"]})
+        opts.append(discord.SelectOption(label=o["name"][:100], value=str(o["id"]), emoji=info["emoji"],
+                                         description=f"Level {o['level']} {info['name']}"))
+    return NavSelect("char_switch", opts, placeholder="Play as…", row=row)
 
 
-class NewPlayerView(OwnedView):
-    @discord.ui.button(label="Create Character", emoji="✨", style=discord.ButtonStyle.success)
-    async def create(self, interaction: discord.Interaction, button: discord.ui.Button):
-        e = discord.Embed(title="Choose your class",
-                          description="Pick a starting class from the menu. You'll see its stats before you confirm.",
-                          color=discord.Color.blurple())
-        await interaction.response.edit_message(content=None, embed=e, view=CreateView(self.bot, self.owner_id))
-
-    @discord.ui.button(label="How to Play", emoji="📖", style=discord.ButtonStyle.secondary)
-    async def how(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(embed=_how_embed(), view=BackView(self.bot, self.owner_id))
-
-
-class HubView(OwnedView):
-    @discord.ui.button(label="Fight", emoji="⚔️", style=discord.ButtonStyle.danger, row=0)
-    async def fight(self, interaction: discord.Interaction, button: discord.ui.Button):
-        battle = self.bot.get_cog("BattleCog")
-        ok, msg = await battle.open_lobby(interaction.channel, interaction.user)
-        note = "⚔️ Battle lobby opened in the channel. Friends can join there!" if ok else f"❌ {msg}"
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user, note))
-
-    @discord.ui.button(label="Skill Grid", emoji="🗺️", style=discord.ButtonStyle.primary, row=0)
-    async def grid(self, interaction: discord.Interaction, button: discord.ui.Button):
-        c = self.bot.db.get(interaction.user.id)
-        await interaction.response.edit_message(**grid_screen(self.bot, c))
-
-    @discord.ui.button(label="How to Play", emoji="📖", style=discord.ButtonStyle.secondary, row=0)
-    async def how(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(content=None, embed=_how_embed(), view=BackView(self.bot, self.owner_id))
-
-    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=0)
-    async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user))
+def characters_screen(bot, user, note: str | None = None) -> dict:
+    """All your characters (up to 3): switch between them or make a new one."""
+    from game.data import CLASSES
+    c = bot.db.get(user.id)
+    others = bot.db.benched(user.id)
+    count = (1 if c else 0) + len(others)
+    lines = [f"## 👥 Your characters ({count}/{MAX_CHARACTERS})",
+             "-# Each character has its own level, boards, credits, ships and location. Switching is free, "
+             "but not in the middle of a fight."]
+    if c:
+        lines.append(f"▶️ **{c.name}** · Lv {c.level} {c.class_info['emoji']} {c.class_info['name']} · "
+                     f"{U.system(c)['name']} · **playing now**")
+    for o in others:
+        info = CLASSES.get(o["cls"], {"emoji": "❔", "name": o["cls"]})
+        lines.append(f"💤 **{o['name']}** · Lv {o['level']} {info['emoji']} {info['name']}")
+    if count < MAX_CHARACTERS:
+        lines.append(f"-# ✨ You can make {MAX_CHARACTERS - count} more.")
+    if note:
+        lines += ["", note]
+    items = []
+    if others:
+        items.append(character_select(others))
+    items += [NavButton("create", label="New character", emoji="✨", style=discord.ButtonStyle.success, row=1,
+                        disabled=count >= MAX_CHARACTERS),
+              NavButton("hub", label="Back", emoji="⬅️", row=1)]
+    return {"content": "\n".join(lines), "embed": None, "attachments": [], "view": nav_view(*items)}
 
 
-class BackView(OwnedView):
-    @discord.ui.button(label="Back to menu", emoji="⬅️", style=discord.ButtonStyle.secondary)
-    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(**hub_screen(self.bot, interaction.user))
+def _alerts_button(bot, user, row: int):
+    guild = getattr(user, "guild", None)  # set when the menu was opened in a server
+    if not guild:
+        return None
+    on = bot.db.alerts_on(user.id, guild.id)
+    return NavButton("alerts", label=f"Alerts: {'On' if on else 'Off'}", emoji="🔔" if on else "🔕",
+                     style=discord.ButtonStyle.success if on else discord.ButtonStyle.secondary, row=row)
+
+
+def _docked_screen(bot, user, c, note):
+    st = U.station(c)
+    s = U.system(c)
+    svc = set(st["services"])
+    has_ship = bool(c.flags.get("rustwing") and U.active_ship(c))
+    owner = st["owner"]
+    ctl = U.controller(bot.db.influence(c.location))
+    title = "PORT CALDER" if st["id"] == "port_calder" else st["name"].upper()
+    head = [f"## {title}",
+            f"-# {s['name']} system · security {U.sec_label(s['sec'])} · system held by {U.owner_name(ctl)}",
+            f"{U.owner_name(owner)} station · {_standing_text(c, owner)}"]
+    pending = story_pending(c)
+    if pending:
+        head.insert(1, "📜 **New story:** press **📜 Read the story** to see what happened.")
+    elif story_ready(c):
+        n = JR.done(c) + 1
+        head.insert(1, f"📡 **Story · Juno's Last Run, chapter {n}/3: {JUNO_CHAPTERS[n - 1][0]}.** "
+                       + ("Press **🚀 Juno** to start it. Finishing her story gets you a ship and opens the rest "
+                          "of the game." if st["id"] == "port_calder" else "Juno's at **Port Calder** in Teshra."))
+    if st.get("blurb"):
+        head.append(f"> {st['blurb']}")
+    head.append("")
+    head += [line for svc_id, line in SERVICE_LINES if svc_id in svc]
+    corps = MS.corps_at(st["id"])
+    if corps:
+        head.append("📋 **Corp jobs**: " + ", ".join(f"{MS.CORPS[k]['emoji']} {MS.CORPS[k]['short']}" for k in corps)
+                    + " are hiring (credits and PP)")
+    head.append("🧠 **Skill board**: SP for your stats, abilities and class · 🚀 **License board**: LP for "
+                "hulls, modules, rigs and piloting skills")
+    if has_ship:
+        head.append("🚀 **Undock** to fly out: other stations, gates, belts, anomalies and combat sites are in space")
+    text = "\n".join(head) + "\n\n" + _status_line(c)
+
+    pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
+    items = []
+    if pending:
+        items.append(NavButton("story", f"{pending}0", label="Read the story", emoji="📜",
+                               style=discord.ButtonStyle.success, row=0))
+    elif story_ready(c) and st["id"] == "port_calder":
+        items.append(NavButton("pilot", label=f"Juno · chapter {JR.done(c) + 1}/3", emoji="🚀",
+                               style=discord.ButtonStyle.success, row=0))
+    if "merc" in svc:
+        items.append(NavButton("deploy", label="Merc contract", emoji="⚔️", style=discord.ButtonStyle.danger, row=0))
+    if "guild" in svc:
+        items.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger, row=0))
+    if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
+        items.append(NavButton("jobs", label="Corp jobs", emoji="📋", style=discord.ButtonStyle.primary, row=0))
+    if not (story_ready(c) and st["id"] == "port_calder") or pending:
+        items.append(NavButton("pilot", label=pilot[0], emoji=pilot[1], row=0))
+    if has_ship:
+        items.append(NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=1))
+    if "clone" in svc:
+        items.append(NavButton("clone", label="Cloning bay", emoji="🧬", style=discord.ButtonStyle.primary, row=1))
+    items += [NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary, row=1),
+              NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary, row=1),
+              NavButton("gear", label="My gear", emoji="🎒", row=1)]
+    if has_ship:
+        items += [NavButton("hangar", label="Hangar", emoji="🛸", row=2),
+                  NavButton("map", label="Star map", emoji="🌌", row=2)]
+        if "market" in svc:
+            items.append(NavButton("market", label="Market", emoji="📈", row=2))
+        items += [NavButton("mine", label="Mining", emoji="⛏️", row=2),
+                  NavButton("industry", label="Industry", emoji="🏭", row=2),
+                  NavButton("prof", label="Professions", emoji="🛠️", row=3)]
+    if "outfit" in svc:
+        items.append(NavButton("shop", label="Outfitter", emoji="🛒", row=3))
+    items += [NavButton("card", label="Profile", emoji="🪪", row=3),
+              NavButton("duel", label="Duel", emoji="🤺", row=3),
+              NavButton("standings", label="Factions", emoji="⚖️", row=3),
+              NavButton("how", label="How to play", emoji="📖", row=3)]
+    alerts = _alerts_button(bot, user, 3)
+    if alerts:
+        items.append(alerts)
+    row3 = [i for i in items if i.item.row == 3]
+    if len(row3) > 5:  # keep every row at 5 buttons
+        for i in row3[5:]:
+            i.item.row = 4
+    items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
+    if st["id"] == "port_calder":
+        png = render_spaceport(c, xp_to_next(c.level))
+    else:
+        col = FACTIONS[owner]["color"] if owner else s.get("color", (170, 175, 190))
+        png = render_station(c, xp_to_next(c.level), st["name"], f"{s['name']}  ·  {U.sec_label(s['sec'])}", col,
+                             st["id"], tag=(FACTIONS[owner]["name"] if owner else "Independent", col))
+    return image_screen(png, nav_view(*items), note=note, text=text, color=class_color(c.class_info), filename="port.png")
+
+
+def _space_screen(bot, user, c, note):
+    now = time.time()
+    s = U.system(c)
+    inside = U.in_wormhole(c)
+    ex = extras(bot, c, now)
+    sites = U.sites(c, now, **ex)
+    at = U.here(c, now, **ex)
+    others = [p.name for p in bot.db.pilots_in(c.location, exclude=c.user_id)] if inside else []
+    stranded = J.stranded(c, now)
+    if inside:
+        head = [f"## {s['name']}", f"-# Class {s['wh_class']} wormhole space · no local, no stations, no gates · "
+                                   f"Sleepers around level {s['level']}", s["blurb"]]
+        head.append(f"👁️ On d-scan: {', '.join(others)}" if others else "👁️ D-scan shows no other pilots.")
+        if stranded:
+            head.append("⚠️ **Stranded:** no known way out and no probes. Send a 🆘 distress call so another pilot "
+                        "can bring you bookmarks or probes, or 💥 self-destruct and wake in your clone in known space.")
+    else:
+        ctl = U.controller(bot.db.influence(c.location))
+        head = [f"## {s['name']}", f"-# In space · security {U.sec_label(s['sec'])} · held by {U.owner_name(ctl)}"]
+    head.append(f"📍 You're at **{at['name']}**." if at else "📍 You're drifting between sites.")
+    hidden = U.hidden_sigs(c, now)
+    head.append(f"📡 **{J.probes(c)}** probes aboard · {hidden} unresolved signature{'s' if hidden != 1 else ''} here"
+                if hidden or inside else f"📡 **{J.probes(c)}** probes aboard · no signatures here")
+    head.append("")
+    for kind, label in SITE_GROUPS:
+        group = [x for x in sites if x["kind"] == kind]
+        if not group:
+            continue
+        names = []
+        for x in group:
+            name = x["name"]
+            if kind == "station":
+                name += f" ({FACTIONS[x['owner']]['emoji'] if x['owner'] else 'indep.'})"
+            if x.get("anomaly") and U.site_done(c, x["anomaly"], now):
+                name += " ~~cleared~~"
+            if x.get("level") and kind == "combat":
+                name += f" · Lv {x['level']}"
+            names.append(f"**{name}**" if at and x["id"] == at["id"] else name)
+        if inside and kind == "belt":
+            label = "Gas clouds"
+        head.append(f"{SITE_ICON[kind]} **{label}**: " + " · ".join(names))
+    text = "\n".join(head) + "\n\n" + _status_line(c)
+
+    items: list[discord.ui.Item] = []
+    opts = [discord.SelectOption(label=x["name"][:100], value=x["id"], emoji=SITE_ICON[x["kind"]],
+                                 description={"station": "Dock, trade, take jobs", "gate": "Jump to the next system",
+                                              "belt": "Mine ore", "ore": "Rich ore: mining pays ×2",
+                                              "combat": f"Fight · pays ×{x.get('pay', 1):g}",
+                                              "relic": "Hack it for loot, once a day",
+                                              "signature": "Jump through to " + J.label(x["sig"]["to"])
+                                              if x["kind"] == "signature" else "",
+                                              "moon": "Anchor a tower, or visit yours",
+                                              "wreck": "Loot what's left before it breaks up"}[x["kind"]])
+            for x in sites if not at or x["id"] != at["id"]][:25]
+    if opts:
+        items.append(NavSelect("warp", opts, placeholder="Warp to…", row=0))
+    if at:
+        k = at["kind"]
+        done = bool(at.get("anomaly")) and U.site_done(c, at["anomaly"], now)
+        if k == "station":
+            items.append(NavButton("dock", label=f"Dock at {at['name']}"[:80], emoji="🛬",
+                                   style=discord.ButtonStyle.success, row=1))
+        elif k == "gate":
+            items.append(NavButton("jump", label=f"Jump to {SYSTEMS[at['to']]['name']} ({U.jump_cost(c)} Cr)",
+                                   emoji="🌀", style=discord.ButtonStyle.success, row=1))
+        elif k in ("belt", "ore"):
+            playing = bool(c.game) and c.game["site"] == at["id"]
+            items.append(NavButton("mine_go", label="Back to the lasers" if playing else "Mine here", emoji="⛏️",
+                                   style=discord.ButtonStyle.success, row=1))
+        elif k == "combat":
+            items.append(NavButton("engage", label="Cleared today" if done else "Engage (squad lobby)", emoji="⚔️",
+                                   style=discord.ButtonStyle.danger, row=1, disabled=done))
+        elif k == "relic":
+            playing = bool(c.game) and c.game["site"] == at["id"]
+            items.append(NavButton("hack_go", label="Back to the hack" if playing else "Stripped today" if done else "Hack it",
+                                   emoji="🔐", style=discord.ButtonStyle.primary, row=1, disabled=done and not playing))
+        elif k == "wreck":
+            items.append(NavButton("loot", label="Loot the wreck", emoji="⚙️", style=discord.ButtonStyle.success, row=1))
+        elif k == "signature":
+            items.append(NavButton("wh_enter", at["sig"]["id"], label="Jump through", emoji="🌀",
+                                   style=discord.ButtonStyle.danger, row=1))
+        elif k == "moon":
+            t = at.get("tower")
+            if t and t["owner"] == c.user_id:
+                items.append(NavButton("pos", label="Your control tower", emoji="🏰",
+                                       style=discord.ButtonStyle.success, row=1))
+            elif not t:
+                items.append(NavButton("pos_anchor", str(at["moon"]), label="Anchor a control tower", emoji="🏰",
+                                       style=discord.ButtonStyle.primary, row=1,
+                                       disabled=not c.cargo.get("tower_kit")))
+    if inside and stranded:
+        items += [NavButton("sos", label="Distress call", emoji="🆘", style=discord.ButtonStyle.danger, row=1),
+                  NavButton("sd", label="Self-destruct", emoji="💥", style=discord.ButtonStyle.danger, row=1)]
+    elif inside and others and (J.known(c, now) or J.probes(c) > 1):
+        items.append(NavButton("share", label="Share bookmarks & probes", emoji="🤝", row=1))
+    if c.mining and not (at and at["kind"] in ("belt", "ore")):
+        items.append(NavButton("mine", label="Mining run", emoji="⛏️", row=1))
+    items += [NavButton("map", label="Star map", emoji="🌌", row=2),
+              NavButton("hangar", label="Hangar", emoji="🛸", row=2)]
+    items.append(NavButton("scan_here", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
+                           style=discord.ButtonStyle.primary, row=2, disabled=not J.probes(c)))
+    items += [NavButton("prof", label="Professions", emoji="🛠️", row=2),
+              NavButton("standings", label="Factions", emoji="⚖️", row=2),
+              NavButton("grid", label="Skill board", emoji="🧠", row=3),
+              NavButton("gear", label="My gear", emoji="🎒", row=3),
+              NavButton("card", label="Profile", emoji="🪪", row=3),
+              NavButton("how", label="How to play", emoji="📖", row=3),
+              NavButton("hub", label="Refresh", emoji="🔄", row=3)]
+    where = at["name"] if at else "between sites"
+    sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
+    png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),
+                         c.location if not inside else "wormhole", wormhole=inside,
+                         view=at["kind"] if at else "open")
+    return image_screen(png, nav_view(*items), note=note, text=text, color=class_color(c.class_info), filename="space.png")
+
+
+def standings_screen(bot, c, note: str | None = None) -> dict:
+    """The three factions, where you stand with each, and who holds which system."""
+    lines = ["The three powers of the Reach form a triangle: each is at war with the next. A job for one raises your "
+             "standing with it, **lowers** it with its enemy, and raises it a little with the third. At "
+             f"**{U.DOCK_BAN}** or worse, a faction's stations won't dock you. At **+{U.GOOD_STANDING}** or better you "
+             "get its perk, and every point above 0 is 1% off at its stations (up to 10%).", ""]
+    fields = []
+    for fid, f in FACTIONS.items():
+        target, third = U.triangle(fid)
+        v = U.standing(c, fid)
+        bar = "█" * int(max(0, v)) + "░" * (10 - int(max(0, v))) if v >= 0 else "▓" * int(-v) + "░" * (10 - int(-v))
+        perk = "✅ perk active" if U.good_standing(c, fid) else f"perk at +{U.GOOD_STANDING}"
+        fields.append((f"{f['emoji']} {f['name']} · {v:+.2f}",
+                       f"`{bar}` {_standing_text(c, fid)} · {perk}\n*\"{f['motto']}\"*\n{f['blurb']}\n"
+                       f"⚔️ At war with {FACTIONS[target]['emoji']} {FACTIONS[target]['short']} · "
+                       f"hunted by {FACTIONS[third]['emoji']} {FACTIONS[third]['short']}\n🎁 {f['perk']}"))
+    control = []
+    for sid, sysd in SYSTEMS.items():
+        inf = bot.db.influence(sid)
+        total = sum(inf.values()) or 1
+        ctl = U.controller(inf)
+        split = " ".join(f"{FACTIONS[k]['emoji']}{v / total:.0%}" for k, v in sorted(inf.items(), key=lambda kv: -kv[1]))
+        control.append(f"{FACTIONS[ctl]['emoji'] if ctl else '·'} **{sysd['name']}** · {split}")
+    fields.append(("🗺️ Who holds the Reach",
+                   "\n".join(control) + "\n-# Every guild job you finish shifts influence in that system. The holder's "
+                                        "jobs there pay +10% SP."))
+    view = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
+    return embed_screen("⚖️ Factions and standing", "\n".join(lines), view, note, fields=fields)
+
+
+def story_screen(page: int, note: str | None = None, chapter: str = "i") -> dict:
+    """One page of a story (i = the intro, a/b = after Juno's chapters 1 and 2, l = her last run), with a button
+    to the next page. The last page of a Juno chapter marks it read (story_done)."""
+    pages = STORY_PAGES.get(chapter, INTRO)
+    page = max(0, min(page, len(pages) - 1))
+    title, body = pages[page]
+    last = page == len(pages) - 1
+    finish = {"i": NavButton("pilot", label="Talk to Juno", emoji="🚀", style=discord.ButtonStyle.success),
+              "a": NavButton("story_done", "1", label="Talk to Juno", emoji="🚀", style=discord.ButtonStyle.success),
+              "b": NavButton("story_done", "2", label="Talk to Juno", emoji="🚀", style=discord.ButtonStyle.success),
+              "l": NavButton("story_done", "3", label="Take command", emoji="🛸", style=discord.ButtonStyle.success)}
+    nxt = finish.get(chapter, finish["i"]) if last else NavButton("story", f"{chapter}{page + 1}", label="Next",
+                                                                    emoji="➡️", style=discord.ButtonStyle.primary)
+    items = [nxt] if page == 0 else [NavButton("story", f"{chapter}{page - 1}", label="Back", emoji="⬅️"), nxt]
+    if not last and chapter == "i":
+        items.append(NavButton("pilot", label="Skip", emoji="⏭️"))
+    juno = (page > 0) if chapter == "i" else (page <= 1 if chapter == "l" else page == 0)
+    png = render_story(title, page, len(pages), juno=juno)
+    return image_screen(png, nav_view(*items), note=note, text=body, filename="story.png")
+
+
+def pilot_screen(c) -> dict:
+    """Talking to Juno by the ship (or, after her last run, the ship's AI)."""
+    wren = bool(c.flags.get("rustwing"))
+    cid = JR.chapter(c)
+    run = []
+    if cid:
+        n = JR.number(cid)
+        here = c.docked == "port_calder"
+        run = [NavButton("contract_go", cid, label=f"Fight with Juno ({n}/3): {JUNO_CHAPTERS[n - 1][0]}"[:80],
+                         emoji="⚔️", style=discord.ButtonStyle.danger, disabled=not here)]
+    view = nav_view(
+        *run,
+        NavButton("pilot", label="Talk more", emoji="💬", style=discord.ButtonStyle.success),
+        NavButton("story", "i0", label="Replay intro", emoji="📜"),
+        *([NavButton("story", "a0", label="Chapter 1 story", emoji="📜")] if 1 <= story_seen(c) < 3 else []),
+        *([NavButton("story", "b0", label="Chapter 2 story", emoji="📜")] if 2 <= story_seen(c) < 3 else []),
+        *([NavButton("story", "l0", label="Juno's last run", emoji="🕯️")] if wren else []),
+        NavButton("hub", label="Back to station", emoji="⬅️"))
+    who = f"🤖 **{SHIP_AI}**, ship AI of {SHIP}" if wren else f"🚀 **Capt. {PILOT}**, {SHIP}"
+    if cid:
+        n = JR.number(cid)
+        title, brief, _ = JUNO_CHAPTERS[n - 1]
+        text = (f"{who}\n📡 **Juno's Last Run · chapter {n}/3: {title}**\n> {brief}\n"
+                "-# One fight on foot. Juno fights beside you; friends in Teshra can join the squad. "
+                "Pays SP. A wipe counts as death: spend or insure your SP first."
+                + ("" if c.docked == "port_calder" else "\n-# Juno's at Port Calder: dock there to go."))
+    else:
+        text = f"{who}\n> {pilot_line(c.level, wren=wren)}"
+    return image_screen(render_pilot(c), view, text=text, filename="pilot.png")
+
+
+@action("alerts")
+async def _alerts(interaction: discord.Interaction, arg: str):
+    """Turn @pings for new missions on this server on or off."""
+    if not interaction.guild_id:
+        return await interaction.response.send_message("Mission alerts work in a server channel.", ephemeral=True)
+    db = interaction.client.db
+    on = not db.alerts_on(interaction.user.id, interaction.guild_id)
+    db.set_alerts(interaction.user.id, interaction.guild_id, on)
+    note = ("🔔 **Mission alerts on.** You'll be @pinged when someone launches a mission here." if on else
+            "🔕 **Mission alerts off.** No more pings for new missions here.")
+    await show(interaction, lambda: hub_screen(interaction.client, interaction.user, note))
+
+
+@action("hub")
+async def _hub(interaction: discord.Interaction, arg: str):
+    await show(interaction, lambda: hub_screen(interaction.client, interaction.user))
+
+
+@action("story")
+async def _story(interaction: discord.Interaction, arg: str):
+    chapter = arg[:1] if arg[:1] in STORY_PAGES else "i"
+    digits = arg[1:]
+    page = int(digits) if digits.isdigit() else 0
+    await show(interaction, lambda: story_screen(page, chapter=chapter))
+
+
+@action("story_done")
+async def _story_done(interaction: discord.Interaction, arg: str):
+    """The last page of a Juno chapter's story: mark it read, then on to Juno (or, after the ending, the station)."""
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    n = int(arg) if arg.isdigit() else 0
+    if story_seen(c) < n <= JR.done(c):
+        c.flags["juno_seen"] = n
+        if n == 3:
+            c.flags["last_run_seen"] = True
+        bot.db.save(c)
+    nxt = story_pending(c)
+    if nxt:
+        return await show(interaction, lambda: story_screen(0, chapter=nxt))
+    if n == 3:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: pilot_screen(c))
+
+
+@action("pilot")
+async def _pilot(interaction: discord.Interaction, arg: str):
+    c = interaction.client.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: pilot_screen(c))
+
+
+@action("card")
+async def _card(interaction: discord.Interaction, arg: str):
+    c = interaction.client.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: card_screen(c, nav_view(
+        NavButton("prio", label="Combat priority", emoji="⚔️", style=discord.ButtonStyle.primary),
+        NavButton("web", "profile", label="Open in browser", emoji="🌐"),
+        NavButton("chars", label="Characters", emoji="👥"),
+        NavButton("hub", label="Back to station", emoji="⬅️"))))
+
+
+@action("how")
+async def _how(interaction: discord.Interaction, arg: str):
+    back = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
+    await interaction.response.edit_message(content=None, embed=_how_embed(), attachments=[], view=back)
+
+
+@action("create")
+async def _create(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    if bot.db.character_count(interaction.user.id) >= MAX_CHARACTERS:
+        return await show(interaction, lambda: characters_screen(
+            bot, interaction.user, f"❌ You already have {MAX_CHARACTERS} characters. Delete one with `/delete` first."))
+    await show(interaction, lambda: class_select_screen(bot, interaction.user.id))
+
+
+@action("chars")
+async def _chars(interaction: discord.Interaction, arg: str):
+    await show(interaction, lambda: characters_screen(interaction.client, interaction.user))
+
+
+@action("char_switch")
+async def _char_switch(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    if interaction.user.id in bot.get_cog("BattleCog").busy:
+        return await interaction.response.send_message("You can't switch characters in the middle of a fight.",
+                                                       ephemeral=True)
+    if not arg.isdigit() or not bot.db.switch_to(interaction.user.id, int(arg)):
+        return await show(interaction, lambda: characters_screen(bot, interaction.user, "❌ That character is gone."))
+    c = bot.db.get(interaction.user.id)
+    await show(interaction, lambda: hub_screen(bot, interaction.user, f"👥 Now playing **{c.name}**."))
+
+
+@action("standings")
+async def _standings(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: standings_screen(bot, c))
+
+
+def _move(fn):
+    """An action that changes where you are, then redraws the hub: fn(c) -> (ok, msg)."""
+    async def run(interaction: discord.Interaction, arg: str):
+        bot = interaction.client
+        from cogs.station import load  # imported here to avoid a circular import
+        c, _ = load(bot, interaction.user.id)
+        if not c:
+            return await _hub(interaction, "")
+        ok, msg = fn(bot, c, arg)
+        if not ok:
+            return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + msg))
+        await resolve(interaction, c, msg)  # saves, and starts the fight if pirates were waiting
+    return run
+
+
+action("warp")(_move(lambda bot, c, arg: U.warp(c, arg, time.time(), **extras(bot, c))))
+action("dock")(_move(lambda bot, c, arg: U.dock(c)))
+action("undock")(_move(lambda bot, c, arg: U.undock(c)))
+action("jump")(_move(lambda bot, c, arg: U.jump_gate(c, time.time(), random.Random())))
+
+
+def _scan_here(bot, c, arg):
+    found, msg = U.scan(c, time.time(), random.Random())
+    if found:
+        msg += " Warp to it from the overview."
+    return found != [] or msg.startswith("📡"), msg
+
+
+action("scan_here")(_move(_scan_here))
+
+
+@action("engage")
+async def _engage(interaction: discord.Interaction, arg: str):
+    """Open a squad lobby for the combat site or anomaly you're sitting at."""
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    now = time.time()
+    site = U.here(c, now, **extras(bot, c, now))
+    if not site or site["kind"] != "combat":
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ Warp to a combat site first."))
+    if site.get("anomaly") and U.site_done(c, site["anomaly"], now):
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ You've cleared this one today."))
+    ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
+                                                         menu=True, site=site)
+    note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Squadmates in this system can join. "
+            "You'll be back here when it's over.") if ok else f"❌ {msg}"
+    await show(interaction, lambda: hub_screen(bot, interaction.user, note))
+
+
+@action("deploy")
+async def _deploy(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction, menu=True)
+    note = ("⚔️ Merc contract posted in the channel. Squadmates in the same system can join there. "
+            "You'll be back here when the job is done.") if ok else f"❌ {msg}"
+    await show(interaction, lambda: hub_screen(bot, interaction.user, note))
+
+
+@action("grid")
+async def _grid(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: grid_screen(bot, c, full=arg == "full"))
+
+
+@action("guide")
+async def _guide(interaction: discord.Interaction, arg: str):
+    back = nav_view(NavButton("grid", label="Skill board", emoji="🧠"), NavButton("hub", label="Back to station", emoji="⬅️"))
+    await interaction.response.edit_message(content=None, embeds=guide_embeds(), attachments=[], view=back)
 
 
 def _how_embed() -> discord.Embed:
@@ -114,34 +674,29 @@ class GamePanelView(discord.ui.View):
 
     @discord.ui.button(label="Play", emoji="🎮", style=discord.ButtonStyle.success, custom_id="rpg:panel:play")
     async def play(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message(**_for_send(hub_screen(self.bot, interaction.user)), ephemeral=True)
-
-
-def panel_embed() -> discord.Embed:
-    e = discord.Embed(title="🏰 The Adventure Board",
-                      description="Create a hero, team up with friends and battle monsters together.\n"
-                                  "Grow your hero across a huge skill grid.\n\n"
-                                  "Press **🎮 Play** to open your personal menu. Only you can see it.",
-                      color=discord.Color.dark_gold())
-    return e
+        await show(interaction, lambda: hub_screen(self.bot, interaction.user), new=True)
 
 
 class MenuCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="play", description="Open your game menu")
+    @app_commands.command(name="play", description="Open your game screen")
     async def play(self, interaction: discord.Interaction):
-        await interaction.response.send_message(**_for_send(hub_screen(self.bot, interaction.user)), ephemeral=True)
+        await show(interaction, lambda: hub_screen(self.bot, interaction.user), new=True)
 
     @app_commands.command(name="setup_panel", description="(Admin) Post the game panel with a Play button here")
     @app_commands.default_permissions(manage_guild=True)
     @app_commands.guild_only()
     async def setup_panel(self, interaction: discord.Interaction):
-        await interaction.channel.send(embed=panel_embed(), view=GamePanelView(self.bot))
+        screen = image_screen(render_title(), GamePanelView(self.bot), filename="title.png",
+                              text="Pick a class, squad up with friends and fight across the stars.\n"
+                                   "Press **🎮 Play** to open your own screen. Only you can see it.")
+        await interaction.channel.send(**for_send(screen))
         await interaction.response.send_message("Panel posted! Pin it so players can find it.", ephemeral=True)
 
 
 async def setup(bot):
     bot.add_view(GamePanelView(bot))  # re-attach the Play button after restarts
+    bot.add_dynamic_items(NavButton)  # every NavButton keeps working after restarts
     await bot.add_cog(MenuCog(bot))

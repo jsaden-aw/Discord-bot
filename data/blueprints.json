@@ -1,0 +1,31 @@
+{
+  "_doc": "Blueprints you buy once (price) and can run as many manufacturing jobs as you like. makes: [kind, id, qty] where kind is item (gear/supplies), part (ship upgrade/rig), hull (ship) or goods (cargo commodity). mats come out of your ship's cargo. minutes = job length. fee = station fee in credits. needs = profession perk required (Industry board).",
+
+  "bp_med_gel":        {"makes": ["item", "med_gel", 2],        "price": 150,  "minutes": 5,  "fee": 4,   "mats": {"tritan": 12, "pyron": 4}},
+  "bp_trauma_kit":     {"makes": ["item", "trauma_kit", 1],     "price": 300,  "minutes": 8,  "fee": 8,   "mats": {"pyron": 10, "mexal": 6}},
+  "bp_purge_shot":     {"makes": ["item", "purge_shot", 2],     "price": 200,  "minutes": 6,  "fee": 5,   "mats": {"tritan": 10, "mexal": 4}},
+  "bp_stim_pack":      {"makes": ["item", "stim_pack", 2],      "price": 300,  "minutes": 8,  "fee": 6,   "mats": {"pyron": 12, "mexal": 6}},
+  "bp_shield_cell":    {"makes": ["item", "shield_cell", 2],    "price": 300,  "minutes": 8,  "fee": 6,   "mats": {"tritan": 20, "mexal": 6}},
+
+  "bp_pulse_rifle":    {"makes": ["item", "pulse_rifle", 1],    "price": 600,  "minutes": 15, "fee": 15,  "mats": {"tritan": 60, "pyron": 25, "mexal": 8}},
+  "bp_arc_emitter":    {"makes": ["item", "arc_emitter", 1],    "price": 600,  "minutes": 15, "fee": 15,  "mats": {"tritan": 40, "mexal": 15, "isogen": 4}},
+  "bp_kevlite_vest":   {"makes": ["item", "kevlite_vest", 1],   "price": 500,  "minutes": 12, "fee": 12,  "mats": {"tritan": 70, "pyron": 20}},
+  "bp_plasma_cannon":  {"makes": ["item", "plasma_cannon", 1],  "price": 1500, "minutes": 30, "fee": 40,  "mats": {"pyron": 60, "mexal": 25, "isogen": 10}, "needs": "bp_tier2"},
+  "bp_bulwark_plate":  {"makes": ["item", "bulwark_plate", 1],  "price": 1500, "minutes": 30, "fee": 40,  "mats": {"tritan": 150, "mexal": 25, "isogen": 8}, "needs": "bp_tier2"},
+
+  "bp_cargo_expander": {"makes": ["part", "cargo_expander", 1], "price": 900,  "minutes": 20, "fee": 20,  "mats": {"tritan": 80, "pyron": 30, "mexal": 10}},
+  "bp_mining_laser_ii":{"makes": ["part", "mining_laser_ii", 1],"price": 1200, "minutes": 25, "fee": 25,  "mats": {"pyron": 50, "mexal": 25, "isogen": 6}},
+  "bp_shield_booster": {"makes": ["part", "shield_booster", 1], "price": 1100, "minutes": 25, "fee": 25,  "mats": {"tritan": 60, "mexal": 20, "isogen": 6}},
+  "bp_weapon_battery": {"makes": ["part", "weapon_battery", 1], "price": 1600, "minutes": 30, "fee": 35,  "mats": {"pyron": 60, "isogen": 12, "nocturne": 4}, "needs": "bp_tier2"},
+  "bp_hull_reinforcer":{"makes": ["part", "hull_reinforcer", 1],"price": 1500, "minutes": 30, "fee": 30,  "mats": {"tritan": 150, "mexal": 30, "isogen": 8}, "needs": "bp_tier2"},
+  "bp_sleeper_core":   {"makes": ["part", "sleeper_core_rig", 1],"price": 4000,"minutes": 60, "fee": 150, "mats": {"sleeper_relics": 6, "fullerene": 20, "zydrine": 10}, "needs": "bp_tier2"},
+
+  "bp_isogen_ingots":  {"makes": ["goods", "refined_isogen", 5], "price": 800, "minutes": 15, "fee": 20,  "mats": {"isogen": 60}},
+  "bp_probes":         {"makes": ["goods", "probes", 10],        "price": 500, "minutes": 10, "fee": 10,  "mats": {"tritan": 60, "mexal": 15}},
+  "bp_fuel_blocks":    {"makes": ["goods", "fuel_blocks", 20],   "price": 900, "minutes": 15, "fee": 15,  "mats": {"pyron": 70, "isogen": 10, "lunar_silicates": 4}},
+  "bp_gravimetric_rig":{"makes": ["part", "gravimetric_rig", 1], "price": 3000,"minutes": 40, "fee": 100, "mats": {"veil_mist": 10, "cobaltine": 15, "fullerene": 20}, "needs": "bp_tier2"},
+  "bp_fire_control":   {"makes": ["part", "fire_control_rig", 1],"price": 3500,"minutes": 45, "fee": 120, "mats": {"ember_haze": 15, "moon_ichor": 10, "zydrine": 15}, "needs": "bp_tier2"},
+  "bp_mule":           {"makes": ["hull", "mule", 1],           "price": 2500, "minutes": 60, "fee": 200, "mats": {"tritan": 900, "pyron": 300, "mexal": 80}, "needs": "bp_ships"},
+  "bp_prospector":     {"makes": ["hull", "prospector", 1],     "price": 3500, "minutes": 90, "fee": 300, "mats": {"tritan": 900, "pyron": 400, "mexal": 150, "isogen": 30}, "needs": "bp_ships"},
+  "bp_lancer":         {"makes": ["hull", "lancer", 1],         "price": 3500, "minutes": 90, "fee": 300, "mats": {"tritan": 700, "mexal": 200, "isogen": 60, "nocturne": 10}, "needs": "bp_ships"}
+}
