@@ -15,7 +15,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #05060f; color: var(--text); font-family: var(--font); }
-  canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   canvas.pointing { cursor: pointer; }
   canvas.dragging { cursor: grabbing; }
   .panel { position: fixed; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
@@ -57,10 +57,36 @@
   #gate .panel { position: static; padding: 30px 36px; max-width: 460px; }
   #gate h1 { margin: 0 0 10px; letter-spacing: 3px; }
   #gate p { color: var(--muted); font-size: 17px; line-height: 1.5; margin: 6px 0; }
+  #zoom { right: 16px; bottom: 20px; display: none; flex-direction: column; gap: 6px; padding: 6px; }
+  #zoom button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(30,36,64,.9);
+                 color: var(--text); font: 700 20px var(--font); cursor: pointer; }
+  #infox { display: none; position: sticky; top: 0; float: right; margin: -6px -8px 0 0; width: 34px; height: 34px;
+           border-radius: 50%; border: 1px solid var(--edge); background: rgba(30,36,64,.95); color: var(--text);
+           font: 700 16px var(--font); cursor: pointer; }
+  #hud .more { display: none; }
+  #hud .sub .extra { display: block; }
   @media (max-width: 1100px) {
     #hud { top: 12px; width: 230px; }
     #info { top: auto; bottom: 74px; left: 12px; right: 12px; width: auto; max-height: 45%; }
     #legend { display: none; }
+    #zoom { bottom: 80px; }
+    #infox { display: block; }
+  }
+  @media (max-width: 700px) {  /* phones: a slim pilot chip and a short bottom sheet, so the map stays visible */
+    #hud { top: 10px; left: 10px; width: auto; max-width: calc(100% - 20px); padding: 8px 12px; cursor: pointer; }
+    #hud .name { font-size: 15px; display: inline; }
+    #hud .sub { display: inline; margin-left: 8px; font-size: 12px; }
+    #hud .sub .extra, #hud .stand { display: none; }
+    #hud .more { display: inline; color: var(--muted); font-size: 12px; margin-left: 6px; }
+    #hud.open .sub { display: block; margin: 4px 0 0; }
+    #hud.open .sub .extra, #hud.open .stand { display: block; }
+    #hud.open .more { display: none; }
+    #info { max-height: 38%; padding: 14px 16px; bottom: 72px; left: 8px; right: 8px; }
+    #info .title { font-size: 22px; }
+    #info .blurb { font-size: 13px; }
+    #zoom { right: 10px; bottom: 76px; }
+    #zoom button { width: 38px; height: 38px; font-size: 18px; }
+    body.sheet #zoom { display: none !important; }
   }
 </style>
 </head>
@@ -72,12 +98,14 @@
   <div class="stand" id="stand"></div>
 </div>
 <div id="info" class="panel"></div>
+<div id="zoom" class="panel"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button>
+  <button id="zfit" title="Show the whole map">⤢</button></div>
 <div id="legend" class="panel" style="display:none">
   <span><i style="background:#6ee7b7"></i>High security</span>
   <span><i style="background:#fbbf24"></i>Low security</span>
   <span><i style="background:#f87171"></i>Null security</span>
   <span>◎ You · 🧬 Your clone · lines are stargates</span>
-  <span>Click a system · drag to move · scroll to zoom</span>
+  <span>Click a system · drag to move · scroll or pinch to zoom</span>
 </div>
 <div id="gate"><div class="panel"><h1>NEBULIZER</h1>
   <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p></div></div>
@@ -105,10 +133,25 @@ function resize() {
   stars = Array.from({ length: Math.round(W * H / 1800) }, () => ({ x: Math.random() * W, y: Math.random() * H,
     r: Math.random() < .88 ? .7 : 1.5, a: .25 + Math.random() * .75, p: Math.random() * 6.28, d: .2 + Math.random() * .8 }));
 }
+const PHONE = () => W <= 700;
+// the part of the screen the map can use: below the pilot panel, above the tab bar (and the system sheet if open)
+function viewBox() {
+  const top = PHONE() ? 56 : 12, sheet = $("info").style.display === "block" && W <= 1100 ? $("info").offsetHeight + 8 : 0;
+  const bottom = (W <= 1100 ? 72 : 12) + sheet;
+  return { x: 0, y: top, w: W, h: Math.max(120, H - top - bottom) };
+}
 function fit(animate) {
-  const s = Math.min(W / WORLD, H / WORLD) * 0.95;
-  const t = { s, x: (W - WORLD * s) / 2, y: (H - WORLD * s) / 2 + (W < 1100 ? -40 : 10) };
+  // fit the systems themselves (not the empty square around them) into the free part of the screen
+  const pts = Object.keys(data.systems).map(wpos), pad = PHONE() ? 100 : 90;
+  const minx = Math.min(...pts.map(p => p[0])) - pad, maxx = Math.max(...pts.map(p => p[0])) + pad;
+  const miny = Math.min(...pts.map(p => p[1])) - pad, maxy = Math.max(...pts.map(p => p[1])) + pad;
+  const v = viewBox(), s = Math.min(v.w / (maxx - minx), v.h / (maxy - miny));
+  const t = { s, x: v.x + (v.w - (maxx - minx) * s) / 2 - minx * s, y: v.y + (v.h - (maxy - miny) * s) / 2 - miny * s };
   animate ? (tween = { from: { ...cam }, to: t, t0: performance.now(), ms: 400 }) : (cam = t);
+}
+function centreOn(id) {  // bring a system into the middle of the free part of the screen, zoomed in a little
+  const v = viewBox(), [wx, wy] = wpos(id), s = Math.max(cam.s, PHONE() ? .75 : cam.s);
+  tween = { from: { ...cam }, to: { s, x: v.x + v.w / 2 - wx * s, y: v.y + v.h / 2 - wy * s }, t0: performance.now(), ms: 400 };
 }
 
 // shortest gate route from where you are (breadth-first: every jump costs the same)
@@ -183,7 +226,7 @@ function draw(t) {
   for (const id of ids) {
     const sys = data.systems[id], [x, y] = toScreen(...wpos(id));
     const col = secColor(sys.sec), big = (id === hover || id === selected) ? 1.25 : 1;
-    const r = (11 + 4 * sys.stations.length) * Math.max(.6, S) * big;
+    const r = (11 + 4 * sys.stations.length) * Math.max(PHONE() ? .45 : .6, S) * big;
     // star corona
     const cg = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
     cg.addColorStop(0, rgb(sys.color, .55)); cg.addColorStop(.35, rgb(sys.color, .18)); cg.addColorStop(1, rgb(sys.color, 0));
@@ -204,9 +247,10 @@ function draw(t) {
     if (id === data.me.location) {
       ctx.strokeStyle = `rgba(255,255,255,${.4 + .6 * pulse})`; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.lineDashOffset = -t / 60;
-      ctx.beginPath(); ctx.arc(x, y, r + 26 + 6 * pulse, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = "800 12px Bahnschrift, Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-      ctx.fillStyle = "#ffffff"; ctx.fillText(data.me.in_wormhole ? "YOUR WORMHOLE'S GATEWAY" : "YOU ARE HERE", x, y - r - 34);
+      ctx.beginPath(); ctx.arc(x, y, r + (PHONE() ? 16 : 26) + 6 * pulse, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = `800 ${PHONE() ? 10 : 12}px Bahnschrift, Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(data.me.in_wormhole ? "YOUR WORMHOLE'S GATEWAY" : "YOU ARE HERE", x, y - r - (PHONE() ? 26 : 34));
     }
     if (id === data.me.clone) {
       ctx.font = `${Math.max(14, 18 * S)}px Segoe UI Emoji, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -217,15 +261,18 @@ function draw(t) {
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([5, 7]);
       ctx.beginPath(); ctx.arc(0, 0, r + 14, 0, 6.28); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
     }
-    // name
-    ctx.font = `700 ${Math.max(13, 20 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+    // name (and the security label once you're zoomed in enough for it to fit)
+    const small = PHONE() && S < .7, nameSize = small ? Math.max(10, 17 * S) : Math.max(13, 20 * S);
+    ctx.font = `700 ${nameSize}px Bahnschrift, Segoe UI, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(5,6,16,.9)";
-    const ly = y + r + 14 * Math.max(.8, S);
+    ctx.lineWidth = small ? 3.5 : 5; ctx.strokeStyle = "rgba(5,6,16,.9)";
+    const ly = y + r + (small ? 8 : 14 * Math.max(.8, S));
     ctx.strokeText(sys.name, x, ly); ctx.fillStyle = "#eef2ff"; ctx.fillText(sys.name, x, ly);
-    ctx.font = `700 ${Math.max(10, 13 * S)}px Bahnschrift, Segoe UI, sans-serif`;
-    const sl = sys.sec_label;
-    ctx.strokeText(sl, x, ly + Math.max(16, 23 * S)); ctx.fillStyle = rgb(col); ctx.fillText(sl, x, ly + Math.max(16, 23 * S));
+    if (!small || id === selected) {
+      ctx.font = `700 ${Math.max(10, 13 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+      const sl = sys.sec_label, gap = nameSize + 3;
+      ctx.strokeText(sl, x, ly + gap); ctx.fillStyle = rgb(col); ctx.fillText(sl, x, ly + gap);
+    }
   }
 }
 function loop(t) { draw(t); requestAnimationFrame(loop); }
@@ -243,15 +290,17 @@ function standingBars(list) {
 function renderHud() {
   const m = data.me, here = data.systems[m.location];
   $("hname").textContent = m.name;
-  $("hsub").innerHTML = `📍 <b>${here ? esc(here.name) : "Unknown space"}</b>${m.in_wormhole ? " (in a wormhole)" : m.docked ? " · docked" : " · in space"}<br>` +
-    `🚀 ${m.ship ? esc(m.ship) : "No ship yet"}<br>🧬 Clone in ${m.clone ? esc(data.systems[m.clone].name) : "?"}`;
+  $("hsub").innerHTML = `📍 <b>${here ? esc(here.name) : "Unknown space"}</b>${m.in_wormhole ? " (in a wormhole)" : m.docked ? " · docked" : " · in space"}` +
+    `<span class="extra">🚀 ${m.ship ? esc(m.ship) : "No ship yet"}<br>🧬 Clone in ${m.clone ? esc(data.systems[m.clone].name) : "?"}</span>` +
+    `<span class="more">▾</span>`;
   $("stand").innerHTML = '<div style="font-size:12px;letter-spacing:2px;color:var(--muted);margin-top:6px">FACTION STANDING</div>' +
     standingBars(Object.entries(m.standing).map(([f, v]) => [data.factions[f].short, data.factions[f].color, v]));
-  $("hud").style.display = ""; $("legend").style.display = "";
+  $("hud").style.display = ""; $("legend").style.display = ""; $("zoom").style.display = "flex";
 }
 
 function renderInfo() {
   const box = $("info");
+  document.body.classList.toggle("sheet", !!selected);
   if (!selected) { box.style.display = "none"; return; }
   const s = data.systems[selected], col = secColor(s.sec);
   route = pathTo(selected);
@@ -261,6 +310,7 @@ function renderInfo() {
     `<b>${jumps} jump${jumps === 1 ? "" : "s"}</b>: ${route.map(r => esc(data.systems[r].name)).join(" → ")}`;
   const infl = Object.entries(s.influence);
   box.innerHTML = `
+    <button id="infox" title="Close">✕</button>
     <div class="title">${esc(s.name)}</div>
     <span class="sec" style="color:${rgb(col)};border-color:${rgb(col, .6)}">${esc(s.sec_label).toUpperCase()}</span>
     <div class="blurb">${esc(s.blurb)}</div>
@@ -285,6 +335,8 @@ function renderInfo() {
       ${s.anomalies ? `<span class="tag">🌀 anomalies</span>` : ""}
       ${s.wormholes ? `<span class="tag">🕳️ wormholes open here</span>` : ""}</div>`;
   box.style.display = "block";
+  box.scrollTop = 0;
+  $("infox").onclick = () => { selected = null; route = []; renderInfo(); };
 }
 
 function systemAt(sx, sy) {
@@ -297,12 +349,26 @@ function systemAt(sx, sy) {
   return best;
 }
 function zoomAt(f, sx, sy) {
-  const s = Math.min(4, Math.max(.3, cam.s * f)), [wx, wy] = toWorld(sx, sy);
+  const s = Math.min(4, Math.max(.15, cam.s * f)), [wx, wy] = toWorld(sx, sy);
   tween = null; cam = { s, x: sx - wx * s, y: sy - wy * s };
 }
-let drag = null;
-cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; });
+let drag = null, pinch = null;
+const touches = new Map();
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 2) {  // two fingers: pinch to zoom around the point between them
+    const [a, b] = [...touches.values()];
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: cam.s }; drag = null; return;
+  }
+  drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+});
+cv.addEventListener("pointercancel", e => { touches.delete(e.pointerId); pinch = null; drag = null; });
 cv.addEventListener("pointermove", e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && touches.size === 2) {
+    const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomAt(pinch.s * d / pinch.d / cam.s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return;
+  }
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
@@ -311,12 +377,21 @@ cv.addEventListener("pointermove", e => {
   hover = systemAt(e.clientX, e.clientY); cv.classList.toggle("pointing", !!hover);
 });
 cv.addEventListener("pointerup", e => {
-  if (drag && !drag.moved) { selected = systemAt(e.clientX, e.clientY); if (!selected) route = []; renderInfo(); }
+  touches.delete(e.pointerId);
+  if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
+  if (drag && !drag.moved) {
+    selected = systemAt(e.clientX, e.clientY); if (!selected) route = [];
+    renderInfo(); if (selected && W <= 1100) centreOn(selected);
+  }
   drag = null; cv.classList.remove("dragging");
 });
+const zoomMid = f => { const v = viewBox(); zoomAt(f, v.x + v.w / 2, v.y + v.h / 2); };
+$("zin").onclick = () => zoomMid(1.35); $("zout").onclick = () => zoomMid(1 / 1.35); $("zfit").onclick = () => fit(true);
+$("hud").onclick = () => { if (PHONE()) $("hud").classList.toggle("open"); };
 cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
 addEventListener("keydown", e => { if (e.key === "Escape") { selected = null; route = []; renderInfo(); } });
-addEventListener("resize", () => { resize(); if (data) fit(false); });
+let lastW = 0;  // phones resize the page whenever the address bar slides: only refit when the width really changes
+addEventListener("resize", () => { resize(); if (data && W !== lastW) { lastW = W; fit(false); } });
 
 async function load() {
   const res = await fetch("/api/map", { credentials: "same-origin" });
@@ -326,8 +401,10 @@ async function load() {
     $("gate").style.display = "flex"; return;
   }
   data = await res.json();
-  renderHud(); fit(false);
-  if (data.me.location && data.systems[data.me.location]) { selected = data.me.location; renderInfo(); }
+  renderHud(); lastW = W;
+  // on a big screen, open on where you are; on tablets and phones, show the whole map first (tap for details)
+  if (W > 1100 && data.me.location && data.systems[data.me.location]) { selected = data.me.location; renderInfo(); }
+  fit(false);
 }
 resize(); requestAnimationFrame(loop); load();
 </script>
