@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import security as SEC
 from game import universe as U
 from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter
 from game.data import CONTRACTS, STATIONS
@@ -465,13 +466,18 @@ class BattleCog(commands.Cog):
                 f.hp = max(1, round(f.max_hp * U.hull_integrity(U.active_ship(c))))
         here = U.system(chars[0])
         floor = max(U.danger_floor(here), (site or {}).get("level", 0))  # low/null-sec, wormholes and sites: at least this tough
-        # In space the danger is the place and your hull, never your character's level. On foot it's your level.
-        levels = [max(U.ship_level(c) if in_ship else c.level, floor) for c in chars]
+        # In space the danger is the site's own level (missions, anomalies, sites, ambushes), never your character's
+        # level or your ship: a battleship stomps a level 1 mission. On foot it's your level, at least the floor.
+        if in_ship:
+            levels = [site.get("level") or U.danger_floor(here) or 1] * len(chars)
+        else:
+            levels = [max(c.level, floor) for c in chars]
         avg_level = sum(levels) / len(levels)
         rng = random.Random()
         pool = U.ship_enemy_pool(here, site, avg_level) if in_ship else (site or {}).get("enemies") or here.get("enemies")
         enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
-                               squad_bonus=U.SHIP_SQUAD if in_ship else 1.0)
+                               squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
+                               budget_scale=U.ship_squad_budget(len(chars)) if in_ship else 1.0)
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Work out the whole fight first, then replay it round by round.
@@ -492,7 +498,7 @@ class BattleCog(commands.Cog):
             pay = site.get("pay", 1.0) if site else (U.WORMHOLE_REWARD if U.in_wormhole(chars[0]) else 1.0)
             gold = round(gold * pay)
             if in_ship:
-                pts, unit = merc_lp(len(chars), pay), "LP"
+                pts, unit = merc_lp(len(chars), pay, avg_level), "LP"
             else:
                 pts, unit = merc_sp(avg_level, len(chars), pay), "SP"
             bonus = f" (squad of {len(chars)}: ×{squad_share(len(chars)):g} pay each)" if len(chars) > 1 else ""
@@ -518,10 +524,12 @@ class BattleCog(commands.Cog):
                     loot += U.salvage_pp(c, drops)
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
+                mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
                 hull = hull_after(c)
                 self.bot.db.save(c)
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
-                                     f"({spend})." + hull + (f"\n{loot}" if loot else ""))
+                                     f"({spend})." + hull + (f"\n{loot}" if loot else "")
+                                     + (f"\n{mission}" if mission else ""))
             lines.append(radio(RADIO_WIN, wren=wren))
             color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":

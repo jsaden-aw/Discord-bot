@@ -878,9 +878,11 @@ MERC_SP = 1.0  # a won merc contract on foot pays this many average fights' wort
 GUILD_SP = 1.0  # guild runs pay this many average fights' worth of SP per stage (×(0.8 + 0.1 × job weight))
 
 
-def merc_lp(size: int, pay: float = 1.0) -> int:
-    """LP each squad member gets for winning a one-fight merc job (contract, combat site, anomaly, ambush)."""
-    return max(1, round(MERC_LP * pay * squad_share(size)))
+def merc_lp(size: int, pay: float = 1.0, level: float | None = None) -> int:
+    """LP each squad member gets for winning a ship fight (combat site, anomaly, mission, ambush). Harder fights
+    (higher enemy level) pay more: x0.7 at level 1, x1 at 4, x2 at 14, x3 at 24."""
+    lv = 1.0 if level is None else 0.6 + level / 10
+    return max(1, round(MERC_LP * pay * squad_share(size) * lv))
 
 
 def merc_sp(level: float, size: int, pay: float = 1.0) -> int:

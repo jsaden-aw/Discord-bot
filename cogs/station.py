@@ -13,6 +13,7 @@ from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, PARTS
 from game.professions import PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, unlock_prof, unlock_ship
 from game.render import render_grid
 from game.station_art import render_starmap
+from game import security as SEC
 from game import universe as U
 
 TEAL = discord.Color.from_rgb(90, 220, 210)
@@ -493,8 +494,8 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
         weapons = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "weapon")
         miners = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "miner")
         lines += [f"**{ship['name']}** · {h['class']}", f"> {h['desc']}", ship_line(c),
-                  f"⚔️ **In space this ship is the fighter**: {combat} · fights at level {U.ship_level(c)}+ "
-                  f"(your own level and gear only count on foot)",
+                  f"⚔️ **In space this ship is the fighter**: {combat} · rated **level {U.ship_level(c)}** "
+                  f"(fair fights: missions and sites around that level · your own level and gear only count on foot)",
                   f"✨ Ship abilities (from what's fitted): {moves}",
                   f"🔫 Weapons: {weapons or 'none (no damage in ship fights)'} · {U.hardpoints(ship['hull'])} "
                   f"hardpoint{'s' if U.hardpoints(ship['hull']) > 1 else ''} · firepower {U.firepower(ship):.0%}",
@@ -755,3 +756,57 @@ class StationCog(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(StationCog(bot))
+
+
+# ================================================================ security missions (ship fights for the factions)
+def security_screen(c: Character, note: str | None = None) -> dict:
+    now = time.time()
+    gone = SEC.expire(c, now)
+    fac = SEC.office(c.docked) if c.docked else None
+    lines = []
+    if fac:
+        f = FACTIONS[fac]
+        lines += [f"{f['emoji']} **{f['name']} security office** · your standing {U.standing(c, fac):+.2f}",
+                  "Ship fights for the faction. Accept one, undock, warp to the 🎯 site and engage it: squadmates "
+                  "in that system can join. Win to collect the faction's pay on top of the fight's own.", ""]
+        board = [m for m in SEC.offers(c.docked, now) if not any(x["id"] == m["id"] for x in SEC.active(c))
+                 and m["id"] not in c.flags.get("secm_done", [])]
+        lines += [SEC.describe(m) for m in board] or ["Nothing left on this board. New missions every "
+                                                      f"{SEC.BOARD_HOURS} hours."]
+    else:
+        board = []
+        lines.append("No faction security office at this station. Concord, Compact and Covenant stations have one.")
+    mine = SEC.active(c)
+    lines += ["", f"**Your missions** ({len(mine)}/{SEC.MAX_ACTIVE})"]
+    lines += [SEC.describe(m) for m in mine] or ["None yet."]
+    lines += ["", "-# Level 1: any armed ship · level 2: a frigate · level 3: a battlecruiser or a squad · level 4: "
+                  "a battleship. High-sec offices post levels 1-3; low and null-sec ones level 3-4. Your ship's "
+                  "fight level is on the 🛸 Hangar screen."]
+    items: list[discord.ui.Item] = []
+    if board:
+        items.append(NavSelect("secm_take", [discord.SelectOption(
+            label=f"L{m['level']} · {m['name']} · {SYSTEMS[m['system']]['name']}"[:100], value=m["id"], emoji="🎯",
+            description=f"{m['credits']:,} Cr + {m['lp']} LP · bring {SEC.RECOMMENDED[m['level']]}"[:100])
+            for m in board][:25], placeholder="Accept a mission…", row=0))
+    if mine:
+        items.append(NavSelect("secm_drop", [discord.SelectOption(
+            label=f"Abandon: {m['name']}"[:100], value=m["id"], emoji="🗑️",
+            description="Small standing loss with the faction") for m in mine][:25],
+            placeholder="Abandon a mission…", row=1))
+    items.append(NavButton("hub", row=2, label="Back", emoji="⬅️"))
+    return embed_screen("🎯 Security missions", "\n".join(lines), nav_view(*items), join(note, *gone))
+
+
+@action("secm")
+async def _secm(interaction, arg):
+    await with_char(interaction, security_screen)
+
+
+@action("secm_take")
+async def _secm_take(interaction, arg):
+    await act(interaction, lambda c: SEC.accept(c, arg, time.time()), security_screen)
+
+
+@action("secm_drop")
+async def _secm_drop(interaction, arg):
+    await act(interaction, lambda c: SEC.abandon(c, arg), security_screen)

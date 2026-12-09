@@ -28,6 +28,7 @@ import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress ca
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 from game import jspace as J
 from game import missions as MS
+from game import security as SEC
 from game import juno as JR
 from game.story import INTRO, JUNO_CHAPTERS, JUNO_DEBRIEFS, LAST_RUN, PILOT, SHIP, SHIP_AI, pilot_line
 
@@ -39,8 +40,10 @@ HOW_TO_PLAY = (
     "ambushes) buys 🚀 License board nodes: every hull, module and rig, and piloting skills. 🛠️ **PP** from **corp jobs** (📋 at stations with a corp office: deliver ore, build to order, "
     "courier crates, recover relics) buys profession board nodes. Mining and hacking pay in what you find.\n"
     "**2. Merc contracts** 🪖 are ground missions on station decks and planets: one fight on foot (no ship), pays "
-    "**credits and SP**. Friends press **Join**. Combat sites and anomalies out in space are **ship fights**: your "
-    "hull fights with you, and they pay **credits and LP**.\n"
+    "**credits and SP**. Friends press **Join**. Out in space, fights are **ship against ship**: your ship is the "
+    "fighter (hull, fitted modules and 🚀 License board; your level, class and gear only count on foot). "
+    "🎯 **Security missions** from faction stations come in levels 1-4 (level 1: a Rustwing will do), and combat "
+    "anomalies and sites each have their own level. Harder fights pay more **credits and LP**.\n"
     "**3. Guild jobs** 🏛️ are 3-5 fights in a row that pay **SP**. HP and status effects "
     "carry over; between fights you can use 🧪 supplies.\n"
     "**4. Cloning bay** 🧬: if you die (your squad is wiped) you wake up in your clone and lose any **unspent SP**. "
@@ -375,6 +378,8 @@ def _docked_screen(bot, user, c, note):
             i.item.row = 4
     if has_ship:
         items.append(NavButton("cargo", label="Cargo", emoji="📦", row=4))
+    if c.docked and SEC.office(c.docked):
+        items.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger, row=4))
     items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
     if st["id"] == "port_calder":
         png = render_spaceport(c, xp_to_next(c.level))
@@ -436,7 +441,8 @@ def _space_screen(bot, user, c, note):
                                               "belt": "Mine ore · " + U.belt_note(c.location, x.get("ore", ""), now)
                                               if x["kind"] == "belt" else "",
                                               "ore": "Rich ore: mining pays ×2 (yours for the day)",
-                                              "combat": f"Fight · pays ×{x.get('pay', 1):g}",
+                                              "combat": (f"Your L{x['mission_level']} security mission"
+                                                         if x.get("mission") else f"Ship fight · pays ×{x.get('pay', 1):g}"),
                                               "relic": "Hack it for loot, once a day",
                                               "signature": "Jump through to " + J.label(x["sig"]["to"])
                                               if x["kind"] == "signature" else "",

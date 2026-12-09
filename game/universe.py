@@ -431,6 +431,12 @@ SHIP_POOLS = {  # enemy ships in space, by where you are (and whether the site i
     "wormhole": ["sleeper_sentry", "sleeper_watchman", "sleeper_guardian", "sleeper_preserver"],
 }
 SHIP_SQUAD = 0.0  # enemy ships don't get tougher per squadmate (foot fights do: crews there heal and combo)
+SHIP_SQUAD_ENEMIES = 0.6  # ...and each squadmate after the first brings only this share of a solo pilot's enemies
+
+
+def ship_squad_budget(size: int) -> float:
+    """Enemy budget scale for a squad of ships: flying together makes a fight easier, like a fleet should."""
+    return (1 + SHIP_SQUAD_ENEMIES * (max(1, size) - 1)) / max(1, size)
 DRONE_THEMED = {"scrap_drone", "rogue_ai", "drone_swarm", "sentinel_drone"}
 
 
@@ -975,6 +981,18 @@ def danger_floor(s: dict) -> int:
     return max(floor, s.get("level", 0))
 
 
+ANOMALY_SIZES = ["Minor", "", "Major", "Fortified"]
+
+
+def anomaly_levels(sec: float) -> tuple[int, int]:
+    """Combat anomalies roll a level in this range: high-sec has small ones a starter ship can take and bigger
+    ones for frigates; low and null-sec range from cruiser work to battleship fleets."""
+    sec = max(0.0, min(1.0, sec))
+    if sec >= 0.5:
+        return 2, 9
+    return (9, 16) if sec > 0.1 else (14, 23)
+
+
 def space_danger(sec: float) -> int:
     """Enemy level of pirates who jump you here (anomalies: +2). High-sec stays starter-friendly: a Rustwing can
     take a 1.0 system's pirates; low-sec and null-sec need warships."""
@@ -1005,8 +1023,11 @@ def anomalies(system_id: str, day: int) -> list[dict]:
         aid = f"a{day % 1000}{system_id[:3]}{i}"
         if kind == "combat":
             label = rng.choice(["Reaver Staging Point", "Drone Swarm", "Ambushed Convoy", "Pirate Refuge", "Derelict Battleship"])
-            out.append({"id": aid, "kind": "combat", "name": label, "enemies": s["enemies"],
-                        "level": space_danger(s["sec"]) + 2, "pay": ANOMALY_PAY})
+            lo, hi = anomaly_levels(s["sec"])
+            level = rng.randint(lo, hi)
+            size = ANOMALY_SIZES[min(len(ANOMALY_SIZES) - 1, (level - lo) * len(ANOMALY_SIZES) // (hi - lo + 1))]
+            out.append({"id": aid, "kind": "combat", "name": f"{size} {label}".strip(), "enemies": s["enemies"],
+                        "level": level, "pay": ANOMALY_PAY})
         elif kind == "ore":
             pool = list(dict.fromkeys(s["belts"] + (["korvium"] if s["sec"] < 0.6 else []) +
                                       (["aetherite"] if s["sec"] < 0.3 else [])))
@@ -1055,6 +1076,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     for a in anomalies(c.location, day_of(now)):
         out.append(dict(a, id=f"anom:{a['id']}", anomaly=a["id"]))
     out += [dict(site, id=f"site:{site['id']}", kind="combat") for site in s.get("sites", [])]
+    from .security import sites_here  # your accepted security missions in this system
+    out += sites_here(c)
     return out + _sig_sites(c, now) + _wreck_sites(wrecks)
 
 

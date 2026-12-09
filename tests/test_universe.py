@@ -1575,5 +1575,49 @@ def test_what_you_fit_is_what_your_ship_can_do():
 def test_space_danger_comes_from_the_place_and_the_hull():
     assert U.space_danger(1.0) == 1 and U.space_danger(0.5) == 4  # high-sec: a Rustwing can cope
     assert U.space_danger(0.4) == 12 and U.space_danger(0.0) == 18  # low and null: bring a warship
-    a = U.anomalies("grave_drift", 100)
-    assert all(x["level"] == 20 for x in a if x["kind"] == "combat")
+
+
+def test_security_missions_levels_pay_and_standing():
+    from game import security as SEC
+    now = NOW
+    assert SEC.office("port_calder") is None and SEC.offers("port_calder", now) == []
+    high = SEC.offers("teshra_customs", now)
+    assert [m["level"] for m in high] == [1, 2, 3] and all(m["faction"] == "concord" for m in high)
+    assert {m["level"] for m in SEC.offers("vashti_port", now)} <= {3, 4}
+    c = pilot(12, ship=True)
+    dock_at(c, "teshra_customs")
+    l1 = high[0]
+    ok, msg = SEC.accept(c, l1["id"], now)
+    assert ok and "Rustwing" in msg
+    assert not SEC.accept(c, l1["id"], now)[0]
+    in_space(c, l1["system"])
+    site = next(x for x in U.sites(c, now) if x.get("mission") == l1["id"])
+    assert site["kind"] == "combat" and site["level"] == SEC.ENEMY_LEVEL[1]
+    other = pilot(12, ship=True)
+    in_space(other, l1["system"])
+    assert not any(x.get("mission") for x in U.sites(other, now))  # only the holder sees the pocket
+    gold, ap, before = c.gold, c.ap, U.standing(c, "concord")
+    note = SEC.complete(c, l1["id"])
+    assert "Mission complete" in note and c.gold == gold + l1["credits"] and c.ap == ap + l1["lp"]
+    assert U.standing(c, "concord") > before and not SEC.active(c)
+    dock_at(c, "teshra_customs")
+    assert not SEC.accept(c, l1["id"], now)[0]  # done is done
+    c.standing["concord"] = -2
+    assert "standing" in SEC.accept(c, high[1]["id"], now)[1]
+    c.standing["concord"] = 0.5
+    assert SEC.accept(c, high[1]["id"], now)[0]
+    assert SEC.abandon(c, high[1]["id"])[0] and U.standing(c, "concord") < 0.5
+
+
+def test_combat_anomalies_vary_and_harder_fights_pay_more_lp():
+    from game.combat import merc_lp
+    seen = set()
+    for day in range(40):
+        for sid in ("teshra", "kessra", "brightwater", "grave_drift"):
+            for a in U.anomalies(sid, day):
+                if a["kind"] == "combat":
+                    lo, hi = U.anomaly_levels(SYSTEMS[sid]["sec"])
+                    assert lo <= a["level"] <= hi
+                    seen.add((sid, a["level"]))
+    assert len({lv for s, lv in seen if s == "kessra"}) >= 4  # high-sec anomalies come in different sizes
+    assert merc_lp(1, 1.0, 1) < merc_lp(1, 1.0, 4) == merc_lp(1) < merc_lp(1, 1.0, 20)
