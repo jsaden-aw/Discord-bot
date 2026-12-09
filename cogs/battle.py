@@ -392,7 +392,7 @@ class BattleCog(commands.Cog):
         in_ship = site is not None  # combat sites, anomalies and ambushes are ship fights; merc jobs are on foot
         players = [Fighter.from_character(c, in_ship) for c in chars]
         here = U.system(chars[0])
-        floor = max(here.get("level", 0), (site or {}).get("level", 0))  # sites and wormholes: at least this tough
+        floor = max(U.danger_floor(here), (site or {}).get("level", 0))  # low/null-sec, wormholes and sites: at least this tough
         levels = [max(c.level, floor) for c in chars]
         avg_level = sum(levels) / len(levels)
         rng = random.Random()

@@ -26,6 +26,7 @@ MIN_HIT, MAX_HIT = 20, 100
 MAX_RES = 75  # RES never blocks more than this % of debuffs
 HURT_AT = 0.3  # below this share of max HP a fighter is "badly hurt"
 MAX_ENEMIES = 4
+ENEMY_STRAY = 0.35  # chance an enemy hits a random target instead of focusing the weakest
 SCALE_PER_LEVEL = 0.065  # enemies get 6.5% tougher for each level the party is above them
 SQUAD_BONUS = 0.15  # and 15% tougher for each crew member after the first
 DETONATE_AT = 1.5  # the AI fires a combo finisher once it would deal at least this multiple
@@ -474,6 +475,16 @@ def _wants(f: Fighter, sid: str | None) -> bool:
     return not f.has(sid)
 
 
+def _focus(actor: Fighter, pickable: list[Fighter], rng: random.Random) -> Fighter:
+    """Who a plain damaging hit goes at. Marked foes first. Players focus fire: the foe with the least HP left
+    (finish it off, then move on), Juno too. Enemies do the same most of the time, but sometimes swing at someone else,
+    so they don't always gang up on the weakest player."""
+    pool = [f for f in pickable if f.has("marked")] or pickable
+    if actor.side == "enemies" and rng.random() < ENEMY_STRAY:
+        return rng.choice(pool)
+    return min(pool, key=lambda f: (f.hp, f.hp / max(1, f.max_hp)))
+
+
 def _targets(foes: list[Fighter]) -> list[Fighter]:
     """Who single-target moves can pick: taunters if any, never stealthed fighters (unless that's everyone)."""
     seen = [f for f in foes if not f.has("stealth")] or foes
@@ -505,7 +516,7 @@ def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], 
         return True, None
     best = max(pickable, key=lambda f: (_vs_mult(ab, f), f.has("marked")))
     if _vs_mult(ab, best) <= 1 and not best.has("marked"):
-        best = rng.choice(pickable)
+        best = _focus(actor, pickable, rng)
     return True, best
 
 
@@ -569,8 +580,7 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
     aoe = [a for a in dmg if ABILITIES[a]["target"] == "all"]
     if aoe and len(foes) >= 2:
         return max(aoe, key=lambda a: ABILITIES[a]["power"]), None
-    marked = [f for f in pickable if f.has("marked")]
-    target = rng.choice(marked or pickable)
+    target = _focus(actor, pickable, rng)
     single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
     if single:
         return max(single, key=lambda a: ABILITIES[a]["power"] * _vs_mult(ABILITIES[a], target)), target

@@ -523,6 +523,14 @@ def threat_label(threat: float) -> str:
     return "🔴 Hostiles inbound"
 
 
+def danger_floor(s: dict) -> int:
+    """The lowest enemy level any fight in this system can have. High-sec (0.5+) is free; low-sec and null-sec
+    fights are at least 4 + 14 x (1 - sec) (11 at 0.4, 18 at 0.0); wormholes use their class level."""
+    sec = max(0.0, min(1.0, s.get("sec", 0.0)))
+    floor = 0 if sec >= 0.5 else round(4 + (1 - sec) * 14)
+    return max(floor, s.get("level", 0))
+
+
 def ambush_site(c, kind: str = "ambush") -> dict:
     """A fight you didn't pick: pirates on a gate, or jumping you while you mine or hack."""
     s = system(c)

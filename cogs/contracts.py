@@ -213,6 +213,9 @@ class ContractRun:
         self.fighters: dict[int, Fighter] = {c.user_id: Fighter.from_character(c) for c in chars}
         self.players = list(self.fighters.values())
         self.levels = [c.level for c in chars]
+        if cid not in J.CHAPTERS:  # enemies are at least the contract's level and the system's danger floor
+            floor = max(self.con.get("min_level", 1), U.danger_floor(U.system(chars[0])))
+            self.levels = [max(lv, floor) for lv in self.levels]
         self.juno: Fighter | None = None
         if cid in J.CHAPTERS:  # Juno fights beside the squad
             self.juno = J.ally(max(self.levels))

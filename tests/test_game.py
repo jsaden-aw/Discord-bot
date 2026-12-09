@@ -460,3 +460,19 @@ def test_duel_is_player_against_player_and_changes_nothing():
     assert result.winner in ("players", "enemies", None)
     assert any(ln.startswith("📊 Ash") and "Bree" in ln for ln in result.log)  # duel status line names both
     assert (a.to_state(), b.to_state(), a.gold, b.gold) == before
+
+
+def test_low_and_null_sec_fights_have_level_floors():
+    from game import universe as U
+    assert U.danger_floor({"sec": 1.0}) == 0 and U.danger_floor({"sec": 0.5}) == 0  # high-sec scales to you
+    assert U.danger_floor({"sec": 0.4}) == 12 and U.danger_floor({"sec": 0.0}) == 18
+    assert U.danger_floor({"sec": 0.9, "level": 14}) == 14  # wormholes keep their class level
+
+
+def test_players_focus_the_weakest_enemy():
+    import random
+    from game.combat import _focus
+    me = Fighter.from_character(Character.new(1, "P", "gunner"))
+    a, b, c = (enemy("scrap_drone") for _ in range(3))
+    b.hp = 3
+    assert all(_focus(me, [a, b, c], random.Random(s)) is b for s in range(20))
