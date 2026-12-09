@@ -465,11 +465,13 @@ class BattleCog(commands.Cog):
                 f.hp = max(1, round(f.max_hp * U.hull_integrity(U.active_ship(c))))
         here = U.system(chars[0])
         floor = max(U.danger_floor(here), (site or {}).get("level", 0))  # low/null-sec, wormholes and sites: at least this tough
-        levels = [max(c.level, floor) for c in chars]
+        # In space the danger is the place and your hull, never your character's level. On foot it's your level.
+        levels = [max(U.ship_level(c) if in_ship else c.level, floor) for c in chars]
         avg_level = sum(levels) / len(levels)
         rng = random.Random()
-        pool = (site or {}).get("enemies") or here.get("enemies")
-        enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool)
+        pool = U.ship_enemy_pool(here, site, avg_level) if in_ship else (site or {}).get("enemies") or here.get("enemies")
+        enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
+                               squad_bonus=U.SHIP_SQUAD if in_ship else 1.0)
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Work out the whole fight first, then replay it round by round.

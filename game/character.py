@@ -130,7 +130,9 @@ class Character:
 
     def stats(self, in_ship: bool = False) -> dict[str, int]:
         """Class base, plus the class's growth for every level after 1, plus board nodes, plus gear.
-        in_ship: a fight in space, where your ship's guns and hull back you up."""
+        in_ship: a fight in space, where the fighter is your ship (hull, fit and License board), not you."""
+        if in_ship:
+            return ship_combat(self)
         info = self.class_info
         s = {k: info["base"].get(k, BASE_PCT.get(k, 0)) for k in STATS}
         for k, v in info.get("growth", {}).items():
@@ -139,8 +141,6 @@ class Character:
             for k, v in TREE.nodes[node_id].get("stats", {}).items():
                 s[k] += v
         for k, v in self.gear_bonus().items():
-            s[k] += v
-        for k, v in (ship_combat(self) if in_ship else {}).items():  # your ship's guns, shields and drones
             s[k] += v
         s = {k: round(v) for k, v in s.items()}
         s["hp"] = max(1, s["hp"])

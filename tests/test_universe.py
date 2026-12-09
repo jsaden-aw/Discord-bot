@@ -244,18 +244,20 @@ def test_jumps_take_20_to_180_seconds_and_warp_modules_speed_them_up():
     assert U.jump_seconds(c, "teshra", "aurel") > slow  # freighters crawl
 
 
-def test_ship_adds_combat_stats_and_parts_fit():
+def test_in_space_the_ship_is_the_fighter_and_parts_fit():
     c = licensed(pilot(12), "shield_booster")
     base = c.stats()["hp"]
     U.grant_rustwing(c)
     assert c.stats()["hp"] == base  # on foot your ship doesn't help
-    hull_hp = HULLS["rustwing"]["combat"]["hp"] + 50  # +50: Combat Module Fitting, on the way to the booster
-    assert c.stats(in_ship=True)["hp"] == base + hull_hp
+    ship = c.stats(in_ship=True)
+    assert ship == U.ship_combat(c) and ship["hp"] < base  # in space it's the Rustwing fighting, not you
+    c.level = 40
+    assert c.stats(True) == ship  # your level doesn't touch your ship
     dock_at(c, "aurel_exchange")
     ok, _ = U.buy_part(c, "shield_booster")
     assert ok
     ok, _ = U.fit_part(c, "shield_booster")
-    assert ok and c.stats(True)["hp"] == base + hull_hp + 200
+    assert ok and c.stats(True)["hp"] > ship["hp"] and "sh_shield_boost" in U.ship_abilities(c)
     U.fit_part(c, "shield_booster")  # none left in storage
     ok, msg = U.unfit_part(c, "shield_booster")
     assert ok and "shield_booster" in c.parts
@@ -1019,9 +1021,8 @@ def test_piloting_skills_add_ship_fight_stats():
     for n in ("sk_gunnery2", "sk_motion", "sk_evasive", "sk_shield2"):
         grant_ship_node(c, n)
     after = U.ship_combat(c)
-    assert after["str"] == before.get("str", 0) + 30 and after["acc"] == before.get("acc", 0) + 4
-    assert after["eva"] > before.get("eva", 0) and after["spd"] > before.get("spd", 0)
-    assert after["hp"] == before["hp"] + 350
+    assert after["str"] > before["str"] and after["acc"] == before["acc"] + 4
+    assert after["eva"] > before["eva"] and after["spd"] > before["spd"] and after["hp"] > before["hp"]
 
 
 def test_drones_and_remote_repair_work_in_ship_fights():
@@ -1117,7 +1118,8 @@ def test_gas_ships_harvest_gas_better_and_titans_skip_wormholes():
 def test_ground_missions_pay_sp_and_ship_fights_pay_lp():
     from game.combat import Fighter, merc_lp, merc_sp
     c = pilot(10, ship=True)
-    assert Fighter.from_character(c).stats["hp"] < Fighter.from_character(c, in_ship=True).stats["hp"]
+    ship = Fighter.from_character(c, in_ship=True)
+    assert ship.name == "Test's Rustwing" and ship.stats == U.ship_combat(c) and "sh_overheat" in ship.abilities
     assert merc_sp(10, 1) > 50 and merc_sp(10, 4) == pytest.approx(1.75 * merc_sp(10, 1), abs=4) and merc_lp(1) == 25
 
 
@@ -1232,7 +1234,8 @@ def test_ships_need_fitted_weapons_and_miners():
     bare = c.ships[-1]
     assert bare["upgrades"] == [] and bare["rigs"] == []  # bought hulls are bare
     c.active_ship = len(c.ships) - 1
-    assert not U.armed(c) and U.mining_power(c) == 0 and "str" not in U.ship_combat(c)
+    assert not U.armed(c) and U.mining_power(c) == 0 and U.ship_combat(c)["str"] == 0
+    assert U.ship_fight(c)[2].get("unarmed")  # no guns: it can only tank
     in_space(c, "teshra", "belt:veldite")
     from game import minigames as G
     ok, msg = G.start_mine(c, U.here(c, NOW), random.Random(1))
@@ -1521,3 +1524,56 @@ def test_an_old_timed_mining_run_pays_out_once(tmp_path):
     back = db.get(c.user_id)
     assert back.mining is None and back.cargo.get("veldite", 0) > 0 and "old mining run" in back.flags["notice"]
     assert db.get(c.user_id).cargo["veldite"] == back.cargo["veldite"]  # only once
+
+
+def test_space_fights_are_ship_against_ship():
+    from game.combat import Fighter, pick_enemies
+    from game.data import ENEMIES
+    ships = {e["id"] for e in ENEMIES if e.get("ship")}
+    c = pilot(12, ship=True)
+    me = Fighter.from_character(c, in_ship=True)
+    c.level, c.unlocked = 40, set(c.unlocked)
+    assert Fighter.from_character(c, in_ship=True).stats == me.stats  # level, class and gear stay on foot
+    assert me.sprite["shape"] == "runner" and "sh_overheat" in me.abilities and not me.passives.get("unarmed")
+    for region in ("high", "low", "null"):  # space enemies are ships, foot enemies never are
+        pool = U.ship_enemy_pool({"sec": {"high": 0.8, "low": 0.3, "null": 0.0}[region]}, None, 5)
+        assert set(pool) <= ships
+        assert all(f.enemy_id in ships for f in pick_enemies(5, 1, random.Random(1), pool_ids=pool))
+    assert all(f.enemy_id not in ships for f in pick_enemies(20, 4, random.Random(1)))
+    assert set(U.ship_enemy_pool({"id": "wh-abc"})) == {"sleeper_sentry", "sleeper_watchman", "sleeper_guardian",
+                                                         "sleeper_preserver"}
+    drones = U.ship_enemy_pool({"sec": 0.7}, {"enemies": ["scrap_drone", "rogue_ai"]})
+    assert all("drone" in x or x == "scav_raider" for x in drones)
+    assert "reaver_bs" in U.ship_enemy_pool({"sec": 0.8}, None, 20)  # a battleship in high-sec draws heavier pirates
+
+
+def test_what_you_fit_is_what_your_ship_can_do():
+    from game.combat import Fighter, run_battle, pick_enemies
+    c = pilot(12, ship=True)
+    rw = U.active_ship(c)
+    rw["upgrades"] = ["civilian_miner", "shield_booster", "afterburner"]  # no guns
+    stats, moves, passives = U.ship_fight(c)
+    assert stats["str"] == 0 and stats["mag"] > 0 and passives["unarmed"]
+    assert set(moves) == {"sh_shield_boost", "sh_afterburn"}
+    me = Fighter.from_ship(c)
+    r = run_battle([me], pick_enemies(1, 1, random.Random(0), pool_ids=["rogue_drone"]), seed=0)
+    assert not any("Rustwing fires on" in ln for ln in r.log) and any("no guns" in ln or "Shield Boost" in ln
+                                                                       for ln in r.log)
+    rw["upgrades"] = ["pulse_laser", "pulse_laser"]
+    big = U.new_ship("sovereign")
+    big["upgrades"] = ["pulse_laser"] * U.hardpoints("sovereign")
+    c.ships.append(big)
+    c.active_ship = len(c.ships) - 1
+    assert "sh_broadside" in U.ship_abilities(c) and U.ship_level(c) > 15
+    mule = U.new_ship("mule")
+    mule["upgrades"] = ["civilian_laser"]
+    c.ships.append(mule)
+    c.active_ship = len(c.ships) - 1
+    assert U.ship_level(c) <= 3  # haulers aren't matched against warships
+
+
+def test_space_danger_comes_from_the_place_and_the_hull():
+    assert U.space_danger(1.0) == 1 and U.space_danger(0.5) == 4  # high-sec: a Rustwing can cope
+    assert U.space_danger(0.4) == 12 and U.space_danger(0.0) == 18  # low and null: bring a warship
+    a = U.anomalies("grave_drift", 100)
+    assert all(x["level"] == 20 for x in a if x["kind"] == "combat")

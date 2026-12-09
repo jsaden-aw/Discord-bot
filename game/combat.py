@@ -38,6 +38,8 @@ ATTACK_VERBS = {
     "vanguard": "slashes", "medic": "zaps", "hacker": "shocks", "gunner": "shoots",
     "drone": "rams", "bug": "bites", "pirate": "blasts", "alien": "rakes", "orb": "zaps",
     "mech": "stomps on", "wraith": "lashes",
+    "ship_pirate": "fires on", "ship_drone": "strafes", "ship_scav": "fires on", "ship_sleeper": "lances",
+    "runner": "fires on", "hauler": "fires on", "barge": "fires on", "explorer": "fires on", "frigate": "fires on",
 }
 
 
@@ -109,21 +111,35 @@ class Fighter:
 
     @classmethod
     def from_character(cls, c: Character, in_ship: bool = False) -> "Fighter":
+        if in_ship:
+            return cls.from_ship(c)
         passives = c.passives()
-        if in_ship:  # License board perks: drones, remote repair, ...
-            from .universe import ship_passives
-            for k, v in ship_passives(c).items():
-                passives[k] = passives.get(k, 0) + v
-        return cls(c.name, "players", c.stats(in_ship), c.abilities(), passives, user_id=c.user_id,
+        return cls(c.name, "players", c.stats(), c.abilities(), passives, user_id=c.user_id,
                    sprite=dict(c.class_info.get("sprite", {})), attack_stat=c.class_info.get("attack_stat", "str"),
                    priority=c.ability_order() if c.priority else [])
+
+    @classmethod
+    def from_ship(cls, c: Character) -> "Fighter":
+        """In space the fighter is your ship: hull, fitted modules and License board. Not your level or class."""
+        from .data import HULLS
+        from .universe import active_ship, ship_fight
+        ship = active_ship(c)
+        stats, abilities, passives = ship_fight(c)
+        if not ship:  # no ship (shouldn't happen in space): an escape pod
+            stats, abilities, passives = {"hp": 300, "str": 0, "mag": 0, "def": 5}, [], {"unarmed": 1}
+        h = HULLS[ship["hull"]] if ship else {}
+        name = f"{c.name}'s {ship['name']}" if ship else f"{c.name}'s pod"
+        return cls(name, "players", stats, abilities, passives, user_id=c.user_id,
+                   sprite={"shape": h.get("shape", "runner"), "color": list(h.get("color", [180, 180, 200])),
+                           "ship": True})
 
     @classmethod
     def from_enemy(cls, e: dict, label: str | None = None, scale: float = 1.0) -> "Fighter":
         stats = {k: (round(v * scale) if k in SCALED else v) for k, v in e["stats"].items()}
         stats.setdefault("spd", 5)
+        sprite = dict(e.get("sprite", {}), ship=True) if e.get("ship") else dict(e.get("sprite", {}))
         return cls(label or e["name"], "enemies", stats, list(e["abilities"]), enemy_id=e["id"],
-                   sprite=dict(e.get("sprite", {})), scale=scale, attack_stat=e.get("attack_stat", "str"))
+                   sprite=sprite, scale=scale, attack_stat=e.get("attack_stat", "str"))
 
     @property
     def attack_verb(self) -> str:
@@ -171,7 +187,9 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random,
     """
     levels = levels or [round(party_level)] * party_size
     budget = max(1, round(threat_budget(levels) * budget_scale))
-    source = [e for e in ENEMIES if pool_ids is None or e["id"] in pool_ids] or ENEMIES
+    foot = [e for e in ENEMIES if not e.get("ship")]  # enemy ships only turn up in space, when asked for
+    source = [e for e in ENEMIES if e["id"] in pool_ids] if pool_ids is not None else foot
+    source = source or foot
     pool = sorted((e for e in source if e["level"] <= party_level + 1), key=lambda e: e["level"])
     pool = pool[-4:] or sorted(source, key=lambda e: e["level"])[:1]
     picks: list[dict] = []
@@ -584,7 +602,7 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
     single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
     if single:
         return max(single, key=lambda a: ABILITIES[a]["power"] * _vs_mult(ABILITIES[a], target)), target
-    if not disarmed:
+    if not disarmed and not actor.passives.get("unarmed"):
         return "attack", target
     if ready:  # disarmed, but some TECH move is ready (e.g. a debuff nobody "needs")
         a = ready[0]
@@ -660,7 +678,8 @@ def _act(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log: list[s
         ab_id, target = _choose_action(actor, allies, foes, rng, bool(flags.get("silence")),
                                        bool(flags.get("disarm")))
         if ab_id is None:
-            log.append(f"🚫 {actor.name} is silenced and disarmed, and can only watch")
+            log.append(f"🛡️ {actor.name} has no guns and can only hold on" if actor.passives.get("unarmed")
+                       else f"🚫 {actor.name} is silenced and disarmed, and can only watch")
             return
         _use(actor, ab_id, target, allies, foes, log, rng)
     finally:
@@ -685,7 +704,7 @@ def _ship_extras(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log
     live = [f for f in foes if f.alive]
     if drones and live:
         t = rng.choice(_targets(live))
-        dmg = max(1, round(actor.stat(actor.attack_stat) * drones * rng.uniform(0.9, 1.1) - t.stat("def") * 0.2))
+        dmg = max(1, round(actor.stat("mag") * drones * rng.uniform(0.9, 1.1) - t.stat("def") * 0.2))  # drones need no guns
         _deal(t, dmg)
         log.append(f"🛸 {actor.name}'s drones hit {t.name} for {dmg}{_down(t)}")
     rr = actor.passives.get("remote_repair", 0)

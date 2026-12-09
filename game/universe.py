@@ -305,31 +305,150 @@ def scan_strength(c) -> float:
     return HULLS[ship["hull"]]["scan"] * (1 + ship_bonus(ship)["scan"] + perk(c, "scan_strength"))
 
 
-def ship_combat(c) -> dict[str, int]:
-    """Stats your active ship adds in fights (hull + fitted parts), boosted by Navigation perks."""
-    ship = active_ship(c)
+# ---------------------------------------------------------------- ship fights: in space, your ship is the fighter
+# Your character's level, class, gear and Skill board only count on foot. In space the fighter is the ship: its
+# hull, what's fitted, and the 🚀 License board.
+HULL_LEVEL = {"skiff": 2, "rustwing": 2, "mule": 1, "prospector": 2, "wayfinder": 3, "siphon": 3, "lancer": 5,
+              "bedrock": 6, "packhorse": 6, "mistcaller": 6, "maw": 10, "atlas": 10, "vortex": 10}
+FACTION_HULL_LEVEL = {1: 7, 2: 12, 3: 17, 4: 21, 5: 27}  # Concord / Compact / Covenant combat hulls, by size
+SHIP_CURVE = {"hp": (1150, 150), "str": (115, 18), "def": (40, 7)}  # a hull of level L: base + per level x (L - 1)
+SHIP_PCT = {"spd": 5, "crit": 5, "critdmg": 150, "acc": 0, "eva": 0, "res": 10}
+LEVEL_BIAS = 2  # ships fight enemies this many levels above their raw stat match (they have few abilities)
+GUN_FLOOR = 0.4  # damage with the weakest guns fitted, as a share of a full fit (no guns at all: none)
+FLAT_REF_LEVEL = 7  # module and License board HP/DEF/damage numbers are for a frigate; bigger hulls get more
+HULL_PROFILE = {  # (HP, damage, DEF multipliers, % stats added)
+    "runner": (1.0, 0.95, 0.9, {"eva": 5, "spd": 1}),
+    "hauler": (1.4, 0.45, 1.3, {"spd": -2}),
+    "barge": (1.25, 0.5, 1.2, {"spd": -1}),
+    "explorer": (0.85, 0.65, 0.8, {"eva": 8, "spd": 2}),
+    "frigate": (1.0, 1.05, 1.0, {"crit": 3}),
+    "concord": (1.15, 0.95, 1.2, {"res": 5}),
+    "compact": (0.95, 1.0, 0.9, {"eva": 8, "spd": 2}),
+    "covenant": (1.0, 1.15, 0.95, {"crit": 5}),
+}
+MODULE_ABILITY = {  # what a fitted module lets your ship do in a fight
+    "civilian_laser": "sh_overheat", "pulse_laser": "sh_overheat", "pulse_laser_t2": "sh_overheat",
+    "weapon_battery": "sh_alpha", "weapon_battery_t2": "sh_alpha",
+    "targeting_uplink": "sh_painter", "targeting_uplink_t2": "sh_painter",
+    "shield_booster": "sh_shield_boost", "shield_booster_t2": "sh_shield_boost",
+    "afterburner": "sh_afterburn", "afterburner_t2": "sh_afterburn",
+    "armor_plates": "sh_brace", "armor_plates_t2": "sh_brace",
+    "hull_reinforcer": "sh_damage_control", "hull_reinforcer_t2": "sh_damage_control",
+    "sleeper_core_rig": "sh_sleeper_lance",
+}
+
+
+def hull_level(hull: str) -> int:
+    """How strong a hull is in a fight, on the same scale as enemy levels. Space fights are at least this tough."""
+    h = HULLS[hull]
+    if h.get("faction"):
+        return FACTION_HULL_LEVEL.get(h.get("size", 1), 7)
+    return HULL_LEVEL.get(hull, 2 + 4 * (h.get("size", 1) - 1))
+
+
+def ship_level(c) -> int:
+    """How dangerous your ship is, as an enemy level: from what it can actually do (hull, fit, License board), so
+    a hauler or an unfitted battleship isn't matched against warships. Space fights are at least this tough."""
+    stats = ship_combat(c)
+    if not stats:
+        return 0
+    power = stats["hp"] * max(stats["str"], 0.25 * stats["mag"])
+    lv = 1
+    while lv < 30 and _curve("hp", lv + 1) * _curve("str", lv + 1) <= power:
+        lv += 1
+    bias = min(LEVEL_BIAS, max(0, lv - 2)) - max(0, lv - 12) // 4  # starter ships and big ships: less
+    return min(30, lv + bias)
+
+
+def _curve(stat: str, level: int) -> float:
+    base, per = SHIP_CURVE[stat]
+    return base + per * (level - 1)
+
+
+def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
+    """(stats, abilities, passives) of your ship as a fighter. ATK is what its guns deliver (0 with no weapon);
+    TECH is its systems power: shields, drones and electronic warfare work without guns."""
+    ship = ship or active_ship(c)
     if not ship:
-        return {}
+        return {}, [], {}
     h = HULLS[ship["hull"]]
-    total = dict(h.get("combat", {}))
-    fire = firepower(ship)  # the hull's damage only comes through its weapons
-    for s in ("str", "mag"):
-        dmg = total.pop(s, 0) or WEAPON_BASE * h.get("size", 1)
-        if fire:
-            total[s] = dmg * fire
-    for k, v in ship_bonus(ship)["combat"].items():
-        total[k] = total.get(k, 0) + v
-    fac = HULLS[ship["hull"]].get("faction")
-    for key, stats in SHIP_STATS.items():  # piloting skills, plus the faction ones while in that faction's hull
+    lv = hull_level(ship["hull"])
+    hp_m, dmg_m, def_m, pct = HULL_PROFILE.get(h.get("faction") or h.get("shape"), HULL_PROFILE["frigate"])
+    k = _curve("hp", lv) / _curve("hp", FLAT_REF_LEVEL)  # flat module and skill numbers grow with the hull
+    s = {"hp": _curve("hp", lv) * hp_m, "str": _curve("str", lv) * dmg_m, "def": _curve("def", lv) * def_m}
+    s.update(SHIP_PCT)
+    for st, v in pct.items():
+        s[st] += v
+    fac = h.get("faction")
+    flat = dict(ship_bonus(ship)["combat"])
+    for key, stats in SHIP_STATS.items():  # License board piloting skills, plus faction ones in that faction's hull
         v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
-        if v:
-            for s in stats:
-                total[s] = total.get(s, 0) + v
-    if not fire:  # damage mods and gunnery skills need guns to work through
-        total.pop("str", None)
-        total.pop("mag", None)
+        for st in stats:
+            flat[st] = flat.get(st, 0) + v
+    for st, v in flat.items():
+        if not v:
+            continue
+        if st in ("hp", "def", "str"):
+            s[st] += v * k
+        elif st != "mag":  # parts list a damage bonus as both ATK and TECH: it counts once, as ATK
+            s[st] = s.get(st, 0) + v
     mult = 1 + perk(c, "ship_combat")
-    return {k: round(v * mult) for k, v in total.items()}
+    systems = s["str"] * mult
+    fire = firepower(ship)
+    stats = {st: round(v * mult) if st in ("hp", "def") else round(v) for st, v in s.items()}
+    stats["str"] = round(systems * (GUN_FLOOR + (1 - GUN_FLOOR) * fire)) if fire else 0
+    stats["mag"] = round(systems)
+    stats["hp"] = max(1, stats["hp"])
+    stats["spd"] = max(1, stats["spd"])
+    abilities = sorted({MODULE_ABILITY[p] for p in ship["upgrades"] + ship["rigs"] if p in MODULE_ABILITY
+                        and (fire or PARTS[p].get("role") != "weapon")})
+    if fac and h.get("size", 1) >= 3 and fire:
+        abilities.append("sh_broadside")
+    if fac and h.get("size", 1) >= 5 and fire:
+        abilities.append("sh_doomsday")
+    passives = ship_passives(c)
+    if not fire:
+        passives["unarmed"] = 1
+    return stats, abilities, passives
+
+
+def ship_combat(c) -> dict[str, int]:
+    """Your active ship's fight stats (what the Hangar and the web pages show)."""
+    return ship_fight(c)[0]
+
+
+def ship_abilities(c) -> list[str]:
+    return ship_fight(c)[1]
+
+
+SHIP_POOLS = {  # enemy ships in space, by where you are (and whether the site is drone-themed)
+    "high": ["rogue_drone", "reaver_scout", "scav_raider", "rogue_drone_pack", "reaver_frigate", "reaver_destroyer"],
+    "high_drone": ["rogue_drone", "rogue_drone_pack", "scav_raider", "drone_hive"],
+    "low": ["reaver_frigate", "reaver_destroyer", "drone_hive", "reaver_cruiser", "reaver_logi", "reaver_bc"],
+    "low_drone": ["rogue_drone_pack", "drone_hive", "reaver_logi", "drone_mothership"],
+    "null": ["reaver_cruiser", "reaver_logi", "reaver_bc", "reaver_bs", "drone_mothership", "reaver_dread"],
+    "null_drone": ["drone_hive", "reaver_logi", "drone_mothership", "reaver_bs"],
+    "wormhole": ["sleeper_sentry", "sleeper_watchman", "sleeper_guardian", "sleeper_preserver"],
+}
+SHIP_SQUAD = 0.0  # enemy ships don't get tougher per squadmate (foot fights do: crews there heal and combo)
+DRONE_THEMED = {"scrap_drone", "rogue_ai", "drone_swarm", "sentinel_drone"}
+
+
+def ship_enemy_pool(s: dict, site: dict | None = None, level: float = 0) -> list[str]:
+    """Which enemy ships turn up in this system (Sleepers in wormholes; rogue drones at drone sites). A ship far
+    too big for the local pirates draws heavier ones from deeper space instead of swarms of pumped-up frigates."""
+    if s.get("id", "").startswith("wh-") or s.get("wormhole"):
+        return SHIP_POOLS["wormhole"]
+    sec = s.get("sec", 0.0)
+    region = "high" if sec >= 0.5 else "low" if sec > 0 else "null"
+    foot = set((site or {}).get("enemies") or [])
+    drones = len(foot & DRONE_THEMED) * 2 > len(foot) if foot else False
+    pool = list(SHIP_POOLS[region + ("_drone" if drones else "")])
+    by_id = {e["id"]: e["level"] for e in ENEMIES}
+    for deeper in ("low", "null"):
+        if level > max(by_id[x] for x in pool) + 3 and deeper != region:
+            pool += [x for x in SHIP_POOLS[deeper + ("_drone" if drones else "")] if x not in pool]
+    return pool
 
 
 SHIP_STATS = {"ship_hp": ("hp",), "ship_def": ("def",), "ship_dmg": ("str", "mag"), "ship_acc": ("acc",),
@@ -856,6 +975,13 @@ def danger_floor(s: dict) -> int:
     return max(floor, s.get("level", 0))
 
 
+def space_danger(sec: float) -> int:
+    """Enemy level of pirates who jump you here (anomalies: +2). High-sec stays starter-friendly: a Rustwing can
+    take a 1.0 system's pirates; low-sec and null-sec need warships."""
+    sec = max(0.0, min(1.0, sec))
+    return max(1, round((1 - sec) * 8)) if sec >= 0.5 else round(4 + (1 - sec) * 14)
+
+
 def ambush_site(c, kind: str = "ambush") -> dict:
     """A fight you didn't pick: pirates on a gate, or jumping you while you mine or hack."""
     s = system(c)
@@ -863,7 +989,7 @@ def ambush_site(c, kind: str = "ambush") -> dict:
     names = {"camp": "Pirate gate camp", "ambush": "Pirate ambush"}
     name = "Sleeper response fleet" if in_wormhole(c) else names.get(kind, "Pirate ambush")
     return {"id": "ambush", "kind": "combat", "name": name, "enemies": s.get("enemies"),
-            "level": max(s.get("level", 0), round(4 + (1 - sec) * 14)), "pay": 1.2, "ambush": True}
+            "level": max(s.get("level", 0), space_danger(sec)), "pay": 1.2, "ambush": True}
 
 
 # ---------------------------------------------------------------- inside a system: sites, warping, docking
@@ -880,7 +1006,7 @@ def anomalies(system_id: str, day: int) -> list[dict]:
         if kind == "combat":
             label = rng.choice(["Reaver Staging Point", "Drone Swarm", "Ambushed Convoy", "Pirate Refuge", "Derelict Battleship"])
             out.append({"id": aid, "kind": "combat", "name": label, "enemies": s["enemies"],
-                        "level": max(1, round(6 + (1 - s["sec"]) * 14)), "pay": ANOMALY_PAY})
+                        "level": space_danger(s["sec"]) + 2, "pay": ANOMALY_PAY})
         elif kind == "ore":
             pool = list(dict.fromkeys(s["belts"] + (["korvium"] if s["sec"] < 0.6 else []) +
                                       (["aetherite"] if s["sec"] < 0.3 else [])))

@@ -9,7 +9,7 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, embed_screen, image_screen, nav_view, show
 from game.character import INSURANCE, Character
-from game.data import BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS, WORMHOLE
+from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS, WORMHOLE
 from game.professions import PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, unlock_prof, unlock_ship
 from game.render import render_grid
 from game.station_art import render_starmap
@@ -487,11 +487,15 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
     lines = []
     if ship:
         h = HULLS[ship["hull"]]
-        combat = ", ".join(f"+{v} {k.upper()}" for k, v in U.ship_combat(c).items())
+        st = U.ship_combat(c)
+        combat = " · ".join(f"{k.upper()} {st[k]:,}" for k in ("hp", "str", "def") if k in st).replace("STR", "ATK")
+        moves = ", ".join(ABILITIES[a]["name"] for a in U.ship_abilities(c)) or "none"
         weapons = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "weapon")
         miners = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "miner")
         lines += [f"**{ship['name']}** · {h['class']}", f"> {h['desc']}", ship_line(c),
-                  f"⚔️ In ship fights: {combat or 'nothing'} (ground missions are on foot)",
+                  f"⚔️ **In space this ship is the fighter**: {combat} · fights at level {U.ship_level(c)}+ "
+                  f"(your own level and gear only count on foot)",
+                  f"✨ Ship abilities (from what's fitted): {moves}",
                   f"🔫 Weapons: {weapons or 'none (no damage in ship fights)'} · {U.hardpoints(ship['hull'])} "
                   f"hardpoint{'s' if U.hardpoints(ship['hull']) > 1 else ''} · firepower {U.firepower(ship):.0%}",
                   f"⛏️ Mining lasers: {miners or 'none (can’t mine)'}",
