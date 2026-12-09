@@ -425,10 +425,14 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                              f"{_mats_text(c, b['bp'], b['lvl'])}{lock_note}")
     elsewhere = {}
     for b in c.bps:
-        if b["at"] != c.docked:
+        if b["at"] != c.docked and b["at"]:
             elsewhere[b["at"]] = elsewhere.get(b["at"], 0) + 1
     if elsewhere:
         lines.append("Stored elsewhere: " + ", ".join(f"{n} at {_station_name(st)}" for st, n in elsewhere.items()))
+    aboard = [b for b in c.bps if not b["at"]]
+    if aboard:
+        lines.append("📜 Aboard your ship (stored at the next station you dock at): "
+                     + ", ".join(U.bp_label(b) for b in aboard))
     if not c.bps:
         lines += ["", "You don't have any blueprints yet. Buy an original at a station with an industry office."]
     if not here:
@@ -558,7 +562,8 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
         places.setdefault(st, 0)
         places[st] += sum(box.values())
     for b in c.bps:
-        places[b["at"]] = places.get(b["at"], 0) + 1
+        if b["at"]:
+            places[b["at"]] = places.get(b["at"], 0) + 1
     for s in c.ships:
         if s.get("at"):
             places[s["at"]] = places.get(s["at"], 0) + 1

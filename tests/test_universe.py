@@ -1842,3 +1842,30 @@ def test_how_to_play_fits_discord_limits():
     for i in range(len(pages)):
         e = M._how_embed(i)
         assert len(e.description) <= 4096 and len(e) <= 6000
+
+
+def test_blueprints_drop_better_in_harder_places():
+    rng = random.Random(3)
+    def tiers(level):
+        got = [U.roll_blueprint(level, rng, 1.0) for _ in range(600)]
+        return {U.bp_tier(d[0]) for d in got}, sum(d[1] == "bpo" for d in got)
+    easy, easy_bpo = tiers(3)
+    hard, _ = tiers(26)
+    assert easy <= {1, 2} and 1 in easy and 0 < easy_bpo < 150  # mostly copies, some originals
+    assert 4 in hard and 1 not in hard
+    assert U.roll_blueprint(10, rng, 0.0) is None
+    assert U.bp_tier("bp_aegis_throne") == 5 and U.bp_tier("bp_med_gel") == 1
+
+
+def test_dropped_blueprints_ride_aboard_until_you_dock():
+    c = pilot(12, ship=True)
+    in_space(c, "teshra", "station:port_calder")
+    note = U.grant_blueprint(c, ("bp_med_gel", "bpc", 3))
+    assert "aboard" in note and c.bps[-1]["at"] is None
+    ok, msg = U.dock(c)
+    assert ok and c.bps[-1]["at"] == "port_calder" and "went into storage" in msg
+    in_space(c, "kessra")
+    U.grant_blueprint(c, ("bp_mule", "bpo", None))
+    lost, _ = U.die(c, NOW, random.Random(1))
+    assert lost["bps"] == 1 and [b["bp"] for b in c.bps] == ["bp_med_gel"]  # went down with the ship
+    assert "blueprint" in U.death_note(c, lost)

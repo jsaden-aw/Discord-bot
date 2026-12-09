@@ -266,7 +266,9 @@ def _payout(c, g: dict, kind: str) -> str:
         loot = {k: max(1, round(n * (1 + more))) for k, n in g["loot"].items()}
         text = U.take_loot(c, loot) if loot else "Nothing recovered."
         value = sum(COMMODITIES[k]["price"] * n for k, n in loot.items())
-        return "\n" + text + earn_pp(c, "hacking", bool(g.get("cracked")) + value / HACK_PP_CR)
+        found = U.roll_blueprint(U.area_level(c), random.Random(), U.BP_DROP_HACK[bool(g.get("cracked"))])
+        plans = "\n" + U.grant_blueprint(c, found) if found else ""
+        return "\n" + text + earn_pp(c, "hacking", bool(g.get("cracked")) + value / HACK_PP_CR) + plans
     ore = COMMODITIES[g["ore"]]
     return (f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all."
             + earn_pp(c, "mining", g["got"] * ore["price"] / U.MINING_PP_CR))

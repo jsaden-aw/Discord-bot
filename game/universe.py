@@ -782,6 +782,10 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
         if n > 0 and rng.random() < keep:
             floating[item] = max(1, int(n * rng.uniform(0.25, 0.75)))
     out.update(ship=ship["name"], cargo=dict(c.cargo), floating=floating)
+    aboard = [b for b in c.bps if b.get("at") is None]
+    if aboard:  # blueprints you hadn't docked with yet go down with the ship
+        out["bps"] = len(aboard)
+        c.bps = [b for b in c.bps if b.get("at") is not None]
     if insured(ship, now):
         out["insurance"] = insurance(ship)[1]
         c.gold += out["insurance"]
@@ -832,7 +836,8 @@ def death_note(c, lost: dict) -> str:
     """What dying cost you, for the station screen."""
     parts = []
     if lost.get("ship"):
-        parts.append(f"your ship (**{lost['ship']}**)" + (" and its cargo" if lost.get("cargo") else ""))
+        parts.append(f"your ship (**{lost['ship']}**)" + (" and its cargo" if lost.get("cargo") else "")
+                     + (f" with {lost['bps']} blueprint{'s' if lost['bps'] != 1 else ''} aboard" if lost.get("bps") else ""))
     if lost["sp"]:
         parts.append(f"{lost['sp']:,} unspent SP")
     where = (f"your tower's clone bay in {lost['pos_name']}" if lost.get("pos_name") else
@@ -1234,7 +1239,12 @@ def dock(c) -> tuple[bool, str]:
         return False, (f"**{st['name']}** refuses docking: the {FACTIONS[st['owner']]['name']} hold this system and "
                        f"your standing with them is {standing(c, st['owner']):+.2f}. Find a neutral station.")
     c.docked, c.site, c.game = st["id"], None, None
-    return True, f"🛬 Docked at **{st['name']}** ({owner_name(st['owner'])})."
+    aboard = [b for b in c.bps if b.get("at") is None]
+    for b in aboard:
+        b["at"] = st["id"]
+    stored_note = (f" 📜 {len(aboard)} blueprint{'s' if len(aboard) != 1 else ''} from your hold "
+                   "went into storage here.") if aboard else ""
+    return True, f"🛬 Docked at **{st['name']}** ({owner_name(st['owner'])}).{stored_note}"
 
 
 def undock(c) -> tuple[bool, str]:
@@ -1872,6 +1882,66 @@ def _use_mats(c, mats: dict[str, int]) -> None:
             take_cargo(c, m, n - from_station)
     if c.docked in c.stash and not c.stash[c.docked]:
         del c.stash[c.docked]
+
+
+# ---------------------------------------------------------------- blueprint drops
+# Ship fights and hacking sites can drop blueprints: mostly copies with a few runs, now and then an original.
+# Harder places drop better tiers. A drop rides in your ship until you dock (then it's stored at that station),
+# and it's lost if your ship is destroyed first.
+BP_DROP_FIGHT = 0.08  # chance per pilot per won ship fight
+BP_DROP_HACK = (0.15, 0.40)  # per hack: stopped early / cracked the core
+BPO_SHARE = 1 / 12  # share of drops that are originals
+BP_TIER_ODDS = [  # (up to this enemy level, {tier: weight})
+    (5, {1: 90, 2: 10}),
+    (9, {1: 65, 2: 30, 3: 5}),
+    (15, {1: 25, 2: 45, 3: 30}),
+    (22, {2: 25, 3: 60, 4: 15}),
+    (999, {3: 50, 4: 45, 5: 5}),
+]
+TIER_NAMES = {1: "basic", 2: "standard", 3: "advanced", 4: "marauder", 5: "titan"}
+
+
+def bp_tier(bp_id: str) -> int:
+    """1 basic (supplies, starter gear, goods, Tech I modules) · 2 standard (better modules, small hulls) · 3 advanced
+    (needs Advanced Industry: rigs, heavy gear) · 4 marauders · 5 titans. A blueprint can set its own "tier"."""
+    bp = BLUEPRINTS[bp_id]
+    if bp.get("tier"):
+        return int(bp["tier"])
+    kind, pid, _ = bp["makes"]
+    if kind == "hull" and HULLS[pid].get("crafted"):
+        return 5 if HULLS[pid].get("size", 1) >= 5 else 4
+    if bp.get("needs") == "bp_tier2":
+        return 3
+    return 2 if kind == "hull" or bp["price"] > 1000 else 1
+
+
+def area_level(c) -> int:
+    """How dangerous this place is, as an enemy level: what hacking sites here count as for drops."""
+    s = system(c)
+    return max(danger_floor(s), space_danger(s.get("sec", 0.0)) + 2)
+
+
+def roll_blueprint(level: float, rng: random.Random, chance: float) -> tuple[str, str, int | None] | None:
+    """(blueprint id, "bpo"/"bpc", runs) or None. Higher levels drop better tiers."""
+    if rng.random() >= chance:
+        return None
+    odds = next(o for top, o in BP_TIER_ODDS if level <= top)
+    tiers = [t for t in odds if any(bp_tier(b) == t for b in BLUEPRINTS)]
+    tier = rng.choices(tiers, weights=[odds[t] for t in tiers])[0]
+    bp_id = rng.choice(sorted(b for b in BLUEPRINTS if bp_tier(b) == tier))
+    if rng.random() < BPO_SHARE:
+        return bp_id, "bpo", None
+    return bp_id, "bpc", rng.randint(max(1, copy_runs(bp_id) // 2), copy_runs(bp_id))
+
+
+def grant_blueprint(c, drop: tuple[str, str, int | None]) -> str:
+    """Puts a dropped blueprint aboard your ship (stored when you dock). Returns a line for the player."""
+    bp_id, kind, runs = drop
+    b = new_bp(c, bp_id, kind, c.docked, runs=runs)  # docked: straight into storage; in space: aboard
+    c.bps.append(b)
+    star = "🌟 " if kind == "bpo" or bp_tier(bp_id) >= 4 else ""
+    where = "stored here" if c.docked else "aboard your ship: it's stored at the next station you dock at"
+    return f"{star}📜 **Blueprint found:** {bp_label(b)} ({TIER_NAMES[bp_tier(bp_id)]}), {where}."
 
 
 # ---------------------------------------------------------------- research: make a blueprint cheaper and faster

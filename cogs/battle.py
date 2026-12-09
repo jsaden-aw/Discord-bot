@@ -527,6 +527,9 @@ class BattleCog(commands.Cog):
                 loot = U.take_loot(c, drops)
                 if in_ship:
                     loot += U.salvage_pp(c, drops)
+                    found = U.roll_blueprint(avg_level, rng, U.BP_DROP_FIGHT)
+                    if found:
+                        loot = "\n".join(x for x in (loot, U.grant_blueprint(c, found)) if x)
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
