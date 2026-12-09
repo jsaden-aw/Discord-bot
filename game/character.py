@@ -24,7 +24,7 @@ RESPEC_PER_LEVEL = 50
 STATE_FIELDS = ("sp", "clone", "location", "docked", "site", "wh", "ships", "active_ship", "parts", "cargo",
                 "blueprints", "jobs", "mining", "prof", "flags", "standing", "done", "game",
                 "orders", "stash", "intel", "missions", "lp_v", "bookmarks", "ship_nodes", "priority", "sp_v",
-                "transit", "fit_v")
+                "transit", "fit_v", "store", "bps", "store_v")
 
 
 def combo_title(classes) -> str | None:
@@ -73,10 +73,13 @@ class Character:
     wh: dict | None = None  # the wormhole you're in: id, cls, expires, home
     ships: list = field(default_factory=list)  # {hull, name, upgrades, rigs}
     active_ship: int = -1
-    parts: list = field(default_factory=list)  # ship upgrades/rigs in storage
+    parts: list = field(default_factory=list)  # old saves only: spare parts before per-station storage (see store)
     cargo: dict = field(default_factory=dict)  # commodity id -> units in the hold
-    blueprints: list = field(default_factory=list)
-    jobs: list = field(default_factory=list)  # manufacturing jobs: {bp, done_at}
+    blueprints: list = field(default_factory=list)  # old saves only: blueprint ids before originals/copies (see bps)
+    jobs: list = field(default_factory=list)  # industry jobs: {kind: build/copy/research, bp, station, done_at, ...}
+    store: dict = field(default_factory=dict)  # station id -> {part or item id: qty}: spare parts and crafted gear
+    bps: list = field(default_factory=list)  # blueprints: {uid, bp, kind: bpo/bpc, runs, lvl, at (station)}
+    store_v: int = 1  # 1: per-station storage (older saves are moved over once, on load)
     mining: dict | None = None  # the mining run in progress: {system, ore, start}
     prof: dict = field(default_factory=dict)  # profession id -> {level, xp, pp, unlocked}
     flags: dict = field(default_factory=dict)  # story progress, e.g. "rustwing"
@@ -103,6 +106,10 @@ class Character:
         for k in STATE_FIELDS:
             if k in state:
                 setattr(self, k, state[k])
+        if "store_v" not in state:  # saved before per-station storage and blueprint originals/copies
+            from .universe import migrate_storage  # imported here: universe imports this module
+            migrate_storage(self)
+            self.store_v = 1
         if "fit_v" not in state:  # saved before ships needed modules
             from .universe import migrate_fits  # imported here: universe imports this module
             migrate_fits(self)

@@ -235,7 +235,7 @@ def test_jumps_take_20_to_180_seconds_and_warp_modules_speed_them_up():
     assert U.jump_seconds(c, "teshra", "aurel") == U.jump_seconds(c, "aurel", "teshra")
     slow = U.jump_seconds(c, "teshra", "aurel")
     c = licensed(c, "warp_accelerator")
-    c.parts.append("warp_accelerator")
+    U.store_add(c, c.docked, "warp_accelerator")
     assert U.fit_part(c, "warp_accelerator")[0]
     assert U.jump_seconds(c, "teshra", "aurel") < slow
     big = {"hull": "atlas", "name": "A", "upgrades": [], "rigs": []}
@@ -260,22 +260,22 @@ def test_in_space_the_ship_is_the_fighter_and_parts_fit():
     assert ok and c.stats(True)["hp"] > ship["hp"] and "sh_shield_boost" in U.ship_abilities(c)
     U.fit_part(c, "shield_booster")  # none left in storage
     ok, msg = U.unfit_part(c, "shield_booster")
-    assert ok and "shield_booster" in c.parts
+    assert ok and U.stored(c, c.docked, "shield_booster") == 1  # back in this station's storage
 
 
 def test_rigs_are_destroyed_when_removed():
     c = licensed(pilot(12, ship=True), "cargo_rig")
-    c.parts.append("cargo_rig")
+    U.store_add(c, c.docked, "cargo_rig")
     U.fit_part(c, "cargo_rig")
     assert U.cargo_capacity(c) == int(400 * 1.2)
     ok, msg = U.unfit_part(c, "cargo_rig")
-    assert ok and "cargo_rig" not in c.parts and "scrap" in msg
+    assert ok and not U.stored(c, c.docked, "cargo_rig") and "scrap" in msg
 
 
 def test_slots_fill_up():
     c = licensed(pilot(12, ship=True), "afterburner")
     U.active_ship(c)["upgrades"] = []  # take the starter fit off
-    c.parts += ["afterburner"] * 4
+    U.store_add(c, c.docked, "afterburner", 4)
     results = [U.fit_part(c, "afterburner")[0] for _ in range(4)]
     assert results == [True, True, True, False]
 
@@ -357,33 +357,65 @@ def test_mining_needs_licenses_and_room_in_the_hold():
 
 
 # ---------------------------------------------------------------- industry
+def _copy(c, bp_id, now=NOW):
+    """Buy an original here, copy it, and return the copy."""
+    assert U.buy_blueprint(c, bp_id)[0]
+    bpo = c.bps[-1]
+    assert U.start_copy(c, bpo["uid"], now)[0]
+    U.collect_jobs(c, now + 10 ** 6)
+    return next(b for b in c.bps if b["kind"] == "bpc" and b["bp"] == bp_id)
+
+
 def test_industry_job_consumes_materials_and_delivers():
     c = pilot(12, ship=True)
     dock_at(c, "aurel_exchange")
     assert U.buy_blueprint(c, "bp_med_gel")[0]
-    assert not U.start_job(c, "bp_med_gel", NOW)[0]  # no materials yet
-    c.cargo = {"tritan": 12, "pyron": 4}
-    ok, _ = U.start_job(c, "bp_med_gel", NOW)
-    assert ok and not c.cargo and len(c.jobs) == 1
-    assert U.collect_jobs(c, NOW + 1) == [] or c.jobs  # not ready yet
+    bpo = c.bps[-1]
+    assert bpo["kind"] == "bpo" and bpo["at"] == "aurel_exchange"
+    assert "copy it first" in U.start_job(c, bpo["uid"], NOW)[1]  # originals can't build
+    bpc = _copy(c, "bp_med_gel")
+    assert bpc["runs"] == U.copy_runs("bp_med_gel") and bpc["at"] == "aurel_exchange"
+    assert not U.start_job(c, bpc["uid"], NOW)[0]  # no materials yet
+    c.cargo = {"tritan": 12}
+    c.stash["aurel_exchange"] = {"pyron": 4}  # station storage counts too
+    ok, _ = U.start_job(c, bpc["uid"], NOW)
+    assert ok and not c.cargo and not c.stash.get("aurel_exchange") and len(c.jobs) == 1
+    assert bpc["runs"] == U.copy_runs("bp_med_gel") - 1
+    dock_at(c, "port_calder")  # finished jobs go to the station they ran at, wherever you are
     done = U.collect_jobs(c, NOW + 3600)
-    assert done and c.supplies.get("med_gel") == 2 and not c.jobs
+    assert done and U.stored(c, "aurel_exchange", "med_gel") == 2 and not c.jobs and not c.supplies.get("med_gel")
+    assert not U.take_stored(c, "med_gel")[0]  # not stored here
+    dock_at(c, "aurel_exchange")
+    assert U.take_stored(c, "med_gel")[0] and c.supplies["med_gel"] == 2
+
+
+def test_copies_run_out_and_originals_stay_put():
+    c = pilot(12, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    bpc = _copy(c, "bp_med_gel")
+    bpc["runs"] = 1
+    c.cargo = {"tritan": 12, "pyron": 4}
+    assert U.start_job(c, bpc["uid"], NOW)[0] and bpc not in c.bps  # used up
+    bpo = next(b for b in c.bps if b["kind"] == "bpo")
+    dock_at(c, "kessra_complex")
+    assert "stored at" in U.start_copy(c, bpo["uid"], NOW)[1]
 
 
 def test_advanced_blueprints_need_the_industry_node():
     c = pilot(12, ship=True)
     dock_at(c, "aurel_exchange")
-    c.blueprints.append("bp_plasma_cannon")
+    bpc = _copy(c, "bp_plasma_cannon")
     c.cargo = {m: n for m, n in BLUEPRINTS["bp_plasma_cannon"]["mats"].items()}
-    assert "license" in U.start_job(c, "bp_plasma_cannon", NOW)[1]
+    assert "license" in U.start_job(c, bpc["uid"], NOW)[1]
     own_node(c, "industry", "bp_tier2")
-    assert U.start_job(c, "bp_plasma_cannon", NOW)[0]
+    assert U.start_job(c, bpc["uid"], NOW)[0]
 
 
 def test_hull_blueprint_builds_a_ship():
     c = pilot(12, ship=True)
     dock_at(c, "aurel_exchange")
-    c.blueprints.append("bp_mule")
+    c.gold = 10 ** 6
+    bpc = _copy(c, "bp_mule")
     own_node(c, "industry", "bp_ships")
     c.ships[0]["rigs"] = []
     c.active_ship = 0
@@ -391,9 +423,9 @@ def test_hull_blueprint_builds_a_ship():
     for m, n in U.job_mats(c, "bp_mule").items():
         c.cargo[m] = n
     assert U.cargo_volume(c) <= U.cargo_capacity(c)
-    assert U.start_job(c, "bp_mule", NOW)[0]
+    assert U.start_job(c, bpc["uid"], NOW)[0]
     U.collect_jobs(c, NOW + 10**5)
-    assert [s["hull"] for s in c.ships] == ["rustwing", "mule"]
+    assert [s["hull"] for s in c.ships] == ["rustwing", "mule"] and c.ships[1]["at"] == "aurel_exchange"
 
 
 # ---------------------------------------------------------------- wormholes: J-space, probes, towers
@@ -650,7 +682,7 @@ def test_screens_docked_and_in_space(tmp_path):
 # ---------------------------------------------------------------- death, wrecks, ambushes, mini-games, class combos
 def test_death_loses_ship_and_drops_a_wreck():
     c = pilot(level=12, ship=True)
-    c.ships.append(U.new_ship("mule"))
+    c.ships.append(dict(U.new_ship("mule"), at="port_calder"))  # parked where the clone is
     in_space(c, "kessra")
     U.add_cargo(c, "veldite", 100)
     U.add_cargo(c, "spirits", 10)
@@ -1250,7 +1282,8 @@ def test_ships_need_fitted_weapons_and_miners():
 def test_dying_issues_a_fitted_skiff_and_old_saves_get_civilian_fits():
     c = pilot(12, ship=True)
     in_space(c, "kessra")
-    lost, _ = U.lose_ship(c, NOW, random.Random(1))
+    c.ships.append(dict(U.new_ship("mule"), at="aurel_exchange"))  # parked somewhere else
+    lost, _ = U.die(c, NOW, random.Random(1))
     skiff = U.active_ship(c)
     assert lost["skiff"] and skiff["hull"] == "skiff" and skiff["upgrades"] == U.STARTER_FIT
     assert HULLS["skiff"]["combat"] == HULLS["rustwing"]["combat"] and HULLS["skiff"]["slots"] == HULLS["rustwing"]["slots"]
@@ -1262,10 +1295,11 @@ def test_dying_issues_a_fitted_skiff_and_old_saves_get_civilian_fits():
     fresh = Character.new(old.user_id, old.name, old.cls)
     fresh.load_state(state)
     assert fresh.ships[0]["upgrades"] == ["afterburner", "civilian_laser", "civilian_miner"]
-    assert fresh.parts.count("civilian_laser") == 1 and fresh.parts.count("civilian_miner") == 1  # for the Lancer
+    home = fresh.docked
+    assert U.stored(fresh, home, "civilian_laser") == 1 and U.stored(fresh, home, "civilian_miner") == 1  # for the Lancer
     again = Character.new(old.user_id, old.name, old.cls)
     again.load_state(fresh.to_state())
-    assert again.parts == fresh.parts  # only once
+    assert again.store == fresh.store  # only once
 
 
 def test_skill_board_nodes_cost_more_the_further_they_are_from_your_class_start():
@@ -1388,17 +1422,22 @@ def test_research_makes_a_blueprint_cheaper_and_faster():
     c = pilot(level=12, ship=True, gold=50_000)
     dock_at(c, "aurel_exchange")
     bp = next(b for b in BLUEPRINTS if not BLUEPRINTS[b].get("needs"))
-    c.blueprints.append(bp)
-    mats, minutes = U.job_mats(c, bp), U.job_minutes(c, bp)
-    assert not U.start_research(c, bp, NOW)[0]  # no data cores
+    assert U.buy_blueprint(c, bp)[0]
+    bpo = c.bps[-1]
+    minutes = U.job_minutes(c, bp, bpo["lvl"])
+    assert not U.start_research(c, bpo["uid"], NOW)[0]  # no data cores
     U.add_cargo(c, "data_cores", 10)
-    ok, msg = U.start_research(c, bp, NOW)
+    ok, msg = U.start_research(c, bpo["uid"], NOW)
     assert ok and len(U.research_jobs(c)) == 1 and c.cargo["data_cores"] == 10 - U.RESEARCH_CORES
-    assert not U.start_research(c, bp, NOW)[0]  # already in the lab
+    assert not U.start_research(c, bpo["uid"], NOW)[0]  # already in the lab
+    assert not U.start_copy(c, bpo["uid"], NOW)[0]  # and busy for copying too
     done = U.collect_jobs(c, NOW + 10_000)
-    assert "Research done" in done[0] and U.bp_level(c, bp) == 1 and not c.jobs
-    assert U.job_minutes(c, bp) < minutes
-    assert sum(U.job_mats(c, bp).values()) <= sum(mats.values())
+    assert "Research done" in done[0] and bpo["lvl"] == 1 and not c.jobs
+    assert U.job_minutes(c, bp, bpo["lvl"]) < minutes
+    U.start_copy(c, bpo["uid"], NOW)
+    U.collect_jobs(c, NOW + 10 ** 6)
+    assert next(b for b in c.bps if b["kind"] == "bpc")["lvl"] == 1  # copies keep the original's level
+    assert sum(U.job_mats(c, bp, 1).values()) <= sum(U.job_mats(c, bp).values())
     p = prof(c, "research")
     assert p["pp"] + p.get("frac", 0) > 2
 
@@ -1763,3 +1802,43 @@ def test_every_station_screen_draws_docked_and_in_space():
             c.docked, c.location = where, STATIONS[where]["system"]
         for screen in screens:
             screen(c)
+
+
+def test_old_saves_move_into_station_storage():
+    old = pilot(12, ship=True)
+    old.ships.append(U.new_ship("mule"))
+    state = old.to_state()
+    del state["store_v"]
+    state.update(parts=["shield_booster", "shield_booster"], blueprints=["bp_med_gel", "bp_mule"], store={}, bps=[],
+                 jobs=[{"bp": "bp_med_gel", "done_at": NOW + 60, "research": True},
+                       {"bp": "bp_mule", "done_at": NOW + 60}])
+    state["flags"] = dict(state["flags"], bp_lvl={"bp_med_gel": 2})
+    c = Character.new(old.user_id, old.name, old.cls)
+    c.load_state(state)
+    home = c.docked
+    assert U.stored(c, home, "shield_booster") == 2 and not c.parts and not c.blueprints
+    assert {b["bp"]: (b["kind"], b["lvl"], b["at"]) for b in c.bps} == {"bp_med_gel": ("bpo", 2, home),
+                                                                        "bp_mule": ("bpo", 0, home)}
+    assert c.ships[1]["at"] == home and "at" not in c.ships[0]
+    U.collect_jobs(c, NOW + 120)
+    assert c.bps[0]["lvl"] == 3 and [s["hull"] for s in c.ships] == ["rustwing", "mule", "mule"]
+
+
+def test_ships_stay_parked_where_you_leave_them():
+    c = pilot(12, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    assert U.buy_hull(c, "mule")[0] and c.ships[1]["at"] == "aurel_exchange"
+    assert U.switch_ship(c, 1)[0] and c.ships[0]["at"] == "aurel_exchange" and "at" not in c.ships[1]
+    dock_at(c, "kessra_complex")
+    ok, msg = U.switch_ship(c, 0)
+    assert not ok and "parked at" in msg  # the Rustwing is back at Aurel
+    assert U.ships_here(c) == [1]
+
+
+def test_how_to_play_fits_discord_limits():
+    import cogs.menu as M
+    pages = M.how_pages()
+    assert "".join(p.replace("\n", "") for p in pages) == M.HOW_TO_PLAY.replace("\n", "")  # nothing lost
+    for i in range(len(pages)):
+        e = M._how_embed(i)
+        assert len(e.description) <= 4096 and len(e) <= 6000

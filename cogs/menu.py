@@ -69,7 +69,7 @@ HOW_TO_PLAY = (
     "commodities between station markets, ⛏️ mine and refine ore, 🏭 build gear, ship parts and ships from "
     "blueprints, 🛸 buy ships and fit upgrades and rigs, and 📡 scan down wormholes into 30 systems of J-space (gas, moons, Sleepers; bring probes, they shift and collapse) and 🏰 anchor a control tower there. "
     "🛠️ Professions (Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging, Research, Diplomacy) earn PP as you do them, each for its own board. Ship hulls, modules and rigs are on the 🚀 License board (LP from ship fights). 🛡️ Hull damage from fights and gas pockets stays until you repair at a station's 🛸 Hangar.\n\n"
-    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). Lose your last ship and you get a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies, and each player is paid more: ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad of four.\n**📦 Cargo:** each ship has its own hold, and each station keeps your stored items safe until you come back. 📦 **Cargo** moves stacks between your hold and the station (docked); in space you can jettison.\n**♻️ Reset board:** on the 🧠 Skill board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the 🧠 Skill board.\n"
+    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). If none of your ships is parked where you wake up, the clone vats issue you a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies, and each player is paid more: ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad of four.\n**📦 Cargo and storage:** each ship has its own hold, and everything else stays at the station where you left, bought or built it: parked ships, spare parts, crafted gear, blueprints and goods. 📦 **Station storage** (Hangar or Industry) shows what's where; 📦 **Cargo** moves goods between your hold and the station; in space you can jettison.\n**🏭 Industry:** a 📘 blueprint original can't build anything. Copy it into a 📄 copy with a few runs, then build from the copy at the same station. Products go into that station's storage, even if you've flown off.\n**♻️ Reset board:** on the 🧠 Skill board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the 🧠 Skill board.\n"
     "**🔔 Mission alerts:** get an @ping whenever someone launches a mission here."
 )
 
@@ -80,7 +80,7 @@ SERVICE_LINES = [  # (service, line) shown on the station screen when the statio
     ("outfit", "🛒 **Outfitter**: weapons, armor and field supplies"),
     ("market", "📈 **Market**: trade commodities, place buy and sell orders, read the 📰 Newswire"),
     ("refinery", "🔥 **Refinery**: turn ore into minerals (press ⛏️ **Mining & Refinery**)"),
-    ("industry", "🏭 **Industry**: manufacture from blueprints"),
+    ("industry", "🏭 **Industry**: copy blueprint originals, research them, and build from the copies"),
     ("shipyard", "🚀 **Shipyard**: new hulls and parts (in 🛸 Hangar)"),
 ]
 
@@ -698,8 +698,15 @@ async def _card(interaction: discord.Interaction, arg: str):
 
 @action("how")
 async def _how(interaction: discord.Interaction, arg: str):
-    back = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
-    await interaction.response.edit_message(content=None, embed=_how_embed(), attachments=[], view=back)
+    pages = how_pages()
+    page = max(0, min(len(pages) - 1, int(arg) if arg.isdigit() else 0))
+    items = []
+    if page > 0:
+        items.append(NavButton("how", str(page - 1), label="Previous", emoji="◀️"))
+    if page < len(pages) - 1:
+        items.append(NavButton("how", str(page + 1), label="Next", emoji="▶️", style=discord.ButtonStyle.primary))
+    items.append(NavButton("hub", label="Back", emoji="⬅️"))
+    await interaction.response.edit_message(content=None, embed=_how_embed(page), attachments=[], view=nav_view(*items))
 
 
 @action("create")
@@ -828,8 +835,24 @@ async def _guide(interaction: discord.Interaction, arg: str):
     await interaction.response.edit_message(content=None, embeds=guide_embeds(), attachments=[], view=back)
 
 
-def _how_embed() -> discord.Embed:
-    return discord.Embed(title="📖 How to Play", description=HOW_TO_PLAY, color=discord.Color.blurple())
+HOW_PAGE = 3500  # Discord allows 4,096 characters in an embed's text: How to Play is split into pages
+
+
+def how_pages() -> list[str]:
+    """How to Play in pages that each fit one embed, split between lines."""
+    pages, cur = [], ""
+    for line in HOW_TO_PLAY.split("\n"):
+        if cur and len(cur) + len(line) + 1 > HOW_PAGE:
+            pages.append(cur)
+            cur = ""
+        cur = f"{cur}\n{line}" if cur else line
+    return pages + [cur] if cur else pages
+
+
+def _how_embed(page: int = 0) -> discord.Embed:
+    pages = how_pages()
+    title = "📖 How to Play" + (f" · page {page + 1}/{len(pages)}" if len(pages) > 1 else "")
+    return discord.Embed(title=title, description=pages[page], color=discord.Color.blurple())
 
 
 class GamePanelView(discord.ui.View):

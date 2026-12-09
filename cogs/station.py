@@ -9,7 +9,7 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, embed_screen, image_screen, nav_view, show
 from game.character import INSURANCE, Character
-from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS, WORMHOLE
+from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
 from game.professions import PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, unlock_prof, unlock_ship
 from game.render import render_grid
 from game.station_art import render_starmap
@@ -387,76 +387,104 @@ async def _refine(interaction, arg):
 
 
 # ================================================================ industry
-def _mats_text(c: Character, bp_id: str) -> str:
-    return ", ".join(f"{n:,} {COMMODITIES[m]['name']}" + ("" if c.cargo.get(m, 0) >= n else "❗")
-                     for m, n in U.job_mats(c, bp_id).items())
+def _mats_text(c: Character, bp_id: str, lvl: int = 0) -> str:
+    return ", ".join(f"{n:,} {COMMODITIES[m]['name']}" + ("" if U.mats_on_hand(c, m) >= n else "❗")
+                     for m, n in U.job_mats(c, bp_id, lvl).items())
+
+
+def _station_name(st: str | None) -> str:
+    return STATIONS.get(st, {}).get("name", "somewhere")
+
+
+def _job_line(j: dict) -> str:
+    kind = j.get("kind") or ("research" if j.get("research") else "build")
+    what = {"build": "🏭 Building", "copy": "📄 Copying", "research": "🔬 Researching"}[kind]
+    return f"{what} {U.product_name(j['bp'])} at {_station_name(j.get('station'))} · ready <t:{int(j['done_at'])}:R>"
 
 
 def industry_screen(c: Character, note: str | None = None) -> dict:
     lock = needs_ship(c)
     here = U.has_service(c, "industry")
-    now = time.time()
-    research = U.research_jobs(c)
-    lines = [f"Job slots: **{len(c.jobs) - len(research)}/{U.job_slots(c)}** · 🔬 research "
-             f"**{len(research)}/{U.research_slots(c)}** · 💰 **{c.gold:,} Cr** · "
-             f"🧬 {c.cargo.get('data_cores', 0)} Data Cores aboard · materials come from your cargo hold"]
-    for j in c.jobs:
-        lines.append(f"{'🔬 Researching' if j.get('research') else '🏭'} {U.product_name(j['bp'])} · "
-                     f"ready <t:{int(j['done_at'])}:R>")
-    owned = [b for b in c.blueprints if b in BLUEPRINTS]
-    if owned:
-        lines += ["", "**Your blueprints**"]
-        for b in owned:
-            bp = BLUEPRINTS[b]
+    science = U.research_jobs(c)
+    lines = [f"🏭 Build slots **{len(U.build_jobs(c))}/{U.job_slots(c)}** · 🔬 science slots (copy, research) "
+             f"**{len(science)}/{U.research_slots(c)}** · 💰 **{c.gold:,} Cr** · "
+             f"🧬 {c.cargo.get('data_cores', 0)} Data Cores aboard"]
+    lines += [_job_line(j) for j in c.jobs]
+    mine = U.bps_here(c)
+    if mine:
+        lines += ["", f"**Blueprints stored at {_station_name(c.docked)}**"]
+        for b in sorted(mine, key=lambda b: (b["kind"], U.product_name(b["bp"]))):
+            bp = BLUEPRINTS[b["bp"]]
             lock_note = " · 🔒 needs an Industry license node" if bp.get("needs") and not U.perk(c, bp["needs"]) else ""
-            lvl = U.bp_level(c, b)
-            lines.append(f"📘 **{U.product_name(b)}**" + (f" 🔬{lvl}" if lvl else "")
-                         + f" · {U.job_minutes(c, b):.0f} min · fee {bp['fee']} Cr · {_mats_text(c, b)}{lock_note}")
-    else:
-        lines += ["", "You don't own any blueprints yet. Buy them at a station with an industry office."]
+            busy = " · ⏳ busy" if U.bp_busy(c, b["uid"]) else ""
+            if b["kind"] == "bpo":
+                fee, minutes, runs = U.copy_cost(c, b)
+                lines.append(f"{U.bp_label(b)} · copy: {runs} runs, {fee:,} Cr, {minutes:.0f} min{busy}")
+            else:
+                lines.append(f"{U.bp_label(b)} · {U.job_minutes(c, b['bp'], b['lvl']):.0f} min · fee {bp['fee']:,} Cr · "
+                             f"{_mats_text(c, b['bp'], b['lvl'])}{lock_note}")
+    elsewhere = {}
+    for b in c.bps:
+        if b["at"] != c.docked:
+            elsewhere[b["at"]] = elsewhere.get(b["at"], 0) + 1
+    if elsewhere:
+        lines.append("Stored elsewhere: " + ", ".join(f"{n} at {_station_name(st)}" for st, n in elsewhere.items()))
+    if not c.bps:
+        lines += ["", "You don't have any blueprints yet. Buy an original at a station with an industry office."]
     if not here:
-        lines += ["", "❌ No industry office here: you can collect finished jobs, but not start or buy new ones."]
-    lines.append("\n-# ❗ = not enough in your hold. Finished jobs are delivered wherever you are. 🔬 Research "
-                 f"a blueprint (up to level {U.research_cap(c)}) for {U.RESEARCH_ME:.0%} fewer materials and "
-                 f"{U.RESEARCH_TE:.0%} less time per level. It costs credits and Data Cores.")
+        lines += ["", "❌ No industry office here: jobs elsewhere keep running, but you can't start or buy new ones."]
+    lines.append("\n-# 📘 **Originals** can't build: **copy** one into a 📄 **copy** with a few runs, then build from the "
+                 "copy (each build uses a run). 🔬 Research an original (up to level "
+                 f"{U.research_cap(c)}) for {U.RESEARCH_ME:.0%} fewer materials and {U.RESEARCH_TE:.0%} less time a "
+                 "level; its copies keep the level. Blueprints, materials and products stay at their station: "
+                 "materials come from this station's storage and your hold, and finished jobs go into the storage of "
+                 "the station they ran at. ❗ = not enough here.")
     items: list[discord.ui.Item] = []
     if here and not lock:
-        runnable = [b for b in owned]
-        if runnable:
+        copies = [b for b in mine if b["kind"] == "bpc"]
+        if copies:
             items.append(NavSelect("job_go", [discord.SelectOption(
-                label=f"Run: {U.product_name(b)}"[:100], value=b, emoji="🏭",
-                description=_mats_text(c, b)[:100]) for b in runnable][:25], placeholder="Start a manufacturing job…", row=0))
-        studyable = [b for b in owned if U.bp_level(c, b) < U.research_cap(c)
-                     and not any(j["bp"] == b for j in U.research_jobs(c))]
-        if studyable:
-            def rs_opt(b):
-                cr, cores, minutes = U.research_cost(c, b)
-                return discord.SelectOption(label=f"Research: {U.product_name(b)} → level {U.bp_level(c, b) + 1}"[:100],
-                                            value=b, emoji="🔬",
-                                            description=f"{cr:,} Cr · {cores} Data Cores · {minutes:.0f} min"[:100])
-            items.append(NavSelect("rs_go", [rs_opt(b) for b in studyable][:25],
-                                   placeholder="Research a blueprint…", row=2))
+                label=f"Build: {U.product_name(b['bp'])} ({b['runs']} run{'s' if b['runs'] != 1 else ''} left)"[:100],
+                value=str(b["uid"]), emoji="🏭", description=_mats_text(c, b["bp"], b["lvl"])[:100])
+                for b in copies][:25], placeholder="Build from a copy…", row=0))
+        sci = []
+        for b in (b for b in mine if b["kind"] == "bpo" and not U.bp_busy(c, b["uid"])):
+            fee, minutes, runs = U.copy_cost(c, b)
+            sci.append(discord.SelectOption(label=f"Copy: {U.product_name(b['bp'])}"[:100], value=f"cp.{b['uid']}",
+                                            emoji="📄", description=f"{runs} runs · {fee:,} Cr · {minutes:.0f} min"[:100]))
+            if b["lvl"] < U.research_cap(c):
+                cr, cores, mins = U.research_cost(c, b)
+                sci.append(discord.SelectOption(label=f"Research: {U.product_name(b['bp'])} → level {b['lvl'] + 1}"[:100],
+                                                value=f"rs.{b['uid']}", emoji="🔬",
+                                                description=f"{cr:,} Cr · {cores} Data Cores · {mins:.0f} min"[:100]))
+        if sci:
+            items.append(NavSelect("sci_go", sci[:25], placeholder="Copy or research an original…", row=1))
+
         def offered(b):  # capital plans: only from a faction that counts you as a friend
             made = HULLS.get(BLUEPRINTS[b]["makes"][1]) if BLUEPRINTS[b]["makes"][0] == "hull" else None
             return not (made and made.get("crafted") and not U.good_standing(c, made["faction"]))
+
         def capital(b):
             return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
-        shop = [b for b in BLUEPRINTS if b not in c.blueprints and offered(b) and not capital(b)]
-        caps = [b for b in BLUEPRINTS if b not in c.blueprints and offered(b) and capital(b)]
-        if caps:  # marauder and titan plans: their own menu
-            items.append(NavSelect("cap_buy", [discord.SelectOption(
-                label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="👑",
-                description=f"{HULLS[BLUEPRINTS[b]['makes'][1]]['class']} · {U.job_minutes(c, b) / 60:.0f} h build · "
-                            f"fee {BLUEPRINTS[b]['fee']:,} Cr"[:100]) for b in caps],
-                placeholder="Buy capital ship plans…", row=4))
+        shop = [b for b in BLUEPRINTS if offered(b) and not capital(b)]
+        caps = [b for b in BLUEPRINTS if offered(b) and capital(b)]
         if shop:
             items.append(NavSelect("bp_buy", [discord.SelectOption(
-                label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="📘",
+                label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="📘",
                 description=(("Needs Advanced Industry · " if BLUEPRINTS[b].get("needs") == "bp_tier2" else
                               "Needs Ship Construction · " if BLUEPRINTS[b].get("needs") else "")
-                             + _mats_text(c, b))[:100]) for b in shop], placeholder="Buy a blueprint…", row=1))
-    items.append(NavButton("industry", label="Refresh", emoji="🔄", row=3))
-    items.append(NavButton("hub", row=3, **BACK))
+                             + f"copies of {U.copy_runs(b)} runs · " + _mats_text(c, b))[:100]) for b in shop][:25],
+                placeholder="Buy a blueprint original…", row=2))
+        if caps:  # marauder and titan plans: their own menu
+            items.append(NavSelect("cap_buy", [discord.SelectOption(
+                label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="👑",
+                description=f"{HULLS[BLUEPRINTS[b]['makes'][1]]['class']} · {U.job_minutes(c, b) / 60:.0f} h build · "
+                            f"fee {BLUEPRINTS[b]['fee']:,} Cr"[:100]) for b in caps],
+                placeholder="Buy capital ship plans…", row=3))
+    if c.docked:
+        items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
+    items.append(NavButton("industry", label="Refresh", emoji="🔄", row=4))
+    items.append(NavButton("hub", row=4, **BACK))
     return embed_screen("🏭 Industry", "\n".join(lines), nav_view(*items), join(lock, note), discord.Color.from_rgb(150, 200, 255))
 
 
@@ -471,11 +499,6 @@ async def _industry_open(interaction, extra=None):
     await show(interaction, lambda: industry_screen(c, join(note, extra, *done)))
 
 
-@action("rs_go")
-async def _rs_go(interaction, arg):
-    await act(interaction, lambda c: U.start_research(c, arg, time.time()), industry_screen)
-
-
 @action("industry")
 async def _industry(interaction, arg):
     await _industry_open(interaction)
@@ -486,10 +509,85 @@ async def _job_go(interaction, arg):
     await act(interaction, lambda c: U.start_job(c, arg, time.time()), industry_screen)
 
 
+@action("sci_go")
+@action("rs_go")
+async def _sci_go(interaction, arg):
+    kind, _, uid = arg.partition(".")
+    fn = U.start_copy if kind == "cp" else U.start_research
+    await act(interaction, lambda c: fn(c, uid, time.time()), industry_screen)
+
+
 @action("bp_buy")
 @action("cap_buy")
 async def _bp_buy(interaction, arg):
     await act(interaction, lambda c: U.buy_blueprint(c, arg), industry_screen)
+
+
+# ================================================================ station storage
+def storage_screen(c: Character, note: str | None = None) -> dict:
+    lock = needs_ship(c)
+    lines = []
+    if not c.docked:
+        lines.append("Dock at a station to see what's stored there.")
+    else:
+        box = c.store.get(c.docked, {})
+        parts = [(k, n) for k, n in box.items() if k in PARTS]
+        gear = [(k, n) for k, n in box.items() if k in ITEMS]
+        parked = [s for s in c.ships if s.get("at") == c.docked]
+        goods = c.stash.get(c.docked, {})
+        bps = U.bps_here(c)
+        lines.append(f"Everything you keep at **{_station_name(c.docked)}**. Things stay at the station where you left "
+                     "them, bought them or built them.")
+        if parts:
+            lines += ["", "🔧 **Ship parts** (fit them in 🛸 Hangar): "
+                      + ", ".join(f"{PARTS[k]['name']}" + (f" ×{n}" if n > 1 else "") for k, n in parts)]
+        if gear:
+            lines += ["", "🎒 **Gear and supplies** (take them into your gear below): "
+                      + ", ".join(f"{ITEMS[k]['name']}" + (f" ×{n}" if n > 1 else "") for k, n in gear)]
+        if bps:
+            lines += ["", "📘 **Blueprints** (use them in 🏭 Industry): " + ", ".join(U.bp_label(b) for b in bps)]
+        if parked:
+            lines += ["", "🛸 **Parked ships**: " + ", ".join(f"{s['name']} ({HULLS[s['hull']]['class']})" for s in parked)]
+        if goods:
+            lines += ["", f"📦 **Goods**: {len(goods)} kind{'s' if len(goods) != 1 else ''} in the station hangar "
+                          "(move them with 📦 Cargo)"]
+        if not (parts or gear or bps or parked or goods):
+            lines += ["", "Nothing stored here."]
+    places = {}
+    for st, box in c.store.items():
+        places.setdefault(st, 0)
+        places[st] += sum(box.values())
+    for b in c.bps:
+        places[b["at"]] = places.get(b["at"], 0) + 1
+    for s in c.ships:
+        if s.get("at"):
+            places[s["at"]] = places.get(s["at"], 0) + 1
+    others = [(st, n) for st, n in places.items() if st != c.docked and n]
+    if others:
+        lines += ["", "**Elsewhere:** " + ", ".join(f"{_station_name(st)} ({n} thing{'s' if n != 1 else ''})"
+                                                   for st, n in others)]
+    items: list[discord.ui.Item] = []
+    gear_here = [k for k in c.store.get(c.docked, {}) if k in ITEMS] if c.docked else []
+    if gear_here and not lock:
+        items.append(NavSelect("take_item", [discord.SelectOption(
+            label=f"Take: {ITEMS[k]['name']}"[:100], value=k, emoji="🎒",
+            description=ITEMS[k].get("desc", "")[:100] or None) for k in gear_here][:25],
+            placeholder="Take gear or supplies into your gear…", row=0))
+    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=1),
+              NavButton("industry", label="Industry", emoji="🏭", row=1),
+              NavButton("hub", row=1, **BACK)]
+    return embed_screen(f"📦 Station storage", "\n".join(lines), nav_view(*items), join(lock, note),
+                        discord.Color.from_rgb(170, 160, 140))
+
+
+@action("storage")
+async def _storage(interaction, arg):
+    await with_char(interaction, storage_screen)
+
+
+@action("take_item")
+async def _take_item(interaction, arg):
+    await act(interaction, lambda c: U.take_stored(c, arg), storage_screen)
 
 
 # ================================================================ hangar and fitting
@@ -515,29 +613,34 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                   + (", ".join(PARTS[p]["name"] for p in ship["upgrades"]) or "none"),
                   f"🔩 Rigs ({len(ship['rigs'])}/{U.slot_count(c, ship, 'rig')}): "
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none")]
+    here = U.ships_here(c)
     if len(c.ships) > 1:
-        lines += ["", "**Your ships**"] + [f"{'▶️' if i == c.active_ship else '▫️'} {s['name']} ({HULLS[s['hull']]['class']})"
-                                           + f" · rated Lv {U.ship_level(c, s)}"
+        lines += ["", "**Your ships**"] + [f"{'▶️' if i == c.active_ship else '▫️' if i in here else '🅿️'} {s['name']} "
+                                           f"({HULLS[s['hull']]['class']})" + f" · rated Lv {U.ship_level(c, s)}"
                                            + (f" · hull {U.hull_integrity(s):.0%}" if s.get("dmg") else "")
+                                           + ("" if i in here else f" · parked at {_station_name(s.get('at'))}")
                                            for i, s in enumerate(c.ships)]
-    if c.parts:
-        lines += ["", "**In storage:** " + ", ".join(PARTS[p]["name"] for p in c.parts)]
-    lines.append("\n-# Upgrades can be swapped any time while docked. Rigs are permanent: pulling one out destroys it. "
+    spare = U.parts_here(c)
+    if spare:
+        box = c.store[c.docked]
+        lines += ["", "**Spare parts stored here:** " + ", ".join(PARTS[p]["name"] + (f" ×{box[p]}" if box[p] > 1 else "")
+                                                                for p in spare)]
+    lines.append("\n-# Ships and spare parts stay at the station where you leave them. Upgrades can be swapped any time while docked. Rigs are permanent: pulling one out destroys it. "
                  "Hull damage (fights, gas pockets) stays until you repair it at a station, and you start every "
                  "ship fight with the hull you have.")
     items: list[discord.ui.Item] = []
     if not lock:
-        if len(c.ships) > 1:
+        if len(here) > 1:
             items.append(NavSelect("ship_use", [discord.SelectOption(
-                label=f"Fly the {s['name']}"[:100], value=str(i), emoji="🛸" if U.can_fly(c, s["hull"])[0] else "🔒",
-                default=i == c.active_ship,
-                description=f"{HULLS[s['hull']]['class']} · cargo {U.cargo_capacity(c, s):,} m³"[:100])
-                for i, s in enumerate(c.ships)][:25], placeholder="Switch ship…", row=0))
+                label=f"Fly the {c.ships[i]['name']}"[:100], value=str(i),
+                emoji="🛸" if U.can_fly(c, c.ships[i]["hull"])[0] else "🔒", default=i == c.active_ship,
+                description=f"{HULLS[c.ships[i]['hull']]['class']} · cargo {U.cargo_capacity(c, c.ships[i]):,} m³"[:100])
+                for i in here][:25], placeholder="Switch to a ship parked here…", row=0))
         parts = []
-        if c.parts and ship:
+        if spare and ship:
             parts += [discord.SelectOption(
                 label=f"Fit {PARTS[p]['name']}"[:100], value=f"fit.{p}", emoji="🔧" if PARTS[p]["type"] == "upgrade" else "🔩",
-                description=PARTS[p]["desc"][:100]) for p in dict.fromkeys(c.parts)]
+                description=PARTS[p]["desc"][:100]) for p in spare]
         if ship:
             parts += [discord.SelectOption(
                 label=f"Remove {PARTS[p]['name']}" + (" (destroys it)" if PARTS[p]["type"] == "rig" else ""),
@@ -575,12 +678,14 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                           f"**not insured**. {premium:,} Cr covers it for {U.INSURE_DAYS} days and "
                                           f"pays {payout:,} Cr if it's destroyed"))
         items.append(NavButton("insure", label=f"{'Extend' if cover else 'Insure'} · {premium:,} Cr", emoji="📜", row=4))
-    repair = sum(U.repair_cost(s, c) for s in c.ships if s.get("dmg"))
+    repair = sum(U.repair_cost(c.ships[i], c) for i in here if c.ships[i].get("dmg"))
     if repair and c.docked and not lock:
         items.append(NavButton("repair", label=f"Repair all · {repair:,} Cr", emoji="🔧",
                                style=discord.ButtonStyle.success, row=4))
-    items += [NavButton("ship_board", label="License board (LP)", emoji="🚀", style=discord.ButtonStyle.primary, row=4),
-              NavButton("hub", row=4, **BACK)]
+    items += [NavButton("ship_board", label="License board (LP)", emoji="🚀", style=discord.ButtonStyle.primary, row=4)]
+    if c.docked:
+        items.append(NavButton("storage", label="Storage", emoji="📦", row=4))
+    items.append(NavButton("hub", row=4, **BACK))
     return embed_screen("🛸 Hangar", "\n".join(lines) or "Your hangar is empty.", nav_view(*items),
                         join(lock, note), discord.Color.from_rgb(220, 150, 90))
 

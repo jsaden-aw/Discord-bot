@@ -163,7 +163,7 @@ def have(c, job: dict) -> int:
     if job["kind"] in ("deliver", "courier") or job.get("made") == "goods":
         return c.cargo.get(job["item"], 0)
     if job.get("made") == "part":
-        return c.parts.count(job["item"])
+        return U.stored(c, c.docked, job["item"])
     if ITEMS[job["item"]]["slot"] == "supply":
         return c.supplies.get(job["item"], 0)
     return 1 if job["item"] in c.gear and job["item"] not in c.equipped.values() else 0
@@ -174,8 +174,7 @@ def _take(c, job: dict) -> None:
     if job["kind"] in ("deliver", "courier") or job.get("made") == "goods":
         U.take_cargo(c, job["item"], n)
     elif job.get("made") == "part":
-        for _ in range(n):
-            c.parts.remove(job["item"])
+        U.store_take(c, c.docked, job["item"], n)
     elif ITEMS[job["item"]]["slot"] == "supply":
         c.supplies[job["item"]] -= n
         if not c.supplies[job["item"]]:
