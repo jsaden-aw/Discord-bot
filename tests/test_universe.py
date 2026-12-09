@@ -1476,3 +1476,41 @@ def test_squads_need_you_in_the_right_place_and_not_busy(tmp_path):
         mate.transit = {"kind": "warp", "legs": [NOW + 30], "to": "x", "name": "x"}
         assert "mid-warp" in ship.not_here(mate)
     asyncio.run(check())
+
+
+def test_belts_are_shared_run_dry_and_regrow(tmp_path):
+    import time as _t
+    from game import minigames as G
+    db = Database(str(tmp_path / "b.db"))
+    assert U.BELTS is db
+    now = _t.time()
+    size = U.belt_size("teshra")
+    assert U.belt_left("teshra", "veldite", now) == size and "100% left" in U.belt_note("teshra", "veldite", now)
+    a, b = pilot(12, ship=True), pilot(12, ship=True)
+    in_space(a, "teshra", "belt:veldite")
+    assert U.start_mining(a, "veldite", now)[0]
+    ok, msg = U.collect_mining(a, now + 3600)
+    taken = size - U.belt_left("teshra", "veldite", now)
+    assert ok and taken == a.cargo["veldite"] > 0  # what one pilot mines is gone for everyone
+    U.belt_take("teshra", "veldite", size, now)  # the rest of the server strips it
+    assert U.belt_left("teshra", "veldite", now) == 0 and "mined out" in U.belt_note("teshra", "veldite", now)
+    in_space(b, "teshra", "belt:veldite")
+    assert "mined out" in U.start_mining(b, "veldite", now)[1]
+    assert "mined out" in G.start_mine(b, U.here(b, now), random.Random(1))[1]
+    tomorrow = now + 86400
+    assert U.belt_left("teshra", "veldite", tomorrow) == size  # regrows at the daily reset
+    assert U.belt_size("grave_drift") > size  # dangerous space holds more ore
+
+
+def test_mining_game_stops_when_the_belt_runs_dry(tmp_path):
+    import time as _t
+    from game import minigames as G
+    Database(str(tmp_path / "b2.db"))
+    now = _t.time()
+    c = pilot(12, ship=True)
+    in_space(c, "teshra", "belt:veldite")
+    assert G.start_mine(c, U.here(c, now), random.Random(5))[0]
+    U.belt_take("teshra", "veldite", U.belt_size("teshra") - 5, now)  # only 5 units left
+    best = c.game["rich"].index(3)
+    over, msg = G.mine(c, best, random.Random(5))
+    assert over and "mined out" in msg and c.cargo["veldite"] == 5

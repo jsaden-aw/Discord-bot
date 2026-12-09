@@ -433,7 +433,9 @@ def _space_screen(bot, user, c, note):
     items: list[discord.ui.Item] = []
     opts = [discord.SelectOption(label=x["name"][:100], value=x["id"], emoji=SITE_ICON[x["kind"]],
                                  description={"station": "Dock, trade, take jobs", "gate": "Jump to the next system",
-                                              "belt": "Mine ore", "ore": "Rich ore: mining pays ×2",
+                                              "belt": "Mine ore · " + U.belt_note(c.location, x.get("ore", ""), now)
+                                              if x["kind"] == "belt" else "",
+                                              "ore": "Rich ore: mining pays ×2 (yours for the day)",
                                               "combat": f"Fight · pays ×{x.get('pay', 1):g}",
                                               "relic": "Hack it for loot, once a day",
                                               "signature": "Jump through to " + J.label(x["sig"]["to"])

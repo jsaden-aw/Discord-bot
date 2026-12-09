@@ -347,7 +347,7 @@ def mining_screen(c: Character, note: str | None = None) -> dict:
         lines.append("**Belts in this system** (warp to one from space to mine it)")
         for x in belts:
             ore = x["ore"]
-            tag = " · ⭐ ×2 yield today" if x["kind"] == "ore" else ""
+            tag = " · ⭐ ×2 yield today" if x["kind"] == "ore" else f" · {U.belt_note(c.location, ore, now)}"
             lock_note = "" if U.licensed(c, ore) else " · 🔒 needs a Mining license node"
             lines.append(f"{'📍' if at and at['id'] == x['id'] else '🪨'} **{x['name']}** · base "
                          f"{COMMODITIES[ore]['price']} Cr/unit{tag}{lock_note}")
@@ -364,6 +364,8 @@ def mining_screen(c: Character, note: str | None = None) -> dict:
                                             else " No refinery at this station.")]
     lines += ["", "-# Mining is hands-on: warp to a belt and press **Mine here** to work the rock face. Ore runs in "
                   "veins, gas pockets burn laser cycles, and in low security pirates notice miners who stay too long. "
+                  "Every belt holds a set amount of ore a day, shared by everyone: strip it and it regrows at midnight "
+                  "UTC (bigger belts in low and null-sec). "
                   "Refine ore (batches of 10) at a station refinery, or sell it raw."]
     items: list[discord.ui.Item] = []
     if not lock and not run and at and at["kind"] in ("belt", "ore"):

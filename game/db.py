@@ -112,8 +112,31 @@ class Database:
                 row     TEXT NOT NULL
             )"""
         )
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS belt_mined (
+                system TEXT NOT NULL,
+                ore    TEXT NOT NULL,
+                day    INTEGER NOT NULL,
+                units  INTEGER NOT NULL,
+                PRIMARY KEY (system, ore)
+            )"""
+        )
         self.conn.commit()
         self.refresh_control()
+        from . import universe as U  # imported here: universe is a heavy module
+        U.BELTS = self  # every player mines the same belts
+
+    # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
+    def mined(self, system: str, ore: str, day: int) -> int:
+        row = self.conn.execute("SELECT day, units FROM belt_mined WHERE system = ? AND ore = ?", (system, ore)).fetchone()
+        return row[1] if row and row[0] == day else 0
+
+    def add_mined(self, system: str, ore: str, day: int, units: int) -> None:
+        total = self.mined(system, ore, day) + units
+        self.conn.execute("INSERT INTO belt_mined (system, ore, day, units) VALUES (?, ?, ?, ?) "
+                          "ON CONFLICT(system, ore) DO UPDATE SET day = excluded.day, units = excluded.units",
+                          (system, ore, day, total))
+        self.conn.commit()
 
     # ---------------------------------------------------------------- character slots
     _COLS = "name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state"

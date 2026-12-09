@@ -202,14 +202,15 @@ class WebServer:
         c, err = self._char(request)
         if err:
             return err
-        systems = {}
+        systems, now = {}, time.time()
         for sid, s in SYSTEMS.items():
             infl = self.db.influence(sid) if hasattr(self.db, "influence") else s.get("influence", {})
             total = sum(infl.values()) or 1
             systems[sid] = {
                 "name": s["name"], "sec": s["sec"], "sec_label": U.sec_label(s["sec"]), "pos": s["pos"],
                 "color": s.get("color", [180, 180, 200]), "blurb": s.get("blurb", ""), "gates": s["gates"],
-                "belts": [_name(x) for x in s.get("belts", [])], "exports": [_name(x) for x in s.get("exports", [])],
+                "belts": [f"{_name(x)} · {U.belt_left(sid, x, now) / U.belt_size(sid):.0%} left"
+                          for x in s.get("belts", [])], "exports": [_name(x) for x in s.get("exports", [])],
                 "imports": [_name(x) for x in s.get("imports", [])],
                 "wormholes": s.get("wormholes", 0), "anomalies": s.get("anomalies", 0),
                 "sites": len(s.get("sites", [])),

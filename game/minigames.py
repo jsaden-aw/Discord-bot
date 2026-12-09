@@ -162,6 +162,10 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
         return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
     if U.cargo_free(c) < COMMODITIES[ore]["vol"]:
         return False, "Your cargo hold is full."
+    belt = site["kind"] == "belt"
+    if belt and not U.belt_left(c.location, ore, time.time()):
+        return False, (f"This belt is mined out for today: it regrows <t:{U.belt_regrows(time.time())}:R>. "
+                       "Try another system.")
     centres = rng.sample(range(CELLS), 3 if site["kind"] == "ore" else 2)
     rich = []
     for i in range(CELLS):
@@ -178,7 +182,7 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     unit = max(1, round(MINE_UNIT * U.mining_power(c, ore) * mult))
     cycles = MINE_CYCLES + int(perk(c, "mining_minutes") // 15)
     c.game = {"type": "mine", "site": c.site, "name": site["name"], "ore": ore, "rich": rich, "volatile": volatile,
-              "mined": [], "cycles": cycles, "unit": unit, "threat": 0.0, "got": 0,
+              "mined": [], "cycles": cycles, "unit": unit, "threat": 0.0, "got": 0, "belt": belt,
               "log": "Lasers warm. Ore runs in veins: rich rock sits next to rich rock."}
     hull = U.hull_integrity(U.active_ship(c))
     warn = f" ⚠️ Your hull is at **{hull:.0%}**: a gas pocket could finish it." if hull < 0.4 else ""
@@ -207,13 +211,21 @@ def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
                f"{U.hull_integrity(U.active_ship(c)):.0%}) and fries your lasers: 2 extra cycles lost.")
     else:
         r = g["rich"][i]
-        got = U.add_cargo(c, g["ore"], r * g["unit"]) if r else 0
+        want = r * g["unit"]
+        now = time.time()
+        stock = U.belt_left(c.location, g["ore"], now) if g.get("belt") else want
+        got = U.add_cargo(c, g["ore"], min(want, stock)) if r else 0
+        if g.get("belt") and got:
+            U.belt_take(c.location, g["ore"], got, now)
         g["got"] += got
         msg = (["⬛ Barren rock.", f"🟫 Thin seam: **{got} {ore}**.", f"🟧 Good seam: **{got} {ore}**.",
                 f"💎 **Rich vein: {got} {ore}!**"][r])
         if any(n in g["volatile"] for n in neighbours(i)):
             msg += " The rock hisses: there's gas nearby."
-        if r and got < r * g["unit"]:
+        if g.get("belt") and not U.belt_left(c.location, g["ore"], now):
+            g["log"] = msg + " 🪨 That was the last of it: **the belt is mined out** for today."
+            return True, g["log"] + finish(c)
+        if r and got < want:
             g["log"] = msg + " Your hold is full."
             return True, g["log"] + finish(c)
     g["log"] = msg

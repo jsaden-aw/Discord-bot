@@ -1335,6 +1335,56 @@ def licensed(c, ore: str) -> bool:
     return not COMMODITIES[ore].get("unlock") or bool(perk(c, COMMODITIES[ore]["unlock"]))
 
 
+# ---------------------------------------------------------------- belts run dry: a shared daily stock per belt
+BELT_SIZE = {"high": 3000, "low": 5000, "null": 8000, "wormhole": 4000}  # units of ore a belt holds each day
+
+
+class MemoryBelts:
+    """Belt stock kept in memory (tests, or a bot without a database). The database replaces it (BELTS)."""
+    def __init__(self):
+        self._mined: dict[tuple[str, str], tuple[int, int]] = {}  # (system, ore) -> (day, units mined)
+
+    def mined(self, system: str, ore: str, day: int) -> int:
+        d, n = self._mined.get((system, ore), (day, 0))
+        return n if d == day else 0
+
+    def add_mined(self, system: str, ore: str, day: int, units: int) -> None:
+        self._mined[(system, ore)] = (day, self.mined(system, ore, day) + units)
+
+
+BELTS = MemoryBelts()  # game.db.Database puts itself here, so every player mines the same belts
+
+
+def belt_size(system_id: str) -> int:
+    if system_id not in SYSTEMS:
+        return BELT_SIZE["wormhole"]
+    sec = SYSTEMS[system_id]["sec"]
+    return BELT_SIZE["high" if sec >= 0.5 else "low" if sec > 0 else "null"]
+
+
+def belt_left(system_id: str, ore: str, now: float) -> int:
+    """Ore still in this belt today (everyone mines the same belt; it regrows at midnight UTC)."""
+    return max(0, belt_size(system_id) - BELTS.mined(system_id, ore, day_of(now)))
+
+
+def belt_take(system_id: str, ore: str, units: int, now: float) -> int:
+    units = min(units, belt_left(system_id, ore, now))
+    if units > 0:
+        BELTS.add_mined(system_id, ore, day_of(now), units)
+    return max(0, units)
+
+
+def belt_regrows(now: float) -> int:
+    return (day_of(now) + 1) * 86400
+
+
+def belt_note(system_id: str, ore: str, now: float) -> str:
+    left = belt_left(system_id, ore, now)
+    if not left:
+        return f"mined out, regrows <t:{belt_regrows(now)}:R>"
+    return f"{left / belt_size(system_id):.0%} left"
+
+
 def start_mining(c, ore: str, now: float, site: dict | None = None) -> tuple[bool, str]:
     """Mine the belt or ore anomaly you're at. Leaving the site stops the lasers and collects the ore."""
     if not active_ship(c):
@@ -1355,8 +1405,11 @@ def start_mining(c, ore: str, now: float, site: dict | None = None) -> tuple[boo
         return False, "No mining laser fitted. Dock and fit one (a Civilian Miner or Miner I) in the 🚀 Hangar."
     if mining_power(c, ore) <= 0:
         return False, f"The {HULLS[active_ship(c)['hull']]['name']} can't mine: it has no mining hardpoints."
+    belt = site.get("kind") == "belt"  # ore anomalies are yours for the day; belts are shared and run dry
+    if belt and not belt_left(c.location, ore, now):
+        return False, f"This belt is mined out for today: it regrows <t:{belt_regrows(now)}:R>. Try another system."
     mult = ORE_POCKET if site.get("kind") == "ore" else 1.0
-    c.mining = {"system": c.location, "ore": ore, "start": now, "mult": mult}
+    c.mining = {"system": c.location, "ore": ore, "start": now, "mult": mult, "belt": belt}
     per_min = MINING_RATE * mining_power(c, ore) * mult
     return True, (f"⛏️ Lasers on **{COMMODITIES[ore]['name']}**: about {per_min:.0f} units a minute, "
                   f"for up to {mining_minutes(c):.0f} minutes or until your hold is full. Collect any time.")
@@ -1370,6 +1423,8 @@ def mining_yield(c, now: float) -> tuple[int, float]:
     minutes = max(0.0, min((now - run["start"]) / 60, mining_minutes(c)))
     units = int(minutes * MINING_RATE * mining_power(c, run["ore"]) * run.get("mult", 1.0))
     room = int(cargo_free(c) / COMMODITIES[run["ore"]]["vol"] + 1e-9)
+    if run.get("belt"):  # other pilots may have stripped the belt meanwhile
+        units = min(units, belt_left(run.get("system", c.location), run["ore"], now))
     return min(units, room), minutes
 
 
@@ -1386,10 +1441,15 @@ def collect_mining(c, now: float) -> tuple[bool, str]:
         return False, "No mining run to collect."
     ore = c.mining["ore"]
     units, minutes = mining_yield(c, now)
-    c.mining = None
+    run, c.mining = c.mining, None
     got = add_cargo(c, ore, units)
+    dry = ""
+    if run.get("belt"):
+        belt_take(run.get("system", c.location), ore, got, now)
+        if not belt_left(run.get("system", c.location), ore, now):
+            dry = " The belt is mined out for today."
     pp = earn_pp(c, "mining", got * COMMODITIES[ore]["price"] / MINING_PP_CR)
-    return True, (f"⛏️ Mined **{got:,} {COMMODITIES[ore]['name']}** in {minutes:.0f} min."
+    return True, (f"⛏️ Mined **{got:,} {COMMODITIES[ore]['name']}** in {minutes:.0f} min.{dry}"
                   + pp)
 
 
