@@ -186,6 +186,25 @@ def test_no_travel_without_a_ship():
     assert not ok and "ship" in msg
 
 
+def warp_now(c, site_id, now, **kw):
+    """Warp and skip ahead to landing."""
+    ok, msg = U.warp(c, site_id, now, **kw)
+    U.transit_tick(c, now + 999)
+    return ok, msg
+
+
+def test_warping_inside_a_system_takes_time():
+    c = pilot(12, ship=True)
+    in_space(c, "teshra")
+    ok, msg = U.warp(c, "station:port_calder", NOW)
+    assert ok and c.site is None and c.transit["kind"] == "warp" and "landing" in msg
+    assert not U.dock(c)[0] and not U.warp(c, "gate:aurel", NOW)[0]  # mid-warp
+    land = c.transit["legs"][0]
+    assert U.WARP_MIN <= land - NOW <= U.WARP_MAX
+    assert U.transit_tick(c, land - 1) is None
+    assert "Landed" in U.transit_tick(c, land) and c.site == "station:port_calder" and U.dock(c)[0]
+
+
 def test_travel_routes_through_gates_and_costs_fuel():
     c = pilot(12, ship=True, gold=1000)
     ok, msg = U.travel(c, "grave_drift", NOW)
@@ -304,7 +323,7 @@ def test_mining_run_fills_with_time_and_refines():
     assert not U.start_mining(c, "veldite", NOW)[0]  # docked
     U.undock(c)
     assert not U.start_mining(c, "veldite", NOW)[0]  # not at a belt
-    U.warp(c, "belt:veldite", NOW)
+    warp_now(c, "belt:veldite", NOW)
     ok, _ = U.start_mining(c, "veldite", NOW)
     assert ok
     units, _ = U.mining_yield(c, NOW + 600)
@@ -312,7 +331,7 @@ def test_mining_run_fills_with_time_and_refines():
     ok, _ = U.collect_mining(c, NOW + 600)
     assert ok and c.cargo["veldite"] == units and c.mining is None
     assert not U.refine(c, "veldite")[0]  # refineries are in stations
-    U.warp(c, "station:port_calder", NOW)
+    warp_now(c, "station:port_calder", NOW)
     assert U.dock(c)[0]
     ok, msg = U.refine(c, "veldite")
     assert ok and c.cargo["tritan"] == units // 10 * 8 and c.cargo.get("veldite", 0) == units % 10
@@ -505,11 +524,11 @@ def test_jumping_drops_you_at_the_gate_not_a_station():
     assert ok and c.location == "aurel" and c.docked is None and c.site == "gate:teshra"
     kinds = {x["kind"] for x in U.sites(c, NOW)}
     assert {"station", "gate", "combat"} <= kinds
-    assert U.warp(c, "station:aurel_consulate", NOW)[0]
+    assert warp_now(c, "station:aurel_consulate", NOW)[0]
     assert U.dock(c)[0] and U.station(c)["owner"] == "compact"
     assert not U.has_service(c, "shipyard")  # the consulate has no shipyard; the Exchange does
     U.undock(c)
-    U.warp(c, "gate:kessra", NOW)
+    warp_now(c, "gate:kessra", NOW)
     assert U.jump_gate(c, NOW)[0] and U.transit_tick(c, NOW + 999)
     assert c.location == "kessra" and c.site == "gate:aurel"
 
@@ -652,7 +671,7 @@ def test_last_ship_lost_gets_a_skiff_and_wrecks_can_be_looted(tmp_path):
     in_space(other, "kessra")
     site = next(x for x in U.sites(other, NOW, wrecks=db.wrecks("kessra", NOW)) if x["kind"] == "wreck")
     assert not U.loot_wreck(other, site["wreck"])[0]  # not there yet
-    assert U.warp(other, site["id"], NOW, wrecks=db.wrecks("kessra", NOW))[0]
+    assert warp_now(other, site["id"], NOW, wrecks=db.wrecks("kessra", NOW))[0]
     ok, msg, left = U.loot_wreck(other, site["wreck"])
     assert ok and other.cargo["veldite"] == wreck["items"]["veldite"] and not left
     db.set_wreck_items(w["id"], left)

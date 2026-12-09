@@ -154,6 +154,15 @@ _RIDES: set[asyncio.Task] = set()  # keeps the live transit updaters from being 
 def transit_screen(c, note: str | None = None) -> dict:
     """The autopilot at work: each jump of the trip, the one you're in, and when you get there."""
     t, now = c.transit, time.time()
+    if t.get("kind") == "warp":
+        ship = U.active_ship(c)
+        hull = U.HULLS[ship["hull"]]["name"] if ship else "ship"
+        body = (f"🌌 Warping to **{t['name']}** in {SYSTEMS[t['from']]['name']}\n\n"
+                f"Landing <t:{int(t['legs'][-1]) + 1}:R>\n"
+                f"-# Flying your {hull}. Bigger hulls warp slower; 🚀 warp modules and rigs speed it up. "
+                "This screen updates when you land.")
+        return embed_screen("🌌 In warp", body, nav_view(NavButton("hub", label="Refresh", emoji="🔄", row=0)), note,
+                            class_color(c.class_info))
     names = [SYSTEMS[t["from"]]["name"]] + [SYSTEMS[s]["name"] for s in t["path"]]
     lines = []
     for i, end in enumerate(t["legs"]):

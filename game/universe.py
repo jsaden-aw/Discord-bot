@@ -501,6 +501,23 @@ def route_seconds(c, path: list[str], start: str | None = None) -> int:
     return total
 
 
+WARP_SECONDS = {1: 15, 2: 20, 3: 25, 4: 30, 5: 40}  # one warp inside a system, by hull size, before modules
+WARP_MIN, WARP_MAX = 8, 60
+
+
+def warp_seconds(c, a: str | None, b: str) -> int:
+    """Seconds to warp from where you are (site a, or None) to site b in this system: 0.6 to 1.4 times the
+    hull's usual, the same every time for the same two spots. Warp modules and rigs help here too."""
+    ship = active_ship(c)
+    h = HULLS[ship["hull"]] if ship else {}
+    base = WARP_SECONDS.get(h.get("size", 1), WARP_SECONDS[1])
+    if h.get("shape") == "explorer":
+        base *= EXPLORER_JUMP
+    key = "|".join([c.location] + sorted((a or "space", b))).encode()
+    dist = 0.6 + 0.8 * (zlib.crc32(key) % 1001) / 1000
+    return round(max(WARP_MIN, min(WARP_MAX, base * dist * (1 - warp_bonus(c)))))
+
+
 def fmt_duration(seconds: float) -> str:
     seconds = max(0, round(seconds))
     m, s = divmod(seconds, 60)
@@ -520,6 +537,11 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
     t = c.transit
     if not t:
         return None
+    if t.get("kind") == "warp":  # a warp inside the system
+        if t["legs"][-1] > now:
+            return None
+        c.transit, c.site = None, t["to"]
+        return f"🌌 Landed at **{t['name']}**."
     done = sum(1 for end in t["legs"] if end <= now)
     if done:
         c.location = t["path"][done - 1]
@@ -730,8 +752,11 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
     note = ""
     if c.mining:
         note = collect_mining(c, now)[1] + "\n"
-    c.site, c.game = site_id, None
-    return True, f"{note}🌌 Warped to **{target['name']}**."
+    secs = warp_seconds(c, c.site, site_id)
+    c.transit = {"id": int(now * 1000), "kind": "warp", "from": c.location, "path": [c.location],
+                 "to": site_id, "name": target["name"], "legs": [now + secs], "camp": False}
+    c.site, c.game = None, None
+    return True, f"{note}🌌 Warping to **{target['name']}**, landing <t:{int(now + secs) + 1}:R>."
 
 
 def dock(c) -> tuple[bool, str]:
@@ -1286,7 +1311,7 @@ def check_collapse(c, now: float, rng: random.Random | None = None) -> str | Non
     """Wormholes that collapsed drop off your bookmarks. You stay where you are. Returns a note, if any."""
     if c.location.startswith("wh-") and c.location not in J.JSYS:  # an old save inside a one-off wormhole
         home = (c.wh or {}).get("home", HOME)
-        c.location, c.wh, c.site, c.docked, c.mining = home, None, None, None, None
+        c.location, c.wh, c.site, c.docked, c.mining, c.transit = home, None, None, None, None, None
         return f"🌀 Wormhole space has changed. You found your way back to **{SYSTEMS[home]['name']}**."
     if not c.bookmarks:
         return None
