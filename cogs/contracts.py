@@ -340,8 +340,10 @@ class ContractRun:
             if faction:  # the squad's work shifts the balance of power in this system
                 target, _ = U.triangle(faction)
                 before = control
-                self.bot.db.add_influence(system_id, faction, self.con["ap"] * len(self.fighters))
-                self.bot.db.add_influence(system_id, target, -self.con["ap"] * len(self.fighters) / 2)
+                crew = [x for x in (self.bot.db.get(uid) for uid in self.fighters) if x]
+                sway = 1 + sum(U.perk(x, "influence_mult") for x in crew) / max(1, len(crew))  # Diplomacy: Envoy
+                self.bot.db.add_influence(system_id, faction, self.con["ap"] * len(self.fighters) * sway)
+                self.bot.db.add_influence(system_id, target, -self.con["ap"] * len(self.fighters) / 2 * sway)
                 after = U.controller(self.bot.db.influence(system_id))
                 politics = (f"\n⚖️ {FACTIONS[faction]['emoji']} {FACTIONS[faction]['short']} influence in "
                             f"{SYSTEMS[system_id]['name']} grows" + (f": **{FACTIONS[after]['name']} now controls the system!**"

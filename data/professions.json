@@ -3604,5 +3604,1808 @@
     "exploration_28"
    ]
   ]
+ },
+ "salvaging": {
+  "name": "Salvaging",
+  "emoji": "🧲",
+  "color": [
+   200,
+   170,
+   120
+  ],
+  "blurb": "Strip what's left after a ship fight. Earn PP for the salvage you recover from fights and wrecks.",
+  "start": "salvaging_root",
+  "regions": {
+   "salvaging": {
+    "name": "Salvaging",
+    "emoji": "🧲",
+    "color": [
+     200,
+     170,
+     120
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "salvaging_root": {
+    "kind": "keystone",
+    "name": "Salvage Operator's Permit",
+    "passive": {
+     "salvage_yield": 0.0
+    },
+    "desc": "Licensed to strip wrecks for parts",
+    "short": "Salvaging",
+    "region": "salvaging",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "salvaging_00": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "salvaging_01": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "salvaging_02": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "salvaging_03": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "salvaging_04": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "salvaging_05": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "salvaging_10": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "salvaging_11": {
+    "kind": "passive",
+    "name": "Wreck Stripping",
+    "passive": {
+     "salvage_yield": 0.15
+    },
+    "desc": "+15% salvage from ship fights",
+    "region": "salvaging",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "salvaging_12": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "salvaging_13": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "salvaging_14": {
+    "kind": "passive",
+    "name": "Hardened Cargo Pods",
+    "passive": {
+     "wreck_keep": 0.15
+    },
+    "desc": "More of your cargo survives in your wreck (+15%)",
+    "region": "salvaging",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "salvaging_15": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "salvaging_16": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "salvaging_17": {
+    "kind": "ability",
+    "name": "Salvage Drones",
+    "passive": {
+     "salvage_drones": 1
+    },
+    "desc": "Every ship fight you win yields 1-2 Salvaged Parts per enemy",
+    "region": "salvaging",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "salvaging_18": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "salvaging_20": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "salvaging_21": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "salvaging_22": {
+    "kind": "passive",
+    "name": "Master Salvager",
+    "passive": {
+     "salvage_yield": 0.25
+    },
+    "desc": "+25% salvage from ship fights",
+    "region": "salvaging",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "salvaging_23": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "salvaging_24": {
+    "kind": "stat",
+    "name": "Salvage Tackle",
+    "passive": {
+     "salvage_yield": 0.05
+    },
+    "desc": "+5% salvage from ship fights",
+    "short": "SALV",
+    "region": "salvaging",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "salvaging_25": {
+    "kind": "ability",
+    "name": "Tag Hunter",
+    "passive": {
+     "tag_hunter": 1
+    },
+    "desc": "Ship fights in low/null-sec: each enemy may drop a Reaver Tag",
+    "region": "salvaging",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "salvaging_26": {
+    "kind": "stat",
+    "name": "Cargo Pod Bracing",
+    "passive": {
+     "wreck_keep": 0.04
+    },
+    "desc": "More of your cargo survives in your wreck (+4%)",
+    "short": "POD",
+    "region": "salvaging",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "salvaging_27": {
+    "kind": "stat",
+    "name": "Field Sorting",
+    "passive": {
+     "salvage_yield": 0.03
+    },
+    "desc": "+3% salvage from ship fights",
+    "short": "SORT",
+    "region": "salvaging",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "salvaging_28": {
+    "kind": "ability",
+    "name": "Sleeper Salvage",
+    "passive": {
+     "sleeper_salvage": 1
+    },
+    "desc": "Ship fights in wormhole space: each Sleeper may leave a relic",
+    "region": "salvaging",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "salvaging_00",
+    "salvaging_01"
+   ],
+   [
+    "salvaging_00",
+    "salvaging_05"
+   ],
+   [
+    "salvaging_00",
+    "salvaging_10"
+   ],
+   [
+    "salvaging_00",
+    "salvaging_18"
+   ],
+   [
+    "salvaging_00",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_01",
+    "salvaging_02"
+   ],
+   [
+    "salvaging_01",
+    "salvaging_11"
+   ],
+   [
+    "salvaging_01",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_02",
+    "salvaging_03"
+   ],
+   [
+    "salvaging_02",
+    "salvaging_12"
+   ],
+   [
+    "salvaging_02",
+    "salvaging_13"
+   ],
+   [
+    "salvaging_02",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_03",
+    "salvaging_04"
+   ],
+   [
+    "salvaging_03",
+    "salvaging_14"
+   ],
+   [
+    "salvaging_03",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_04",
+    "salvaging_05"
+   ],
+   [
+    "salvaging_04",
+    "salvaging_15"
+   ],
+   [
+    "salvaging_04",
+    "salvaging_16"
+   ],
+   [
+    "salvaging_04",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_05",
+    "salvaging_17"
+   ],
+   [
+    "salvaging_05",
+    "salvaging_root"
+   ],
+   [
+    "salvaging_10",
+    "salvaging_11"
+   ],
+   [
+    "salvaging_10",
+    "salvaging_18"
+   ],
+   [
+    "salvaging_10",
+    "salvaging_20"
+   ],
+   [
+    "salvaging_10",
+    "salvaging_21"
+   ],
+   [
+    "salvaging_11",
+    "salvaging_12"
+   ],
+   [
+    "salvaging_11",
+    "salvaging_21"
+   ],
+   [
+    "salvaging_11",
+    "salvaging_22"
+   ],
+   [
+    "salvaging_12",
+    "salvaging_13"
+   ],
+   [
+    "salvaging_12",
+    "salvaging_22"
+   ],
+   [
+    "salvaging_12",
+    "salvaging_23"
+   ],
+   [
+    "salvaging_13",
+    "salvaging_14"
+   ],
+   [
+    "salvaging_13",
+    "salvaging_23"
+   ],
+   [
+    "salvaging_13",
+    "salvaging_24"
+   ],
+   [
+    "salvaging_14",
+    "salvaging_15"
+   ],
+   [
+    "salvaging_14",
+    "salvaging_24"
+   ],
+   [
+    "salvaging_14",
+    "salvaging_25"
+   ],
+   [
+    "salvaging_15",
+    "salvaging_16"
+   ],
+   [
+    "salvaging_15",
+    "salvaging_25"
+   ],
+   [
+    "salvaging_15",
+    "salvaging_26"
+   ],
+   [
+    "salvaging_16",
+    "salvaging_17"
+   ],
+   [
+    "salvaging_16",
+    "salvaging_26"
+   ],
+   [
+    "salvaging_16",
+    "salvaging_27"
+   ],
+   [
+    "salvaging_17",
+    "salvaging_18"
+   ],
+   [
+    "salvaging_17",
+    "salvaging_28"
+   ],
+   [
+    "salvaging_18",
+    "salvaging_20"
+   ],
+   [
+    "salvaging_20",
+    "salvaging_21"
+   ],
+   [
+    "salvaging_20",
+    "salvaging_28"
+   ],
+   [
+    "salvaging_21",
+    "salvaging_22"
+   ],
+   [
+    "salvaging_22",
+    "salvaging_23"
+   ],
+   [
+    "salvaging_23",
+    "salvaging_24"
+   ],
+   [
+    "salvaging_24",
+    "salvaging_25"
+   ],
+   [
+    "salvaging_25",
+    "salvaging_26"
+   ],
+   [
+    "salvaging_26",
+    "salvaging_27"
+   ],
+   [
+    "salvaging_27",
+    "salvaging_28"
+   ]
+  ]
+ },
+ "research": {
+  "name": "Research",
+  "emoji": "🔬",
+  "color": [
+   170,
+   220,
+   255
+  ],
+  "blurb": "Research your blueprints at an industry office so they build cheaper and faster. Earn PP for every level you finish.",
+  "start": "research_root",
+  "regions": {
+   "research": {
+    "name": "Research",
+    "emoji": "🔬",
+    "color": [
+     170,
+     220,
+     255
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "research_root": {
+    "kind": "keystone",
+    "name": "Laboratory Access",
+    "passive": {
+     "research_speed": 0.0
+    },
+    "desc": "Licensed to research blueprints (1 project at a time)",
+    "short": "Research",
+    "region": "research",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "research_00": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "research_01": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "research_02": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "research_03": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "research_04": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "research_05": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "research_10": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "research_11": {
+    "kind": "passive",
+    "name": "Accelerated Trials",
+    "passive": {
+     "research_speed": 0.15
+    },
+    "desc": "Research finishes 15% faster",
+    "region": "research",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "research_12": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "research_13": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "research_14": {
+    "kind": "passive",
+    "name": "Corporate Sponsors",
+    "passive": {
+     "research_cost": 0.15
+    },
+    "desc": "Research costs 15% less",
+    "region": "research",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "research_15": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "research_16": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "research_17": {
+    "kind": "ability",
+    "name": "Second Laboratory",
+    "passive": {
+     "research_slots": 1
+    },
+    "desc": "+1 research project at a time",
+    "region": "research",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "research_18": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "research_20": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "research_21": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "research_22": {
+    "kind": "ability",
+    "name": "Precision Research",
+    "passive": {
+     "research_me": 0.01
+    },
+    "desc": "Every research level saves 1% more materials",
+    "region": "research",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "research_23": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "research_24": {
+    "kind": "stat",
+    "name": "Lab Routine",
+    "passive": {
+     "research_speed": 0.05
+    },
+    "desc": "Research finishes 5% faster",
+    "short": "TIME",
+    "region": "research",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "research_25": {
+    "kind": "ability",
+    "name": "Advanced Research",
+    "passive": {
+     "research_cap": 5
+    },
+    "desc": "Research blueprints up to 5 more levels",
+    "region": "research",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "research_26": {
+    "kind": "stat",
+    "name": "Grant Writing",
+    "passive": {
+     "research_cost": 0.04
+    },
+    "desc": "Research costs 4% less (credits and Data Cores)",
+    "short": "COST",
+    "region": "research",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "research_27": {
+    "kind": "stat",
+    "name": "Lab Discipline",
+    "passive": {
+     "research_speed": 0.03
+    },
+    "desc": "Research finishes 3% faster",
+    "short": "LAB",
+    "region": "research",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "research_28": {
+    "kind": "ability",
+    "name": "Third Laboratory",
+    "passive": {
+     "research_slots": 1
+    },
+    "desc": "+1 research project at a time",
+    "region": "research",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "research_00",
+    "research_01"
+   ],
+   [
+    "research_00",
+    "research_05"
+   ],
+   [
+    "research_00",
+    "research_10"
+   ],
+   [
+    "research_00",
+    "research_18"
+   ],
+   [
+    "research_00",
+    "research_root"
+   ],
+   [
+    "research_01",
+    "research_02"
+   ],
+   [
+    "research_01",
+    "research_11"
+   ],
+   [
+    "research_01",
+    "research_root"
+   ],
+   [
+    "research_02",
+    "research_03"
+   ],
+   [
+    "research_02",
+    "research_12"
+   ],
+   [
+    "research_02",
+    "research_13"
+   ],
+   [
+    "research_02",
+    "research_root"
+   ],
+   [
+    "research_03",
+    "research_04"
+   ],
+   [
+    "research_03",
+    "research_14"
+   ],
+   [
+    "research_03",
+    "research_root"
+   ],
+   [
+    "research_04",
+    "research_05"
+   ],
+   [
+    "research_04",
+    "research_15"
+   ],
+   [
+    "research_04",
+    "research_16"
+   ],
+   [
+    "research_04",
+    "research_root"
+   ],
+   [
+    "research_05",
+    "research_17"
+   ],
+   [
+    "research_05",
+    "research_root"
+   ],
+   [
+    "research_10",
+    "research_11"
+   ],
+   [
+    "research_10",
+    "research_18"
+   ],
+   [
+    "research_10",
+    "research_20"
+   ],
+   [
+    "research_10",
+    "research_21"
+   ],
+   [
+    "research_11",
+    "research_12"
+   ],
+   [
+    "research_11",
+    "research_21"
+   ],
+   [
+    "research_11",
+    "research_22"
+   ],
+   [
+    "research_12",
+    "research_13"
+   ],
+   [
+    "research_12",
+    "research_22"
+   ],
+   [
+    "research_12",
+    "research_23"
+   ],
+   [
+    "research_13",
+    "research_14"
+   ],
+   [
+    "research_13",
+    "research_23"
+   ],
+   [
+    "research_13",
+    "research_24"
+   ],
+   [
+    "research_14",
+    "research_15"
+   ],
+   [
+    "research_14",
+    "research_24"
+   ],
+   [
+    "research_14",
+    "research_25"
+   ],
+   [
+    "research_15",
+    "research_16"
+   ],
+   [
+    "research_15",
+    "research_25"
+   ],
+   [
+    "research_15",
+    "research_26"
+   ],
+   [
+    "research_16",
+    "research_17"
+   ],
+   [
+    "research_16",
+    "research_26"
+   ],
+   [
+    "research_16",
+    "research_27"
+   ],
+   [
+    "research_17",
+    "research_18"
+   ],
+   [
+    "research_17",
+    "research_28"
+   ],
+   [
+    "research_18",
+    "research_20"
+   ],
+   [
+    "research_20",
+    "research_21"
+   ],
+   [
+    "research_20",
+    "research_28"
+   ],
+   [
+    "research_21",
+    "research_22"
+   ],
+   [
+    "research_22",
+    "research_23"
+   ],
+   [
+    "research_23",
+    "research_24"
+   ],
+   [
+    "research_24",
+    "research_25"
+   ],
+   [
+    "research_25",
+    "research_26"
+   ],
+   [
+    "research_26",
+    "research_27"
+   ],
+   [
+    "research_27",
+    "research_28"
+   ]
+  ]
+ },
+ "diplomacy": {
+  "name": "Diplomacy",
+  "emoji": "🤝",
+  "color": [
+   255,
+   200,
+   150
+  ],
+  "blurb": "Work the factions: more standing, fewer enemies, better prices, more sway. Earn PP for standing you gain.",
+  "start": "diplomacy_root",
+  "regions": {
+   "diplomacy": {
+    "name": "Diplomacy",
+    "emoji": "🤝",
+    "color": [
+     255,
+     200,
+     150
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "diplomacy_root": {
+    "kind": "keystone",
+    "name": "Diplomatic Credentials",
+    "passive": {
+     "standing_gain": 0.0
+    },
+    "desc": "Licensed to speak for yourself in faction space",
+    "short": "Diplomacy",
+    "region": "diplomacy",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "diplomacy_00": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "diplomacy_01": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "diplomacy_02": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "diplomacy_03": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "diplomacy_04": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "diplomacy_05": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "diplomacy_10": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "diplomacy_11": {
+    "kind": "passive",
+    "name": "Silver Tongue",
+    "passive": {
+     "standing_gain": 0.15
+    },
+    "desc": "+15% standing gained from faction jobs",
+    "region": "diplomacy",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "diplomacy_12": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "diplomacy_13": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "diplomacy_14": {
+    "kind": "passive",
+    "name": "Trade Delegation",
+    "passive": {
+     "faction_discount": 0.03
+    },
+    "desc": "+3% discount at stations of factions that like you",
+    "region": "diplomacy",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "diplomacy_15": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "diplomacy_16": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "diplomacy_17": {
+    "kind": "ability",
+    "name": "Envoy",
+    "passive": {
+     "influence_mult": 0.5
+    },
+    "desc": "Your guild jobs shift 50% more influence in a system",
+    "region": "diplomacy",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "diplomacy_18": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "diplomacy_20": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "diplomacy_21": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "diplomacy_22": {
+    "kind": "passive",
+    "name": "Back Channels",
+    "passive": {
+     "war_tact": 0.25
+    },
+    "desc": "Lose 25% less standing with the faction you work against",
+    "region": "diplomacy",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "diplomacy_23": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "diplomacy_24": {
+    "kind": "stat",
+    "name": "Courtesy",
+    "passive": {
+     "standing_gain": 0.04
+    },
+    "desc": "+4% standing gained from faction jobs",
+    "short": "GAIN",
+    "region": "diplomacy",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "diplomacy_25": {
+    "kind": "passive",
+    "name": "Honoured Guest",
+    "passive": {
+     "standing_gain": 0.2
+    },
+    "desc": "+20% standing gained from faction jobs",
+    "region": "diplomacy",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "diplomacy_26": {
+    "kind": "stat",
+    "name": "Discretion",
+    "passive": {
+     "war_tact": 0.05
+    },
+    "desc": "Lose 5% less standing with the faction you work against",
+    "short": "TACT",
+    "region": "diplomacy",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "diplomacy_27": {
+    "kind": "stat",
+    "name": "Favoured Customer",
+    "passive": {
+     "faction_discount": 0.005
+    },
+    "desc": "+0.5% discount at stations of factions that like you",
+    "short": "DISC",
+    "region": "diplomacy",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "diplomacy_28": {
+    "kind": "ability",
+    "name": "Ambassador",
+    "passive": {
+     "standing_req": 1
+    },
+    "desc": "Faction perks and faction hulls need 1 less standing",
+    "region": "diplomacy",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "diplomacy_00",
+    "diplomacy_01"
+   ],
+   [
+    "diplomacy_00",
+    "diplomacy_05"
+   ],
+   [
+    "diplomacy_00",
+    "diplomacy_10"
+   ],
+   [
+    "diplomacy_00",
+    "diplomacy_18"
+   ],
+   [
+    "diplomacy_00",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_01",
+    "diplomacy_02"
+   ],
+   [
+    "diplomacy_01",
+    "diplomacy_11"
+   ],
+   [
+    "diplomacy_01",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_02",
+    "diplomacy_03"
+   ],
+   [
+    "diplomacy_02",
+    "diplomacy_12"
+   ],
+   [
+    "diplomacy_02",
+    "diplomacy_13"
+   ],
+   [
+    "diplomacy_02",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_03",
+    "diplomacy_04"
+   ],
+   [
+    "diplomacy_03",
+    "diplomacy_14"
+   ],
+   [
+    "diplomacy_03",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_04",
+    "diplomacy_05"
+   ],
+   [
+    "diplomacy_04",
+    "diplomacy_15"
+   ],
+   [
+    "diplomacy_04",
+    "diplomacy_16"
+   ],
+   [
+    "diplomacy_04",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_05",
+    "diplomacy_17"
+   ],
+   [
+    "diplomacy_05",
+    "diplomacy_root"
+   ],
+   [
+    "diplomacy_10",
+    "diplomacy_11"
+   ],
+   [
+    "diplomacy_10",
+    "diplomacy_18"
+   ],
+   [
+    "diplomacy_10",
+    "diplomacy_20"
+   ],
+   [
+    "diplomacy_10",
+    "diplomacy_21"
+   ],
+   [
+    "diplomacy_11",
+    "diplomacy_12"
+   ],
+   [
+    "diplomacy_11",
+    "diplomacy_21"
+   ],
+   [
+    "diplomacy_11",
+    "diplomacy_22"
+   ],
+   [
+    "diplomacy_12",
+    "diplomacy_13"
+   ],
+   [
+    "diplomacy_12",
+    "diplomacy_22"
+   ],
+   [
+    "diplomacy_12",
+    "diplomacy_23"
+   ],
+   [
+    "diplomacy_13",
+    "diplomacy_14"
+   ],
+   [
+    "diplomacy_13",
+    "diplomacy_23"
+   ],
+   [
+    "diplomacy_13",
+    "diplomacy_24"
+   ],
+   [
+    "diplomacy_14",
+    "diplomacy_15"
+   ],
+   [
+    "diplomacy_14",
+    "diplomacy_24"
+   ],
+   [
+    "diplomacy_14",
+    "diplomacy_25"
+   ],
+   [
+    "diplomacy_15",
+    "diplomacy_16"
+   ],
+   [
+    "diplomacy_15",
+    "diplomacy_25"
+   ],
+   [
+    "diplomacy_15",
+    "diplomacy_26"
+   ],
+   [
+    "diplomacy_16",
+    "diplomacy_17"
+   ],
+   [
+    "diplomacy_16",
+    "diplomacy_26"
+   ],
+   [
+    "diplomacy_16",
+    "diplomacy_27"
+   ],
+   [
+    "diplomacy_17",
+    "diplomacy_18"
+   ],
+   [
+    "diplomacy_17",
+    "diplomacy_28"
+   ],
+   [
+    "diplomacy_18",
+    "diplomacy_20"
+   ],
+   [
+    "diplomacy_20",
+    "diplomacy_21"
+   ],
+   [
+    "diplomacy_20",
+    "diplomacy_28"
+   ],
+   [
+    "diplomacy_21",
+    "diplomacy_22"
+   ],
+   [
+    "diplomacy_22",
+    "diplomacy_23"
+   ],
+   [
+    "diplomacy_23",
+    "diplomacy_24"
+   ],
+   [
+    "diplomacy_24",
+    "diplomacy_25"
+   ],
+   [
+    "diplomacy_25",
+    "diplomacy_26"
+   ],
+   [
+    "diplomacy_26",
+    "diplomacy_27"
+   ],
+   [
+    "diplomacy_27",
+    "diplomacy_28"
+   ]
+  ]
  }
 }

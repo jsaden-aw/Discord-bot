@@ -1,4 +1,4 @@
-"""Professions: Mining, Industry, Trade, Navigation, Hacking and Exploration.
+"""Professions: Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging, Research and Diplomacy.
 
 Each has its own small license board (data/professions.json, made by tools/gen_professions.py). Finishing a
 job (a mining run, a hack, a manufacturing job, a big sale...) pays PP (profession points) straight to that
@@ -20,6 +20,9 @@ JOBS = {  # how each profession earns PP, shown on the profession screens
     "navigation": "+¼ PP per gate you jump",
     "hacking": "+1 PP per core cracked, plus 1 per ~2,500 Cr of loot · 🔐 Quietus corp jobs +1 to +3",
     "exploration": "+½ PP per signature you resolve, +¼ per wormhole you jump",
+    "salvaging": "1 PP per ~1,500 Cr of salvage from ship fights and wrecks",
+    "research": "+1½ PP and up for each research level you finish",
+    "diplomacy": "1½ PP per point of standing you gain from 🏛️ guild jobs",
 }
 for _pid, _info in PROF_INFO.items():
     _info["jobs"] = JOBS.get(_pid, "PP from finishing jobs")

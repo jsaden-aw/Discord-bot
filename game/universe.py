@@ -73,7 +73,8 @@ def standing(c, faction: str | None) -> float:
 
 
 def good_standing(c, faction: str | None) -> bool:
-    return bool(faction) and standing(c, faction) >= GOOD_STANDING
+    """Enough standing for a faction's perks and hulls (Diplomacy's Ambassador lowers the bar)."""
+    return bool(faction) and standing(c, faction) >= GOOD_STANDING - perk(c, "standing_req")
 
 
 def triangle(faction: str) -> tuple[str, str]:
@@ -87,13 +88,17 @@ def work_for(c, faction: str, amount: float) -> list[str]:
     """Standing changes for finishing a job for a faction: up with them, down with their target,
     a little up with the third faction (you just hurt its enemy). Returns lines describing the change."""
     target, third = triangle(faction)
-    lines = []
-    for f, d in ((faction, amount), (target, -amount), (third, amount / 3)):
+    gain = amount * (1 + perk(c, "standing_gain"))  # Diplomacy: more standing from your work...
+    loss = amount * (1 - min(0.75, perk(c, "war_tact")))  # ...and less lost with their enemy
+    lines, earned = [], 0.0
+    for f, d in ((faction, gain), (target, -loss), (third, gain / 3)):
         old = standing(c, f)
         c.standing[f] = round(max(-STANDING_CAP, min(STANDING_CAP, old + d)), 2)
+        earned += max(0.0, c.standing[f] - old)
         arrow = "⬆️" if d > 0 else "⬇️"
         lines.append(f"{arrow} {FACTIONS[f]['emoji']} {FACTIONS[f]['short']} {d:+.2f} (now {c.standing[f]:+.2f})")
-    return lines
+    note = earn_pp(c, "diplomacy", earned * DIPLO_PP).strip()
+    return lines + ([note] if note else [])
 
 
 def controller(influence: dict[str, float]) -> str | None:
@@ -106,7 +111,9 @@ def price_discount(c) -> float:
     st = station(c)
     if not st or not st["owner"]:
         return 0.0
-    return max(0.0, min(0.10, standing(c, st["owner"]) / 100))
+    s = standing(c, st["owner"])
+    extra = perk(c, "faction_discount") if s > 0 else 0.0  # Diplomacy: Trade Delegation
+    return max(0.0, min(0.10 + extra, s / 100 + extra))
 
 
 def sec_label(sec: float) -> str:
@@ -533,8 +540,9 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
     if not ship:
         return out, None
     floating = {}
+    keep = min(0.9, WRECK_CHANCE + perk(c, "wreck_keep"))  # Salvaging: Hardened Cargo Pods
     for item, n in c.cargo.items():
-        if n > 0 and rng.random() < WRECK_CHANCE:
+        if n > 0 and rng.random() < keep:
             floating[item] = max(1, int(n * rng.uniform(0.25, 0.75)))
     out.update(ship=ship["name"], cargo=dict(c.cargo), floating=floating)
     c.cargo = {}
@@ -878,16 +886,18 @@ def loot_wreck(c, wreck: dict) -> tuple[bool, str, dict]:
         return False, "Warp to the wreck first.", wreck["items"]
     if not active_ship(c):
         return False, "You need a ship.", wreck["items"]
-    left, got = {}, []
+    left, got, haul = {}, [], {}
     for item, n in wreck["items"].items():
         k = add_cargo(c, item, n)
         if k:
             got.append(f"{k} {COMMODITIES[item]['name']}")
+            haul[item] = k
         if k < n:
             left[item] = n - k
     if not got:
         return False, "Your hold is full.", left
-    return True, f"🛰️ Scooped {', '.join(got)} from the wreck." + (" Your hold is full; some is still in there." if left else ""), left
+    return True, (f"🛰️ Scooped {', '.join(got)} from the wreck." + (" Your hold is full; some is still in there." if left else "")
+                  + salvage_pp(c, haul)), left
 
 
 def site_done(c, anomaly_id: str, now: float) -> bool:
@@ -1303,6 +1313,7 @@ MINING_PP_CR = 1200  # Mining PP: one per this much ore value mined
 TRADE_PP_CR = 6000  # Trade PP: one per this much sold
 NAV_PP_JUMP = 0.25  # Navigation PP per gate jumped
 SCAN_PP = 0.5  # Exploration PP per signature resolved
+DIPLO_PP = 1.5  # Diplomacy PP per point of standing gained
 WH_PP = 0.25  # Exploration PP per wormhole jumped
 
 
@@ -1345,12 +1356,70 @@ def job_slots(c) -> int:
 
 
 def job_mats(c, bp_id: str) -> dict[str, int]:
-    eff = min(0.5, perk(c, "material_eff"))
+    lvl = bp_level(c, bp_id)
+    eff = min(0.6, perk(c, "material_eff") + lvl * (RESEARCH_ME + perk(c, "research_me")))
     return {m: max(1, math.ceil(n * (1 - eff))) for m, n in BLUEPRINTS[bp_id]["mats"].items()}
 
 
 def job_minutes(c, bp_id: str) -> float:
-    return BLUEPRINTS[bp_id]["minutes"] * (1 - min(0.6, perk(c, "time_eff")))
+    return BLUEPRINTS[bp_id]["minutes"] * (1 - min(0.7, perk(c, "time_eff") + bp_level(c, bp_id) * RESEARCH_TE))
+
+
+# ---------------------------------------------------------------- research: make a blueprint cheaper and faster
+RESEARCH_ME = 0.03  # materials saved per research level
+RESEARCH_TE = 0.05  # build time saved per research level
+RESEARCH_MAX = 5  # levels (Advanced Research raises it)
+RESEARCH_MINUTES = 20  # per level being researched
+RESEARCH_CORES = 2  # data cores per level being researched
+RESEARCH_PRICE = 0.25  # credits per level: this share of the blueprint's price
+
+
+def bp_level(c, bp_id: str) -> int:
+    return int(c.flags.get("bp_lvl", {}).get(bp_id, 0))
+
+
+def research_cap(c) -> int:
+    return RESEARCH_MAX + int(perk(c, "research_cap"))
+
+
+def research_slots(c) -> int:
+    return 1 + int(perk(c, "research_slots"))
+
+
+def research_jobs(c) -> list[dict]:
+    return [j for j in c.jobs if j.get("research")]
+
+
+def research_cost(c, bp_id: str) -> tuple[int, int, float]:
+    """(credits, data cores, minutes) to research the next level of a blueprint."""
+    nxt = bp_level(c, bp_id) + 1
+    cheap = 1 - min(0.5, perk(c, "research_cost"))
+    return (round(BLUEPRINTS[bp_id]["price"] * RESEARCH_PRICE * nxt * cheap),
+            max(1, math.ceil(RESEARCH_CORES * nxt * cheap)),
+            RESEARCH_MINUTES * nxt * (1 - min(0.6, perk(c, "research_speed"))))
+
+
+def start_research(c, bp_id: str, now: float) -> tuple[bool, str]:
+    if bp_id not in c.blueprints or bp_id not in BLUEPRINTS:
+        return False, "You don't own that blueprint."
+    if not has_service(c, "industry"):
+        return False, "There's no industry office here."
+    if any(j["bp"] == bp_id for j in research_jobs(c)):
+        return False, "That blueprint is already being researched."
+    if bp_level(c, bp_id) >= research_cap(c):
+        return False, f"That blueprint is fully researched (level {research_cap(c)})."
+    if len(research_jobs(c)) >= research_slots(c):
+        return False, f"All your research slots ({research_slots(c)}) are busy."
+    cr, cores, minutes = research_cost(c, bp_id)
+    if c.cargo.get("data_cores", 0) < cores:
+        return False, f"Research needs **{cores} Data Cores** in your hold (hack relic sites or buy them)."
+    if c.gold < cr:
+        return False, f"Research costs **{cr:,} Cr**; you have {c.gold:,}."
+    take_cargo(c, "data_cores", cores)
+    c.gold -= cr
+    c.jobs.append({"bp": bp_id, "done_at": now + minutes * 60, "research": True})
+    return True, (f"🔬 Researching **{product_name(bp_id)}** to level {bp_level(c, bp_id) + 1}, "
+                  f"done <t:{int(now + minutes * 60)}:R>.")
 
 
 def product_name(bp_id: str) -> str:
@@ -1382,7 +1451,7 @@ def start_job(c, bp_id: str, now: float) -> tuple[bool, str]:
         return False, "There's no industry office here."
     if bp.get("needs") and not perk(c, bp["needs"]):
         return False, "You need an Industry license node to run that blueprint."
-    if len(c.jobs) >= job_slots(c):
+    if len(c.jobs) - len(research_jobs(c)) >= job_slots(c):
         return False, f"All your job slots ({job_slots(c)}) are busy."
     mats = job_mats(c, bp_id)
     short = [f"{n - c.cargo.get(m, 0):,} {COMMODITIES[m]['name']}" for m, n in mats.items() if c.cargo.get(m, 0) < n]
@@ -1429,6 +1498,13 @@ def collect_jobs(c, now: float) -> list[str]:
     """Delivers every finished job. Returns a line per delivery."""
     done, left = [], []
     for job in c.jobs:
+        if job["done_at"] <= now and job.get("research"):
+            lvl = c.flags.setdefault("bp_lvl", {})
+            lvl[job["bp"]] = lvl.get(job["bp"], 0) + 1
+            done.append(f"🔬 Research done: **{product_name(job['bp'])}** is now level {lvl[job['bp']]} "
+                        f"(-{lvl[job['bp']] * (RESEARCH_ME + perk(c, 'research_me')):.0%} materials, "
+                        f"-{lvl[job['bp']] * RESEARCH_TE:.0%} time)" + earn_pp(c, "research", 1 + lvl[job["bp"]] / 2))
+            continue
         if job["done_at"] <= now:
             got = _deliver(c, job["bp"])
             if got is None:
@@ -1452,6 +1528,34 @@ def roll_loot(enemy_ids: list[str], rng: random.Random) -> dict[str, int]:
             if rng.random() < chance:
                 loot[item] = loot.get(item, 0) + rng.randint(lo, hi)
     return loot
+
+
+SALVAGE_PP_CR = 1500  # Salvaging PP: one per this much salvage recovered
+
+
+def salvage_drops(c, drops: dict[str, int], enemies: int, rng: random.Random) -> dict[str, int]:
+    """What your salvage gear adds to a won ship fight's drops (Salvaging board)."""
+    out = dict(drops)
+    more = perk(c, "salvage_yield")
+    if more:
+        out = {k: (max(1, round(n * (1 + more))) if COMMODITIES[k]["cat"] == "salvage" else n) for k, n in out.items()}
+
+    def add(item, n):
+        if n > 0:
+            out[item] = out.get(item, 0) + n
+    if perk(c, "salvage_drones"):
+        add("salvaged_parts", sum(rng.randint(1, 2) for _ in range(enemies)))
+    if perk(c, "tag_hunter") and system(c).get("sec", 1.0) < 0.5:
+        add("reaver_tags", sum(rng.random() < 0.5 for _ in range(enemies)))
+    if perk(c, "sleeper_salvage") and in_wormhole(c):
+        add("sleeper_relics", sum(rng.random() < 0.25 for _ in range(enemies)))
+    return out
+
+
+def salvage_pp(c, loot: dict[str, int]) -> str:
+    """Salvaging PP for the salvage in a haul."""
+    value = sum(COMMODITIES[k]["price"] * n for k, n in loot.items() if COMMODITIES[k]["cat"] == "salvage")
+    return earn_pp(c, "salvaging", value / SALVAGE_PP_CR)
 
 
 def take_loot(c, loot: dict[str, int]) -> str:

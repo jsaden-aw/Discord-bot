@@ -402,22 +402,29 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
     lock = needs_ship(c)
     here = U.has_service(c, "industry")
     now = time.time()
-    lines = [f"Job slots: **{len(c.jobs)}/{U.job_slots(c)}** · 💰 **{c.gold:,} Cr** · materials come from your cargo hold"]
+    research = U.research_jobs(c)
+    lines = [f"Job slots: **{len(c.jobs) - len(research)}/{U.job_slots(c)}** · 🔬 research "
+             f"**{len(research)}/{U.research_slots(c)}** · 💰 **{c.gold:,} Cr** · "
+             f"🧬 {c.cargo.get('data_cores', 0)} Data Cores aboard · materials come from your cargo hold"]
     for j in c.jobs:
-        lines.append(f"🏭 {U.product_name(j['bp'])} · ready <t:{int(j['done_at'])}:R>")
+        lines.append(f"{'🔬 Researching' if j.get('research') else '🏭'} {U.product_name(j['bp'])} · "
+                     f"ready <t:{int(j['done_at'])}:R>")
     owned = [b for b in c.blueprints if b in BLUEPRINTS]
     if owned:
         lines += ["", "**Your blueprints**"]
         for b in owned:
             bp = BLUEPRINTS[b]
             lock_note = " · 🔒 needs an Industry license node" if bp.get("needs") and not U.perk(c, bp["needs"]) else ""
-            lines.append(f"📘 **{U.product_name(b)}** · {U.job_minutes(c, b):.0f} min · fee {bp['fee']} Cr · "
-                         f"{_mats_text(c, b)}{lock_note}")
+            lvl = U.bp_level(c, b)
+            lines.append(f"📘 **{U.product_name(b)}**" + (f" 🔬{lvl}" if lvl else "")
+                         + f" · {U.job_minutes(c, b):.0f} min · fee {bp['fee']} Cr · {_mats_text(c, b)}{lock_note}")
     else:
         lines += ["", "You don't own any blueprints yet. Buy them at a station with an industry office."]
     if not here:
         lines += ["", "❌ No industry office here: you can collect finished jobs, but not start or buy new ones."]
-    lines.append("\n-# ❗ = not enough in your hold. Finished jobs are delivered wherever you are.")
+    lines.append("\n-# ❗ = not enough in your hold. Finished jobs are delivered wherever you are. 🔬 Research "
+                 f"a blueprint (up to level {U.research_cap(c)}) for {U.RESEARCH_ME:.0%} fewer materials and "
+                 f"{U.RESEARCH_TE:.0%} less time per level. It costs credits and Data Cores.")
     items: list[discord.ui.Item] = []
     if here and not lock:
         runnable = [b for b in owned]
@@ -425,6 +432,16 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
             items.append(NavSelect("job_go", [discord.SelectOption(
                 label=f"Run: {U.product_name(b)}"[:100], value=b, emoji="🏭",
                 description=_mats_text(c, b)[:100]) for b in runnable], placeholder="Start a manufacturing job…", row=0))
+        studyable = [b for b in owned if U.bp_level(c, b) < U.research_cap(c)
+                     and not any(j["bp"] == b for j in U.research_jobs(c))]
+        if studyable:
+            def rs_opt(b):
+                cr, cores, minutes = U.research_cost(c, b)
+                return discord.SelectOption(label=f"Research: {U.product_name(b)} → level {U.bp_level(c, b) + 1}"[:100],
+                                            value=b, emoji="🔬",
+                                            description=f"{cr:,} Cr · {cores} Data Cores · {minutes:.0f} min"[:100])
+            items.append(NavSelect("rs_go", [rs_opt(b) for b in studyable][:25],
+                                   placeholder="Research a blueprint…", row=2))
         shop = [b for b in BLUEPRINTS if b not in c.blueprints]
         if shop:
             items.append(NavSelect("bp_buy", [discord.SelectOption(
@@ -432,8 +449,8 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 description=(("Needs Advanced Industry · " if BLUEPRINTS[b].get("needs") == "bp_tier2" else
                               "Needs Ship Construction · " if BLUEPRINTS[b].get("needs") else "")
                              + _mats_text(c, b))[:100]) for b in shop], placeholder="Buy a blueprint…", row=1))
-    items.append(NavButton("industry", label="Refresh", emoji="🔄", row=2))
-    items.append(NavButton("hub", row=2, **BACK))
+    items.append(NavButton("industry", label="Refresh", emoji="🔄", row=3))
+    items.append(NavButton("hub", row=3, **BACK))
     return embed_screen("🏭 Industry", "\n".join(lines), nav_view(*items), join(lock, note), discord.Color.from_rgb(150, 200, 255))
 
 
@@ -446,6 +463,11 @@ async def _industry_open(interaction, extra=None):
     if done:
         bot.db.save(c)
     await show(interaction, lambda: industry_screen(c, join(note, extra, *done)))
+
+
+@action("rs_go")
+async def _rs_go(interaction, arg):
+    await act(interaction, lambda c: U.start_research(c, arg, time.time()), industry_screen)
 
 
 @action("industry")
@@ -680,7 +702,7 @@ def prof_screen(c: Character, note: str | None = None) -> dict:
     lock = needs_ship(c)
     view = nav_view(*[NavButton("prof_board", pid, label=info["name"], emoji=info["emoji"],
                                 style=discord.ButtonStyle.primary, row=i // 3) for i, (pid, info) in enumerate(PROF_INFO.items())],
-                    NavButton("hub", row=2, **BACK))
+                    NavButton("hub", row=3, **BACK))
     return embed_screen("🛠️ Professions", body, view, join(lock, note), discord.Color.from_rgb(150, 220, 160), fields)
 
 

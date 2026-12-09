@@ -555,7 +555,7 @@ def test_standing_follows_the_triangle():
     target, third = U.triangle("concord")
     assert FACTIONS["concord"]["target"] == target
     assert U.standing(c, "concord") == 1.0 and U.standing(c, target) == -1.0 and U.standing(c, third) > 0
-    assert len(lines) == 3
+    assert len(lines) == 4 and "Diplomacy" in lines[-1]  # standing gained pays Diplomacy PP
     # the triangle closes: each faction's target is a different faction
     assert sorted(f["target"] for f in FACTIONS.values()) == sorted(FACTIONS)
 
@@ -1380,3 +1380,40 @@ def test_pp_comes_from_doing_the_work():
         U.transit_tick(c, NOW + 10_000, camps=False)
     p = prof(c, "navigation")
     assert c.location == "grave_drift" and p["pp"] + p.get("frac", 0) > pp
+
+
+
+def test_research_makes_a_blueprint_cheaper_and_faster():
+    c = pilot(level=12, ship=True, gold=50_000)
+    dock_at(c, "aurel_exchange")
+    bp = next(b for b in BLUEPRINTS if not BLUEPRINTS[b].get("needs"))
+    c.blueprints.append(bp)
+    mats, minutes = U.job_mats(c, bp), U.job_minutes(c, bp)
+    assert not U.start_research(c, bp, NOW)[0]  # no data cores
+    U.add_cargo(c, "data_cores", 10)
+    ok, msg = U.start_research(c, bp, NOW)
+    assert ok and len(U.research_jobs(c)) == 1 and c.cargo["data_cores"] == 10 - U.RESEARCH_CORES
+    assert not U.start_research(c, bp, NOW)[0]  # already in the lab
+    done = U.collect_jobs(c, NOW + 10_000)
+    assert "Research done" in done[0] and U.bp_level(c, bp) == 1 and not c.jobs
+    assert U.job_minutes(c, bp) < minutes
+    assert sum(U.job_mats(c, bp).values()) <= sum(mats.values())
+    p = prof(c, "research")
+    assert p["pp"] + p.get("frac", 0) > 2
+
+
+def test_salvaging_and_diplomacy_perks():
+    c = pilot(level=12, ship=True)
+    in_space(c, "grave_drift")
+    rng = random.Random(3)
+    assert U.salvage_drops(c, {"salvaged_parts": 10}, 3, rng) == {"salvaged_parts": 10}
+    c.prof["salvaging"] = {"level": 1, "pp": 0, "unlocked": [n for n in PROF_TREES["salvaging"].nodes]}
+    out = U.salvage_drops(c, {"salvaged_parts": 10}, 3, rng)
+    assert out["salvaged_parts"] > 13  # yield bonus plus the drones
+    assert "+" in U.salvage_pp(c, {"reaver_tags": 100})
+    c.prof["diplomacy"] = {"level": 1, "pp": 0, "unlocked": [n for n in PROF_TREES["diplomacy"].nodes]}
+    U.work_for(c, "concord", 1.0)
+    target, _ = U.triangle("concord")
+    assert U.standing(c, "concord") > 1.0 and U.standing(c, target) > -1.0
+    c.standing["concord"] = 1.0
+    assert U.good_standing(c, "concord")  # Ambassador lowers the bar from 2 to 1

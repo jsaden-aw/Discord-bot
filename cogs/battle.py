@@ -469,7 +469,11 @@ class BattleCog(commands.Cog):
                 extra = U.perk(c, "sleeper_loot") if U.in_wormhole(c) else 0
                 if extra:
                     drops = {k: max(1, round(n * (1 + extra))) for k, n in drops.items()}
+                if in_ship:
+                    drops = U.salvage_drops(c, drops, len(enemies), rng)
                 loot = U.take_loot(c, drops)
+                if in_ship:
+                    loot += U.salvage_pp(c, drops)
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
                 hull = hull_after(c)
