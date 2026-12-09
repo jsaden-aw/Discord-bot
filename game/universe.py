@@ -1544,7 +1544,7 @@ def licensed(c, ore: str) -> bool:
 
 
 # ---------------------------------------------------------------- belts run dry: a shared daily stock per belt
-BELT_SIZE = {"high": 3000, "low": 5000, "null": 8000, "wormhole": 4000}  # units of ore a belt holds each day
+BELT_SIZE = {"high": 3000, "low": 5000, "null": 8000, "wormhole": 15000}  # ore a belt holds each day (wormholes: the big ones)
 
 
 class MemoryBelts:
