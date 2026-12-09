@@ -1185,3 +1185,27 @@ def test_each_faction_has_a_highsec_home_walled_off_by_low_and_null():
     for f in ("concord", "compact", "covenant"):  # each faction's capital has its shipyard
         assert any(st["owner"] == f and "shipyard" in st["services"]
                    for sid in hi if owner(sid) == f for st in SYSTEMS[sid]["stations"]), f
+
+
+def test_unread_juno_story_shows_the_next_time_you_open_the_menu(tmp_path):
+    """Clearing Juno's last chapter and missing the screen after the fight: her story waits for the next menu."""
+    import cogs.menu as M
+    from game import juno as JR
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    bot = Bot()
+    c = pilot(level=12)
+    c.flags.update(juno=2, juno_seen=2)
+    assert JR.clear(c, "juno_3") and c.flags.get("rustwing")
+    bot.db.save(c)
+    assert M.story_pending(c) == "l"
+    screen = M.hub_screen(bot, User())
+    assert "PORT CALDER" not in screen["content"] and "Voss" in screen["content"]  # the story, not the station
+    c.flags.update(juno_seen=3, last_run_seen=True)
+    bot.db.save(c)
+    assert "PORT CALDER" in M.hub_screen(bot, User())["content"]

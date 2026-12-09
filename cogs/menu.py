@@ -140,6 +140,9 @@ def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
             items.insert(0, character_select(others))
             text = "Pick one of your characters to play, or make a new one."
         return image_screen(render_title(), nav_view(*items), note=note, filename="title.png", text=text)
+    pending = story_pending(c)
+    if pending:  # a Juno chapter you cleared but haven't read: it comes first, wherever you open the menu
+        return story_screen(0, note, chapter=pending)
     if c.transit:
         return transit_screen(c, note)
     if c.docked:
@@ -616,8 +619,17 @@ async def _story_done(interaction: discord.Interaction, arg: str):
     if nxt:
         return await show(interaction, lambda: story_screen(0, chapter=nxt))
     if n == 3:
-        return await _hub(interaction, "")
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, AFTER_JUNO))
     await show(interaction, lambda: pilot_screen(c))
+
+
+AFTER_JUNO = ("🛸 **The Rustwing is yours, and so is the Reach.** What now:\n"
+              "• 🚀 **Undock** and fly: every station, gate, belt and site is out in space. Jumps and warps take time.\n"
+              "• 🗺️ **Star map**: set a destination. Shipyards for bigger hulls are one jump away in Halcyon Prime, "
+              "Aurel and Kessra.\n"
+              "• 🚀 **License board**: spend ✨ LP from ship fights on hulls, modules and piloting skills.\n"
+              "• ⚔️ Combat sites and anomalies pay LP; ⛏️ mining, 💹 trading and 📋 corp jobs pay credits.\n"
+              "-# 🟢 High-sec is safe-ish. 🟠 Low-sec and 🔴 null-sec pay more, hit much harder, and have gate camps.")
 
 
 @action("pilot")
