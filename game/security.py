@@ -19,7 +19,7 @@ BOARD_HOURS = 8
 OFFERS = 3
 MAX_ACTIVE = 2
 DEADLINE_HOURS = 48
-ENEMY_LEVEL = {1: 3, 2: 8, 3: 13, 4: 19}  # enemy ship level for each mission level
+ENEMY_LEVEL = {1: 3, 2: 9, 3: 15, 4: 21}  # enemy ship level for each mission level
 RECOMMENDED = {1: "any armed ship (a Rustwing will do)", 2: "a frigate", 3: "a battlecruiser, or frigates in a squad",
                4: "a battleship, or a squad"}
 CREDITS = {1: 900, 2: 3500, 3: 11000, 4: 28000}

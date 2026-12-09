@@ -498,6 +498,8 @@ class BattleCog(commands.Cog):
 
         if result.winner == "players":
             _, gold = squad_rewards(enemies, len(chars), avg_level)
+            if in_ship:  # ship bounties scale with the fight's level, so they cover repairs and then some
+                gold = U.ship_bounty(avg_level) * squad_share(len(chars)) * rng.uniform(0.85, 1.15)
             pay = site.get("pay", 1.0) if site else (U.WORMHOLE_REWARD if U.in_wormhole(chars[0]) else 1.0)
             gold = round(gold * pay)
             if in_ship:

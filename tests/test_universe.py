@@ -1651,3 +1651,29 @@ def test_fight_odds_guide_but_never_change_a_fight():
     from game import security as SEC
     m = SEC.offers("teshra_customs", NOW)[0]
     assert "for your Rustwing" in SEC.describe(m, c)
+
+
+def test_ship_balance_guards():
+    """Coarse guards from the phase 4 balance pass: the starter can do level 1 missions, a fitted faction frigate
+    clears level 2 ones, and ship bounties outgrow repairs as fights get bigger."""
+    from game import security as SEC
+    from game.combat import Fighter, pick_enemies, run_battle
+
+    def wins(hull, upgrades, level, sec, n=20):
+        won = 0
+        for i in range(n):
+            c = pilot(12)
+            s = U.new_ship(hull)
+            s["upgrades"] = upgrades
+            c.ships, c.active_ship = [s], 0
+            en = pick_enemies(level, 1, random.Random(i), [level],
+                              pool_ids=U.ship_enemy_pool({"sec": sec}, None, level), squad_bonus=0)
+            won += run_battle([Fighter.from_ship(c)], en, seed=i).winner == "players"
+        return won / n
+
+    assert wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[1], 0.9) >= 0.7
+    assert wins("halberd", ["pulse_laser", "pulse_laser", "shield_booster", "weapon_battery"],
+                SEC.ENEMY_LEVEL[2], 0.8) >= 0.9
+    assert wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[3], 0.8) <= 0.1  # level 3 is not for starters
+    bounties = [U.ship_bounty(lv) for lv in (3, 9, 16, 21)]
+    assert bounties == sorted(bounties) and bounties[0] > U.repair_cost(dict(U.new_ship("rustwing"), dmg=0.6))

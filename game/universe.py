@@ -322,7 +322,7 @@ HULL_PROFILE = {  # (HP, damage, DEF multipliers, % stats added)
     "barge": (1.25, 0.5, 1.2, {"spd": -1}),
     "explorer": (0.85, 0.65, 0.8, {"eva": 8, "spd": 2}),
     "frigate": (1.0, 1.05, 1.0, {"crit": 3}),
-    "concord": (1.15, 0.95, 1.2, {"res": 5}),
+    "concord": (1.15, 1.0, 1.2, {"res": 5}),
     "compact": (0.95, 1.0, 0.9, {"eva": 8, "spd": 2}),
     "covenant": (1.0, 1.15, 0.95, {"crit": 5}),
 }
@@ -356,7 +356,7 @@ def ship_level(c, ship: dict | None = None) -> int:
     lv = 1
     while lv < 30 and _curve("hp", lv + 1) * _curve("str", lv + 1) <= power:
         lv += 1
-    bias = min(LEVEL_BIAS, max(0, lv - 2)) - max(0, lv - 12) // 4  # starter ships and big ships: less
+    bias = LEVEL_BIAS - max(0, lv - 10) // 4  # big ships: less (their stats match their fights more closely)
     return min(30, lv + bias)
 
 
@@ -410,6 +410,16 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives
+
+
+SHIP_BOUNTY = (150, 1.24)  # credits for a won ship fight: 150 x 1.24^level (about 290 at 3, 4,700 at 16)
+
+
+def ship_bounty(level: float) -> int:
+    """Credits each pilot gets for winning a ship fight of this enemy level, solo and before the site's pay
+    multiplier. Sized to pay for the hull damage a ship of that level takes, with profit to spare."""
+    base, growth = SHIP_BOUNTY
+    return round(base * growth ** max(1.0, level))
 
 
 def fight_odds(c, level: int) -> tuple[str, str]:
@@ -591,7 +601,7 @@ def unfit_part(c, part: str) -> tuple[bool, str]:
 
 # ---------------------------------------------------------------- hull damage
 REPAIR_RATE = 0.12  # a full repair costs this share of the hull's price...
-REPAIR_FLOOR = 600  # ...or at least this much per hull size (hulls with no price: the Rustwing, the Skiff)
+REPAIR_FLOOR = 300  # ...or at least this much per hull size (hulls with no price: the Rustwing, the Skiff)
 GAS_DMG = (0.08, 0.14)  # hull lost to one gas pocket in high-sec; up to double in null and wormholes
 
 
@@ -1000,7 +1010,7 @@ def anomaly_levels(sec: float) -> tuple[int, int]:
     sec = max(0.0, min(1.0, sec))
     if sec >= 0.5:
         return 2, 9
-    return (9, 16) if sec > 0.1 else (14, 23)
+    return (9, 16) if sec > 0.1 else (14, 28)  # deep null: fortified sites for marauders and titans
 
 
 def space_danger(sec: float) -> int:
