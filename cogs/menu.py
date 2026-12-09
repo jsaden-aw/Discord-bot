@@ -18,7 +18,7 @@ from cogs.common import NavButton, NavSelect, action, class_color, embed_screen,
 from cogs.skilltree import grid_screen
 from game import universe as U
 from game.character import xp_to_next
-from game.data import FACTIONS, STATIONS, SYSTEMS
+from game.data import COMMODITIES, FACTIONS, STATIONS, SYSTEMS
 from game.port_art import render_pilot, render_spaceport, render_station, render_story
 from game.render import render_title
 from cogs.guide import guide_embeds
@@ -417,6 +417,11 @@ def _space_screen(bot, user, c, note):
         dot, word = U.fight_odds(c, at["level"])
         head.append(f"⚔️ Enemy ships around **level {at['level']}** · your {U.active_ship(c)['name']} is rated "
                     f"level {U.ship_level(c)}: {dot} **{word}** for it solo (squads make it easier).")
+    run = c.mining if c.mining and c.mining.get("afk") else None
+    if run and at and run["site"] == at["id"]:
+        ends = int(run["start"] + U.AFK_MAX_HOURS * 3600)
+        head.append(f"🤖 **Auto-mining** {COMMODITIES[run['ore']]['name']}: about **{U.afk_units(c, now):,}** cut so far "
+                    f"(banked when you stop or warp off; the lasers shut down <t:{ends}:R>).")
     hidden = U.hidden_sigs(c, now)
     head.append(f"📡 **{J.probes(c)}** probes aboard · {hidden} unresolved signature{'s' if hidden != 1 else ''} here"
                 if hidden or inside else f"📡 **{J.probes(c)}** probes aboard · no signatures here")
@@ -470,8 +475,14 @@ def _space_screen(bot, user, c, note):
                                    emoji="🌀", style=discord.ButtonStyle.success, row=1))
         elif k in ("belt", "ore"):
             playing = bool(c.game) and c.game["site"] == at["id"]
-            items.append(NavButton("mine_go", label="Back to the lasers" if playing else "Mine here", emoji="⛏️",
-                                   style=discord.ButtonStyle.success, row=1))
+            if run and run["site"] == at["id"]:
+                items.append(NavButton("afk_stop", label="Stop auto-mining and bank the ore", emoji="🤖",
+                                       style=discord.ButtonStyle.success, row=1))
+            else:
+                items.append(NavButton("mine_go", label="Back to the lasers" if playing else "Mine here", emoji="⛏️",
+                                       style=discord.ButtonStyle.success, row=1))
+                if not playing:
+                    items.append(NavButton("afk_go", label="Auto-mine (slow)", emoji="🤖", row=1))
         elif k == "combat":
             items.append(NavButton("engage", label="Cleared today" if done else "Engage (squad lobby)", emoji="⚔️",
                                    style=discord.ButtonStyle.danger, row=1, disabled=done))

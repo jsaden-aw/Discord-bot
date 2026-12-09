@@ -933,6 +933,8 @@ def busy_reason(c) -> str | None:
     if c.transit:
         return ("You're mid-warp: wait until you land." if c.transit.get("kind") == "warp"
                 else "You're mid-jump between systems: wait until you arrive.")
+    if c.mining and c.mining.get("afk"):
+        return "Your lasers are on auto-mine: stop them first (or warp off, which stops them)."
     if c.game:
         what = {"hack": "hack", "mine": "mining run"}.get(c.game.get("type"), "mini-game")
         return f"You're in the middle of a {what}: finish it or warp off first."
@@ -995,7 +997,10 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     cost = jump_cost(c) * len(path)
     if c.gold < cost:
         return False, f"Fuel for {len(path)} jump{'s' if len(path) > 1 else ''} costs **{cost} Cr**; you have {c.gold}."
-    note = ""
+    note = stop_afk(c, now, rng or random.Random())
+    if c.ambush:  # pirates found your rig: no leaving until you've fought them
+        return True, note
+    note = note + "\n" if note else ""
     c.game = None
     camp = None
     if rng:
@@ -1189,7 +1194,10 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
         return False, "Nothing there any more."
     if c.site == site_id:
         return False, f"You're already at {target['name']}."
-    note = ""
+    note = stop_afk(c, now, random.Random())
+    if c.ambush:  # pirates found your rig: no warping off until you've fought them
+        return True, note
+    note = note + "\n" if note else ""
     secs = warp_seconds(c, c.site, site_id)
     c.transit = {"id": int(now * 1000), "kind": "warp", "from": c.location, "path": [c.location],
                  "to": site_id, "name": target["name"], "legs": [now + secs], "camp": False}
@@ -1593,8 +1601,60 @@ DIPLO_PP = 1.5  # Diplomacy PP per point of standing gained
 WH_PP = 0.25  # Exploration PP per wormhole jumped
 
 
+AFK_GAME_MINUTES = 7.5  # auto-mining earns one played mining game's worth every this many minutes...
+AFK_GAME_POINTS = 11  # ...a decent player's game: about 11 richness points (x laser unit) over 8 cycles
+AFK_MAX_HOURS = 4  # the lasers shut down after this long: come back and restart them
+
+
+def afk_units(c, now: float) -> int:
+    """Ore an auto-mining run has cut so far (before hold space and what's left in the belt)."""
+    run = c.mining
+    if not run or not run.get("afk"):
+        return 0
+    minutes = min(max(0.0, now - run["start"]) / 60, AFK_MAX_HOURS * 60)
+    return int(minutes / AFK_GAME_MINUTES * AFK_GAME_POINTS * run["cycles"] / 8 * run["unit"])
+
+
+def afk_ambushed(c, run: dict, now: float, rng: random.Random) -> bool:
+    """Pirates find an unattended rig at the same rate they'd find you playing the mining game for as long."""
+    step = threat_step(c)
+    if step <= 0:
+        return False
+    survive_game = 1.0
+    for k in range(1, run["cycles"] + 1):
+        survive_game *= max(0.0, 1 - k * step)
+    games = min(max(0.0, now - run["start"]) / 60, AFK_MAX_HOURS * 60) / AFK_GAME_MINUTES
+    return rng.random() > survive_game ** games
+
+
+def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
+    """Shut the lasers down and bank the ore: into the hold, as far as it and the belt go. "" if not auto-mining."""
+    run = c.mining
+    if not run or not run.get("afk"):
+        return ""
+    want = afk_units(c, now)
+    c.mining = None
+    if c.location != run["system"] or not active_ship(c):
+        return ""
+    if run.get("belt"):
+        want = min(want, belt_left(run["system"], run["ore"], now))
+    got = add_cargo(c, run["ore"], want) if want > 0 else 0
+    if run.get("belt") and got:
+        belt_take(run["system"], run["ore"], got, now)
+    ore = COMMODITIES[run["ore"]]
+    note = (f"⛏️ Auto-mining stopped: **{got:,} {ore['name']}** went into your hold"
+            + (" (it's full)" if got < want else "") + "."
+            + earn_pp(c, "mining", got * ore["price"] / MINING_PP_CR))
+    if rng and afk_ambushed(c, run, now, rng):
+        c.ambush = ambush_site(c, "ambush")
+        note += "\n🚨 **Pirates found your unattended rig!** You're tackled: fight your way out."
+    return note
+
+
 def finish_old_run(c) -> str:
     """Saves from before the mining mini-game may still have a timed mining run going: pay it out, full, once."""
+    if c.mining and c.mining.get("afk"):
+        return ""  # a current auto-mining run: it keeps going
     run, c.mining = c.mining, None
     if not run or run.get("ore") not in COMMODITIES or not active_ship(c):
         return ""

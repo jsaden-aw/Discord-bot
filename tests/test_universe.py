@@ -1721,3 +1721,26 @@ def test_capitals_are_crafted_and_insurance_is_a_sink():
     lost, _ = U.lose_ship(c, NOW + 3600, random.Random(1))
     assert lost["insurance"] == payout and c.gold == gold - premium + payout
     assert U.ship_bounty(28) < U.ship_bounty(21) * 2.5  # late bounties grow slower
+
+
+def test_afk_mining_is_slow_banked_on_stop_or_warp(tmp_path):
+    import time as _t
+    from game import minigames as G
+    Database(str(tmp_path / "afk.db"))  # fresh belts
+    now = _t.time()
+    c = pilot(12, ship=True)
+    in_space(c, "teshra", "belt:veldite")
+    ok, msg = G.start_afk(c, U.here(c, now), now, random.Random(1))
+    assert ok and "auto-mine" in msg and c.mining["afk"] and c.game is None
+    assert not G.start_mine(c, U.here(c, now), random.Random(1))[0]  # one or the other
+    unit, cycles = c.mining["unit"], c.mining["cycles"]
+    one_game = U.AFK_GAME_POINTS * cycles / 8 * unit
+    assert abs(U.afk_units(c, now + U.AFK_GAME_MINUTES * 60) - one_game) <= 1  # a game's worth per 7.5 minutes
+    assert U.afk_units(c, now + 99 * 3600) == U.afk_units(c, now + U.AFK_MAX_HOURS * 3600)  # shuts down
+    note = U.stop_afk(c, now + 1800, random.Random(1))
+    assert c.mining is None and c.cargo.get("veldite", 0) > 0 and "Auto-mining stopped" in note
+    # warping off banks it too
+    G.start_afk(c, U.here(c, now), now, random.Random(1))
+    before = c.cargo.get("veldite", 0)
+    ok, _ = U.warp(c, next(s["id"] for s in U.sites(c, now) if s["kind"] == "station"), now + 900)
+    assert ok and c.mining is None and c.cargo["veldite"] > before

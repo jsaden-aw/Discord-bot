@@ -72,7 +72,7 @@ AMBUSHED = "\n🚨 **Pirates warp in on top of you!** You're tackled: fight your
 def start_hack(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
     if site.get("kind") != "relic":
         return False, "There's nothing to hack here."
-    if c.transit:
+    if c.transit or (c.mining and c.mining.get("afk")):
         return False, U.busy_reason(c)
     if not U.active_ship(c):
         return False, "You need a ship with a data analyzer."
@@ -153,7 +153,7 @@ def hack(c, i: int, rng: random.Random) -> tuple[bool, str]:
 def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     if site.get("kind") not in ("belt", "ore"):
         return False, "Warp to an asteroid belt first."
-    if c.transit:
+    if c.transit or (c.mining and c.mining.get("afk")):
         return False, U.busy_reason(c)
     if not U.active_ship(c):
         return False, "You need a ship to mine."
@@ -191,6 +191,24 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     hull = U.hull_integrity(U.active_ship(c))
     warn = f" ⚠️ Your hull is at **{hull:.0%}**: a gas pocket could finish it." if hull < 0.4 else ""
     return True, f"⛏️ Lasers on **{site['name']}**: {cycles} cycles.{warn}"
+
+
+def start_afk(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
+    """Leave the lasers running: slower than playing (one game's worth per U.AFK_GAME_MINUTES), banked when you
+    stop or warp off, for up to U.AFK_MAX_HOURS. Pirates can still find you in low security."""
+    if c.mining and c.mining.get("afk"):
+        return False, "Your lasers are already on auto-mine."
+    ok, msg = start_mine(c, site, rng)  # same checks and the same laser strength as playing
+    if not ok:
+        return False, msg
+    g, c.game = c.game, None
+    c.mining = {"afk": True, "site": g["site"], "system": c.location, "ore": g["ore"], "start": now,
+                "unit": g["unit"], "cycles": g["cycles"], "belt": g["belt"]}
+    rate = round(60 / U.AFK_GAME_MINUTES * U.AFK_GAME_POINTS * g["cycles"] / 8 * g["unit"])
+    return True, (f"🤖 Lasers on auto-mine at **{g['name']}**: about **{rate:,} {COMMODITIES[g['ore']]['name']}** an hour "
+                  f"(playing the mining game is several times faster). They run up to {U.AFK_MAX_HOURS} hours; stop "
+                  "them or warp off to bank the ore." + (" ⚠️ Pirates can find an unattended rig out here."
+                                                       if U.threat_step(c) > 0 else ""))
 
 
 def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:

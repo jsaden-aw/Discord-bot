@@ -134,6 +134,33 @@ async def _mine_go(interaction, arg):
     await _start(interaction, lambda c, site, now: G.start_mine(c, site, random.Random()))
 
 
+@action("afk_go")
+async def _afk_go(interaction, arg):
+    """Leave the lasers running on their own (slow), then go back to the space screen."""
+    bot = interaction.client
+    c = _load(bot, interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: _hub(bot, interaction.user, None))
+    now = time.time()
+    site = U.here(c, now, **extras(bot, c, now))
+    from cogs.menu import SQUAD_HOLD, in_squad  # imported here to avoid a circular import
+    if in_squad(bot, interaction.user.id):
+        return await show(interaction, lambda: _hub(bot, interaction.user, "❌ " + SQUAD_HOLD))
+    ok, msg = G.start_afk(c, site, now, random.Random()) if site else (False, "Warp to an asteroid belt first.")
+    if ok:
+        bot.db.save(c)
+    await show(interaction, lambda: _hub(bot, interaction.user, msg if ok else "❌ " + msg))
+
+
+@action("afk_stop")
+async def _afk_stop(interaction, arg):
+    bot = interaction.client
+    c = _load(bot, interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: _hub(bot, interaction.user, None))
+    await resolve(interaction, c, U.stop_afk(c, time.time(), random.Random()) or "Your lasers weren't running.")
+
+
 async def _play(interaction: discord.Interaction, arg: str, kind: str, fn):
     bot = interaction.client
     c = _load(bot, interaction.user.id)
