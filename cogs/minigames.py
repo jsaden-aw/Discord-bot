@@ -114,6 +114,9 @@ async def _start(interaction: discord.Interaction, starter):
         return await show(interaction, lambda: _hub(bot, interaction.user, "❌ Warp to a site first."))
     if c.game and c.game["site"] == c.site:
         return await show(interaction, lambda: game_screen(bot, c))
+    from cogs.menu import SQUAD_HOLD, in_squad  # imported here to avoid a circular import
+    if in_squad(bot, interaction.user.id):
+        return await show(interaction, lambda: _hub(bot, interaction.user, "❌ " + SQUAD_HOLD))
     ok, msg = starter(c, site, now)
     if not ok:
         return await show(interaction, lambda: _hub(bot, interaction.user, "❌ " + msg))

@@ -708,6 +708,15 @@ async def _standings(interaction: discord.Interaction, arg: str):
     await show(interaction, lambda: standings_screen(bot, c))
 
 
+SQUAD_HOLD = "You're in a squad: stay put until the fight is over (it launches from the lobby in the channel)."
+
+
+def in_squad(bot, uid: int) -> bool:
+    """In a squad lobby or a fight right now (you can't fly off or start something else)."""
+    cog = bot.get_cog("BattleCog")
+    return bool(cog and uid in cog.busy)
+
+
 def _move(fn):
     """An action that changes where you are, then redraws the hub: fn(c) -> (ok, msg)."""
     async def run(interaction: discord.Interaction, arg: str):
@@ -716,6 +725,8 @@ def _move(fn):
         c, _ = load(bot, interaction.user.id)
         if not c:
             return await _hub(interaction, "")
+        if in_squad(bot, interaction.user.id):
+            return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + SQUAD_HOLD))
         ok, msg = fn(bot, c, arg)
         if not ok:
             return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + msg))
@@ -759,7 +770,7 @@ async def _engage(interaction: discord.Interaction, arg: str):
             "❌ No weapons fitted. Dock and fit a laser in the 🚀 Hangar (a Civilian Pulse Laser or Pulse Laser I).")))
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
                                                          menu=True, site=site)
-    note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Squadmates in this system can join. "
+    note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Squadmates in space in this system can join. "
             "You'll be back here when it's over.") if ok else f"❌ {msg}"
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 
@@ -768,7 +779,7 @@ async def _engage(interaction: discord.Interaction, arg: str):
 async def _deploy(interaction: discord.Interaction, arg: str):
     bot = interaction.client
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction, menu=True)
-    note = ("⚔️ Merc contract posted in the channel. Squadmates in the same system can join there. "
+    note = ("⚔️ Merc contract posted in the channel. Squadmates docked at this station can join there. "
             "You'll be back here when the job is done.") if ok else f"❌ {msg}"
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 

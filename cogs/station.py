@@ -305,6 +305,9 @@ async def _travel(interaction, arg):
     c, note = load(bot, interaction.user.id)
     if not c:
         return await with_char(interaction, lambda c, n: None)
+    from cogs.menu import SQUAD_HOLD, in_squad  # imported here to avoid a circular import
+    if in_squad(bot, interaction.user.id):
+        return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + SQUAD_HOLD)))
     ok, msg = U.travel(c, arg, time.time(), random.Random())
     if not ok:
         return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + msg)))

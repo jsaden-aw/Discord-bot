@@ -12,7 +12,7 @@ from discord.ext import commands
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
 from game import universe as U
 from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter
-from game.data import CONTRACTS
+from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
 from game.story import RADIO_CONTACT, RADIO_LOSS, RADIO_WIN, radio
 
@@ -76,7 +76,8 @@ class LobbyView(discord.ui.View):
         self.site = site  # a combat site or anomaly out in space, or None
         self.members: list[int] = [leader.id]
         lc = cog.bot.db.get(leader.id)
-        self.location = lc.location if lc else U.HOME  # squadmates must be in the same system
+        self.location = lc.location if lc else U.HOME  # squadmates must be in the same system...
+        self.station = lc.docked if lc and not site else None  # ...and, for fights on foot, docked at the same station
         self.where = U.system(lc)["name"] if lc else "Teshra"
         self.spot = ground_spot(lc) if lc and not contract and not site else None  # where a merc job happens
         self.started = False
@@ -124,16 +125,33 @@ class LobbyView(discord.ui.View):
             text = f"📣 **Mission alert!** {self.ping}\n{text}"
         return image_screen(render_lobby(chars, MAX_PARTY), self, text=text, color=ORANGE, filename="lobby.png")
 
+    def not_here(self, c) -> str | None:
+        """Why this pilot can't be part of the squad from where they are now, or None."""
+        busy = U.busy_reason(c)
+        if busy:
+            return busy
+        if c.location != self.location:
+            return f"This squad is in **{self.where}**. You're in **{U.system(c)['name']}**: fly there first."
+        if self.site:  # a ship fight: in your ship, out in space
+            if c.docked:
+                return f"This is a ship fight out in space in **{self.where}**: undock to join."
+            if not U.active_ship(c):
+                return "This is a ship fight: you need a ship."
+        elif c.docked != self.station:
+            name = STATIONS[self.station]["name"] if self.station in STATIONS else "the squad's station"
+            return f"This squad is fighting on foot from **{name}**: dock there to join."
+        return None
+
     @discord.ui.button(label="Join", style=discord.ButtonStyle.primary, emoji="🙋")
     async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
         uid = interaction.user.id
         joiner = self.cog.bot.db.get(uid)
         if not joiner:
             return await interaction.response.send_message("Make a character first: press **Play**.", ephemeral=True)
-        if joiner.location != self.location:
-            return await interaction.response.send_message(
-                f"This squad is in **{self.where}**. You're in **{U.system(joiner)['name']}**: fly there first.",
-                ephemeral=True)
+        if uid not in self.members:
+            why = self.not_here(joiner)
+            if why:
+                return await interaction.response.send_message(f"❌ {why}", ephemeral=True)
         if uid in self.members:
             return await interaction.response.send_message("You're already in this squad.", ephemeral=True)
         if uid in self.cog.busy:
@@ -166,6 +184,22 @@ class LobbyView(discord.ui.View):
         self.started = True
         self.stop()
         report: dict[int, str] = {}
+        left = []  # squadmates who wandered off (or started something else) before launch stay behind
+        for uid in list(self.members[1:]):
+            c = self.cog.bot.db.get(uid)
+            why = self.not_here(c) if c else "no character"
+            if why:
+                self.members.remove(uid)
+                self.cog.busy.discard(uid)
+                self.returns.pop(uid, None)
+                left.append(f"<@{uid}>")
+        if left and self.message:
+            try:
+                await self.message.reply(f"👋 {', '.join(left)} left the squad before launch (no longer where the "
+                                         "fight is, or busy with something else).",
+                                         allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                pass
         try:
             if self.contract:
                 ops = self.cog.bot.get_cog("ContractsCog")
@@ -306,6 +340,12 @@ class BattleCog(commands.Cog):
         if not contract and not site and not U.has_service(leader, "merc"):
             return False, ("Merc contracts are posted on station boards. Dock at a station with a merc board, "
                            "or engage a combat site out in space.")
+        if not (site and site.get("ambush")):  # an ambush happens whatever you were doing
+            busy = U.busy_reason(leader)
+            if busy:
+                return False, busy
+            if not site and not leader.docked:
+                return False, "Fights on foot start from a station: dock first."
         if user.id in self.busy:
             return False, "You're already in a battle."
         if channel is None:

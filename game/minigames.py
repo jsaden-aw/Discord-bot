@@ -72,6 +72,8 @@ AMBUSHED = "\n🚨 **Pirates warp in on top of you!** You're tackled: fight your
 def start_hack(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
     if site.get("kind") != "relic":
         return False, "There's nothing to hack here."
+    if c.transit:
+        return False, U.busy_reason(c)
     if not U.active_ship(c):
         return False, "You need a ship with a data analyzer."
     if U.site_done(c, site["anomaly"], now):
@@ -151,6 +153,8 @@ def hack(c, i: int, rng: random.Random) -> tuple[bool, str]:
 def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     if site.get("kind") not in ("belt", "ore"):
         return False, "Warp to an asteroid belt first."
+    if c.transit:
+        return False, U.busy_reason(c)
     if not U.active_ship(c):
         return False, "You need a ship to mine."
     ore = site["ore"]

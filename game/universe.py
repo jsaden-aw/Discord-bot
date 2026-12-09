@@ -742,6 +742,17 @@ def fmt_duration(seconds: float) -> str:
     return f"{m}m {s:02d}s" if m else f"{s}s"
 
 
+def busy_reason(c) -> str | None:
+    """Why you can't start something else right now (mid-warp, mid-jump, in a hack or mining run), or None."""
+    if c.transit:
+        return ("You're mid-warp: wait until you land." if c.transit.get("kind") == "warp"
+                else "You're mid-jump between systems: wait until you arrive.")
+    if c.game:
+        what = {"hack": "hack", "mine": "mining run"}.get(c.game.get("type"), "mini-game")
+        return f"You're in the middle of a {what}: finish it or warp off first."
+    return None
+
+
 def in_transit(c) -> bool:
     return bool(c.transit)
 

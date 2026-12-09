@@ -1447,3 +1447,32 @@ def test_territory_home_turf_and_hostile_space(tmp_path):
     c.docked, c.site = None, f"station:{st['id']}"
     ok, msg = U.dock(c)
     assert not ok and "hold this system" in msg
+
+
+def test_squads_need_you_in_the_right_place_and_not_busy(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from cogs.battle import LobbyView
+    db = Database(str(tmp_path / "s.db"))
+    lead, mate = pilot(12, ship=True), pilot(12, ship=True)
+    lead.user_id, mate.user_id = 1, 2
+    dock_at(lead, "aurel_exchange")
+    db.save(lead)
+    cog = SimpleNamespace(bot=SimpleNamespace(db=db), busy=set())
+
+    async def check():
+        foot = LobbyView(cog, SimpleNamespace(id=1, display_name="Lead"))
+        in_space(mate, "aurel")
+        assert "dock there" in foot.not_here(mate)  # same system, but not at the station
+        dock_at(mate, "aurel_exchange")
+        assert foot.not_here(mate) is None
+        mate.game = {"type": "mine", "site": "x"}
+        assert "mining run" in foot.not_here(mate)
+        mate.game = None
+        ship = LobbyView(cog, SimpleNamespace(id=1, display_name="Lead"), site={"id": "s", "name": "Site", "level": 5})
+        assert "undock" in ship.not_here(mate)
+        in_space(mate, "aurel")
+        assert ship.not_here(mate) is None
+        mate.transit = {"kind": "warp", "legs": [NOW + 30], "to": "x", "name": "x"}
+        assert "mid-warp" in ship.not_here(mate)
+    asyncio.run(check())
