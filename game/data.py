@@ -52,10 +52,32 @@ SHOP_OVER_VALUE = 1.5
 _PRODUCTS = {"item": ITEMS, "part": PARTS, "hull": HULLS}
 
 
+# ---- invention: a Tech I copy + Data Cores -> (maybe) a Tech II copy with a few runs. Tech II blueprints have
+# "invented_from": the Tech I blueprint. You can't buy them (they also drop, rarely, as copies).
+INVENT_CORES = 3
+INVENT_BASE = 0.45  # chance of success, +INVENT_PER_LEVEL per research level of the Tech I copy
+INVENT_PER_LEVEL = 0.02
+INVENT_FEE = 0.05  # of the Tech II blueprint's price
+INVENT_RUNS = {"upgrade": 2, "rig": 1}  # runs on an invented copy, by what it makes (anything else: 1)
+
+
+def invent_runs(bp_id: str) -> int:
+    kind, pid, _ = BLUEPRINTS[bp_id]["makes"]
+    return INVENT_RUNS.get(PARTS[pid]["type"], 1) if kind == "part" else 1
+
+
+def invent_overhead(bp_id: str) -> float:
+    """What invention adds to each Tech II unit, on average (failed tries included)."""
+    bp = BLUEPRINTS[bp_id]
+    cost = INVENT_CORES * COMMODITIES["data_cores"]["price"] + bp["price"] * INVENT_FEE
+    return cost / (INVENT_BASE * invent_runs(bp_id) * bp["makes"][2])
+
+
 def build_cost(kind: str, pid: str) -> float | None:
-    """Cheapest cost to build one, from any blueprint that makes it. None if nothing does."""
+    """Cheapest cost to build one, from any blueprint that makes it (invention included). None if nothing does."""
     costs = [(sum(COMMODITIES[m]["price"] * q for m, q in bp["mats"].items()) + bp["fee"]) / bp["makes"][2]
-             for bp in BLUEPRINTS.values() if bp["makes"][0] == kind and bp["makes"][1] == pid]
+             + (invent_overhead(b) if bp.get("invented_from") else 0)
+             for b, bp in BLUEPRINTS.items() if bp["makes"][0] == kind and bp["makes"][1] == pid]
     return min(costs) if costs else None
 
 

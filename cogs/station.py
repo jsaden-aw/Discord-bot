@@ -398,7 +398,7 @@ def _station_name(st: str | None) -> str:
 
 def _job_line(j: dict) -> str:
     kind = j.get("kind") or ("research" if j.get("research") else "build")
-    what = {"build": "🏭 Building", "copy": "📄 Copying", "research": "🔬 Researching"}[kind]
+    what = {"build": "🏭 Building", "copy": "📄 Copying", "research": "🔬 Researching", "invent": "🧪 Inventing"}[kind]
     return f"{what} {U.product_name(j['bp'])} at {_station_name(j.get('station'))} · ready <t:{int(j['done_at'])}:R>"
 
 
@@ -406,7 +406,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
     lock = needs_ship(c)
     here = U.has_service(c, "industry")
     science = U.research_jobs(c)
-    lines = [f"🏭 Build slots **{len(U.build_jobs(c))}/{U.job_slots(c)}** · 🔬 science slots (copy, research) "
+    lines = [f"🏭 Build slots **{len(U.build_jobs(c))}/{U.job_slots(c)}** · 🔬 science slots (copy, research, invent) "
              f"**{len(science)}/{U.research_slots(c)}** · 💰 **{c.gold:,} Cr** · "
              f"🧬 {c.cargo.get('data_cores', 0)} Data Cores aboard"]
     lines += [_job_line(j) for j in c.jobs]
@@ -421,8 +421,9 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 fee, minutes, runs = U.copy_cost(c, b)
                 lines.append(f"{U.bp_label(b)} · copy: {runs} runs, {fee:,} Cr, {minutes:.0f} min{busy}")
             else:
+                t2 = " · 🧪 can invent Tech II" if U.t2_of(b["bp"]) else ""
                 lines.append(f"{U.bp_label(b)} · {U.job_minutes(c, b['bp'], b['lvl']):.0f} min · fee {bp['fee']:,} Cr · "
-                             f"{_mats_text(c, b['bp'], b['lvl'])}{lock_note}")
+                             f"{_mats_text(c, b['bp'], b['lvl'])}{lock_note}{t2}")
     elsewhere = {}
     for b in c.bps:
         if b["at"] != c.docked and b["at"]:
@@ -442,7 +443,10 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                  f"{U.research_cap(c)}) for {U.RESEARCH_ME:.0%} fewer materials and {U.RESEARCH_TE:.0%} less time a "
                  "level; its copies keep the level. Blueprints, materials and products stay at their station: "
                  "materials come from this station's storage and your hold, and finished jobs go into the storage of "
-                 "the station they ran at. ❗ = not enough here.")
+                 "the station they ran at. 🧪 **Invention** turns one run of a Tech I copy plus "
+                 f"{U.INVENT_CORES} Data Cores into a chance (about {U.INVENT_BASE:.0%}, more for researched copies) at a "
+                 "Tech II copy with a run or two: the only way to get Tech II plans besides rare drops. Building Tech II "
+                 "needs Advanced Industry. ❗ = not enough here.")
     items: list[discord.ui.Item] = []
     if here and not lock:
         copies = [b for b in mine if b["kind"] == "bpc"]
@@ -461,8 +465,14 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 sci.append(discord.SelectOption(label=f"Research: {U.product_name(b['bp'])} → level {b['lvl'] + 1}"[:100],
                                                 value=f"rs.{b['uid']}", emoji="🔬",
                                                 description=f"{cr:,} Cr · {cores} Data Cores · {mins:.0f} min"[:100]))
+        for b in (b for b in mine if b["kind"] == "bpc" and U.t2_of(b["bp"])):
+            t2, fee, cores, mins, chance, runs = U.invent_cost(c, b)
+            sci.append(discord.SelectOption(label=f"Invent: {U.product_name(t2)} ({chance:.0%})"[:100],
+                                            value=f"iv.{b['uid']}", emoji="🧪",
+                                            description=f"1 run of your copy · {fee:,} Cr · {cores} Data Cores · "
+                                                        f"{mins:.0f} min · {runs} run{'s' if runs != 1 else ''} if it works"[:100]))
         if sci:
-            items.append(NavSelect("sci_go", sci[:25], placeholder="Copy or research an original…", row=1))
+            items.append(NavSelect("sci_go", sci[:25], placeholder="Copy, research or invent…", row=1))
 
         def offered(b):  # capital plans: only from a faction that counts you as a friend
             made = HULLS.get(BLUEPRINTS[b]["makes"][1]) if BLUEPRINTS[b]["makes"][0] == "hull" else None
@@ -470,21 +480,31 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
 
         def capital(b):
             return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
-        shop = [b for b in BLUEPRINTS if offered(b) and not capital(b)]
-        caps = [b for b in BLUEPRINTS if offered(b) and capital(b)]
+        def big(b):  # rigs and ships: the second menu
+            kind, pid, _ = BLUEPRINTS[b]["makes"]
+            return kind == "hull" or (kind == "part" and PARTS[pid]["type"] == "rig")
+        sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")]
+        shop = [b for b in sold if not big(b)]
+        caps = [b for b in sold if big(b)]
         if shop:
             items.append(NavSelect("bp_buy", [discord.SelectOption(
                 label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="📘",
                 description=(("Needs Advanced Industry · " if BLUEPRINTS[b].get("needs") == "bp_tier2" else
                               "Needs Ship Construction · " if BLUEPRINTS[b].get("needs") else "")
                              + f"copies of {U.copy_runs(b)} runs · " + _mats_text(c, b))[:100]) for b in shop][:25],
-                placeholder="Buy a blueprint original…", row=2))
-        if caps:  # marauder and titan plans: their own menu
+                placeholder="Buy plans: gear, supplies, goods, upgrades…", row=2))
+        if caps:  # rigs, ships, and marauder and titan plans
+            def about(b):
+                kind, pid, _ = BLUEPRINTS[b]["makes"]
+                if kind == "hull":
+                    return (f"{HULLS[pid]['class']} · {U.job_minutes(c, b) / 60:.1f} h build · "
+                            f"fee {BLUEPRINTS[b]['fee']:,} Cr")
+                return f"Rig · copies of {U.copy_runs(b)} runs · " + _mats_text(c, b)
             items.append(NavSelect("cap_buy", [discord.SelectOption(
-                label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="👑",
-                description=f"{HULLS[BLUEPRINTS[b]['makes'][1]]['class']} · {U.job_minutes(c, b) / 60:.0f} h build · "
-                            f"fee {BLUEPRINTS[b]['fee']:,} Cr"[:100]) for b in caps],
-                placeholder="Buy capital ship plans…", row=3))
+                label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
+                emoji="👑" if capital(b) else "🚀" if BLUEPRINTS[b]["makes"][0] == "hull" else "🔩",
+                description=about(b)[:100]) for b in caps][:25],
+                placeholder="Buy rig and ship plans…", row=3))
     if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
         items.append(NavButton("exchange", label="Exchange", emoji="🏪", row=4))
@@ -518,7 +538,7 @@ async def _job_go(interaction, arg):
 @action("rs_go")
 async def _sci_go(interaction, arg):
     kind, _, uid = arg.partition(".")
-    fn = U.start_copy if kind == "cp" else U.start_research
+    fn = {"cp": U.start_copy, "iv": U.start_invent}.get(kind, U.start_research)
     await act(interaction, lambda c: fn(c, uid, time.time()), industry_screen)
 
 

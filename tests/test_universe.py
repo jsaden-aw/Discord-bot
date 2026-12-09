@@ -2031,3 +2031,64 @@ def test_exchange_screens_draw(tmp_path):
                 vals = [o.value for o in i.item.options]
                 assert len(vals) == len(set(vals)) <= 25
         assert all(n <= 5 for n in rows.values())
+
+
+# ---------------------------------------------------------------- invention and Tech II
+def test_invention_turns_a_tech1_copy_into_a_tech2_copy():
+    c = pilot(12, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    assert not U.buy_blueprint(c, "bp_shield_booster_t2")[0]  # not for sale
+    t1 = _copy(c, "bp_shield_booster")
+    runs = t1["runs"]
+    assert "Data Cores" in U.start_invent(c, t1["uid"], NOW)[1]
+    U.add_cargo(c, "data_cores", 20)
+    t2, fee, cores, minutes, chance, t2_runs = U.invent_cost(c, t1)
+    assert t2 == "bp_shield_booster_t2" and 0.4 <= chance <= 0.5 and t2_runs == 2
+    ok, msg = U.start_invent(c, t1["uid"], NOW, random.Random(0))
+    assert ok and t1["runs"] == runs - 1 and c.cargo["data_cores"] == 20 - cores
+    assert not U.start_invent(c, t1["uid"], NOW)[0]  # one science slot
+    c.jobs[-1]["ok"] = True
+    done = U.collect_jobs(c, NOW + 10 ** 5)
+    new = c.bps[-1]
+    assert "worked" in done[0] and new["bp"] == "bp_shield_booster_t2" and new["kind"] == "bpc" and new["runs"] == 2
+    U.start_invent(c, t1["uid"], NOW)
+    c.jobs[-1]["ok"] = False
+    assert "failed" in U.collect_jobs(c, NOW + 10 ** 5)[0]
+    c.cargo = dict(BLUEPRINTS["bp_shield_booster_t2"]["mats"])
+    assert "license" in U.start_job(c, new["uid"], NOW)[1]  # building Tech II needs Advanced Industry
+    own_node(c, "industry", "bp_tier2")
+    assert U.start_job(c, new["uid"], NOW)[0]
+    U.collect_jobs(c, NOW + 10 ** 5)
+    assert U.stored(c, "aurel_exchange", "shield_booster_t2") == 1
+
+
+def test_tech2_is_craft_only_and_drops_only_as_copies():
+    for k, p in PARTS.items():
+        if k.endswith("_t2"):
+            t2 = f"bp_{k}"
+            assert p.get("crafted") and BLUEPRINTS[t2]["invented_from"] and U.t2_of(BLUEPRINTS[t2]["invented_from"]) == t2
+    c = pilot(12, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    assert not U.buy_part(c, "shield_booster_t2")[0]
+    rng = random.Random(5)
+    drops = [U.roll_blueprint(26, rng, 1.0) for _ in range(3000)]
+    assert not any(d[1] == "bpo" and BLUEPRINTS[d[0]].get("invented_from") for d in drops)
+    assert any(BLUEPRINTS[d[0]].get("invented_from") for d in drops)
+
+
+def test_industry_menus_fit_discord():
+    from cogs import station as S
+    c = pilot(12, ship=True, gold=10 ** 7)
+    dock_at(c, "aurel_exchange")
+    for f in ("concord", "compact", "covenant"):
+        c.standing[f] = 10.0
+    for b in ("bp_med_gel", "bp_shield_booster", "bp_mule"):
+        _copy(c, b)
+    screen = S.industry_screen(c)
+    for i in screen["view"].children:
+        if hasattr(i.item, "options"):
+            vals = [o.value for o in i.item.options]
+            assert len(vals) == len(set(vals)) <= 25, i.item.placeholder
+    every = {o.value for i in screen["view"].children if hasattr(i.item, "options") for o in i.item.options}
+    assert {b for b in BLUEPRINTS if not BLUEPRINTS[b].get("invented_from")} <= every  # every plan is on sale
+    assert any(v.startswith("iv.") for v in every)

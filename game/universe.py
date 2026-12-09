@@ -12,7 +12,8 @@ import random
 import zlib
 from collections import deque
 
-from .data import BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
+from .data import (BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, INVENT_BASE, INVENT_CORES, INVENT_FEE, INVENT_PER_LEVEL, ITEMS,
+                   PARTS, STATIONS, SYSTEMS, WORMHOLE, invent_runs)
 from . import jspace as J
 from . import market as M
 from .professions import earn_pp, perk
@@ -1930,7 +1931,7 @@ def roll_blueprint(level: float, rng: random.Random, chance: float) -> tuple[str
     tiers = [t for t in odds if any(bp_tier(b) == t for b in BLUEPRINTS)]
     tier = rng.choices(tiers, weights=[odds[t] for t in tiers])[0]
     bp_id = rng.choice(sorted(b for b in BLUEPRINTS if bp_tier(b) == tier))
-    if rng.random() < BPO_SHARE:
+    if rng.random() < BPO_SHARE and not BLUEPRINTS[bp_id].get("invented_from"):  # no Tech II originals exist
         return bp_id, "bpo", None
     return bp_id, "bpc", rng.randint(max(1, copy_runs(bp_id) // 2), copy_runs(bp_id))
 
@@ -1964,8 +1965,8 @@ def research_slots(c) -> int:
 
 
 def research_jobs(c) -> list[dict]:
-    """Science jobs (research and copying)."""
-    return [j for j in c.jobs if j.get("kind") in ("research", "copy") or j.get("research")]
+    """Science jobs (research, copying and invention)."""
+    return [j for j in c.jobs if j.get("kind") in ("research", "copy", "invent") or j.get("research")]
 
 
 def research_cost(c, b: dict) -> tuple[int, int, float]:
@@ -2020,6 +2021,51 @@ def start_research(c, uid, now: float) -> tuple[bool, str]:
                   f"done <t:{int(now + minutes * 60)}:R>.")
 
 
+# ---------------------------------------------------------------- invention: Tech I copy -> Tech II copy
+def t2_of(bp_id: str) -> str | None:
+    """The Tech II blueprint you can invent from this Tech I one."""
+    return next((b for b, bp in BLUEPRINTS.items() if bp.get("invented_from") == bp_id), None)
+
+
+def invent_cost(c, b: dict) -> tuple[str, int, int, float, float, int]:
+    """(Tech II blueprint, fee, Data Cores, minutes, chance, runs) for inventing from copy b."""
+    t2 = t2_of(b["bp"])
+    bp = BLUEPRINTS[t2]
+    fee = max(10, round(bp["price"] * INVENT_FEE * (1 - perk(c, "research_cost"))))
+    minutes = bp["minutes"] * (1 - min(0.6, perk(c, "research_speed")))
+    chance = min(0.95, INVENT_BASE + INVENT_PER_LEVEL * (b.get("lvl") or 0))
+    return t2, fee, INVENT_CORES, minutes, chance, invent_runs(t2)
+
+
+def start_invent(c, uid, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
+    b = bp_get(c, uid)
+    if not b or b["kind"] != "bpc":
+        return False, "Invention works from a blueprint copy (📄), not an original."
+    if not t2_of(b["bp"]):
+        return False, "There's no Tech II version of that blueprint."
+    if not has_service(c, "industry"):
+        return False, "There's no industry office here."
+    if b["at"] != c.docked:
+        return False, f"That copy is stored at **{STATIONS[b['at']]['name']}**: invent from it there."
+    if len(research_jobs(c)) >= research_slots(c):
+        return False, f"All your science slots ({research_slots(c)}) are busy."
+    t2, fee, cores, minutes, chance, runs = invent_cost(c, b)
+    if c.cargo.get("data_cores", 0) < cores:
+        return False, f"Invention needs **{cores} Data Cores** in your hold (hack relic sites or buy them)."
+    if c.gold < fee:
+        return False, f"Invention costs **{fee:,} Cr**; you have {c.gold:,}."
+    take_cargo(c, "data_cores", cores)
+    c.gold -= fee
+    b["runs"] -= 1  # uses one run of the Tech I copy
+    if b["runs"] <= 0:
+        c.bps.remove(b)
+    ok = (rng or random.Random()).random() < chance
+    c.jobs.append({"kind": "invent", "bp": t2, "station": c.docked, "runs": runs, "ok": ok,
+                   "done_at": now + minutes * 60})
+    return True, (f"🧪 Inventing **{product_name(t2)}** ({chance:.0%} chance), done <t:{int(now + minutes * 60)}:R>. "
+                  "It used one run of your copy.")
+
+
 def start_copy(c, uid, now: float) -> tuple[bool, str]:
     b = bp_get(c, uid)
     why = _science_check(c, b)
@@ -2045,6 +2091,8 @@ def buy_blueprint(c, bp_id: str) -> tuple[bool, str]:
     bp = BLUEPRINTS.get(bp_id)
     if not bp:
         return False, "No such blueprint."
+    if bp.get("invented_from"):
+        return False, "Tech II blueprints aren't for sale: invent them from a Tech I copy."
     if not has_service(c, "industry"):
         return False, "There's no industry office here."
     made = HULLS.get(bp["makes"][1]) if bp["makes"][0] == "hull" else None
@@ -2127,6 +2175,14 @@ def collect_jobs(c, now: float) -> list[str]:
                 done.append(f"🔬 Research done at {where}: **{product_name(b['bp'])}** original is now level "
                             f"{b['lvl']} (-{b['lvl'] * (RESEARCH_ME + perk(c, 'research_me')):.0%} materials, "
                             f"-{b['lvl'] * RESEARCH_TE:.0%} time)" + earn_pp(c, "research", 1 + b["lvl"] / 2))
+        elif kind == "invent":
+            if job.get("ok"):
+                c.bps.append(new_bp(c, job["bp"], "bpc", st, runs=job["runs"]))
+                done.append(f"🧪 Invention worked at {where}: a **Tech II copy of {product_name(job['bp'])}** "
+                            f"({job['runs']} run{'s' if job['runs'] != 1 else ''})" + earn_pp(c, "research", 2))
+            else:
+                done.append(f"🧪 Invention failed at {where}: **{product_name(job['bp'])}**. The Data Cores are spent."
+                            + earn_pp(c, "research", 0.5))
         elif kind == "copy":
             c.bps.append(new_bp(c, job["bp"], "bpc", st, runs=job["runs"], lvl=job.get("lvl", 0)))
             done.append(f"📄 Copy done at {where}: **{product_name(job['bp'])}** ({job['runs']} runs)"
