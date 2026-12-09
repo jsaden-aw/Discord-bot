@@ -476,3 +476,15 @@ def test_players_focus_the_weakest_enemy():
     a, b, c = (enemy("scrap_drone") for _ in range(3))
     b.hp = 3
     assert all(_focus(me, [a, b, c], random.Random(s)) is b for s in range(20))
+
+
+def test_shade_opening_stealth_doesnt_break_the_battle_replay():
+    """The Shade keystone logs a line before round 1; the replay used to crash on it (fights wouldn't launch)."""
+    from cogs.battle import split_rounds
+    shade = Fighter.from_character(Character.new(1, "Shade", "gunner"))
+    shade.passives["stealth_start"] = 1
+    result = run_battle([shade], [enemy("scrap_drone")], seed=4)
+    assert not result.log[0].startswith("**— Round")  # the stealth line comes first
+    rounds = split_rounds(result.log)
+    assert rounds[0][0].startswith("**— Round 1") and any("shadows" in ln for ln in rounds[0])
+    assert sum(len(r) for r in rounds) == len(result.log)

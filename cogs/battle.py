@@ -42,6 +42,21 @@ GROUND = ["the {station} lower decks", "the {station} cargo ring", "a mining col
           "the ice fields of {system} {n}", "a research outpost on {system} {n} moon 1", "the ruins on {system} {n}"]
 
 
+def split_rounds(log_lines: list[str]) -> list[list[str]]:
+    """A fight's log, one list per round (each starting with its "— Round N —" header). Lines from before the
+    first round (a Shade slipping into stealth as the fight opens) go into round 1, after its header."""
+    before: list[str] = []
+    rounds: list[list[str]] = []
+    for line in log_lines:
+        if line.startswith("**— Round"):
+            rounds.append([line] + (before if not rounds else []))
+        elif rounds:
+            rounds[-1].append(line)
+        else:
+            before.append(line)
+    return rounds or [before]
+
+
 def ground_spot(c) -> str:
     """Where a merc contract on foot takes you: a station deck or a planet in this system."""
     st = U.station(c)
@@ -327,11 +342,7 @@ class BattleCog(commands.Cog):
         start_hp = [f.hp for f in players + enemies]
         start_fx = [[dict(e) for e in f.effects] for f in players + enemies]
         result = run_battle(players, enemies)
-        rounds: list[list[str]] = []
-        for line in result.log:
-            if line.startswith("**— Round"):
-                rounds.append([])
-            rounds[-1].append(line)
+        rounds = split_rounds(result.log)
 
         def heading(n: int) -> str | None:
             if not stage:
