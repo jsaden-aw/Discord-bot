@@ -2,7 +2,7 @@
 import json
 import sqlite3
 
-from .character import SP_VERSION, Character, xp_to_next
+from .character import RESET_V3_SHARE, SP_VERSION, Character, xp_to_next
 from .data import CLASSES, ITEMS, LEGACY_TREE, SHIP_BOARD_V1, SYSTEMS
 from .professions import ensure_free_ship_nodes, migrate_ship_board
 LP_SCALE_V2 = 100  # unspent LP from before license costs were ×100
@@ -204,12 +204,26 @@ class Database:
             loc = state.get("location", "teshra")
             state["docked"] = SYSTEMS.get(loc, SYSTEMS["teshra"])["stations"][0]["id"]
         c.load_state(state)
-        if state.get("sp_v", 1) < SP_VERSION:  # injected levels and the old board prices: refund, then re-derive
+        if state.get("sp_v", 1) < 2:  # injected levels and the old board prices: refund, then re-derive
             c.sp += sum(xp_to_next(lv) for lv in range(1, c.level)) + c.xp  # the SP you injected into levels
             c.clone = {"station": c.clone.get("station", "port_calder"), "insured": 0,
                        **({"pos": c.clone["pos"]} if c.clone.get("pos") else {})}
-            c.sp_v = SP_VERSION
+            c.sp_v = 2
             c.sync_level()
+        if state.get("sp_v", 1) < 3:  # SP was paid out far too fast: reset the board once, refunding a third
+            start = CLASSES[c.cls]["keystone"]
+            spent = sum(TREE.cost(n) for n in c.unlocked if n != start)
+            back = round(spent * RESET_V3_SHARE)
+            c.sp += back
+            c.unlocked = {start}
+            c.flags["board_paid"] = 0
+            c.sp_v = 3
+            c.sync_level()
+            if spent:
+                c.flags["notice"] = (
+                    f"🔄 **Skill board reset.** SP was paid out far too fast, so every board has been reset: you got "
+                    f"back **{back:,} SP** (a third of the {spent:,} you'd spent) on top of what you had. Squads now pay "
+                    "×1.25 to ×1.75 each, and nodes cost more the further they are from your class's start.")
         if c.lp_v < 3:  # the first ship board: per-hull and per-part licenses now
             migrate_ship_board(c, SHIP_BOARD_V1)
             c.lp_v = 3

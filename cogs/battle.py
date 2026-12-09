@@ -69,7 +69,7 @@ def ground_spot(c) -> str:
 class LobbyView(discord.ui.View):
     def __init__(self, cog: "BattleCog", leader: discord.abc.User, contract: str | None = None,
                  site: dict | None = None, seconds: int = LOBBY_SECONDS):
-        super().__init__(timeout=seconds)
+        super().__init__(timeout=None)  # the lobby keeps its own clock (start_timer): Discord's restarts on every press
         self.cog = cog
         self.leader = leader
         self.contract = contract  # a guild job id, or None for a merc contract
@@ -83,6 +83,7 @@ class LobbyView(discord.ui.View):
         self.message: discord.Message | None = None
         self.launch_at = int(time.time()) + seconds
         self.ping: str | None = None  # "@a @b" for players who turned on mission alerts
+        self.timer: asyncio.Task | None = None
         # The button press (or /fight) each member joined with, so the bot can bring them back to the
         # port when the fight ends. "edit" swaps their open menu back to the port; "send" posts a new
         # private port screen. Discord lets a bot use an interaction for 15 minutes.
@@ -151,7 +152,12 @@ class LobbyView(discord.ui.View):
         await interaction.response.defer()
         await self.begin()
 
-    async def on_timeout(self):
+    def start_timer(self) -> None:
+        """Launch at launch_at, whatever happens on the lobby meanwhile."""
+        self.timer = asyncio.create_task(self._auto_launch())
+
+    async def _auto_launch(self):
+        await asyncio.sleep(max(0.0, self.launch_at - time.time()))
         await self.begin()
 
     async def begin(self):
@@ -321,6 +327,7 @@ class BattleCog(commands.Cog):
         except discord.HTTPException:
             self.busy.discard(user.id)
             return False, "I can't post in this channel. Check my permissions (Send Messages, Attach Files)."
+        view.start_timer()
         return True, ""
 
     async def _frame(self, message, fighters, hp, effects, round_no, lines, text, color, view=None, banner=None,

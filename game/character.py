@@ -9,7 +9,9 @@ STATS = ("hp", "str", "mag", "def", "spd", "crit", "critdmg", "acc", "eva", "res
 BASE_PCT = {"crit": 5, "critdmg": 150, "acc": 0, "eva": 0, "res": 0}  # defaults for the % stats
 STARTING_AP = 300  # enough for three stat nodes
 LP_VERSION = 3  # v2: LP ×100 (costs went from 1-8 to 100-1,000); v3: a License board node per hull and part
-SP_VERSION = 2  # v2: no more injecting; your level comes from SP spent on the skill board
+SP_VERSION = 3  # v2: no more injecting; your level comes from SP spent on the skill board
+#                v3: board prices grow away from your class; boards reset once, refunding a third of SP spent
+RESET_V3_SHARE = 1 / 3
 # Clone insurance: (SP it protects when you die, price in credits). One death uses it up.
 INSURANCE = ((2_500, 150), (10_000, 300))
 POS_CLONE_COST = 500  # growing a clone in a wormhole tower's clone bay

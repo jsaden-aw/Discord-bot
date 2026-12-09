@@ -165,7 +165,7 @@ def test_old_saves_get_their_injected_sp_back(tmp_path):
     db.conn.execute("UPDATE characters SET state = ?", (json.dumps({"sp": 40, "clone": {"level": 6, "xp": 0, "station": "aurel_exchange"}}),))
     back = db.get(1)
     assert back.sp == 40 + sum(xp_to_next(lv) for lv in range(1, 6)) and back.level == 1
-    assert back.clone == {"station": "aurel_exchange", "insured": 0} and back.sp_v == 2
+    assert back.clone == {"station": "aurel_exchange", "insured": 0} and back.sp_v == 3
     db.save(back)
     assert db.get(1).sp == back.sp  # converted only once
 
@@ -1268,3 +1268,24 @@ def test_skill_board_nodes_cost_more_the_further_they_are_from_your_class_start(
     assert c.node_price(near) == round(TREE.cost(near) * 1.2 / 10) * 10
     assert c.node_price(far) > 4 * TREE.cost(far)  # the far rim is over 4x the base price
     assert c.node_price("ks_vanguard") > Character.new(2, "V", "vanguard").node_price("ks_gunner") * 0 + 3000
+
+
+def test_boards_reset_once_refunding_a_third(tmp_path):
+    import json
+    db = Database(str(tmp_path / "r.db"))
+    c = Character.new(1, "Old", "gunner")
+    c.sp = 99_999
+    for _ in range(8):
+        c.unlock(TREE.available(c.unlocked)[0])
+    spent = c.board_spent()
+    c.sp = 500
+    db.save(c)
+    state = json.loads(db.conn.execute("SELECT state FROM characters").fetchone()[0])
+    state["sp_v"] = 2  # saved before the rebalance
+    db.conn.execute("UPDATE characters SET state = ?", (json.dumps(state),))
+    back = db.get(1)
+    assert back.unlocked == {"ks_gunner"} and back.level == 1 and back.sp == 500 + round(spent / 3)
+    assert "reset" in back.flags["notice"]
+    db.save(back)
+    again = db.get(1)
+    assert again.sp == back.sp and again.sp_v == 3  # only once
