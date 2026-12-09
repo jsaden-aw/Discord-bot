@@ -363,11 +363,9 @@ def mining_screen(c: Character, note: str | None = None) -> dict:
                   "UTC (bigger belts in low and null-sec). "
                   "Refine ore (batches of 10) at a station refinery, or sell it raw."]
     items: list[discord.ui.Item] = []
-    if not lock and not run and at and at["kind"] in ("belt", "ore"):
+    if not lock and at and at["kind"] in ("belt", "ore"):
         items.append(NavButton("mine_go", label=f"Mine {COMMODITIES[at['ore']]['name']}", emoji="⛏️",
                                style=discord.ButtonStyle.success, row=0, disabled=not U.licensed(c, at["ore"])))
-    if run:
-        items.append(NavButton("mine_get", label="Collect ore", emoji="📦", style=discord.ButtonStyle.success, row=0))
     ores = [o for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {})]
     if ores and U.has_service(c, "refinery"):
         items.append(NavSelect("refine", [discord.SelectOption(

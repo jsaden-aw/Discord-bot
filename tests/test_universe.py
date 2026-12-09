@@ -6,7 +6,7 @@ import pytest
 
 from game import universe as U
 from game.character import AP_PER_LEVEL, INSURANCE, STARTER_CAP, Character, level_for, xp_to_next
-from game.data import BLUEPRINTS, COMMODITIES, CONTRACTS, HULLS, ITEMS, PARTS, SYSTEMS
+from game.data import BLUEPRINTS, COMMODITIES, CONTRACTS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS
 from game.db import Database
 from game.skilltree import TREE
 from game.professions import PROF_TREES, RANK_PP, earn_pp, perk, prof, unlock_prof
@@ -1744,3 +1744,22 @@ def test_afk_mining_is_slow_banked_on_stop_or_warp(tmp_path):
     before = c.cargo.get("veldite", 0)
     ok, _ = U.warp(c, next(s["id"] for s in U.sites(c, now) if s["kind"] == "station"), now + 900)
     assert ok and c.mining is None and c.cargo["veldite"] > before
+
+
+def test_every_station_screen_draws_docked_and_in_space():
+    """A screen that crashes shows players "Something went wrong drawing that screen" (the Mining screen did)."""
+    import inspect
+    from cogs import station as S
+    screens = [f for n, f in vars(S).items() if n.endswith("_screen") and callable(f)
+               and list(inspect.signature(f).parameters)[:2] in (["c"], ["c", "note"])]
+    assert S.mining_screen in screens
+    for where in ("cinder_foundry", "port_calder", "space"):
+        c = pilot(12, ship=True)
+        c.flags["rustwing"] = True
+        c.cargo = {"veldite": 500}
+        if where == "space":
+            in_space(c, "teshra", "belt:veldite")
+        else:
+            c.docked, c.location = where, STATIONS[where]["system"]
+        for screen in screens:
+            screen(c)
