@@ -328,18 +328,12 @@ def test_trade_perks_lower_tax():
 
 
 # ---------------------------------------------------------------- mining and refining
-def test_mining_run_fills_with_time_and_refines():
+def test_mined_ore_refines_at_a_station():
     c = pilot(12, ship=True)
-    assert not U.start_mining(c, "veldite", NOW)[0]  # docked
     U.undock(c)
-    assert not U.start_mining(c, "veldite", NOW)[0]  # not at a belt
     warp_now(c, "belt:veldite", NOW)
-    ok, _ = U.start_mining(c, "veldite", NOW)
-    assert ok
-    units, _ = U.mining_yield(c, NOW + 600)
-    assert units == int(10 * U.MINING_RATE * U.mining_power(c))
-    ok, _ = U.collect_mining(c, NOW + 600)
-    assert ok and c.cargo["veldite"] == units and c.mining is None
+    units = 25
+    U.add_cargo(c, "veldite", units)
     assert not U.refine(c, "veldite")[0]  # refineries are in stations
     warp_now(c, "station:port_calder", NOW)
     assert U.dock(c)[0]
@@ -347,14 +341,17 @@ def test_mining_run_fills_with_time_and_refines():
     assert ok and c.cargo["tritan"] == units // 10 * 8 and c.cargo.get("veldite", 0) == units % 10
 
 
-def test_mining_needs_licenses_and_caps_at_the_hold():
+def test_mining_needs_licenses_and_room_in_the_hold():
+    from game import minigames as G
     c = pilot(12, ship=True)
     in_space(c, "morrows_rest", "belt:korvium")
-    assert not U.start_mining(c, "korvium", NOW)[0]
+    site = U.here(c, NOW)
+    assert not G.start_mine(c, site, random.Random(1))[0]
     own_node(c, "mining", "ore_korvium")
-    assert U.start_mining(c, "korvium", NOW)[0]
-    units, _ = U.mining_yield(c, NOW + 10**6)
-    assert units <= U.cargo_capacity(c)
+    U.add_cargo(c, "veldite", U.cargo_capacity(c))
+    assert "full" in G.start_mine(c, site, random.Random(1))[1]
+    c.cargo = {}
+    assert G.start_mine(c, site, random.Random(1))[0]
 
 
 # ---------------------------------------------------------------- industry
@@ -598,14 +595,14 @@ def test_relic_sites_once_a_day():
 
 def test_ore_pockets_mine_faster():
     c = pilot(12, ship=True)
+    from game import minigames as G
     in_space(c, "kessra", "anom:x")
-    assert U.start_mining(c, "veldite", NOW, {"kind": "ore", "ore": "veldite"})[0]
-    pocket, _ = U.mining_yield(c, NOW + 300)
-    c.mining = None
+    assert G.start_mine(c, {"kind": "ore", "ore": "veldite", "name": "Pocket"}, random.Random(1))[0]
+    pocket = c.game["unit"]
+    c.game = None
     in_space(c, "kessra", "belt:veldite")
-    U.start_mining(c, "veldite", NOW)
-    belt, _ = U.mining_yield(c, NOW + 300)
-    assert pocket == 2 * belt
+    assert G.start_mine(c, U.here(c, NOW), random.Random(1))[0]
+    assert pocket == 2 * c.game["unit"]
 
 
 def test_influence_moves_control(tmp_path):
@@ -1237,7 +1234,8 @@ def test_ships_need_fitted_weapons_and_miners():
     c.active_ship = len(c.ships) - 1
     assert not U.armed(c) and U.mining_power(c) == 0 and "str" not in U.ship_combat(c)
     in_space(c, "teshra", "belt:veldite")
-    ok, msg = U.start_mining(c, "veldite", NOW)
+    from game import minigames as G
+    ok, msg = G.start_mine(c, U.here(c, NOW), random.Random(1))
     assert not ok and "No mining laser" in msg
     bare["upgrades"] = ["civilian_miner", "miner"]
     assert U.miner_power(bare) == 1.0 + 0.5 * 0.6  # best in full, extras at half
@@ -1488,14 +1486,13 @@ def test_belts_are_shared_run_dry_and_regrow(tmp_path):
     assert U.belt_left("teshra", "veldite", now) == size and "100% left" in U.belt_note("teshra", "veldite", now)
     a, b = pilot(12, ship=True), pilot(12, ship=True)
     in_space(a, "teshra", "belt:veldite")
-    assert U.start_mining(a, "veldite", now)[0]
-    ok, msg = U.collect_mining(a, now + 3600)
+    assert G.start_mine(a, U.here(a, now), random.Random(5))[0]
+    G.mine(a, a.game["rich"].index(3), random.Random(5))
     taken = size - U.belt_left("teshra", "veldite", now)
-    assert ok and taken == a.cargo["veldite"] > 0  # what one pilot mines is gone for everyone
+    assert taken == a.cargo["veldite"] > 0  # what one pilot mines is gone for everyone
     U.belt_take("teshra", "veldite", size, now)  # the rest of the server strips it
     assert U.belt_left("teshra", "veldite", now) == 0 and "mined out" in U.belt_note("teshra", "veldite", now)
     in_space(b, "teshra", "belt:veldite")
-    assert "mined out" in U.start_mining(b, "veldite", now)[1]
     assert "mined out" in G.start_mine(b, U.here(b, now), random.Random(1))[1]
     tomorrow = now + 86400
     assert U.belt_left("teshra", "veldite", tomorrow) == size  # regrows at the daily reset
@@ -1514,3 +1511,13 @@ def test_mining_game_stops_when_the_belt_runs_dry(tmp_path):
     best = c.game["rich"].index(3)
     over, msg = G.mine(c, best, random.Random(5))
     assert over and "mined out" in msg and c.cargo["veldite"] == 5
+
+
+def test_an_old_timed_mining_run_pays_out_once(tmp_path):
+    db = Database(str(tmp_path / "o.db"))
+    c = pilot(12, ship=True)
+    c.mining = {"system": "teshra", "ore": "veldite", "start": NOW, "mult": 1.0}
+    db.save(c)
+    back = db.get(c.user_id)
+    assert back.mining is None and back.cargo.get("veldite", 0) > 0 and "old mining run" in back.flags["notice"]
+    assert db.get(c.user_id).cargo["veldite"] == back.cargo["veldite"]  # only once

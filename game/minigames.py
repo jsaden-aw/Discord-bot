@@ -157,9 +157,13 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
         return False, U.busy_reason(c)
     if not U.active_ship(c):
         return False, "You need a ship to mine."
+    if not U.miner_power(U.active_ship(c)):
+        return False, "No mining laser fitted. Dock and fit one (a Civilian Miner or Miner I) in the 🚀 Hangar."
     ore = site["ore"]
     if not U.licensed(c, ore):
         return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
+    if U.mining_power(c, ore) <= 0:
+        return False, f"The {U.HULLS[U.active_ship(c)['hull']]['name']} can't mine: it has no mining hardpoints."
     if U.cargo_free(c) < COMMODITIES[ore]["vol"]:
         return False, "Your cargo hold is full."
     belt = site["kind"] == "belt"
@@ -180,7 +184,7 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     volatile = lean[:gas]
     mult = U.ORE_POCKET if site["kind"] == "ore" else 1.0
     unit = max(1, round(MINE_UNIT * U.mining_power(c, ore) * mult))
-    cycles = MINE_CYCLES + int(perk(c, "mining_minutes") // 15)
+    cycles = MINE_CYCLES + int(perk(c, "mining_minutes") // 10)  # Extended Shifts: +1 laser cycle per node
     c.game = {"type": "mine", "site": c.site, "name": site["name"], "ore": ore, "rich": rich, "volatile": volatile,
               "mined": [], "cycles": cycles, "unit": unit, "threat": 0.0, "got": 0, "belt": belt,
               "log": "Lasers warm. Ore runs in veins: rich rock sits next to rich rock."}

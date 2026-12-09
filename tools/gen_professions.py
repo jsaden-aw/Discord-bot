@@ -35,7 +35,7 @@ PROFESSIONS = {
         "root": big("Mining Certification", {"mining_yield": 0.0}, "Licensed to run mining lasers in Reach space"),
         "small": [perk("Laser Calibration", {"mining_yield": 0.05}, "+5% mining yield", "YLD"),
                   perk("Ore Sorting", {"refine_yield": 0.03}, "+3% refining yield", "REF"),
-                  perk("Extended Shifts", {"mining_minutes": 10}, "Mining runs can last 10 minutes longer", "MIN")],
+                  perk("Extended Shifts", {"mining_minutes": 10}, "+1 laser cycle on every mining run", "CYC")],
         "ring2": [big("Deep Core Mining", {"mining_yield": 0.15}, "+15% mining yield"),
                   big("Reprocessing Expert", {"refine_yield": 0.1}, "+10% refining yield"),
                   unlock("Korvium Processing", "ore_korvium", "Lets you mine Korvium (low-security belts)")],

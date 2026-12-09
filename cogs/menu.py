@@ -484,8 +484,6 @@ def _space_screen(bot, user, c, note):
                   NavButton("sd", label="Self-destruct", emoji="💥", style=discord.ButtonStyle.danger, row=1)]
     elif inside and others and (J.known(c, now) or J.probes(c) > 1):
         items.append(NavButton("share", label="Share bookmarks & probes", emoji="🤝", row=1))
-    if c.mining and not (at and at["kind"] in ("belt", "ore")):
-        items.append(NavButton("mine", label="Mining run", emoji="⛏️", row=1))
     items += [NavButton("map", label="Star map", emoji="🌌", row=2),
               NavButton("hangar", label="Hangar", emoji="🛸", row=2)]
     items.append(NavButton("scan_here", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",

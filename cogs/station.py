@@ -353,12 +353,6 @@ def mining_screen(c: Character, note: str | None = None) -> dict:
                          f"{COMMODITIES[ore]['price']} Cr/unit{tag}{lock_note}")
     else:
         lines.append("No asteroid belts in this system.")
-    run = c.mining
-    if run:
-        units, minutes = U.mining_yield(c, now)
-        full = minutes >= U.mining_minutes(c) or units * COMMODITIES[run["ore"]]["vol"] >= U.cargo_free(c) - 1
-        lines += ["", f"⛏️ **Mining {COMMODITIES[run['ore']]['name']}**: **{units:,} units** so far "
-                      f"({minutes:.0f}/{U.mining_minutes(c):.0f} min)" + (" · **full, collect it!**" if full else "")]
     if c.docked:
         lines += ["", "🛬 You're docked." + (" The refinery here turns ore into minerals." if U.has_service(c, "refinery")
                                             else " No refinery at this station.")]
@@ -386,11 +380,6 @@ def mining_screen(c: Character, note: str | None = None) -> dict:
 @action("mine")
 async def _mine(interaction, arg):
     await with_char(interaction, mining_screen)
-
-
-@action("mine_get")
-async def _mine_get(interaction, arg):
-    await act(interaction, lambda c: U.collect_mining(c, time.time()), mining_screen)
 
 
 @action("refine")

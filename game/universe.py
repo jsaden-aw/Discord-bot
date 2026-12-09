@@ -20,8 +20,7 @@ from .professions import earn_pp, perk
 HOME = "teshra"  # where every pilot starts
 FUEL_PER_JUMP = 20  # credits per gate jump
 SALES_TAX = 0.04  # see game/market.py for spreads, broker fees and how prices move
-MINING_RATE = 5  # ore per minute for a 1.0 mining ship
-MINING_MINUTES = 60  # a mining run fills up after this long
+OLD_RUN_UNITS = 300  # a timed mining run from before the mining mini-game paid at most this (at mining power 1)
 LOWSEC = 0.5  # below this security, dying costs you your cargo
 WORMHOLE_REWARD = 1.5  # merc pay inside wormholes
 NO_SHIP_SALVAGE = 0.5  # without a ship, loot is sold on the spot at this share of its base price
@@ -810,8 +809,6 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     if c.gold < cost:
         return False, f"Fuel for {len(path)} jump{'s' if len(path) > 1 else ''} costs **{cost} Cr**; you have {c.gold}."
     note = ""
-    if c.mining:
-        note = collect_mining(c, now)[1] + "\n"
     c.game = None
     camp = None
     if rng:
@@ -982,8 +979,6 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
     if c.site == site_id:
         return False, f"You're already at {target['name']}."
     note = ""
-    if c.mining:
-        note = collect_mining(c, now)[1] + "\n"
     secs = warp_seconds(c, c.site, site_id)
     c.transit = {"id": int(now * 1000), "kind": "warp", "from": c.location, "path": [c.location],
                  "to": site_id, "name": target["name"], "legs": [now + secs], "camp": False}
@@ -1006,8 +1001,6 @@ def dock(c) -> tuple[bool, str]:
     if own_turf and standing(c, st["owner"]) <= HOSTILE_DOCK and st["id"] != c.clone.get("station"):
         return False, (f"**{st['name']}** refuses docking: the {FACTIONS[st['owner']]['name']} hold this system and "
                        f"your standing with them is {standing(c, st['owner']):+.2f}. Find a neutral station.")
-    if c.mining:
-        collect_mining(c, 0 if not c.mining else c.mining["start"] + mining_minutes(c) * 60)
     c.docked, c.site, c.game = st["id"], None, None
     return True, f"🛬 Docked at **{st['name']}** ({owner_name(st['owner'])})."
 
@@ -1327,10 +1320,6 @@ def mineable(c) -> list[str]:
     return [o for o in system(c).get("belts", []) if licensed(c, o)]
 
 
-def mining_minutes(c) -> float:
-    return MINING_MINUTES + perk(c, "mining_minutes")
-
-
 def licensed(c, ore: str) -> bool:
     return not COMMODITIES[ore].get("unlock") or bool(perk(c, COMMODITIES[ore]["unlock"]))
 
@@ -1385,49 +1374,6 @@ def belt_note(system_id: str, ore: str, now: float) -> str:
     return f"{left / belt_size(system_id):.0%} left"
 
 
-def start_mining(c, ore: str, now: float, site: dict | None = None) -> tuple[bool, str]:
-    """Mine the belt or ore anomaly you're at. Leaving the site stops the lasers and collects the ore."""
-    if not active_ship(c):
-        return False, "You need a ship to mine."
-    if c.docked:
-        return False, "Undock and warp to an asteroid belt first."
-    if c.mining:
-        return False, "You already have a mining run going. Collect it first."
-    site = site if site is not None else {"kind": "belt", "ore": (c.site or "").split(":", 1)[-1]} \
-        if (c.site or "").startswith("belt:") else None
-    if not site or site.get("ore") != ore or site.get("kind") not in ("belt", "ore"):
-        return False, "Warp to a belt with that ore first."
-    if not licensed(c, ore):
-        return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
-    if cargo_free(c) < COMMODITIES[ore]["vol"]:
-        return False, "Your cargo hold is full."
-    if not miner_power(active_ship(c)):
-        return False, "No mining laser fitted. Dock and fit one (a Civilian Miner or Miner I) in the 🚀 Hangar."
-    if mining_power(c, ore) <= 0:
-        return False, f"The {HULLS[active_ship(c)['hull']]['name']} can't mine: it has no mining hardpoints."
-    belt = site.get("kind") == "belt"  # ore anomalies are yours for the day; belts are shared and run dry
-    if belt and not belt_left(c.location, ore, now):
-        return False, f"This belt is mined out for today: it regrows <t:{belt_regrows(now)}:R>. Try another system."
-    mult = ORE_POCKET if site.get("kind") == "ore" else 1.0
-    c.mining = {"system": c.location, "ore": ore, "start": now, "mult": mult, "belt": belt}
-    per_min = MINING_RATE * mining_power(c, ore) * mult
-    return True, (f"⛏️ Lasers on **{COMMODITIES[ore]['name']}**: about {per_min:.0f} units a minute, "
-                  f"for up to {mining_minutes(c):.0f} minutes or until your hold is full. Collect any time.")
-
-
-def mining_yield(c, now: float) -> tuple[int, float]:
-    """(units ready, minutes mined) for the current run."""
-    run = c.mining
-    if not run:
-        return 0, 0.0
-    minutes = max(0.0, min((now - run["start"]) / 60, mining_minutes(c)))
-    units = int(minutes * MINING_RATE * mining_power(c, run["ore"]) * run.get("mult", 1.0))
-    room = int(cargo_free(c) / COMMODITIES[run["ore"]]["vol"] + 1e-9)
-    if run.get("belt"):  # other pilots may have stripped the belt meanwhile
-        units = min(units, belt_left(run.get("system", c.location), run["ore"], now))
-    return min(units, room), minutes
-
-
 MINING_PP_CR = 1200  # Mining PP: one per this much ore value mined
 TRADE_PP_CR = 6000  # Trade PP: one per this much sold
 NAV_PP_JUMP = 0.25  # Navigation PP per gate jumped
@@ -1436,21 +1382,13 @@ DIPLO_PP = 1.5  # Diplomacy PP per point of standing gained
 WH_PP = 0.25  # Exploration PP per wormhole jumped
 
 
-def collect_mining(c, now: float) -> tuple[bool, str]:
-    if not c.mining:
-        return False, "No mining run to collect."
-    ore = c.mining["ore"]
-    units, minutes = mining_yield(c, now)
+def finish_old_run(c) -> str:
+    """Saves from before the mining mini-game may still have a timed mining run going: pay it out, full, once."""
     run, c.mining = c.mining, None
-    got = add_cargo(c, ore, units)
-    dry = ""
-    if run.get("belt"):
-        belt_take(run.get("system", c.location), ore, got, now)
-        if not belt_left(run.get("system", c.location), ore, now):
-            dry = " The belt is mined out for today."
-    pp = earn_pp(c, "mining", got * COMMODITIES[ore]["price"] / MINING_PP_CR)
-    return True, (f"⛏️ Mined **{got:,} {COMMODITIES[ore]['name']}** in {minutes:.0f} min.{dry}"
-                  + pp)
+    if not run or run.get("ore") not in COMMODITIES or not active_ship(c):
+        return ""
+    got = add_cargo(c, run["ore"], int(OLD_RUN_UNITS * max(0.5, mining_power(c, run["ore"])) * run.get("mult", 1.0)))
+    return f"⛏️ Your old mining run finished: **{got:,} {COMMODITIES[run['ore']]['name']}** went into your hold." if got else ""
 
 
 def refine(c, ore: str) -> tuple[bool, str]:
@@ -1768,8 +1706,6 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
         return False, (f"Your {HULLS[active_ship(c)['hull']]['class']} is too massive for this wormhole "
                        f"(it takes up to {J.SIZE_NAMES[limit]}).")
     note = ""
-    if c.mining:
-        note = collect_mining(c, now)[1] + "\n"
     dest = w["b"] if w["a"] == c.location else w["a"]
     c.location, c.site, c.docked, c.game, c.wh = dest, f"sig:{conn_id}", None, None, None
     if conn_id not in c.bookmarks:
@@ -1788,7 +1724,7 @@ def check_collapse(c, now: float, rng: random.Random | None = None) -> str | Non
     """Wormholes that collapsed drop off your bookmarks. You stay where you are. Returns a note, if any."""
     if c.location.startswith("wh-") and c.location not in J.JSYS:  # an old save inside a one-off wormhole
         home = (c.wh or {}).get("home", HOME)
-        c.location, c.wh, c.site, c.docked, c.mining, c.transit = home, None, None, None, None, None
+        c.location, c.wh, c.site, c.docked, c.transit = home, None, None, None, None
         return f"🌀 Wormhole space has changed. You found your way back to **{SYSTEMS[home]['name']}**."
     if not c.bookmarks:
         return None

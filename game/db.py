@@ -252,6 +252,12 @@ class Database:
             migrate_ship_board(c, SHIP_BOARD_V1)
             c.lp_v = 3
         ensure_free_ship_nodes(c)
+        if c.mining:  # a timed mining run from before the mining mini-game: pay it out and drop it
+            from . import universe as U  # imported here: universe is a heavy module
+            note = U.finish_old_run(c)
+            if note:
+                c.flags["notice"] = (c.flags.get("notice", "") + "\n" + note).strip()
+            self.save(c)
         return c
 
     # ---------------------------------------------------------------- faction influence

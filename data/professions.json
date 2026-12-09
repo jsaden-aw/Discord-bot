@@ -80,8 +80,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      64.72,
@@ -122,8 +122,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      35.28,
@@ -177,8 +177,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      69.93,
@@ -245,8 +245,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      39.4,
@@ -300,8 +300,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      88.97,
@@ -355,8 +355,8 @@
     "passive": {
      "mining_minutes": 10
     },
-    "desc": "Mining runs can last 10 minutes longer",
-    "short": "MIN",
+    "desc": "+1 laser cycle on every mining run",
+    "short": "CYC",
     "region": "mining",
     "pos": [
      5.68,
