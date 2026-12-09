@@ -132,7 +132,8 @@ class Fighter:
         name = f"{c.name}'s {ship['name']}" if ship else f"{c.name}'s pod"
         return cls(name, "players", stats, abilities, passives, user_id=c.user_id,
                    sprite={"shape": h.get("faction") or h.get("shape", "runner"),
-                           "color": list(h.get("color", [180, 180, 200])), "ship": True, "size": h.get("size", 1)})
+                           "color": list(h.get("color", [180, 180, 200])), "ship": True, "size": h.get("size", 1),
+                           "label": c.name, "sub": ship["name"] if ship else "pod"})  # picture: pilot over ship
 
     @classmethod
     def from_enemy(cls, e: dict, label: str | None = None, scale: float = 1.0) -> "Fighter":

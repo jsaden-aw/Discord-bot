@@ -140,6 +140,9 @@ def describe(m: dict, c=None) -> str:
     where = SYSTEMS[m["system"]]["name"]
     line = (f"{f['emoji']} **L{m['level']} · {m['name']}** in {where} · {m['credits']:,} Cr + {m['lp']} LP · "
             f"bring {RECOMMENDED[m['level']]}")
+    if c is not None and U.active_ship(c):
+        dot, word = U.fight_odds(c, ENEMY_LEVEL[m["level"]])
+        line += f" · {dot} {word} for your {U.active_ship(c)['name']}"
     if "deadline" in m:
         line += f" · due <t:{m['deadline']}:R>"
     return line

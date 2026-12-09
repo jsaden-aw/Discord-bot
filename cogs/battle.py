@@ -109,15 +109,18 @@ class LobbyView(discord.ui.View):
                     f"Pirates around level {self.site['level']}. This fight is happening whether you like it or not; "
                     "squadmates in the system can jump in to help. Losing means losing your ship.\n")
         elif self.site:
-            what = (f"🚀 **{self.site['name']}** · {self.where} · ship fight · pays **×{self.site.get('pay', 1):g} "
-                    "credits and LP** plus salvage.\n-# Your ship's hull and fitting fight alongside you. LP buys "
-                    "the 🚀 License board.\n")
+            lv = f" · enemy ships around **level {self.site['level']}**" if self.site.get("level") else ""
+            what = (f"🚀 **{self.site['name']}** · {self.where}{lv} · pays **×{self.site.get('pay', 1):g} "
+                    "credits and LP** plus salvage.\n-# Ship against ship: your ship is the fighter (hull, fitted "
+                    "modules and 🚀 License board; your level and gear stay on foot). Each pilot's 🛸 Hangar shows "
+                    "their ship's rating. LP buys the 🚀 License board.\n")
         else:
             what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight · pays **credits and SP**.\n"
                     "-# Ground missions: no ships, just you, your gear and your skill board. "
                     "Spend SP on the 🧠 Skill board: every SP spent there also raises your level.\n")
         what += ("-# Squads pay more: each player gets ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad "
-                 "of 4. Enemies get tougher too.\n")
+                 "of 4. " + ("Flying together makes the fight easier: each extra ship brings fewer enemies."
+                             if self.site else "Enemies get tougher too.") + "\n")
         text = (what + f"**{self.leader.display_name}** is forming a squad ({len(self.members)}/{MAX_PARTY}). "
                 f"Press **Join** to sign on (you must be in {self.where}). Launching <t:{self.launch_at}:R>, "
                 "or when the leader presses **Launch**.\n"

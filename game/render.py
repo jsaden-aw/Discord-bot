@@ -210,7 +210,13 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
     bx = x - size / 2 - bw - 8 if enemy else x + size / 2 + 8
     by = bottom - size * 0.6
     name_font, hp_font, chip_font = font(24, bold=True), font(17, bold=True), font(15, bold=True)
-    name = fit(d, plain(f.name) or f.name, name_font, bw - (24 if active else 0))
+    room = bw - (24 if active else 0)
+    label = f.sprite.get("label") or f.name  # a pilot's ship: their name here, the ship's name by the HP
+    for fs in (24, 21, 18):  # long names shrink before they're cut short
+        name_font = font(fs, bold=True)
+        if d.textlength(plain(label) or label, font=name_font) <= room:
+            break
+    name = fit(d, plain(label) or label, name_font, room)
     nx = bx
     if active:  # a gold pointer in front of the name
         d.polygon([(bx, by - 19), (bx + 14, by - 10), (bx, by - 1)], fill=gold, outline=(40, 30, 10))
@@ -219,8 +225,19 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
            fill=(120, 124, 140) if dead else gold if active else WHITE, stroke_width=3, stroke_fill=(5, 6, 14))
     frac = hp / f.max_hp if f.max_hp else 0
     bar(d, [bx, by + 8, bx + bw, by + 26], frac, hp_color(frac))
-    d.text((bx + bw, by + 46), "DOWN" if dead else f"{hp}/{f.max_hp}", font=hp_font, anchor="rm",
+    hp_text = "DOWN" if dead else f"{hp}/{f.max_hp}"
+    d.text((bx + bw, by + 46), hp_text, font=hp_font, anchor="rm",
            fill=(255, 110, 110) if dead else (205, 212, 235), stroke_width=2, stroke_fill=(5, 6, 14))
+    if f.sprite.get("sub"):  # the ship's name: after the pilot's name, or just above it if there's no room
+        sub_font = font(15, bold=True)
+        full = plain(f.sprite["sub"]) or f.sprite["sub"]
+        after = nx + d.textlength(name, font=name_font) + 8
+        if after + d.textlength(full, font=sub_font) <= bx + bw:
+            d.text((after, by), full, font=sub_font, anchor="ls", fill=(150, 200, 255), stroke_width=2,
+                   stroke_fill=(5, 6, 14))
+        else:
+            d.text((nx, by - name_font.size - 2), fit(d, full, sub_font, bw), font=sub_font, anchor="ls",
+                   fill=(150, 200, 255), stroke_width=2, stroke_fill=(5, 6, 14))
     ex, ey = bx, by + 34
     for e in ([] if dead else effects)[:3]:
         text = f"{e['name']}{' x' + str(e['stacks']) if e.get('stacks', 1) > 1 else ''} {e['rounds']}"

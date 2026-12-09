@@ -126,7 +126,8 @@ class PickOpponentView(discord.ui.View):
         return ("## ⚔️ Duel\nChallenge another player to a practice fight. **Nobody dies, nothing is lost and nobody "
                 "gets paid**: it's just to test your build against theirs.\n"
                 f"Mode: **{MODES[mode][0]} {MODES[mode][1]}**"
-                + (" (both of you need a ship)" if mode == "ship" else " (your class, gear and Skill board)")
+                + (" (ship against ship: hull, fit and 🚀 License board; both of you need a ship)" if mode == "ship"
+                   else " (your class, gear and Skill board)")
                 + "\nPick a player below. The challenge is posted in this channel for them to accept.")
 
     def _mode_cb(self, key: str):

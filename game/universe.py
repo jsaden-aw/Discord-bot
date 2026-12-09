@@ -346,10 +346,10 @@ def hull_level(hull: str) -> int:
     return HULL_LEVEL.get(hull, 2 + 4 * (h.get("size", 1) - 1))
 
 
-def ship_level(c) -> int:
-    """How dangerous your ship is, as an enemy level: from what it can actually do (hull, fit, License board), so
-    a hauler or an unfitted battleship isn't matched against warships. Space fights are at least this tough."""
-    stats = ship_combat(c)
+def ship_level(c, ship: dict | None = None) -> int:
+    """Your ship's rating, as an enemy level: what it can actually do (hull, fit, License board). It never changes a
+    fight (fights are as hard as the site's own level); it tells you which missions and sites suit the ship."""
+    stats = ship_fight(c, ship)[0]
     if not stats:
         return 0
     power = stats["hp"] * max(stats["str"], 0.25 * stats["mag"])
@@ -410,6 +410,16 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives
+
+
+def fight_odds(c, level: int) -> tuple[str, str]:
+    """(emoji, word) for how a fight of this enemy level looks for your active ship: a guide, not a rule."""
+    mine = ship_level(c) if active_ship(c) else 0
+    if level <= mine + 1:
+        return "🟢", "fair"
+    if level <= mine + 4:
+        return "🟡", "tough"
+    return "🔴", "deadly"
 
 
 def ship_combat(c) -> dict[str, int]:

@@ -204,9 +204,7 @@ function shipSvg(color) {
 function statsHtml() {
   const s = statMode === "ship" && P.ship_stats ? P.ship_stats : P.stats;
   return Object.entries(s).map(([k, v]) => {
-    const foot = P.stats[k], diff = statMode === "ship" && P.ship_stats ? parseFloat(v) - parseFloat(foot) : 0;
-    return `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>
-      <div class="s">${diff > 0 ? "+" + diff + (String(v).endsWith("%") ? "%" : "") + " from your ship" : ""}</div></div>`;
+    return `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
   }).join("");
 }
 
@@ -224,7 +222,7 @@ function render() {
   setTimeout(() => $("ringfill").style.strokeDashoffset = 326.7 * (1 - sk[0] / sk[1]), 100);
 
   $("stog").innerHTML = `<button data-m="foot" class="${statMode === "foot" ? "on" : ""}">🪖 On foot</button>` +
-    (P.ship_stats ? `<button data-m="ship" class="${statMode === "ship" ? "on" : ""}">🚀 In your ship</button>` : "");
+    (P.ship_stats ? `<button data-m="ship" class="${statMode === "ship" ? "on" : ""}">🚀 Your ship (space fights)</button>` : "");
   for (const b of $("stog").querySelectorAll("button")) b.onclick = () => { statMode = b.dataset.m; render(); };
   $("stats").innerHTML = statsHtml();
 

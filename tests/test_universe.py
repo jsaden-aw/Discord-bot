@@ -1639,5 +1639,15 @@ def test_every_ship_has_its_own_battle_sprite():
             assert sprite(dict(e["sprite"], ship=True), 120).getbbox()
     c = pilot(12, ship=True)
     f = Fighter.from_ship(c)
-    assert f.sprite == {"shape": "runner", "color": list(HULLS["rustwing"]["color"]), "ship": True,
-                        "size": HULLS["rustwing"].get("size", 1)}
+    assert f.sprite["shape"] == "runner" and f.sprite["ship"] and f.sprite["label"] == c.name
+    assert f.sprite["sub"] == "Rustwing" and f.name == f"{c.name}'s Rustwing"  # the log still says whose ship
+
+
+def test_fight_odds_guide_but_never_change_a_fight():
+    c = pilot(12, ship=True)
+    mine = U.ship_level(c)
+    assert U.fight_odds(c, mine)[1] == "fair" and U.fight_odds(c, mine + 3)[1] == "tough"
+    assert U.fight_odds(c, mine + 8)[1] == "deadly"
+    from game import security as SEC
+    m = SEC.offers("teshra_customs", NOW)[0]
+    assert "for your Rustwing" in SEC.describe(m, c)

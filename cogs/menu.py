@@ -43,7 +43,8 @@ HOW_TO_PLAY = (
     "**credits and SP**. Friends press **Join**. Out in space, fights are **ship against ship**: your ship is the "
     "fighter (hull, fitted modules and 🚀 License board; your level, class and gear only count on foot). "
     "🎯 **Security missions** from faction stations come in levels 1-4 (level 1: a Rustwing will do), and combat "
-    "anomalies and sites each have their own level. Harder fights pay more **credits and LP**.\n"
+    "anomalies and sites each have their own level. Harder fights pay more **credits and LP**. The warp list marks "
+    "each one 🟢 fair, 🟡 tough or 🔴 deadly for the ship you're flying (your 🛸 Hangar shows its rating).\n"
     "**3. Guild jobs** 🏛️ are 3-5 fights in a row that pay **SP**. HP and status effects "
     "carry over; between fights you can use 🧪 supplies.\n"
     "**4. Cloning bay** 🧬: if you die (your squad is wiped) you wake up in your clone and lose any **unspent SP**. "
@@ -412,6 +413,10 @@ def _space_screen(bot, user, c, note):
         if U.territory_note(c):
             head.append(U.territory_note(c))
     head.append(f"📍 You're at **{at['name']}**." if at else "📍 You're drifting between sites.")
+    if at and at["kind"] == "combat" and at.get("level") and U.active_ship(c):
+        dot, word = U.fight_odds(c, at["level"])
+        head.append(f"⚔️ Enemy ships around **level {at['level']}** · your {U.active_ship(c)['name']} is rated "
+                    f"level {U.ship_level(c)}: {dot} **{word}** for it solo (squads make it easier).")
     hidden = U.hidden_sigs(c, now)
     head.append(f"📡 **{J.probes(c)}** probes aboard · {hidden} unresolved signature{'s' if hidden != 1 else ''} here"
                 if hidden or inside else f"📡 **{J.probes(c)}** probes aboard · no signatures here")
@@ -428,7 +433,7 @@ def _space_screen(bot, user, c, note):
             if x.get("anomaly") and U.site_done(c, x["anomaly"], now):
                 name += " ~~cleared~~"
             if x.get("level") and kind == "combat":
-                name += f" · Lv {x['level']}"
+                name += f" · {U.fight_odds(c, x['level'])[0]} Lv {x['level']}"
             names.append(f"**{name}**" if at and x["id"] == at["id"] else name)
         if inside and kind == "belt":
             label = "Gas clouds"
@@ -441,8 +446,11 @@ def _space_screen(bot, user, c, note):
                                               "belt": "Mine ore · " + U.belt_note(c.location, x.get("ore", ""), now)
                                               if x["kind"] == "belt" else "",
                                               "ore": "Rich ore: mining pays ×2 (yours for the day)",
-                                              "combat": (f"Your L{x['mission_level']} security mission"
-                                                         if x.get("mission") else f"Ship fight · pays ×{x.get('pay', 1):g}"),
+                                              "combat": ((f"Your L{x['mission_level']} security mission"
+                                                          if x.get("mission") else f"Ship fight · pays ×{x.get('pay', 1):g}")
+                                                         + (f" · enemy Lv {x['level']}, {U.fight_odds(c, x['level'])[1]} "
+                                                            "for your ship" if x.get("level") else ""))
+                                              if x["kind"] == "combat" else "",
                                               "relic": "Hack it for loot, once a day",
                                               "signature": "Jump through to " + J.label(x["sig"]["to"])
                                               if x["kind"] == "signature" else "",

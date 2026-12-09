@@ -506,6 +506,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none")]
     if len(c.ships) > 1:
         lines += ["", "**Your ships**"] + [f"{'▶️' if i == c.active_ship else '▫️'} {s['name']} ({HULLS[s['hull']]['class']})"
+                                           + f" · rated Lv {U.ship_level(c, s)}"
                                            + (f" · hull {U.hull_integrity(s):.0%}" if s.get("dmg") else "")
                                            for i, s in enumerate(c.ships)]
     if c.parts:
@@ -771,14 +772,14 @@ def security_screen(c: Character, note: str | None = None) -> dict:
                   "in that system can join. Win to collect the faction's pay on top of the fight's own.", ""]
         board = [m for m in SEC.offers(c.docked, now) if not any(x["id"] == m["id"] for x in SEC.active(c))
                  and m["id"] not in c.flags.get("secm_done", [])]
-        lines += [SEC.describe(m) for m in board] or ["Nothing left on this board. New missions every "
+        lines += [SEC.describe(m, c) for m in board] or ["Nothing left on this board. New missions every "
                                                       f"{SEC.BOARD_HOURS} hours."]
     else:
         board = []
         lines.append("No faction security office at this station. Concord, Compact and Covenant stations have one.")
     mine = SEC.active(c)
     lines += ["", f"**Your missions** ({len(mine)}/{SEC.MAX_ACTIVE})"]
-    lines += [SEC.describe(m) for m in mine] or ["None yet."]
+    lines += [SEC.describe(m, c) for m in mine] or ["None yet."]
     lines += ["", "-# Level 1: any armed ship · level 2: a frigate · level 3: a battlecruiser or a squad · level 4: "
                   "a battleship. High-sec offices post levels 1-3; low and null-sec ones level 3-4. Your ship's "
                   "fight level is on the 🛸 Hangar screen."]
