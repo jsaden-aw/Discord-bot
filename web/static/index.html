@@ -51,6 +51,8 @@
   #card .title { font-size: 22px; font-weight: 700; }
   #card .kind { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; }
   #card .desc { margin-top: 6px; font-size: 16px; }
+  #card .info { margin-top: 8px; font-size: 14px; line-height: 1.4; white-space: pre-line; color: #cdd6ff;
+                max-height: 40vh; overflow-y: auto; }
   #card .state { margin-top: 4px; color: var(--muted); font-size: 13px; }
   #card .btns { display: flex; gap: 10px; margin-top: 14px; }
   button { font-family: var(--font); font-size: 15px; font-weight: 700; border-radius: 10px; padding: 10px 16px;
@@ -104,6 +106,7 @@
 <div id="card" class="panel">
   <div class="top"><div class="title" id="ctitle"></div><div class="kind" id="ckind"></div></div>
   <div class="desc" id="cdesc"></div>
+  <div class="info" id="cinfo"></div>
   <div class="state" id="cstate"></div>
   <div class="btns"><button class="go" id="cunlock">Unlock</button><button id="cclose">Close</button></div>
 </div>
@@ -413,6 +416,8 @@ function renderCard() {
   $("ckind").textContent = `${KIND_NAME[n.kind]} · ${state.tree.regions[n.region].name}`;
   $("ckind").style.color = rgb(col);
   $("cdesc").textContent = n.desc;
+  $("cinfo").textContent = n.info || "";
+  $("cinfo").style.display = n.info ? "" : "none";
   $("cstate").textContent = statusText(selected);
   $("cstate").style.color = statusColor(selected);
   const btn = $("cunlock");

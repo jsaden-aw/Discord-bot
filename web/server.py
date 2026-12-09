@@ -46,6 +46,12 @@ def _short(tree, n: dict) -> str | None:
     return None
 
 
+def _info(tree, nid: str) -> str:
+    """What a skill board ability node actually does, for the node card: each ability in plain text."""
+    return "\n\n".join(f"{ABILITIES[a]['name']}: " + ability_text(a).replace("**", "")
+                       for a in tree.node_abilities(nid))
+
+
 def tree_json(tree) -> dict:
     ship = tree is SHIP_TREE
     return {
@@ -53,7 +59,8 @@ def tree_json(tree) -> dict:
                     for rid, r in tree.regions.items()},
         "nodes": {nid: {"name": n["name"], "kind": n["kind"], "region": n["region"], "pos": n["pos"],
                         "cost": tree.cost(nid), "desc": n.get("desc", "") if ship else tree.describe(nid),
-                        "short": _short(tree, n)}
+                        "short": _short(tree, n),
+                        "info": "" if ship else _info(tree, nid)}
                   for nid, n in tree.nodes.items()},
         "links": sorted({tuple(sorted((a, b))) for a, bs in tree.links.items() for b in bs}),
     }

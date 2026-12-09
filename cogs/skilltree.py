@@ -5,10 +5,19 @@ from discord.ext import commands
 
 from cogs.common import NavButton, action, class_color, embed_screen, image_screen, nav_view, show
 from game.character import Character
-from game.describe import node_text
+from game.describe import ability_text, node_text
 from game.render import render_grid
 from game.data import CLASSES, STARTER_CLASSES
 from game.skilltree import TREE
+
+def _blurb(n: str) -> str:
+    """One menu line on a node: stats/passive as before, and for an ability its first sentence (what it hits)."""
+    abilities = TREE.node_abilities(n)
+    if not abilities:
+        return TREE.describe(n)
+    first = ability_text(abilities[0]).replace("**", "").split("\n")[0]
+    return (TREE.describe(n).split("Abilit")[0] + first)[:100]
+
 
 KIND_ICON = {"stat": "📈", "ability": "✴️", "passive": "🌀", "keystone": "🏅"}
 
@@ -111,7 +120,7 @@ class UnlockSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:unl
             affordable = c.sp >= TREE.cost(n)
             options.append(discord.SelectOption(
                 label=f"{node['name']} ({TREE.cost(n):,} SP)"[:100], value=n,
-                description=TREE.describe(n)[:100], emoji=KIND_ICON[node["kind"]] if affordable else "🔒"))
+                description=_blurb(n), emoji=KIND_ICON[node["kind"]] if affordable else "🔒"))
         super().__init__(discord.ui.Select(
             custom_id=f"neb:unlock:{int(back)}", placeholder="Unlock a license node…", row=0,
             options=options or [discord.SelectOption(label="Nothing available", value="none")],
