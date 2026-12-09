@@ -190,7 +190,30 @@ def test_travel_routes_through_gates_and_costs_fuel():
     c = pilot(12, ship=True, gold=1000)
     ok, msg = U.travel(c, "grave_drift", NOW)
     jumps = len(U.route("teshra", "grave_drift"))
-    assert ok and c.location == "grave_drift" and c.gold == 1000 - U.jump_cost(c) * jumps
+    assert ok and c.gold == 1000 - U.jump_cost(c) * jumps
+    arrive = c.transit["legs"][-1]
+    assert c.location == "teshra" and U.transit_tick(c, NOW + 1) is None  # still on the first jump
+    assert not U.travel(c, "aurel", NOW + 1)[0] and not U.warp(c, "gate:aurel", NOW + 1)[0]  # busy flying
+    U.transit_tick(c, c.transit["legs"][0])
+    assert c.location == c.transit["path"][0]  # one jump done
+    assert "Arrived" in U.transit_tick(c, arrive) and c.location == "grave_drift" and not c.transit
+
+
+def test_jumps_take_20_to_180_seconds_and_warp_modules_speed_them_up():
+    c = pilot(12, ship=True)
+    pairs = [(a, b) for a, s in SYSTEMS.items() for b in s["gates"]]
+    times = [U.jump_seconds(c, a, b) for a, b in pairs]
+    assert 20 <= min(times) and max(times) <= 180 and len(set(times)) > 5  # gates sit at different distances
+    assert U.jump_seconds(c, "teshra", "aurel") == U.jump_seconds(c, "aurel", "teshra")
+    slow = U.jump_seconds(c, "teshra", "aurel")
+    c = licensed(c, "warp_accelerator")
+    c.parts.append("warp_accelerator")
+    assert U.fit_part(c, "warp_accelerator")[0]
+    assert U.jump_seconds(c, "teshra", "aurel") < slow
+    big = {"hull": "atlas", "name": "A", "upgrades": [], "rigs": []}
+    c.ships.append(big)
+    c.active_ship = len(c.ships) - 1
+    assert U.jump_seconds(c, "teshra", "aurel") > slow  # freighters crawl
 
 
 def test_ship_adds_combat_stats_and_parts_fit():
@@ -478,6 +501,7 @@ def test_professions_level_and_unlock_nodes():
 def test_jumping_drops_you_at_the_gate_not_a_station():
     c = pilot(12, ship=True)
     ok, msg = U.travel(c, "aurel", NOW)
+    U.transit_tick(c, NOW + 999)
     assert ok and c.location == "aurel" and c.docked is None and c.site == "gate:teshra"
     kinds = {x["kind"] for x in U.sites(c, NOW)}
     assert {"station", "gate", "combat"} <= kinds
@@ -486,7 +510,8 @@ def test_jumping_drops_you_at_the_gate_not_a_station():
     assert not U.has_service(c, "shipyard")  # the consulate has no shipyard; the Exchange does
     U.undock(c)
     U.warp(c, "gate:kessra", NOW)
-    assert U.jump_gate(c, NOW)[0] and c.location == "kessra" and c.site == "gate:aurel"
+    assert U.jump_gate(c, NOW)[0] and U.transit_tick(c, NOW + 999)
+    assert c.location == "kessra" and c.site == "gate:aurel"
 
 
 def test_no_undocking_without_a_ship():
@@ -650,11 +675,17 @@ def test_gate_camp_stops_the_autopilot():
     c = pilot(level=12, ship=True)
     in_space(c, "teshra")
     ok, msg = U.travel(c, "grave_drift", NOW, Always())
-    assert ok and "GATE CAMP" in msg and c.ambush and c.ambush["ambush"]
+    assert ok and not c.ambush  # you meet the camp when you get there
+    lazy = pilot(level=12, ship=True)
+    in_space(lazy, "teshra")
+    U.travel(lazy, "grave_drift", NOW, Always())
+    assert "moved on" in U.transit_tick(lazy, NOW + 9999, camps=False) and not lazy.ambush  # bot restarted mid-trip
+    assert "GATE CAMP" in U.transit_tick(c, NOW + 9999) and c.ambush and c.ambush["ambush"]
     assert c.location != "grave_drift" and SYSTEMS[c.location]["sec"] < 1  # stopped at the first camped system
     c2 = pilot(level=12, ship=True)
     in_space(c2, "teshra")
-    assert U.travel(c2, "grave_drift", NOW)[0] and c2.location == "grave_drift" and not c2.ambush  # no rng, no camps
+    assert U.travel(c2, "grave_drift", NOW)[0] and U.transit_tick(c2, NOW + 9999)
+    assert c2.location == "grave_drift" and not c2.ambush  # no rng, no camps
 
 
 def test_hacking_game():

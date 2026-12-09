@@ -21,6 +21,9 @@ VIOLET = discord.Color.from_rgb(190, 150, 255)
 BACK = dict(label="Back to station", emoji="⬅️")
 
 
+RIDING: dict[int, int] = {}  # user id -> the trip id a live transit updater (cogs/menu.ride) is following
+
+
 def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     """Loads a character and settles anything time-based (a wormhole that collapsed while you were away)."""
     c = bot.db.get(user_id)
@@ -29,6 +32,8 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     now = time.time()
     from game import missions as MS  # imported here: missions imports a lot
     notes = [U.check_collapse(c, now)] + U.settle_orders(c, now) + MS.expire(c, now)
+    if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
+        notes.append(U.transit_tick(c, now, camps=False))
     note = join(*notes)
     if note:
         bot.db.save(c)
@@ -171,7 +176,8 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
                 continue
             r = U.route(here, sid) or []
             opts.append(discord.SelectOption(
-                label=f"{s['name']} · {len(r)} jump{'s' if len(r) != 1 else ''} · {U.jump_cost(c) * len(r)} Cr",
+                label=(f"{s['name']} · {len(r)} jump{'s' if len(r) != 1 else ''} · "
+                       f"{U.fmt_duration(U.route_seconds(c, r))} · {U.jump_cost(c) * len(r)} Cr"),
                 value=sid, description=(f"sec {s['sec']:.1f} · {FACTIONS[control[sid]]['short']} space · "
                                         + ", ".join(st['name'] for st in s['stations']))[:100],
                 emoji="🟢" if s["sec"] >= 0.5 else "🟠" if s["sec"] > 0 else "🔴"))
@@ -199,7 +205,8 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
         ctl = control.get(here)
         text = (f"📍 **{s['name']}** · sec {s['sec']:.1f} · controlled by {U.owner_name(ctl)}\n"
                 f"-# Autopilot drops you at the destination's gate, in space. Jumps cost **{U.jump_cost(c)} Cr** fuel "
-                "each. 🟢 highsec is safe-ish; 🟠 lowsec and 🔴 nullsec pay more, hit harder and have gate camps. Dying "
+                f"each and take 20s to 3 minutes depending on your hull and the gates "
+                f"(🚀 warp modules and rigs speed them up{f'; yours: -{U.warp_bonus(c):.0%}' if U.warp_bonus(c) else ''}). 🟢 highsec is safe-ish; 🟠 lowsec and 🔴 nullsec pay more, hit harder and have gate camps. Dying "
                 "always costs your ship. ◌ systems have wormholes into the 30 systems of J-space: launch probes "
                 "(scanner probes, sold at markets) in space, then warp to what you find.")
         if exits:
@@ -226,8 +233,9 @@ async def _travel(interaction, arg):
     ok, msg = U.travel(c, arg, time.time(), random.Random())
     if not ok:
         return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + msg)))
-    # after a jump you're in space: show the system you arrived in (or the gate camp)
-    await resolve(interaction, c, join(note, msg))
+    await resolve(interaction, c, join(note, msg))  # shows the in-transit screen
+    from cogs.menu import start_ride  # imported here to avoid a circular import
+    start_ride(bot, interaction, c)
 
 
 @action("scan")

@@ -21,7 +21,8 @@ RESPEC_BASE = 250  # a skill board reset costs this much plus RESPEC_PER_LEVEL p
 RESPEC_PER_LEVEL = 50
 STATE_FIELDS = ("sp", "clone", "location", "docked", "site", "wh", "ships", "active_ship", "parts", "cargo",
                 "blueprints", "jobs", "mining", "prof", "flags", "standing", "done", "game",
-                "orders", "stash", "intel", "missions", "lp_v", "bookmarks", "ship_nodes", "priority", "sp_v")
+                "orders", "stash", "intel", "missions", "lp_v", "bookmarks", "ship_nodes", "priority", "sp_v",
+                "transit")
 
 
 def combo_title(classes) -> str | None:
@@ -89,6 +90,7 @@ class Character:
     ship_nodes: list = field(default_factory=lambda: list(SHIP_BOARD_RAW.get("free", ["ship_root"])))  # 🚀 License board (LP)
     priority: list = field(default_factory=list)  # ability ids in the order you want them used; [] = smart auto
     sp_v: int = SP_VERSION  # SP rules this save follows (older saves are converted on load)
+    transit: dict | None = None  # a gate trip in progress: {id, from, path, legs (arrival times), camp, cost}
     ambush: dict | None = field(default=None, repr=False)  # set (not saved) when pirates jump you: a combat site
 
     def to_state(self) -> dict:
@@ -296,6 +298,7 @@ class Character:
         lost = {"sp": self.sp - kept, "saved": kept, "levels": 0, "ap": 0, "cargo": False,
                 "station": self.clone.get("station", "port_calder")}
         self.sp = kept
+        self.transit = None  # a trip in progress ends with you
         if kept:
             self.clone["insured"] = 0
         if lose_cargo and self.cargo:

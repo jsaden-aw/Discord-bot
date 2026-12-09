@@ -9,6 +9,7 @@ can be tested without Discord. Functions that change something return (ok, messa
 import hashlib
 import math
 import random
+import zlib
 from collections import deque
 
 from .data import BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
@@ -133,7 +134,7 @@ def slot_count(c, ship: dict, kind: str) -> int:
 def ship_bonus(ship: dict) -> dict:
     """Fractions (cargo, mining, scan, wh_time) and combat stats from a ship's fitted parts."""
     total: dict = {"cargo": 0.0, "mining": 0.0, "scan": 0.0, "wh_time": HULLS[ship["hull"]].get("wh_time", 0.0),
-                   "combat": {}}
+                   "warp": 0.0, "combat": {}}
     for pid in ship["upgrades"] + ship["rigs"]:
         for k, v in PARTS[pid]["bonus"].items():
             if k == "combat":
@@ -464,11 +465,86 @@ def gate_camp_chance(system_id: str) -> float:
     return GATE_CAMP * (1 - sec) ** 2
 
 
+JUMP_SECONDS = {1: 60, 2: 90, 3: 120, 4: 150, 5: 180}  # one gate jump, by hull size, before warp modules
+JUMP_MIN, JUMP_MAX = 20, 180  # no jump is quicker or slower than this
+EXPLORER_JUMP = 0.8  # explorers and gas skimmers are built light: their jumps take 80% as long
+MAX_WARP = 0.65  # warp modules, rigs and perks together cut jump time by at most this much
+
+
+def gate_distance(a: str, b: str) -> float:
+    """How far apart the gates between two systems are: 0.8 to 1.2 times the usual, the same every trip."""
+    key = "|".join(sorted((a, b))).encode()
+    return 0.8 + 0.4 * (zlib.crc32(key) % 1001) / 1000
+
+
+def warp_bonus(c) -> float:
+    """How much less time gate jumps take, from fitted warp modules and rigs (and any perk)."""
+    ship = active_ship(c)
+    return min(MAX_WARP, (ship_bonus(ship)["warp"] if ship else 0.0) + perk(c, "warp_speed"))
+
+
+def jump_seconds(c, a: str, b: str) -> int:
+    """Seconds for one gate jump from system a to b in your current ship."""
+    ship = active_ship(c)
+    h = HULLS[ship["hull"]] if ship else {}
+    base = h.get("jump") or JUMP_SECONDS.get(h.get("size", 1), JUMP_SECONDS[1])
+    if h.get("shape") == "explorer":
+        base *= EXPLORER_JUMP
+    return round(max(JUMP_MIN, min(JUMP_MAX, base * gate_distance(a, b) * (1 - warp_bonus(c)))))
+
+
+def route_seconds(c, path: list[str], start: str | None = None) -> int:
+    prev, total = start or c.location, 0
+    for sid in path:
+        total += jump_seconds(c, prev, sid)
+        prev = sid
+    return total
+
+
+def fmt_duration(seconds: float) -> str:
+    seconds = max(0, round(seconds))
+    m, s = divmod(seconds, 60)
+    return f"{m}m {s:02d}s" if m else f"{s}s"
+
+
+def in_transit(c) -> bool:
+    return bool(c.transit)
+
+
+TRANSIT_MSG = "You're in transit between gates. Wait for the autopilot to arrive."
+
+
+def transit_tick(c, now: float, camps: bool = True) -> str | None:
+    """Move a trip along: you're in the last system whose jump has finished. Returns the arrival text once the
+    whole trip is done (and sets c.ambush if a gate camp was waiting and camps is True), else None."""
+    t = c.transit
+    if not t:
+        return None
+    done = sum(1 for end in t["legs"] if end <= now)
+    if done:
+        c.location = t["path"][done - 1]
+    if done < len(t["path"]):
+        return None
+    came_from = ([t["from"]] + t["path"])[-2]
+    c.transit, c.site, c.docked = None, f"gate:{came_from}", None
+    text = (f"🌌 Arrived in **{SYSTEMS[c.location]['name']}** "
+            f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**.")
+    if t.get("camp") and camps:
+        c.ambush = ambush_site(c, "camp")
+        return text + " 🚨 **GATE CAMP!** Pirates were waiting on the gate."
+    if t.get("camp"):
+        text += " Wrecks litter the gate: a camp was here, but it has moved on."
+    return text + " Warp to a station to dock."
+
+
 def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
-    """Autopilot along the gate route. You arrive in space at the destination's gate from the last system.
+    """Start the autopilot along the gate route. Each jump takes jump_seconds(); c.transit holds the trip and
+    transit_tick() moves it along. You arrive in space at the destination's gate from the last system.
 
     With rng, every system you jump into may have a gate camp (likelier in low security): the trip stops
-    there and c.ambush is set to the fight."""
+    there, and you meet the camp when you arrive."""
+    if c.transit:
+        return False, TRANSIT_MSG
     if not c.flags.get("rustwing") or not active_ship(c):
         return False, "You need a ship of your own to leave the system."
     if in_wormhole(c):
@@ -491,19 +567,19 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
             if rng.random() < gate_camp_chance(sid):
                 camp, path = sid, path[:i + 1]
                 break
-    dest = path[-1]
     cost = jump_cost(c) * len(path)
-    came_from = ([c.location] + path)[-2]
     c.gold -= cost
-    c.location, c.docked, c.site = dest, None, f"gate:{came_from}"
+    legs, prev, t = [], c.location, now
+    for sid in path:
+        t += jump_seconds(c, prev, sid)
+        legs.append(t)
+        prev = sid
+    c.transit = {"id": int(now * 1000), "from": c.location, "path": path, "legs": legs, "camp": bool(camp),
+                 "cost": cost}
+    c.docked, c.site = None, None
     via = " → ".join(SYSTEMS[s]["name"] for s in path)
-    text = (f"{note}🚀 Jumped {via} ({len(path)} jump{'s' if len(path) > 1 else ''}, {cost} Cr fuel). "
-            f"You're in space at the **{SYSTEMS[came_from]['name']} gate**.")
-    if camp:
-        c.ambush = ambush_site(c, "camp")
-        text += " 🚨 **GATE CAMP!** Pirates were waiting on the gate. Your autopilot stopped."
-    else:
-        text += " Warp to a station to dock."
+    text = (f"{note}🚀 Autopilot engaged: {via} ({len(path)} jump{'s' if len(path) > 1 else ''}, {cost} Cr fuel). "
+            f"Arriving <t:{int(legs[-1]) + 1}:R>.")
     return True, text
 
 
@@ -642,6 +718,8 @@ def mark_done(c, anomaly_id: str, now: float) -> None:
 
 def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
          wrecks: list[dict] | None = None) -> tuple[bool, str]:
+    if c.transit:
+        return False, TRANSIT_MSG
     if c.docked:
         return False, "Undock first."
     target = next((x for x in sites(c, now, towers, wrecks) if x["id"] == site_id), None)
@@ -684,6 +762,8 @@ def undock(c) -> tuple[bool, str]:
 
 
 def jump_gate(c, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
+    if c.transit:
+        return False, TRANSIT_MSG
     if not (c.site or "").startswith("gate:"):
         return False, "Warp to a gate first."
     return travel(c, c.site.split(":", 1)[1], now, rng)
@@ -1147,6 +1227,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
     """Launch a probe. Each wormhole here you haven't found may resolve. Returns (found, message)."""
     if not active_ship(c):
         return [], "You need a ship with a probe launcher."
+    if c.transit:
+        return [], TRANSIT_MSG
     if c.docked:
         return [], "Undock to launch probes."
     if J.probes(c) < 1:

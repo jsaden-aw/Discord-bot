@@ -4,6 +4,8 @@
 - Clicking Play (or typing /play) opens a private screen only that player can see.
 - Every screen is one picture with buttons under it, and pressing a button redraws that same message.
 """
+import asyncio
+import logging
 import random
 import time
 
@@ -138,9 +140,93 @@ def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
             items.insert(0, character_select(others))
             text = "Pick one of your characters to play, or make a new one."
         return image_screen(render_title(), nav_view(*items), note=note, filename="title.png", text=text)
+    if c.transit:
+        return transit_screen(c, note)
     if c.docked:
         return _docked_screen(bot, user, c, note)
     return _space_screen(bot, user, c, note)
+
+
+log = logging.getLogger(__name__)
+_RIDES: set[asyncio.Task] = set()  # keeps the live transit updaters from being garbage collected
+
+
+def transit_screen(c, note: str | None = None) -> dict:
+    """The autopilot at work: each jump of the trip, the one you're in, and when you get there."""
+    t, now = c.transit, time.time()
+    names = [SYSTEMS[t["from"]]["name"]] + [SYSTEMS[s]["name"] for s in t["path"]]
+    lines = []
+    for i, end in enumerate(t["legs"]):
+        leg = f"{names[i]} → {names[i + 1]}"
+        if end <= now:
+            lines.append(f"✅ {leg}")
+        elif i == 0 or t["legs"][i - 1] <= now:
+            lines.append(f"🚀 **{leg}** · in warp, out of the gate <t:{int(end) + 1}:R>")
+        else:
+            lines.append(f"⏳ {leg}")
+    start, arrive = t["id"] / 1000, t["legs"][-1]
+    frac = max(0.0, min(1.0, (now - start) / max(1.0, arrive - start)))
+    bar = "█" * round(14 * frac) + "░" * (14 - round(14 * frac))
+    ship = U.active_ship(c)
+    hull = U.HULLS[ship["hull"]]["name"] if ship else "ship"
+    warp = f" · warp modules -{U.warp_bonus(c):.0%}" if U.warp_bonus(c) else ""
+    body = ("\n".join(lines) + f"\n\n`{bar}` arriving <t:{int(arrive) + 1}:R>\n"
+            f"-# Flying your {hull}{warp}. This screen updates after each jump; 🔄 Refresh any time.")
+    view = nav_view(NavButton("hub", label="Refresh", emoji="🔄", row=0),
+                    NavButton("map", label="Star map", emoji="🗺️", row=0))
+    return embed_screen("🚀 In transit", body, view, note, class_color(c.class_info))
+
+
+async def _quiet_edit(interaction: discord.Interaction, screen: dict) -> None:
+    try:
+        await interaction.edit_original_response(**screen)
+    except discord.HTTPException:  # the player moved on, or the 15-minute edit window closed
+        pass
+
+
+def start_ride(bot, interaction: discord.Interaction, c) -> None:
+    """Follow a trip that just started: redraw the transit screen after each jump, then show where you arrived
+    (and start the fight if a gate camp was waiting)."""
+    if not c.transit:
+        return
+    task = asyncio.create_task(ride(bot, interaction, c.transit["id"]))
+    _RIDES.add(task)
+    task.add_done_callback(_RIDES.discard)
+
+
+async def ride(bot, interaction: discord.Interaction, tid: int) -> None:
+    from cogs.station import RIDING  # imported here to avoid a circular import
+    uid = interaction.user.id
+    RIDING[uid] = tid
+    try:
+        while True:
+            c = bot.db.get(uid)
+            if not c or not c.transit or c.transit["id"] != tid:
+                return  # switched characters, died, or a later trip took over
+            now = time.time()
+            nxt = next((end for end in c.transit["legs"] if end > now), None)
+            if nxt is None:
+                break
+            await asyncio.sleep(nxt - now + 0.5)
+            c = bot.db.get(uid)
+            if not c or not c.transit or c.transit["id"] != tid:
+                return
+            if c.transit["legs"][-1] > time.time():  # one jump done, more to go
+                U.transit_tick(c, time.time())
+                bot.db.save(c)
+                await _quiet_edit(interaction, transit_screen(c))
+        note = U.transit_tick(c, time.time())
+        ambush, c.ambush = c.ambush, None
+        bot.db.save(c)
+    except Exception:
+        log.exception("Transit updater failed")
+        return
+    finally:
+        if RIDING.get(uid) == tid:
+            RIDING.pop(uid, None)
+    if ambush:
+        note = "\n".join(n for n in (note, await bot.get_cog("BattleCog").ambush(interaction, ambush)) if n)
+    await _quiet_edit(interaction, hub_screen(bot, interaction.user, note))
 
 
 MAX_CHARACTERS = 3
@@ -598,6 +684,8 @@ def _move(fn):
         if not ok:
             return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + msg))
         await resolve(interaction, c, msg)  # saves, and starts the fight if pirates were waiting
+        if c.transit:  # a gate jump: follow the trip live
+            start_ride(bot, interaction, c)
     return run
 
 
