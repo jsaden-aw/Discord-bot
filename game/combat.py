@@ -875,7 +875,7 @@ def _group_value(level: int, size: int) -> float:
 
 
 MERC_LP = 25  # LP for a won ship fight (combat site, anomaly, ambush), solo, before pay multiplier and squad share.
-# LP buys the 🚀 License board (data/ship_board.json): 100-3,000 LP a node.
+# LP buys the 🚀 License board (data/ship_board.json): about 28,000 LP a section (professions.LICENSE_SECTION_LP).
 # Skill board pace (SP): a won fight on foot pays 55 SP, +0.4 per level, so SP doesn't snowball with level.
 # At ~2 minutes a fight: a 2nd class license in ~95 fights (about a day of play), a 3rd in ~350 (about a week,
 # with skilltree.THIRD_LICENSE_SP), and the whole board in ~1,800 (a couple of months).

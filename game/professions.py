@@ -10,6 +10,36 @@ from .skilltree import SkillTree
 
 PROF_TREES: dict[str, SkillTree] = {pid: SkillTree(raw) for pid, raw in PROFESSIONS_RAW.items()}
 SHIP_TREE = SkillTree(SHIP_BOARD_RAW)  # the License board, paid in LP
+
+# Long-term pace. Profession boards: about a week of doing that job each (active jobs earn ~20-30 PP an hour;
+# industry, research and diplomacy earn slower, mostly from timed jobs and standing, so they scale less).
+PROF_COST_SCALE = {"diplomacy": 3, "industry": 4, "research": 4}
+PROF_COST_DEFAULT = 8
+# License board: each section (a faction's hulls, modules, rigs, piloting, industry, exploration) costs about
+# two weeks of ship fights (~1,400 LP an hour mid-game). Basic nodes (150 LP or less) stay cheap for new pilots.
+LICENSE_SECTION_LP = 28_000
+LICENSE_BASIC_LP = 150
+
+
+def _scale_tree(tree: SkillTree, factor_for) -> None:
+    """Sets every node's price explicitly (node["cost"]), so tree.cost() returns the scaled price everywhere."""
+    for nid, node in tree.nodes.items():
+        base = tree.cost(nid)
+        node["cost"] = factor_for(nid, base)
+
+
+for _pid, _tree in PROF_TREES.items():
+    _f = PROF_COST_SCALE.get(_pid, PROF_COST_DEFAULT)
+    _scale_tree(_tree, lambda nid, base, f=_f: base * f)
+
+_sections: dict = {}
+for _nid, _node in SHIP_TREE.nodes.items():
+    _cost = SHIP_TREE.cost(_nid)
+    _s = _sections.setdefault(_node.get("region"), [0, 0])
+    _s[_cost > LICENSE_BASIC_LP] += _cost
+_factors = {r: max(1.0, (LICENSE_SECTION_LP - basic) / rest) if rest else 1.0 for r, (basic, rest) in _sections.items()}
+_scale_tree(SHIP_TREE, lambda nid, base: base if base <= LICENSE_BASIC_LP
+            else int(round(base * _factors[SHIP_TREE.nodes[nid].get("region")] / 50) * 50))
 SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "start")}
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
@@ -26,7 +56,7 @@ JOBS = {  # how each profession earns PP, shown on the profession screens
 }
 for _pid, _info in PROF_INFO.items():
     _info["jobs"] = JOBS.get(_pid, "PP from finishing jobs")
-STARTING_PP = 2
+STARTING_PP = 8  # enough for a first node on each board
 RANK_PP = 5  # PP earned per profession rank (a rank is just a badge of how much you've done)
 
 

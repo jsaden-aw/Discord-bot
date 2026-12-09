@@ -516,7 +516,7 @@ def test_loot_goes_to_cargo_or_is_sold_without_a_ship():
 def test_professions_level_and_unlock_nodes():
     c = pilot()
     note = earn_pp(c, "mining", 2)
-    assert "+2 PP" in note and prof(c, "mining")["pp"] == 4 and earn_pp(c, "mining", 0) == ""
+    assert "+2 PP" in note and prof(c, "mining")["pp"] == 10 and earn_pp(c, "mining", 0) == ""
     tree = PROF_TREES["mining"]
     first = tree.available(set(prof(c, "mining")["unlocked"]))[0]
     ok, _ = unlock_prof(c, "mining", first)
@@ -1691,3 +1691,14 @@ def test_skill_board_pace():
     assert c.node_price(third) == plain + THIRD_LICENSE_SP
     c.unlocked.add(third)
     assert all(c.node_price(k) < THIRD_LICENSE_SP for k in TREE.keystones)  # no surcharge once you hold 3
+
+
+def test_license_sections_and_profession_boards_are_long_term():
+    import collections
+    from game.professions import LICENSE_SECTION_LP, LICENSE_BASIC_LP, SHIP_TREE
+    totals = collections.Counter()
+    for n, node in SHIP_TREE.nodes.items():
+        totals[node.get("region")] += SHIP_TREE.cost(n)
+    assert all(abs(t - LICENSE_SECTION_LP) < 1000 for t in totals.values())  # about two weeks each
+    assert SHIP_TREE.cost("lic_pulse_laser") <= LICENSE_BASIC_LP if "lic_pulse_laser" in SHIP_TREE.nodes else True
+    assert all(sum(t.cost(n) for n in t.nodes) >= 90 for t in PROF_TREES.values())
