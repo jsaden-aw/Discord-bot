@@ -20,7 +20,7 @@
     "blurb": "Couriers and procurement agents. Sealed crates moved, no questions asked; shortages filled, at a price."
   },
   "quietus": {
-    "name": "Quietus Salvage & Recovery", "short": "Quietus", "emoji": "🔐", "prof": "navigation",
+    "name": "Quietus Salvage & Recovery", "short": "Quietus", "emoji": "🔐", "prof": "hacking",
     "stations": ["hollow_derelict", "hollow_yard", "black_rose", "grave_relay", "morrow_survey", "pilgrims_rest",
                  "redline_outpost", "obsidian_den", "saltmarch_truce", "meridian_hulk"],
     "blurb": "Explorers and salvagers who buy what other people find in relic caches, wrecks and wormholes."

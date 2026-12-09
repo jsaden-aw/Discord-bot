@@ -420,6 +420,9 @@ class BattleCog(commands.Cog):
             return {}
         in_ship = site is not None  # combat sites, anomalies and ambushes are ship fights; merc jobs are on foot
         players = [Fighter.from_character(c, in_ship) for c in chars]
+        if in_ship:  # a damaged hull goes into the fight damaged
+            for f, c in zip(players, chars):
+                f.hp = max(1, round(f.max_hp * U.hull_integrity(U.active_ship(c))))
         here = U.system(chars[0])
         floor = max(U.danger_floor(here), (site or {}).get("level", 0))  # low/null-sec, wormholes and sites: at least this tough
         levels = [max(c.level, floor) for c in chars]
@@ -431,6 +434,16 @@ class BattleCog(commands.Cog):
 
         # Work out the whole fight first, then replay it round by round.
         result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren)
+
+        end_hp = {f.user_id: hp / max(1, f.max_hp) for f, hp in zip(result.fighters, result.hp_after_round[-1])
+                  if f.user_id}
+
+        def hull_after(c) -> str:  # ship fights leave their mark on the hull
+            if not in_ship or c.user_id not in end_hp:
+                return ""
+            U.set_hull(c, end_hp[c.user_id])
+            hull = U.hull_integrity(U.active_ship(c))
+            return f" 🛡️ Hull **{hull:.0%}**" + (": repair it at a station's 🛸 Hangar." if hull < 1 else ".")
 
         if result.winner == "players":
             _, gold = squad_rewards(enemies, len(chars), avg_level)
@@ -453,12 +466,16 @@ class BattleCog(commands.Cog):
                     c.gain_sp(pts)
                     spend = f"🧠 {c.sp:,} SP to spend on the 🧠 Skill board"
                 drops = U.roll_loot([f.enemy_id for f in enemies] * (2 if site else 1), rng)  # sites drop more
+                extra = U.perk(c, "sleeper_loot") if U.in_wormhole(c) else 0
+                if extra:
+                    drops = {k: max(1, round(n * (1 + extra))) for k, n in drops.items()}
                 loot = U.take_loot(c, drops)
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
+                hull = hull_after(c)
                 self.bot.db.save(c)
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
-                                     f"({spend})." + (f"\n{loot}" if loot else ""))
+                                     f"({spend})." + hull + (f"\n{loot}" if loot else ""))
             lines.append(radio(RADIO_WIN, wren=wren))
             color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":
@@ -476,7 +493,12 @@ class BattleCog(commands.Cog):
         else:
             lines = ["⏳ **Stalemate.** Both sides withdraw."]
             color, banner, sub = discord.Color.light_grey(), "STALEMATE", "Both sides withdraw"
-            report = {c.user_id: "⏳ **Stalemate.** Both sides pulled back. No pay this time." for c in chars}
+            report = {}
+            for c in chars:
+                c = self.bot.db.get(c.user_id) or c
+                hull = hull_after(c)
+                self.bot.db.save(c)
+                report[c.user_id] = "⏳ **Stalemate.** Both sides pulled back. No pay this time." + hull
         headline = "\n".join([lines[0]] + [ln for ln in lines if ln.startswith("📻")])  # result + the radio
         if len(rounds) > MAX_ANIMATED_ROUNDS:
             lines.insert(0, f"*…skipped to the end after round {MAX_ANIMATED_ROUNDS} (fight lasted {result.rounds} rounds)*")

@@ -75,8 +75,14 @@ def test_profession_boards_are_connected_and_hold_every_perk():
                     todo.append(n)
         assert seen == set(tree.nodes), pid
     for key in ("mining_yield", "ore_korvium", "ore_aetherite", "gas_harvest", "job_slots", "bp_tier2", "bp_ships",
-                "sales_tax", "market_scan", "fuel_eff", "scan_strength", "extra_upgrade", "extra_rig"):
+                "sales_tax", "market_scan", "fuel_eff", "scan_strength", "warp_speed", "camp_dodge", "hack_hp",
+                "firewall_resist", "hack_loot", "hack_quiet", "hack_shield", "hack_core", "wh_stability",
+                "sleeper_loot", "sig_sure", "wh_mass"):
         assert any(n.get("passive", {}).get(key) for t in PROF_TREES.values() for n in t.nodes.values()), key
+    from game.professions import SHIP_TREE
+    for key in ("extra_upgrade", "extra_rig", "ship_combat"):  # ship things live on the License board only
+        assert any(n.get("passive", {}).get(key) for n in SHIP_TREE.nodes.values()), key
+        assert not any(n.get("passive", {}).get(key) for t in PROF_TREES.values() for n in t.nodes.values()), key
 
 
 # ---------------------------------------------------------------- SP, levels, clones and insurance
@@ -750,7 +756,8 @@ def test_mining_game():
         i = next(i for i in range(G.CELLS) if i not in c.game["mined"])
         G.mine(c, i, random.Random(5))
     assert c.cargo["veldite"] > 3 * g["unit"]
-    assert prof(c, "mining")["pp"] == pp  # mining pays in ore; PP comes from corp jobs
+    p = prof(c, "mining")  # mining pays PP for the value of the ore (fractions build up)
+    assert p["pp"] + p.get("frac", 0) > pp
 
 
 def test_pirates_end_the_game_in_nullsec():
@@ -1327,3 +1334,49 @@ def test_cargo_screen_draws_docked_and_in_space(tmp_path):
     assert "Veldite" in text and "Aurel Prime Exchange" in text
     in_space(c, "teshra")
     assert "Veldite" in S.cargo_screen(Bot(), c)["embed"].description
+
+
+
+def test_gas_pockets_damage_the_hull_and_can_break_it():
+    from game import minigames as G
+    c = pilot(level=12, ship=True)
+    in_space(c, "teshra", "belt:veldite")
+    assert G.start_mine(c, U.here(c, NOW), random.Random(5))[0]
+    gas = c.game["volatile"][0]
+    over, msg = G.mine(c, gas, random.Random(1))
+    hull = U.hull_integrity(U.active_ship(c))
+    assert "Gas pocket" in msg and 0.7 < hull < 0.95 and not over
+    U.active_ship(c)["dmg"] = 0.99
+    c.game["mined"].remove(gas)
+    over, msg = G.mine(c, gas, random.Random(1))
+    assert over and "breaks apart" in msg and c.game is None
+    assert U.active_ship(c)["hull"] == "skiff" and not U.active_ship(c).get("dmg")  # a fresh clone-issue ship
+
+
+def test_hull_damage_stays_until_you_pay_for_repairs():
+    c = pilot(level=12, ship=True, gold=100)
+    U.set_hull(c, 0.4)
+    ship = U.active_ship(c)
+    assert U.hull_integrity(ship) == pytest.approx(0.4)
+    in_space(c, "teshra")
+    assert not U.repair_ships(c)[0]  # in space
+    dock_at(c, "aurel_exchange")
+    assert U.repair_cost(ship) == round(U.REPAIR_FLOOR * 0.6)
+    ok, msg = U.repair_ships(c)  # 100 Cr only goes part of the way
+    assert ok and "partly" in msg and c.gold == 0 and 0.4 < U.hull_integrity(ship) < 1
+    c.gold = 10_000
+    assert U.repair_ships(c)[0] and U.hull_integrity(ship) == 1 and "dmg" not in ship
+    assert not U.repair_ships(c)[0]
+
+
+def test_pp_comes_from_doing_the_work():
+    c = pilot(level=12, ship=True)
+    assert earn_pp(c, "trade", 0.6) == "" and prof(c, "trade")["frac"] == pytest.approx(0.6)
+    assert "+1 PP" in earn_pp(c, "trade", 0.6) and prof(c, "trade")["frac"] == pytest.approx(0.2)
+    pp = prof(c, "navigation")["pp"]
+    in_space(c, "teshra")
+    assert U.travel(c, "grave_drift", NOW)[0]
+    for _ in range(10):
+        U.transit_tick(c, NOW + 10_000, camps=False)
+    p = prof(c, "navigation")
+    assert c.location == "grave_drift" and p["pp"] + p.get("frac", 0) > pp

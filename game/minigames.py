@@ -16,10 +16,11 @@ the fight. Warp off any time to keep what you have.
 Everything works on a Character and a random.Random, so it can be tested without Discord.
 """
 import random
+import time
 
 from . import universe as U
 from .data import COMMODITIES
-from .professions import perk
+from .professions import earn_pp, perk
 
 ROWS, COLS = 4, 5
 CELLS = ROWS * COLS
@@ -27,6 +28,7 @@ MINE_UNIT = 12  # ore per richness point per laser cycle, at mining power 1.0
 MINE_CYCLES = 8
 FIREWALL_DMG = (22, 40)
 RESTORE = 30
+HACK_PP_CR = 2500  # Hacking PP: one per this much loot (plus one for cracking the core)
 HACK_TABLE = [("data_cores", 2, 5), ("neural_lattice", 1, 3)]
 
 
@@ -54,7 +56,8 @@ def _sec(c) -> float:
 
 def _threat(c, game: dict, rng: random.Random) -> bool:
     """One action's worth of threat. True if pirates arrived (the game is over and c.ambush is set)."""
-    game["threat"] = round(game["threat"] + U.threat_step(c), 4)
+    quiet = min(0.6, perk(c, "hack_quiet")) if game["type"] == "hack" else 0
+    game["threat"] = round(game["threat"] + U.threat_step(c) * (1 - quiet), 4)
     if game["threat"] > 0 and rng.random() < game["threat"]:
         c.game = None
         c.ambush = U.ambush_site(c, "ambush")
@@ -87,7 +90,7 @@ def start_hack(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str
     for i in free[walls:walls + 3]:
         cells[i] = "cache"
     cells[free[walls + 3]] = "restore"
-    hp = round(60 + 40 * min(2.0, U.scan_strength(c)))
+    hp = round(60 + 40 * min(2.0, U.scan_strength(c)) + perk(c, "hack_hp"))
     c.game = {"type": "hack", "site": c.site, "name": site["name"], "cells": cells, "open": [start], "hp": hp,
               "max": hp, "threat": 0.0, "loot": {}, "log": "Your virus is in. Find the core."}
     return True, f"🔐 Analyzer linked to **{site['name']}**. Coherence {hp}."
@@ -109,9 +112,12 @@ def hack(c, i: int, rng: random.Random) -> tuple[bool, str]:
     kind = g["cells"][i]
     msg, over = "", False
     if kind == "firewall":
-        dmg = rng.randint(*FIREWALL_DMG)
+        dmg = round(rng.randint(*FIREWALL_DMG) * (1 - min(0.6, perk(c, "firewall_resist"))))
+        if perk(c, "hack_shield") and not g.get("shielded"):
+            g["shielded"], dmg = True, 0
         g["hp"] -= dmg
-        msg = f"🔥 Firewall! It burned **{dmg}** coherence" + (" and purged your virus." if g["hp"] <= 0 else ", but it's down.")
+        msg = (f"🔥 Firewall! It burned **{dmg}** coherence" if dmg else "🛡️ Firewall! Your bypass slips past it")
+        msg += " and purged your virus." if g["hp"] <= 0 else ", but it's down."
         if g["hp"] <= 0:
             over = True
             msg += " The cache locks you out."
@@ -125,11 +131,11 @@ def hack(c, i: int, rng: random.Random) -> tuple[bool, str]:
         msg = f"💾 Data cache: {n} {COMMODITIES[item]['name']}."
     elif kind == "core":
         table = HACK_TABLE + ([("sleeper_relics", 1, 3)] if _sec(c) < 0.3 else [])
-        for _ in range(2):
+        for _ in range(2 + (perk(c, "hack_core") > 0)):
             item, lo, hi = rng.choice(table)
             g["loot"][item] = g["loot"].get(item, 0) + rng.randint(lo, hi)
         msg = "💠 **Core cracked!** The vault spills open."
-        over = True
+        g["cracked"] = over = True
     else:
         core = g["cells"].index("core")
         msg = f"Empty node. The core is **{dist(i, core)}** step{'s' if dist(i, core) != 1 else ''} away."
@@ -170,7 +176,9 @@ def start_mine(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     c.game = {"type": "mine", "site": c.site, "name": site["name"], "ore": ore, "rich": rich, "volatile": volatile,
               "mined": [], "cycles": cycles, "unit": unit, "threat": 0.0, "got": 0,
               "log": "Lasers warm. Ore runs in veins: rich rock sits next to rich rock."}
-    return True, f"⛏️ Lasers on **{site['name']}**: {cycles} cycles."
+    hull = U.hull_integrity(U.active_ship(c))
+    warn = f" ⚠️ Your hull is at **{hull:.0%}**: a gas pocket could finish it." if hull < 0.4 else ""
+    return True, f"⛏️ Lasers on **{site['name']}**: {cycles} cycles.{warn}"
 
 
 def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
@@ -185,7 +193,14 @@ def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
     ore = COMMODITIES[g["ore"]]["name"]
     if i in g["volatile"]:
         g["cycles"] -= 2
-        msg = "💥 **Gas pocket!** It flares and fries your lasers: 2 extra cycles lost."
+        hit = U.gas_damage(c, rng)
+        if U.damage_hull(c, hit):
+            c.game = None
+            lost, _ = U.die(c, time.time(), rng)
+            return True, ("💥 **Gas pocket!** The flare rips through what was left of your hull and the ship breaks "
+                          "apart. The blast scatters your cargo.\n" + U.death_note(c, lost))
+        msg = (f"💥 **Gas pocket!** It flares across your hull (**-{hit:.0%}**, now "
+               f"{U.hull_integrity(U.active_ship(c)):.0%}) and fries your lasers: 2 extra cycles lost.")
     else:
         r = g["rich"][i]
         got = U.add_cargo(c, g["ore"], r * g["unit"]) if r else 0
@@ -209,9 +224,14 @@ def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
 def _payout(c, g: dict, kind: str) -> str:
     """Bank what the game earned (hack loot into the hold; mined ore is already there) and profession XP."""
     if kind == "hack":
-        text = U.take_loot(c, g["loot"]) if g["loot"] else "Nothing recovered."
-        return "\n" + text
-    return f"\n⛏️ Mined **{g['got']:,} {COMMODITIES[g['ore']]['name']}** in all."
+        more = perk(c, "hack_loot")
+        loot = {k: max(1, round(n * (1 + more))) for k, n in g["loot"].items()}
+        text = U.take_loot(c, loot) if loot else "Nothing recovered."
+        value = sum(COMMODITIES[k]["price"] * n for k, n in loot.items())
+        return "\n" + text + earn_pp(c, "hacking", bool(g.get("cracked")) + value / HACK_PP_CR)
+    ore = COMMODITIES[g["ore"]]
+    return (f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all."
+            + earn_pp(c, "mining", g["got"] * ore["price"] / U.MINING_PP_CR))
 
 
 def finish(c, rng=None) -> str:

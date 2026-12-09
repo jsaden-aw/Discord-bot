@@ -1,4 +1,4 @@
-"""Professions: Mining, Industry, Trade and Navigation.
+"""Professions: Mining, Industry, Trade, Navigation, Hacking and Exploration.
 
 Each has its own small license board (data/professions.json, made by tools/gen_professions.py). Finishing a
 job (a mining run, a hack, a manufacturing job, a big sale...) pays PP (profession points) straight to that
@@ -14,10 +14,12 @@ SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
 JOBS = {  # how each profession earns PP, shown on the profession screens
-    "mining": "PP from ⛏️ Ferrocline corp jobs: deliver ore or minerals (+1 to +3). Mining itself pays in ore.",
-    "industry": "PP from 🏭 Halvorsen-Teague corp jobs: manufacture and deliver an order (+2 to +3).",
-    "trade": "PP from 📦 Lantern Line corp jobs: courier sealed crates or procure goods (+1 to +3).",
-    "navigation": "PP from 🔐 Quietus corp jobs: recover salvage, data cores and relics (+1 to +3).",
+    "mining": "1 PP per ~1,200 Cr of ore you mine · ⛏️ Ferrocline corp jobs +1 to +3",
+    "industry": "PP for every job you finish (+0.5, more for long jobs) · 🏭 Halvorsen-Teague corp jobs +2 to +3",
+    "trade": "1 PP per ~6,000 Cr you sell · 📦 Lantern Line corp jobs +1 to +3",
+    "navigation": "+¼ PP per gate you jump",
+    "hacking": "+1 PP per core cracked, plus 1 per ~2,500 Cr of loot · 🔐 Quietus corp jobs +1 to +3",
+    "exploration": "+½ PP per signature you resolve, +¼ per wormhole you jump",
 }
 for _pid, _info in PROF_INFO.items():
     _info["jobs"] = JOBS.get(_pid, "PP from finishing jobs")
@@ -102,12 +104,17 @@ def perk(c, key: str) -> float:
     return total
 
 
-def earn_pp(c, pid: str, amount: int) -> str:
-    """A finished job pays PP to one profession board. Returns a note for the player ("" for nothing)."""
-    amount = int(amount)
-    if amount <= 0:
+def earn_pp(c, pid: str, amount: float) -> str:
+    """Work pays PP to one profession board. Fractions add up until they make a whole point.
+    Returns a note for the player ("" while nothing whole was earned)."""
+    if amount <= 0 or pid not in PROF_INFO:
         return ""
     p = prof(c, pid)
+    total = p.get("frac", 0.0) + amount
+    amount = int(total + 1e-9)
+    p["frac"] = round(total - amount, 4)
+    if not amount:
+        return ""
     before = p["level"]
     p["pp"] += amount
     p["earned"] = p.get("earned", 0) + amount

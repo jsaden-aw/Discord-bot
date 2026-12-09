@@ -80,7 +80,9 @@ def ship_line(c: Character) -> str:
     if not ship:
         return "No ship."
     h = HULLS[ship["hull"]]
-    return (f"🛸 **{ship['name']}** ({h['class']}) · cargo **{U.cargo_volume(c):,.0f}/{U.cargo_capacity(c):,} m³** "
+    hull = U.hull_integrity(ship)
+    return (f"🛸 **{ship['name']}** ({h['class']}) · {'🔧' if hull < 1 else '🛡️'} hull **{hull:.0%}**"
+            + (" ⚠️" if hull < 0.4 else "") + f" · cargo **{U.cargo_volume(c):,.0f}/{U.cargo_capacity(c):,} m³** "
             f"· mining ×{U.mining_power(c):.2f} · scan ×{U.scan_strength(c):.2f}")
 
 
@@ -482,10 +484,13 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none")]
     if len(c.ships) > 1:
         lines += ["", "**Your ships**"] + [f"{'▶️' if i == c.active_ship else '▫️'} {s['name']} ({HULLS[s['hull']]['class']})"
+                                           + (f" · hull {U.hull_integrity(s):.0%}" if s.get("dmg") else "")
                                            for i, s in enumerate(c.ships)]
     if c.parts:
         lines += ["", "**In storage:** " + ", ".join(PARTS[p]["name"] for p in c.parts)]
-    lines.append("\n-# Upgrades can be swapped any time while docked. Rigs are permanent: pulling one out destroys it.")
+    lines.append("\n-# Upgrades can be swapped any time while docked. Rigs are permanent: pulling one out destroys it. "
+                 "Hull damage (fights, gas pockets) stays until you repair it at a station, and you start every "
+                 "ship fight with the hull you have.")
     items: list[discord.ui.Item] = []
     if not lock:
         if len(c.ships) > 1:
@@ -528,6 +533,10 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                                  else "🔧" if PARTS[k]["type"] == "upgrade" else "🔩") if fits(k) else "🔒",
                                           description=PARTS[k]["desc"][:100]) for k in ranked]
             items.append(NavSelect("ship_buy", store[:25], placeholder="Buy a part…", row=3))
+    repair = sum(U.repair_cost(s) for s in c.ships if s.get("dmg"))
+    if repair and c.docked and not lock:
+        items.append(NavButton("repair", label=f"Repair all · {repair:,} Cr", emoji="🔧",
+                               style=discord.ButtonStyle.success, row=4))
     items += [NavButton("ship_board", label="License board (LP)", emoji="🚀", style=discord.ButtonStyle.primary, row=4),
               NavButton("hub", row=4, **BACK)]
     return embed_screen("🛸 Hangar", "\n".join(lines) or "Your hangar is empty.", nav_view(*items),
@@ -537,6 +546,11 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
 @action("hangar")
 async def _hangar(interaction, arg):
     await with_char(interaction, hangar_screen)
+
+
+@action("repair")
+async def _repair(interaction, arg):
+    await act(interaction, U.repair_ships, hangar_screen)
 
 
 @action("ship_use")
@@ -660,12 +674,13 @@ def prof_screen(c: Character, note: str | None = None) -> dict:
         fields.append((f"{info['emoji']} {info['name']} · rank {p['level']} · {p['pp']} PP to spend",
                        f"{info['blurb']}\n{info['jobs']} · {p.get('earned', 0)} PP earned · "
                        f"{len(p['unlocked'])}/{len(tree.nodes)} nodes"))
-    body = ("Every finished job pays **PP** to that profession's own license board: better yields, cheaper "
-            f"trades, new ores, advanced blueprints, extra fitting slots. Rank goes up every {RANK_PP} PP earned.")
+    body = ("Doing the work pays **PP** to that profession's own board: mining, building, selling, jumping gates, "
+            "hacking and scanning. 📋 Corp jobs pay extra. Spend PP on better yields, cheaper trades, new ores, "
+            f"advanced blueprints, extra fitting slots. Rank goes up every {RANK_PP} PP earned.")
     lock = needs_ship(c)
     view = nav_view(*[NavButton("prof_board", pid, label=info["name"], emoji=info["emoji"],
-                                style=discord.ButtonStyle.primary, row=0) for pid, info in PROF_INFO.items()],
-                    NavButton("hub", row=1, **BACK))
+                                style=discord.ButtonStyle.primary, row=i // 3) for i, (pid, info) in enumerate(PROF_INFO.items())],
+                    NavButton("hub", row=2, **BACK))
     return embed_screen("🛠️ Professions", body, view, join(lock, note), discord.Color.from_rgb(150, 220, 160), fields)
 
 

@@ -102,7 +102,7 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
             value = qty * COMMODITIES[item]["price"]
             job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.25, 1.45) + 100),
                        pp=1 + (value > 3500), title=f"Procure {qty:,} {COMMODITIES[item]['name']}")
-    else:  # navigation: salvage and relics
+    else:  # hacking: salvage, data cores and relics
         item = rng.choice(["salvaged_parts", "reaver_tags", "data_cores", "data_cores", "neural_lattice", "sleeper_relics"])
         qty = max(1, _round(rng.uniform(600, 2200) / COMMODITIES[item]["price"], 1))
         value = qty * COMMODITIES[item]["price"]

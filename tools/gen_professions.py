@@ -24,14 +24,14 @@ def big(name, perks, desc):
     return {"kind": "passive", "name": name, "passive": perks, "desc": desc}
 
 
-def unlock(name, key, desc):
-    return {"kind": "ability", "name": name, "passive": {key: 1}, "desc": desc}
+def unlock(name, key, desc, value=1):
+    return {"kind": "ability", "name": name, "passive": {key: value}, "desc": desc}
 
 
 PROFESSIONS = {
     "mining": {
         "name": "Mining", "emoji": "⛏️", "color": [240, 190, 90],
-        "blurb": "Strip ore out of asteroid belts. Gain XP for every unit you bring back.",
+        "blurb": "Strip ore out of asteroid belts and harvest gas. Earn PP for the value of the ore you mine.",
         "root": big("Mining Certification", {"mining_yield": 0.0}, "Licensed to run mining lasers in Reach space"),
         "small": [perk("Laser Calibration", {"mining_yield": 0.05}, "+5% mining yield", "YLD"),
                   perk("Ore Sorting", {"refine_yield": 0.03}, "+3% refining yield", "REF"),
@@ -45,7 +45,7 @@ PROFESSIONS = {
     },
     "industry": {
         "name": "Industry", "emoji": "🏭", "color": [150, 200, 255],
-        "blurb": "Run blueprints in station factories. Gain XP for every job you finish.",
+        "blurb": "Run blueprints in station factories. Earn PP for every job you finish (longer jobs pay more).",
         "root": big("Industrial License", {"job_slots": 0}, "Licensed to run manufacturing jobs (1 job at a time)"),
         "small": [perk("Material Efficiency", {"material_eff": 0.02}, "Jobs use 2% fewer materials", "MAT"),
                   perk("Production Efficiency", {"time_eff": 0.05}, "Jobs finish 5% faster", "TIME"),
@@ -59,8 +59,8 @@ PROFESSIONS = {
     },
     "trade": {
         "name": "Trade", "emoji": "📈", "color": [120, 230, 150],
-        "blurb": "Buy low, haul, sell high. Gain XP for the value of everything you sell.",
-        "root": big("Broker License", {"sales_tax": 0.0}, "Licensed to trade on station markets (5% sales tax)"),
+        "blurb": "Buy low, haul, sell high. Earn PP for the value of everything you sell.",
+        "root": big("Broker License", {"sales_tax": 0.0}, "Licensed to trade on station markets (4% sales tax)"),
         "small": [perk("Accounting", {"sales_tax": 0.005}, "-0.5% sales tax", "TAX"),
                   perk("Haggling", {"broker": 0.01}, "Buy 1% cheaper", "BUY"),
                   perk("Salesmanship", {"sell_bonus": 0.01}, "Sell for 1% more", "SELL")],
@@ -69,21 +69,51 @@ PROFESSIONS = {
                   unlock("Regional Market Scanner", "market_scan", "See prices in every system from any station")],
         "ring3": [big("Bulk Contracts", {"sell_bonus": 0.04}, "Sell for 4% more"),
                   big("Fence Network", {"salvage_bonus": 0.2}, "Salvage and loot sell for 20% more"),
-                  unlock("Daytrader", "trade_day", "See tomorrow's price trend arrows on the market")],
+                  unlock("Daytrader", "trade_day", "See where each price is heading over the next 6 hours")],
     },
     "navigation": {
         "name": "Navigation", "emoji": "🧭", "color": [140, 160, 255],
-        "blurb": "Fly further, scan deeper, fight better from the bridge. Gain XP for jumps and scans.",
+        "blurb": "Get where you're going: faster jumps, less fuel, fewer gate camps. Earn PP for every gate you jump. "
+                 "(Ship fitting and combat live on the 🚀 License board.)",
         "root": big("Pilot's License", {"fuel_eff": 0.0}, "Licensed to fly ships through Reach gates"),
-        "small": [perk("Fuel Conservation", {"fuel_eff": 0.1}, "-10% jump fuel cost", "FUEL"),
-                  perk("Astrometrics", {"scan_strength": 0.1}, "+10% scan strength", "SCAN"),
-                  perk("Fire Support Drills", {"ship_combat": 0.05}, "+5% to your ship's combat bonuses", "FIRE")],
-        "ring2": [big("Wormhole Theory", {"wh_stability": 0.25}, "25% chance to recover each scanner probe"),
-                  big("Gunnery Officer", {"ship_combat": 0.15}, "+15% to your ship's combat bonuses"),
-                  unlock("Advanced Fitting", "extra_upgrade", "+1 upgrade slot on every ship")],
-        "ring3": [big("Deep Space Probing", {"scan_strength": 0.3}, "+30% scan strength"),
-                  big("Combat Helm", {"ship_combat": 0.2}, "+20% to your ship's combat bonuses"),
-                  unlock("Rigging", "extra_rig", "+1 rig slot on every ship")],
+        "small": [perk("Fuel Conservation", {"fuel_eff": 0.08}, "-8% jump fuel cost", "FUEL"),
+                  perk("Warp Drive Tuning", {"warp_speed": 0.03}, "Gate jumps and warps take 3% less time", "WARP"),
+                  perk("Route Awareness", {"camp_dodge": 0.04}, "4% less chance to run into a gate camp", "CAMP")],
+        "ring2": [big("Hyperspace Routing", {"warp_speed": 0.08}, "Gate jumps and warps take 8% less time"),
+                  big("Gate Discipline", {"camp_dodge": 0.15}, "15% less chance to run into a gate camp"),
+                  unlock("Fuel Scoops", "fuel_eff", "Gate jumps cost 25% less fuel", 0.25)],
+        "ring3": [big("Interceptor Lines", {"warp_speed": 0.1}, "Gate jumps and warps take 10% less time"),
+                  big("Ghost Running", {"camp_dodge": 0.2}, "20% less chance to run into a gate camp"),
+                  unlock("Deep Space Logistics", "fuel_eff", "Gate jumps cost another 20% less fuel", 0.2)],
+    },
+    "hacking": {
+        "name": "Hacking", "emoji": "🔐", "color": [120, 230, 220],
+        "blurb": "Crack relic and data sites with your analyzer. Earn PP for every core you crack and the loot you pull.",
+        "root": big("Data Analyzer Certification", {"hack_hp": 0}, "Licensed to run data analyzers on relic sites"),
+        "small": [perk("Virus Hardening", {"hack_hp": 8}, "+8 virus coherence", "COH"),
+                  perk("Firewall Analysis", {"firewall_resist": 0.05}, "Firewalls burn 5% less coherence", "FW"),
+                  perk("Data Mining", {"hack_loot": 0.05}, "+5% loot from hacking", "LOOT")],
+        "ring2": [big("Quiet Intrusion", {"hack_quiet": 0.25}, "Pirates notice your hacking 25% slower"),
+                  big("Deep Extraction", {"hack_loot": 0.15}, "+15% loot from hacking"),
+                  unlock("Firewall Bypass", "hack_shield", "The first firewall in every hack does no damage")],
+        "ring3": [big("Overclocked Virus", {"hack_hp": 30}, "+30 virus coherence"),
+                  big("Firewall Mastery", {"firewall_resist": 0.2}, "Firewalls burn 20% less coherence"),
+                  unlock("Core Exploit", "hack_core", "Cracked cores spill one extra haul")],
+    },
+    "exploration": {
+        "name": "Exploration", "emoji": "📡", "color": [200, 150, 255],
+        "blurb": "Scan down wormholes and work wormhole space. Earn PP for every signature you resolve and wormhole "
+                 "you jump.",
+        "root": big("Astrometrics Certification", {"scan_strength": 0.0}, "Licensed to launch scanner probes"),
+        "small": [perk("Astrometrics", {"scan_strength": 0.08}, "+8% scan strength", "SCAN"),
+                  perk("Probe Handling", {"wh_stability": 0.04}, "4% chance to recover each scanner probe", "PRB"),
+                  perk("Sleeper Studies", {"sleeper_loot": 0.05}, "+5% loot from fights in wormhole space", "LOOT")],
+        "ring2": [big("Deep Space Probing", {"scan_strength": 0.25}, "+25% scan strength"),
+                  big("Wormhole Theory", {"wh_stability": 0.2}, "20% chance to recover each scanner probe"),
+                  unlock("Signature Analysis", "sig_sure", "A scan always resolves at least one signature if any are there")],
+        "ring3": [big("Sleeper Archaeology", {"sleeper_loot": 0.2}, "+20% loot from fights in wormhole space"),
+                  big("Pinpoint Scanning", {"scan_strength": 0.3}, "+30% scan strength"),
+                  unlock("Wormhole Navigation", "wh_mass", "Fly ships one size class bigger through any wormhole")],
     },
 }
 

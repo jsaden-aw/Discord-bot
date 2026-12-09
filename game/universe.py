@@ -15,7 +15,7 @@ from collections import deque
 from .data import BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
 from . import jspace as J
 from . import market as M
-from .professions import perk
+from .professions import earn_pp, perk
 
 HOME = "teshra"  # where every pilot starts
 FUEL_PER_JUMP = 20  # credits per gate jump
@@ -402,6 +402,81 @@ def unfit_part(c, part: str) -> tuple[bool, str]:
     return True, f"Unfitted the **{PARTS[part]['name']}** and put it in storage."
 
 
+# ---------------------------------------------------------------- hull damage
+REPAIR_RATE = 0.12  # a full repair costs this share of the hull's price...
+REPAIR_FLOOR = 600  # ...or at least this much per hull size (hulls with no price: the Rustwing, the Skiff)
+GAS_DMG = (0.08, 0.14)  # hull lost to one gas pocket in high-sec; up to double in null and wormholes
+
+
+def hull_integrity(ship: dict | None) -> float:
+    """How much of a ship's hull is left, 0..1. Damage stays until you pay for repairs at a station."""
+    return 1.0 if not ship else max(0.0, 1.0 - ship.get("dmg", 0.0))
+
+
+def damage_hull(c, frac: float) -> bool:
+    """Your active ship takes hull damage (a share of its hull). True if the hull gave out."""
+    ship = active_ship(c)
+    if not ship or frac <= 0:
+        return False
+    ship["dmg"] = round(min(1.0, ship.get("dmg", 0.0) + frac), 4)
+    return ship["dmg"] >= 1.0
+
+
+def set_hull(c, integrity: float) -> None:
+    """After a ship fight: the hull is left where the fight left it (a survivor always keeps a sliver)."""
+    ship = active_ship(c)
+    if not ship:
+        return
+    dmg = round(max(0.0, min(0.99, 1.0 - integrity)), 4)
+    if dmg > 0:
+        ship["dmg"] = dmg
+    else:
+        ship.pop("dmg", None)
+
+
+def gas_damage(c, rng: random.Random) -> float:
+    """Hull lost to one gas pocket: worse in dangerous space, softer on bigger hulls."""
+    sec = max(0.0, min(1.0, system(c).get("sec", 0.0)))
+    ship = active_ship(c)
+    size = HULLS[ship["hull"]].get("size", 1) if ship else 1
+    return rng.uniform(*GAS_DMG) * (1 + 0.5 * (sec < 0.5) + 0.5 * (sec < 0.2)) / (1 + 0.25 * (size - 1))
+
+
+def repair_cost(ship: dict) -> int:
+    h = HULLS[ship["hull"]]
+    full = max(REPAIR_FLOOR * h.get("size", 1), (h.get("price") or 0) * REPAIR_RATE)
+    return math.ceil(full * ship.get("dmg", 0.0))
+
+
+def repair_ships(c) -> tuple[bool, str]:
+    """Pay to repair your ships at a station: the one you're flying first, as far as your credits go."""
+    if not c.docked:
+        return False, "Dock at a station to repair."
+    me = active_ship(c)
+    hurt = sorted((s for s in c.ships if s.get("dmg")), key=lambda s: s is not me)
+    if not hurt:
+        return False, "Your ships are in perfect shape."
+    fixed, spent = [], 0
+    for s in hurt:
+        cost = repair_cost(s)
+        if cost <= c.gold:
+            c.gold -= cost
+            spent += cost
+            s.pop("dmg", None)
+            fixed.append(s["name"])
+        elif c.gold > 0:
+            s["dmg"] = round(s["dmg"] * (1 - c.gold / cost), 4)
+            spent += c.gold
+            c.gold = 0
+            fixed.append(f"{s['name']} (partly, to {hull_integrity(s):.0%})")
+            break
+        else:
+            break
+    if not fixed:
+        return False, f"You can't afford it: {repair_cost(hurt[0]):,} Cr for the {hurt[0]['name']}."
+    return True, f"🔧 Repaired the {', '.join(fixed)} for **{spent:,} Cr**."
+
+
 def board_ship(c, index: int) -> None:
     """Make ship index the active one. Each ship keeps its own hold: the one you leave takes its cargo with it."""
     old, new = active_ship(c), c.ships[index]
@@ -636,7 +711,8 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
     came_from = ([t["from"]] + t["path"])[-2]
     c.transit, c.site, c.docked = None, f"gate:{came_from}", None
     text = (f"🌌 Arrived in **{SYSTEMS[c.location]['name']}** "
-            f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**.")
+            f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**."
+            + earn_pp(c, "navigation", NAV_PP_JUMP * len(t["path"])).replace("\n", " "))
     if t.get("camp") and camps:
         c.ambush = ambush_site(c, "camp")
         return text + " 🚨 **GATE CAMP!** Pirates were waiting on the gate."
@@ -672,7 +748,7 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     camp = None
     if rng:
         for i, sid in enumerate(path):
-            if rng.random() < gate_camp_chance(sid):
+            if rng.random() < gate_camp_chance(sid) * (1 - min(0.6, perk(c, "camp_dodge"))):
                 camp, path = sid, path[:i + 1]
                 break
     cost = jump_cost(c) * len(path)
@@ -996,7 +1072,7 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
     moved = (f" Dumping that much dropped the price here {1 - math.exp(delta):.0%}; it recovers over a few hours."
              if delta <= -0.01 else "")
     return True, (f"Sold **{qty:,} {COMMODITIES[item]['name']}** for **{total:,} Cr** "
-                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}")
+                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}" + earn_pp(c, "trade", total / TRADE_PP_CR))
 
 
 # ---------------------------------------------------------------- station trading: orders and the station hangar
@@ -1054,7 +1130,8 @@ def settle_orders(c, now: float) -> list[str]:
                 notes.append(f"📥 Buy order: {filled:,} {name} bought at {where} (in the station hangar there).")
             else:
                 c.gold += int(paid)
-                notes.append(f"📤 Sell order: {filled:,} {name} sold at {where} for {int(paid):,} Cr.")
+                notes.append(f"📤 Sell order: {filled:,} {name} sold at {where} for {int(paid):,} Cr."
+                             + earn_pp(c, "trade", paid / TRADE_PP_CR))
         if o["qty"] <= 0:
             c.orders.remove(o)
             notes.append(f"✅ Your {o['side']} order for {COMMODITIES[o['item']]['name']} at "
@@ -1222,6 +1299,13 @@ def mining_yield(c, now: float) -> tuple[int, float]:
     return min(units, room), minutes
 
 
+MINING_PP_CR = 1200  # Mining PP: one per this much ore value mined
+TRADE_PP_CR = 6000  # Trade PP: one per this much sold
+NAV_PP_JUMP = 0.25  # Navigation PP per gate jumped
+SCAN_PP = 0.5  # Exploration PP per signature resolved
+WH_PP = 0.25  # Exploration PP per wormhole jumped
+
+
 def collect_mining(c, now: float) -> tuple[bool, str]:
     if not c.mining:
         return False, "No mining run to collect."
@@ -1229,7 +1313,7 @@ def collect_mining(c, now: float) -> tuple[bool, str]:
     units, minutes = mining_yield(c, now)
     c.mining = None
     got = add_cargo(c, ore, units)
-    pp = ""
+    pp = earn_pp(c, "mining", got * COMMODITIES[ore]["price"] / MINING_PP_CR)
     return True, (f"⛏️ Mined **{got:,} {COMMODITIES[ore]['name']}** in {minutes:.0f} min."
                   + pp)
 
@@ -1351,7 +1435,8 @@ def collect_jobs(c, now: float) -> list[str]:
                 left.append(job)
                 done.append(f"📦 {product_name(job['bp'])} is ready but your cargo hold is full.")
                 continue
-            done.append(f"🏭 Delivered: **{got}**")
+            done.append(f"🏭 Delivered: **{got}**"
+                        + earn_pp(c, "industry", 0.5 + BLUEPRINTS[job["bp"]].get("minutes", 30) / 60))
         else:
             left.append(job)
     c.jobs = left
@@ -1427,6 +1512,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
         return [], f"📡 No unknown signatures in this system.{kept} ({J.probes(c)} probes left)"
     odds = scan_chance(c)
     found = [w for w in hidden if rng.random() < odds]
+    if not found and perk(c, "sig_sure"):  # Signature Analysis: a scan never comes back empty-handed
+        found = [rng.choice(hidden)]
     c.bookmarks += [w["id"] for w in found]
     left = len(hidden) - len(found)
     rest = f" {left} signature{'s' if left != 1 else ''} still unresolved." if left else ""
@@ -1434,7 +1521,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
         return [], f"📡 Probes picked up {len(hidden)} signature{'s' if len(hidden) > 1 else ''} but couldn't resolve " \
                    f"any.{kept} ({J.probes(c)} probes left)"
     names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
-    return found, f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)"
+    return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)"
+                   + earn_pp(c, "exploration", SCAN_PP * len(found)))
 
 
 def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
@@ -1447,7 +1535,7 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
     if c.site != f"sig:{conn_id}":
         return False, "Warp to the wormhole first."
     size = HULLS[active_ship(c)["hull"]].get("size", 1)
-    limit = min(J.max_size(x) for x in (w["a"], w["b"]))
+    limit = min(J.max_size(x) for x in (w["a"], w["b"])) + int(perk(c, "wh_mass"))  # Wormhole Navigation
     if size > limit:
         return False, (f"Your {HULLS[active_ship(c)['hull']]['class']} is too massive for this wormhole "
                        f"(it takes up to {J.SIZE_NAMES[limit]}).")
@@ -1458,6 +1546,8 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
     c.location, c.site, c.docked, c.game, c.wh = dest, f"sig:{conn_id}", None, None, None
     if conn_id not in c.bookmarks:
         c.bookmarks.append(conn_id)
+    note += earn_pp(c, "exploration", WH_PP).strip()
+    note = note + "\n" if note and not note.endswith("\n") else note
     back = f"The way back collapses <t:{int(w['end'])}:R>." + (" ⚠️ It's at end of life." if J.eol(w, now) else "")
     if J.is_j(dest):
         j = J.JSYS[dest]

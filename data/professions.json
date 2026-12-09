@@ -7,7 +7,7 @@
    190,
    90
   ],
-  "blurb": "Strip ore out of asteroid belts. Gain XP for every unit you bring back.",
+  "blurb": "Strip ore out of asteroid belts and harvest gas. Earn PP for the value of the ore you mine.",
   "start": "mining_root",
   "regions": {
    "mining": {
@@ -608,7 +608,7 @@
    200,
    255
   ],
-  "blurb": "Run blueprints in station factories. Gain XP for every job you finish.",
+  "blurb": "Run blueprints in station factories. Earn PP for every job you finish (longer jobs pay more).",
   "start": "industry_root",
   "regions": {
    "industry": {
@@ -1209,7 +1209,7 @@
    230,
    150
   ],
-  "blurb": "Buy low, haul, sell high. Gain XP for the value of everything you sell.",
+  "blurb": "Buy low, haul, sell high. Earn PP for the value of everything you sell.",
   "start": "trade_root",
   "regions": {
    "trade": {
@@ -1240,7 +1240,7 @@
     "passive": {
      "sales_tax": 0.0
     },
-    "desc": "Licensed to trade on station markets (5% sales tax)",
+    "desc": "Licensed to trade on station markets (4% sales tax)",
     "short": "Trade",
     "region": "trade",
     "pos": [
@@ -1571,7 +1571,7 @@
     "passive": {
      "trade_day": 1
     },
-    "desc": "See tomorrow's price trend arrows on the market",
+    "desc": "See where each price is heading over the next 6 hours",
     "region": "trade",
     "pos": [
      21.07,
@@ -1810,7 +1810,7 @@
    160,
    255
   ],
-  "blurb": "Fly further, scan deeper, fight better from the bridge. Gain XP for jumps and scans.",
+  "blurb": "Get where you're going: faster jumps, less fuel, fewer gate camps. Earn PP for every gate you jump. (Ship fitting and combat live on the 🚀 License board.)",
   "start": "navigation_root",
   "regions": {
    "navigation": {
@@ -1853,9 +1853,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -1865,12 +1865,12 @@
    },
    "navigation_01": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      64.72,
@@ -1879,12 +1879,12 @@
    },
    "navigation_02": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      64.72,
@@ -1895,9 +1895,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -1907,12 +1907,12 @@
    },
    "navigation_04": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      35.28,
@@ -1921,12 +1921,12 @@
    },
    "navigation_05": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      35.28,
@@ -1937,9 +1937,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -1949,11 +1949,11 @@
    },
    "navigation_11": {
     "kind": "passive",
-    "name": "Wormhole Theory",
+    "name": "Hyperspace Routing",
     "passive": {
-     "wh_stability": 0.25
+     "warp_speed": 0.08
     },
-    "desc": "25% chance to recover each scanner probe",
+    "desc": "Gate jumps and warps take 8% less time",
     "region": "navigation",
     "pos": [
      76.85,
@@ -1962,12 +1962,12 @@
    },
    "navigation_12": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      80.53,
@@ -1976,12 +1976,12 @@
    },
    "navigation_13": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      69.93,
@@ -1990,11 +1990,11 @@
    },
    "navigation_14": {
     "kind": "passive",
-    "name": "Gunnery Officer",
+    "name": "Gate Discipline",
     "passive": {
-     "ship_combat": 0.15
+     "camp_dodge": 0.15
     },
-    "desc": "+15% to your ship's combat bonuses",
+    "desc": "15% less chance to run into a gate camp",
     "region": "navigation",
     "pos": [
      50.0,
@@ -2005,9 +2005,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -2017,12 +2017,12 @@
    },
    "navigation_16": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      19.47,
@@ -2031,11 +2031,11 @@
    },
    "navigation_17": {
     "kind": "ability",
-    "name": "Advanced Fitting",
+    "name": "Fuel Scoops",
     "passive": {
-     "extra_upgrade": 1
+     "fuel_eff": 0.25
     },
-    "desc": "+1 upgrade slot on every ship",
+    "desc": "Gate jumps cost 25% less fuel",
     "region": "navigation",
     "pos": [
      23.15,
@@ -2044,12 +2044,12 @@
    },
    "navigation_18": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      39.4,
@@ -2060,9 +2060,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -2072,12 +2072,12 @@
    },
    "navigation_21": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      78.93,
@@ -2086,11 +2086,11 @@
    },
    "navigation_22": {
     "kind": "passive",
-    "name": "Deep Space Probing",
+    "name": "Interceptor Lines",
     "passive": {
-     "scan_strength": 0.3
+     "warp_speed": 0.1
     },
-    "desc": "+30% scan strength",
+    "desc": "Gate jumps and warps take 10% less time",
     "region": "navigation",
     "pos": [
      94.32,
@@ -2099,12 +2099,12 @@
    },
    "navigation_23": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      88.97,
@@ -2115,9 +2115,9 @@
     "kind": "stat",
     "name": "Fuel Conservation",
     "passive": {
-     "fuel_eff": 0.1
+     "fuel_eff": 0.08
     },
-    "desc": "-10% jump fuel cost",
+    "desc": "-8% jump fuel cost",
     "short": "FUEL",
     "region": "navigation",
     "pos": [
@@ -2127,11 +2127,11 @@
    },
    "navigation_25": {
     "kind": "passive",
-    "name": "Combat Helm",
+    "name": "Ghost Running",
     "passive": {
-     "ship_combat": 0.2
+     "camp_dodge": 0.2
     },
-    "desc": "+20% to your ship's combat bonuses",
+    "desc": "20% less chance to run into a gate camp",
     "region": "navigation",
     "pos": [
      34.61,
@@ -2140,12 +2140,12 @@
    },
    "navigation_26": {
     "kind": "stat",
-    "name": "Astrometrics",
+    "name": "Warp Drive Tuning",
     "passive": {
-     "scan_strength": 0.1
+     "warp_speed": 0.03
     },
-    "desc": "+10% scan strength",
-    "short": "SCAN",
+    "desc": "Gate jumps and warps take 3% less time",
+    "short": "WARP",
     "region": "navigation",
     "pos": [
      11.03,
@@ -2154,12 +2154,12 @@
    },
    "navigation_27": {
     "kind": "stat",
-    "name": "Fire Support Drills",
+    "name": "Route Awareness",
     "passive": {
-     "ship_combat": 0.05
+     "camp_dodge": 0.04
     },
-    "desc": "+5% to your ship's combat bonuses",
-    "short": "FIRE",
+    "desc": "4% less chance to run into a gate camp",
+    "short": "CAMP",
     "region": "navigation",
     "pos": [
      5.68,
@@ -2168,11 +2168,11 @@
    },
    "navigation_28": {
     "kind": "ability",
-    "name": "Rigging",
+    "name": "Deep Space Logistics",
     "passive": {
-     "extra_rig": 1
+     "fuel_eff": 0.2
     },
-    "desc": "+1 rig slot on every ship",
+    "desc": "Gate jumps cost another 20% less fuel",
     "region": "navigation",
     "pos": [
      21.07,
@@ -2400,6 +2400,1208 @@
    [
     "navigation_27",
     "navigation_28"
+   ]
+  ]
+ },
+ "hacking": {
+  "name": "Hacking",
+  "emoji": "🔐",
+  "color": [
+   120,
+   230,
+   220
+  ],
+  "blurb": "Crack relic and data sites with your analyzer. Earn PP for every core you crack and the loot you pull.",
+  "start": "hacking_root",
+  "regions": {
+   "hacking": {
+    "name": "Hacking",
+    "emoji": "🔐",
+    "color": [
+     120,
+     230,
+     220
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "hacking_root": {
+    "kind": "keystone",
+    "name": "Data Analyzer Certification",
+    "passive": {
+     "hack_hp": 0
+    },
+    "desc": "Licensed to run data analyzers on relic sites",
+    "short": "Hacking",
+    "region": "hacking",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "hacking_00": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "hacking_01": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "hacking_02": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "hacking_03": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "hacking_04": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "hacking_05": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "hacking_10": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "hacking_11": {
+    "kind": "passive",
+    "name": "Quiet Intrusion",
+    "passive": {
+     "hack_quiet": 0.25
+    },
+    "desc": "Pirates notice your hacking 25% slower",
+    "region": "hacking",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "hacking_12": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "hacking_13": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "hacking_14": {
+    "kind": "passive",
+    "name": "Deep Extraction",
+    "passive": {
+     "hack_loot": 0.15
+    },
+    "desc": "+15% loot from hacking",
+    "region": "hacking",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "hacking_15": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "hacking_16": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "hacking_17": {
+    "kind": "ability",
+    "name": "Firewall Bypass",
+    "passive": {
+     "hack_shield": 1
+    },
+    "desc": "The first firewall in every hack does no damage",
+    "region": "hacking",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "hacking_18": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "hacking_20": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "hacking_21": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "hacking_22": {
+    "kind": "passive",
+    "name": "Overclocked Virus",
+    "passive": {
+     "hack_hp": 30
+    },
+    "desc": "+30 virus coherence",
+    "region": "hacking",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "hacking_23": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "hacking_24": {
+    "kind": "stat",
+    "name": "Virus Hardening",
+    "passive": {
+     "hack_hp": 8
+    },
+    "desc": "+8 virus coherence",
+    "short": "COH",
+    "region": "hacking",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "hacking_25": {
+    "kind": "passive",
+    "name": "Firewall Mastery",
+    "passive": {
+     "firewall_resist": 0.2
+    },
+    "desc": "Firewalls burn 20% less coherence",
+    "region": "hacking",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "hacking_26": {
+    "kind": "stat",
+    "name": "Firewall Analysis",
+    "passive": {
+     "firewall_resist": 0.05
+    },
+    "desc": "Firewalls burn 5% less coherence",
+    "short": "FW",
+    "region": "hacking",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "hacking_27": {
+    "kind": "stat",
+    "name": "Data Mining",
+    "passive": {
+     "hack_loot": 0.05
+    },
+    "desc": "+5% loot from hacking",
+    "short": "LOOT",
+    "region": "hacking",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "hacking_28": {
+    "kind": "ability",
+    "name": "Core Exploit",
+    "passive": {
+     "hack_core": 1
+    },
+    "desc": "Cracked cores spill one extra haul",
+    "region": "hacking",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "hacking_00",
+    "hacking_01"
+   ],
+   [
+    "hacking_00",
+    "hacking_05"
+   ],
+   [
+    "hacking_00",
+    "hacking_10"
+   ],
+   [
+    "hacking_00",
+    "hacking_18"
+   ],
+   [
+    "hacking_00",
+    "hacking_root"
+   ],
+   [
+    "hacking_01",
+    "hacking_02"
+   ],
+   [
+    "hacking_01",
+    "hacking_11"
+   ],
+   [
+    "hacking_01",
+    "hacking_root"
+   ],
+   [
+    "hacking_02",
+    "hacking_03"
+   ],
+   [
+    "hacking_02",
+    "hacking_12"
+   ],
+   [
+    "hacking_02",
+    "hacking_13"
+   ],
+   [
+    "hacking_02",
+    "hacking_root"
+   ],
+   [
+    "hacking_03",
+    "hacking_04"
+   ],
+   [
+    "hacking_03",
+    "hacking_14"
+   ],
+   [
+    "hacking_03",
+    "hacking_root"
+   ],
+   [
+    "hacking_04",
+    "hacking_05"
+   ],
+   [
+    "hacking_04",
+    "hacking_15"
+   ],
+   [
+    "hacking_04",
+    "hacking_16"
+   ],
+   [
+    "hacking_04",
+    "hacking_root"
+   ],
+   [
+    "hacking_05",
+    "hacking_17"
+   ],
+   [
+    "hacking_05",
+    "hacking_root"
+   ],
+   [
+    "hacking_10",
+    "hacking_11"
+   ],
+   [
+    "hacking_10",
+    "hacking_18"
+   ],
+   [
+    "hacking_10",
+    "hacking_20"
+   ],
+   [
+    "hacking_10",
+    "hacking_21"
+   ],
+   [
+    "hacking_11",
+    "hacking_12"
+   ],
+   [
+    "hacking_11",
+    "hacking_21"
+   ],
+   [
+    "hacking_11",
+    "hacking_22"
+   ],
+   [
+    "hacking_12",
+    "hacking_13"
+   ],
+   [
+    "hacking_12",
+    "hacking_22"
+   ],
+   [
+    "hacking_12",
+    "hacking_23"
+   ],
+   [
+    "hacking_13",
+    "hacking_14"
+   ],
+   [
+    "hacking_13",
+    "hacking_23"
+   ],
+   [
+    "hacking_13",
+    "hacking_24"
+   ],
+   [
+    "hacking_14",
+    "hacking_15"
+   ],
+   [
+    "hacking_14",
+    "hacking_24"
+   ],
+   [
+    "hacking_14",
+    "hacking_25"
+   ],
+   [
+    "hacking_15",
+    "hacking_16"
+   ],
+   [
+    "hacking_15",
+    "hacking_25"
+   ],
+   [
+    "hacking_15",
+    "hacking_26"
+   ],
+   [
+    "hacking_16",
+    "hacking_17"
+   ],
+   [
+    "hacking_16",
+    "hacking_26"
+   ],
+   [
+    "hacking_16",
+    "hacking_27"
+   ],
+   [
+    "hacking_17",
+    "hacking_18"
+   ],
+   [
+    "hacking_17",
+    "hacking_28"
+   ],
+   [
+    "hacking_18",
+    "hacking_20"
+   ],
+   [
+    "hacking_20",
+    "hacking_21"
+   ],
+   [
+    "hacking_20",
+    "hacking_28"
+   ],
+   [
+    "hacking_21",
+    "hacking_22"
+   ],
+   [
+    "hacking_22",
+    "hacking_23"
+   ],
+   [
+    "hacking_23",
+    "hacking_24"
+   ],
+   [
+    "hacking_24",
+    "hacking_25"
+   ],
+   [
+    "hacking_25",
+    "hacking_26"
+   ],
+   [
+    "hacking_26",
+    "hacking_27"
+   ],
+   [
+    "hacking_27",
+    "hacking_28"
+   ]
+  ]
+ },
+ "exploration": {
+  "name": "Exploration",
+  "emoji": "📡",
+  "color": [
+   200,
+   150,
+   255
+  ],
+  "blurb": "Scan down wormholes and work wormhole space. Earn PP for every signature you resolve and wormhole you jump.",
+  "start": "exploration_root",
+  "regions": {
+   "exploration": {
+    "name": "Exploration",
+    "emoji": "📡",
+    "color": [
+     200,
+     150,
+     255
+    ],
+    "label_pos": [
+     12,
+     3
+    ]
+   }
+  },
+  "costs": {
+   "stat": 1,
+   "passive": 2,
+   "ability": 3,
+   "keystone": 0
+  },
+  "max_keystones": 1,
+  "nodes": {
+   "exploration_root": {
+    "kind": "keystone",
+    "name": "Astrometrics Certification",
+    "passive": {
+     "scan_strength": 0.0
+    },
+    "desc": "Licensed to launch scanner probes",
+    "short": "Exploration",
+    "region": "exploration",
+    "pos": [
+     50,
+     50
+    ]
+   },
+   "exploration_00": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     50.0,
+     33.0
+    ]
+   },
+   "exploration_01": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     64.72,
+     41.5
+    ]
+   },
+   "exploration_02": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     64.72,
+     58.5
+    ]
+   },
+   "exploration_03": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     50.0,
+     67.0
+    ]
+   },
+   "exploration_04": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     35.28,
+     58.5
+    ]
+   },
+   "exploration_05": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     35.28,
+     41.5
+    ]
+   },
+   "exploration_10": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     60.6,
+     20.87
+    ]
+   },
+   "exploration_11": {
+    "kind": "passive",
+    "name": "Deep Space Probing",
+    "passive": {
+     "scan_strength": 0.25
+    },
+    "desc": "+25% scan strength",
+    "region": "exploration",
+    "pos": [
+     76.85,
+     34.5
+    ]
+   },
+   "exploration_12": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     80.53,
+     55.38
+    ]
+   },
+   "exploration_13": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     69.93,
+     73.75
+    ]
+   },
+   "exploration_14": {
+    "kind": "passive",
+    "name": "Wormhole Theory",
+    "passive": {
+     "wh_stability": 0.2
+    },
+    "desc": "20% chance to recover each scanner probe",
+    "region": "exploration",
+    "pos": [
+     50.0,
+     81.0
+    ]
+   },
+   "exploration_15": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     30.07,
+     73.75
+    ]
+   },
+   "exploration_16": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     19.47,
+     55.38
+    ]
+   },
+   "exploration_17": {
+    "kind": "ability",
+    "name": "Signature Analysis",
+    "passive": {
+     "sig_sure": 1
+    },
+    "desc": "A scan always resolves at least one signature if any are there",
+    "region": "exploration",
+    "pos": [
+     23.15,
+     34.5
+    ]
+   },
+   "exploration_18": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     39.4,
+     20.87
+    ]
+   },
+   "exploration_20": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     50.0,
+     5.0
+    ]
+   },
+   "exploration_21": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     78.93,
+     15.53
+    ]
+   },
+   "exploration_22": {
+    "kind": "passive",
+    "name": "Sleeper Archaeology",
+    "passive": {
+     "sleeper_loot": 0.2
+    },
+    "desc": "+20% loot from fights in wormhole space",
+    "region": "exploration",
+    "pos": [
+     94.32,
+     42.19
+    ]
+   },
+   "exploration_23": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     88.97,
+     72.5
+    ]
+   },
+   "exploration_24": {
+    "kind": "stat",
+    "name": "Astrometrics",
+    "passive": {
+     "scan_strength": 0.08
+    },
+    "desc": "+8% scan strength",
+    "short": "SCAN",
+    "region": "exploration",
+    "pos": [
+     65.39,
+     92.29
+    ]
+   },
+   "exploration_25": {
+    "kind": "passive",
+    "name": "Pinpoint Scanning",
+    "passive": {
+     "scan_strength": 0.3
+    },
+    "desc": "+30% scan strength",
+    "region": "exploration",
+    "pos": [
+     34.61,
+     92.29
+    ]
+   },
+   "exploration_26": {
+    "kind": "stat",
+    "name": "Probe Handling",
+    "passive": {
+     "wh_stability": 0.04
+    },
+    "desc": "4% chance to recover each scanner probe",
+    "short": "PRB",
+    "region": "exploration",
+    "pos": [
+     11.03,
+     72.5
+    ]
+   },
+   "exploration_27": {
+    "kind": "stat",
+    "name": "Sleeper Studies",
+    "passive": {
+     "sleeper_loot": 0.05
+    },
+    "desc": "+5% loot from fights in wormhole space",
+    "short": "LOOT",
+    "region": "exploration",
+    "pos": [
+     5.68,
+     42.19
+    ]
+   },
+   "exploration_28": {
+    "kind": "ability",
+    "name": "Wormhole Navigation",
+    "passive": {
+     "wh_mass": 1
+    },
+    "desc": "Fly ships one size class bigger through any wormhole",
+    "region": "exploration",
+    "pos": [
+     21.07,
+     15.53
+    ]
+   }
+  },
+  "links": [
+   [
+    "exploration_00",
+    "exploration_01"
+   ],
+   [
+    "exploration_00",
+    "exploration_05"
+   ],
+   [
+    "exploration_00",
+    "exploration_10"
+   ],
+   [
+    "exploration_00",
+    "exploration_18"
+   ],
+   [
+    "exploration_00",
+    "exploration_root"
+   ],
+   [
+    "exploration_01",
+    "exploration_02"
+   ],
+   [
+    "exploration_01",
+    "exploration_11"
+   ],
+   [
+    "exploration_01",
+    "exploration_root"
+   ],
+   [
+    "exploration_02",
+    "exploration_03"
+   ],
+   [
+    "exploration_02",
+    "exploration_12"
+   ],
+   [
+    "exploration_02",
+    "exploration_13"
+   ],
+   [
+    "exploration_02",
+    "exploration_root"
+   ],
+   [
+    "exploration_03",
+    "exploration_04"
+   ],
+   [
+    "exploration_03",
+    "exploration_14"
+   ],
+   [
+    "exploration_03",
+    "exploration_root"
+   ],
+   [
+    "exploration_04",
+    "exploration_05"
+   ],
+   [
+    "exploration_04",
+    "exploration_15"
+   ],
+   [
+    "exploration_04",
+    "exploration_16"
+   ],
+   [
+    "exploration_04",
+    "exploration_root"
+   ],
+   [
+    "exploration_05",
+    "exploration_17"
+   ],
+   [
+    "exploration_05",
+    "exploration_root"
+   ],
+   [
+    "exploration_10",
+    "exploration_11"
+   ],
+   [
+    "exploration_10",
+    "exploration_18"
+   ],
+   [
+    "exploration_10",
+    "exploration_20"
+   ],
+   [
+    "exploration_10",
+    "exploration_21"
+   ],
+   [
+    "exploration_11",
+    "exploration_12"
+   ],
+   [
+    "exploration_11",
+    "exploration_21"
+   ],
+   [
+    "exploration_11",
+    "exploration_22"
+   ],
+   [
+    "exploration_12",
+    "exploration_13"
+   ],
+   [
+    "exploration_12",
+    "exploration_22"
+   ],
+   [
+    "exploration_12",
+    "exploration_23"
+   ],
+   [
+    "exploration_13",
+    "exploration_14"
+   ],
+   [
+    "exploration_13",
+    "exploration_23"
+   ],
+   [
+    "exploration_13",
+    "exploration_24"
+   ],
+   [
+    "exploration_14",
+    "exploration_15"
+   ],
+   [
+    "exploration_14",
+    "exploration_24"
+   ],
+   [
+    "exploration_14",
+    "exploration_25"
+   ],
+   [
+    "exploration_15",
+    "exploration_16"
+   ],
+   [
+    "exploration_15",
+    "exploration_25"
+   ],
+   [
+    "exploration_15",
+    "exploration_26"
+   ],
+   [
+    "exploration_16",
+    "exploration_17"
+   ],
+   [
+    "exploration_16",
+    "exploration_26"
+   ],
+   [
+    "exploration_16",
+    "exploration_27"
+   ],
+   [
+    "exploration_17",
+    "exploration_18"
+   ],
+   [
+    "exploration_17",
+    "exploration_28"
+   ],
+   [
+    "exploration_18",
+    "exploration_20"
+   ],
+   [
+    "exploration_20",
+    "exploration_21"
+   ],
+   [
+    "exploration_20",
+    "exploration_28"
+   ],
+   [
+    "exploration_21",
+    "exploration_22"
+   ],
+   [
+    "exploration_22",
+    "exploration_23"
+   ],
+   [
+    "exploration_23",
+    "exploration_24"
+   ],
+   [
+    "exploration_24",
+    "exploration_25"
+   ],
+   [
+    "exploration_25",
+    "exploration_26"
+   ],
+   [
+    "exploration_26",
+    "exploration_27"
+   ],
+   [
+    "exploration_27",
+    "exploration_28"
    ]
   ]
  }
