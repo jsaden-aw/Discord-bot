@@ -129,7 +129,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
                   NavButton("ord", f"s-{sel}", label="Place sell order", emoji="📤", row=2, disabled=not have)]
     items.append(NavButton("orders", label=f"My orders ({len(c.orders)})", emoji="📝", row=2))
     if hangar:
-        items.append(NavButton("collect", label="Load hangar into ship", emoji="📦", row=2,
+        items.append(NavButton("collect", label="Load storage into ship", emoji="📦", row=2,
                                style=discord.ButtonStyle.success))
     items += [NavButton("news", label="Reach Newswire", emoji="📰", row=3), NavButton("hub", row=3, **BACK)]
     return embed_screen(f"📈 Market · {s['name']}", body, nav_view(*items), S.join(lock, note), GOLD, fields)

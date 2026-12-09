@@ -1289,3 +1289,41 @@ def test_boards_reset_once_refunding_a_third(tmp_path):
     db.save(back)
     again = db.get(1)
     assert again.sp == back.sp and again.sp_v == 3  # only once
+
+
+def test_ships_keep_their_own_holds_and_stations_keep_stored_cargo():
+    c = pilot(12, ship=True, gold=50_000)
+    dock_at(c, "aurel_exchange")
+    U.add_cargo(c, "veldite", 100)
+    assert U.buy_hull(c, "mule")[0]
+    mule = len(c.ships) - 1
+    assert U.switch_ship(c, mule)[0] and c.cargo == {}  # the ore stayed in the Rustwing
+    assert U.ship_hold(c, c.ships[0]) == {"veldite": 100}
+    U.add_cargo(c, "veldite", 30)
+    assert U.switch_ship(c, 0)[0] and c.cargo == {"veldite": 100} and c.ships[mule]["cargo"] == {"veldite": 30}
+    ok, msg = U.store_cargo(c, "veldite", 40)
+    assert ok and c.cargo == {"veldite": 60} and c.stash["aurel_exchange"] == {"veldite": 40}
+    assert U.store_cargo(c)[0] and c.cargo == {} and c.stash["aurel_exchange"] == {"veldite": 100}
+    dock_at(c, "port_calder")
+    assert not U.load_cargo(c)[0]  # it stays where you left it
+    dock_at(c, "aurel_exchange")
+    assert U.load_cargo(c, "veldite")[0] and c.cargo == {"veldite": 100} and "aurel_exchange" not in c.stash
+    assert not U.jettison(c, "veldite")[0]  # docked: store it instead
+    in_space(c, "aurel")
+    assert U.jettison(c, "veldite")[0] and c.cargo == {}
+
+
+def test_cargo_screen_draws_docked_and_in_space(tmp_path):
+    import cogs.station as S
+
+    class Bot:
+        db = Database(str(tmp_path / "c.db"))
+
+    c = pilot(12, ship=True)
+    U.add_cargo(c, "veldite", 50)
+    c.stash["aurel_exchange"] = {"korvium": 5}
+    screen = S.cargo_screen(Bot(), c)
+    text = screen["embed"].description
+    assert "Veldite" in text and "Aurel Prime Exchange" in text
+    in_space(c, "teshra")
+    assert "Veldite" in S.cargo_screen(Bot(), c)["embed"].description

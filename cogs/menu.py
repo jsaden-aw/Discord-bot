@@ -65,7 +65,7 @@ HOW_TO_PLAY = (
     "commodities between station markets, ⛏️ mine and refine ore, 🏭 build gear, ship parts and ships from "
     "blueprints, 🛸 buy ships and fit upgrades and rigs, and 📡 scan down wormholes into 30 systems of J-space (gas, moons, Sleepers; bring probes, they shift and collapse) and 🏰 anchor a control tower there. "
     "🛠️ Professions (Mining, Industry, Trade, Navigation) level up as you do them and have their own boards.\n\n"
-    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). Lose your last ship and you get a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies but the total payout grows much faster: ×1 solo, ×3 for two, ×9 for three, ×16 for four, split evenly.\n**♻️ Reset board:** on the license board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the license board.\n"
+    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). Lose your last ship and you get a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies, and each player is paid more: ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad of four.\n**📦 Cargo:** each ship has its own hold, and each station keeps your stored items safe until you come back. 📦 **Cargo** moves stacks between your hold and the station (docked); in space you can jettison.\n**♻️ Reset board:** on the license board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the license board.\n"
     "**🔔 Mission alerts:** get an @ping whenever someone launches a mission here."
 )
 
@@ -371,6 +371,8 @@ def _docked_screen(bot, user, c, note):
     if len(row3) > 5:  # keep every row at 5 buttons
         for i in row3[5:]:
             i.item.row = 4
+    if has_ship:
+        items.append(NavButton("cargo", label="Cargo", emoji="📦", row=4))
     items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
     if st["id"] == "port_calder":
         png = render_spaceport(c, xp_to_next(c.level))
@@ -488,7 +490,8 @@ def _space_screen(bot, user, c, note):
               NavButton("gear", label="My gear", emoji="🎒", row=3),
               NavButton("card", label="Profile", emoji="🪪", row=3),
               NavButton("how", label="How to play", emoji="📖", row=3),
-              NavButton("hub", label="Refresh", emoji="🔄", row=3)]
+              NavButton("hub", label="Refresh", emoji="🔄", row=3),
+              NavButton("cargo", label="Cargo", emoji="📦", row=4)]
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),

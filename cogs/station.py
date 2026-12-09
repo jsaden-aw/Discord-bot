@@ -84,6 +84,78 @@ def ship_line(c: Character) -> str:
             f"· mining ×{U.mining_power(c):.2f} · scan ×{U.scan_strength(c):.2f}")
 
 
+# ================================================================ cargo: ship holds and station storage
+def _stack(item: str, n: int) -> str:
+    info = COMMODITIES[item]
+    return f"**{info['name']}** ×{n:,} · {info['vol'] * n:,.0f} m³ · ~{round(info['price'] * n):,} Cr"
+
+
+def cargo_screen(bot, c: Character, note: str | None = None) -> dict:
+    """Your ship's hold, your other ships' holds, and what you keep in station storage (here and elsewhere)."""
+    lock = needs_ship(c)
+    ship = U.active_ship(c)
+    lines = [ship_line(c)]
+    if ship:
+        lines += ["", f"🛸 **Hold · {ship['name']}**"]
+        lines += [f"• {_stack(i, n)}" for i, n in sorted(c.cargo.items())] or ["-# Empty."]
+    parked = [s for s in c.ships if s is not ship and U.ship_hold(c, s)]
+    if parked:
+        lines += ["", "🚀 **Your other ships' holds** (switch ships in the 🛸 Hangar to use them)"]
+        lines += [f"• {s['name']}: " + ", ".join(f"{n:,} {COMMODITIES[i]['name']}" for i, n in U.ship_hold(c, s).items())
+                  for s in parked]
+    here = c.stash.get(c.docked or "", {})
+    if c.docked:
+        lines += ["", f"🏬 **Storage at {STATIONS[c.docked]['name']}**"]
+        lines += [f"• {_stack(i, n)}" for i, n in sorted(here.items())] or ["-# Empty."]
+    elsewhere = [(sid, items) for sid, items in c.stash.items() if items and sid != c.docked and sid in STATIONS]
+    if elsewhere:
+        lines += ["", "🗺️ **Stored at other stations** (fly there to load it)"]
+        lines += [f"• {STATIONS[sid]['name']} ({SYSTEMS[STATIONS[sid]['system']]['name']}): "
+                  + ", ".join(f"{n:,} {COMMODITIES[i]['name']}" for i, n in items.items()) for sid, items in elsewhere]
+    lines.append("\n-# Station storage is safe and stays at that station. What's in your hold goes down with your "
+                 "ship. Each ship keeps its own hold. Values are base prices: check the 📈 Market for today's.")
+
+    def opts(stock: dict, verb: str):
+        return [discord.SelectOption(label=f"{verb} {COMMODITIES[i]['name']} ×{n:,}"[:100], value=i,
+                                     description=f"{COMMODITIES[i]['vol'] * n:,.0f} m³"[:100])
+                for i, n in sorted(stock.items(), key=lambda kv: -COMMODITIES[kv[0]]["vol"] * kv[1])][:25]
+    items: list[discord.ui.Item] = []
+    if not lock and c.docked:
+        if c.cargo:
+            items.append(NavSelect("cg_store", opts(c.cargo, "Store"), placeholder="Store a stack at this station…", row=0))
+        if here:
+            items.append(NavSelect("cg_load", opts(here, "Load"), placeholder="Load a stack into your ship…", row=1))
+        items += [NavButton("cg_store", "all", label="Store everything", emoji="🏬", row=2, disabled=not c.cargo),
+                  NavButton("cg_load", "all", label="Load everything", emoji="📦", row=2, disabled=not here)]
+    elif not lock and c.cargo and not c.transit:
+        items.append(NavSelect("cg_jet", opts(c.cargo, "Jettison"), placeholder="Jettison a stack (it's gone)…", row=0))
+    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=2),
+              NavButton("hub", label="Back", emoji="⬅️", row=2)]
+    return embed_screen("📦 Cargo", "\n".join(lines), nav_view(*items), join(lock, note), TEAL)
+
+
+@action("cargo")
+async def _cargo(interaction, arg):
+    bot = interaction.client
+    await with_char(interaction, lambda c, n: cargo_screen(bot, c, n))
+
+
+def _cargo_move(fn):
+    async def run(interaction, arg):
+        bot = interaction.client
+        item = None if arg in ("", "all") else arg
+        if item is not None and item not in COMMODITIES:
+            item = "?"
+        await act(interaction, lambda c: fn(c, item) if item != "?" else (False, "Unknown item."),
+                  lambda c, n: cargo_screen(bot, c, n))
+    return run
+
+
+action("cg_store")(_cargo_move(U.store_cargo))
+action("cg_load")(_cargo_move(U.load_cargo))
+action("cg_jet")(_cargo_move(lambda c, item: U.jettison(c, item) if item else (False, "Pick a stack.")))
+
+
 # ================================================================ cloning bay
 def insurance_price(c: Character, cost: int) -> int:
     st = U.station(c)

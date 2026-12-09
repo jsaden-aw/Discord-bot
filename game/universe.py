@@ -339,7 +339,7 @@ def buy_hull(c, hull: str) -> tuple[bool, str]:
     c.gold -= h["price"]
     c.ships.append(new_ship(hull))
     if active_ship(c) is None:
-        c.active_ship = len(c.ships) - 1
+        board_ship(c, len(c.ships) - 1)
     return True, f"Bought a **{h['name']}** ({h['class']}) for {h['price']:,} Cr. It's waiting in your hangar."
 
 
@@ -402,18 +402,39 @@ def unfit_part(c, part: str) -> tuple[bool, str]:
     return True, f"Unfitted the **{PARTS[part]['name']}** and put it in storage."
 
 
+def board_ship(c, index: int) -> None:
+    """Make ship index the active one. Each ship keeps its own hold: the one you leave takes its cargo with it."""
+    old, new = active_ship(c), c.ships[index]
+    c.active_ship = index
+    if old is new:
+        return
+    held = new.pop("cargo", None) or {}
+    if old is not None:
+        old["cargo"] = c.cargo
+    else:  # no ship before: whatever you carried goes aboard
+        for item, n in c.cargo.items():
+            held[item] = held.get(item, 0) + n
+    c.cargo = held
+
+
+def ship_hold(c, ship: dict) -> dict:
+    """What's in a ship's hold (the one you're flying, or a parked one)."""
+    return c.cargo if ship is active_ship(c) else ship.get("cargo", {})
+
+
 def switch_ship(c, index: int) -> tuple[bool, str]:
     if not 0 <= index < len(c.ships):
         return False, "No such ship."
     if in_wormhole(c):
         return False, "You can only switch ships while docked at a station."
-    if cargo_volume(c) > cargo_capacity(c, c.ships[index]):
-        return False, "Your cargo won't fit in that ship's hold. Sell some first."
     ok, why = can_fly(c, c.ships[index]["hull"])
     if not ok:
         return False, why
-    c.active_ship = index
-    return True, f"You're now flying the **{c.ships[index]['name']}**."
+    board_ship(c, index)
+    held = cargo_volume(c)
+    return True, (f"You're now flying the **{c.ships[index]['name']}**"
+                  + (f" ({held:,.0f} m³ already in its hold)." if held else ".")
+                  + " Each ship keeps its own cargo.")
 
 
 def grant_rustwing(c) -> bool:
@@ -423,7 +444,7 @@ def grant_rustwing(c) -> bool:
     c.flags["rustwing"] = True
     if not any(s["hull"] == "rustwing" for s in c.ships):
         c.ships.append(new_ship("rustwing", "Rustwing", fitted=True))
-    c.active_ship = next(i for i, s in enumerate(c.ships) if s["hull"] == "rustwing")
+    board_ship(c, next(i for i, s in enumerate(c.ships) if s["hull"] == "rustwing"))
     return True
 
 
@@ -447,6 +468,7 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
         c.ships.append(new_ship("skiff", fitted=True))
         out["skiff"] = True
     c.active_ship = 0
+    c.cargo = c.ships[0].pop("cargo", None) or {}  # your next ship's hold is yours again
     wreck = None
     if floating:
         wreck = {"system": c.location, "name": f"Wreck of {c.name}'s {ship['name']}", "items": floating,
@@ -1055,6 +1077,75 @@ def cancel_order(c, oid: int) -> tuple[bool, str]:
     hangar = c.stash.setdefault(o["station"], {})
     hangar[o["item"]] = hangar.get(o["item"], 0) + o["qty"]
     return True, f"Cancelled. {o['qty']:,} {name} went to the station hangar."
+
+
+def _fmt_moved(moved: dict) -> str:
+    return ", ".join(f"{n:,} {COMMODITIES[i]['name']}" for i, n in moved.items())
+
+
+def store_cargo(c, item: str | None = None, qty: int | None = None) -> tuple[bool, str]:
+    """Move cargo from your ship's hold into this station's storage, where it stays until you come back for it.
+    item None: everything; qty None: the whole stack."""
+    if not c.docked:
+        return False, "Dock at a station to store cargo."
+    if not c.cargo:
+        return False, "Your hold is empty."
+    items = [item] if item else list(c.cargo)
+    hangar = c.stash.setdefault(c.docked, {})
+    moved = {}
+    for i in items:
+        n = c.cargo.get(i, 0) if qty is None else min(qty, c.cargo.get(i, 0))
+        if n <= 0:
+            continue
+        take_cargo(c, i, n)
+        hangar[i] = hangar.get(i, 0) + n
+        moved[i] = n
+    if not hangar:
+        c.stash.pop(c.docked, None)
+    if not moved:
+        return False, "You don't have that aboard."
+    return True, f"🏬 Stored {_fmt_moved(moved)} at **{STATIONS[c.docked]['name']}**."
+
+
+def load_cargo(c, item: str | None = None, qty: int | None = None) -> tuple[bool, str]:
+    """Move items from this station's storage into your ship's hold, as much as fits."""
+    if not c.docked:
+        return False, "Dock at a station to load from its storage."
+    hangar = c.stash.get(c.docked, {})
+    if not hangar:
+        return False, "Your storage here is empty."
+    if not active_ship(c):
+        return False, "You need a ship to carry it."
+    moved, full = {}, False
+    for i in ([item] if item else list(hangar)):
+        want = hangar.get(i, 0) if qty is None else min(qty, hangar.get(i, 0))
+        if want <= 0:
+            continue
+        k = add_cargo(c, i, want)
+        if k:
+            moved[i] = k
+            hangar[i] -= k
+            if not hangar[i]:
+                del hangar[i]
+        full = full or k < want
+    if not hangar:
+        c.stash.pop(c.docked, None)
+    if not moved:
+        return False, "Your hold is full." if full else "That isn't in storage here."
+    return True, f"📦 Loaded {_fmt_moved(moved)}." + (" Your hold is full: the rest stays in storage." if full else "")
+
+
+def jettison(c, item: str) -> tuple[bool, str]:
+    """Dump a stack out of the hold, in space. It's gone."""
+    if c.docked:
+        return False, "Store it at the station instead: you can only jettison in space."
+    if c.transit:
+        return False, TRANSIT_MSG
+    n = c.cargo.get(item, 0)
+    if not n:
+        return False, "You don't have that aboard."
+    take_cargo(c, item, n)
+    return True, f"🗑️ Jettisoned {n:,} {COMMODITIES[item]['name']}. It drifts off into the dark."
 
 
 def collect_stash(c) -> tuple[bool, str]:
