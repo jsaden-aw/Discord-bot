@@ -433,7 +433,12 @@ def _sprite(shape: str, color: tuple, size: int, flip: bool) -> Image.Image:
     flip = flip != (shape in FACES_LEFT)
     img = Image.new("RGBA", (100 * S, 100 * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    SHAPES.get(shape, _drone)(d, color)
+    if ":" in shape:  # a ship: "concord:3" (shape, size 1-5), see game/ship_sprites.py
+        from .ship_sprites import SHIP_SHAPES
+        base, size_ = shape.split(":", 1)
+        SHIP_SHAPES.get(base, SHIP_SHAPES["frigate"])(d, color, int(size_))
+    else:
+        SHAPES.get(shape, _drone)(d, color)
     # dark outline: dilate the alpha and put it behind
     alpha = img.getchannel("A").filter(ImageFilter.MaxFilter(2 * S + 1))
     outline = Image.new("RGBA", img.size, (8, 10, 20, 255))
@@ -444,8 +449,15 @@ def _sprite(shape: str, color: tuple, size: int, flip: bool) -> Image.Image:
 
 
 def sprite(spec: dict, size: int, flip: bool = False, dead: bool = False) -> Image.Image:
-    """spec: {"shape": "...", "color": [r, g, b]} from the JSON data."""
-    img = _sprite(spec.get("shape", "drone"), tuple(spec.get("color", (180, 180, 200))), size, flip).copy()
+    """spec: {"shape": "...", "color": [r, g, b]} from the JSON data; ships add "ship": True and "size" (1-5)."""
+    shape = spec.get("shape", "drone")
+    if spec.get("ship"):
+        shape = f"{shape}:{spec.get('size', 1)}"
+    img = _sprite(shape, tuple(spec.get("color", (180, 180, 200))), size, flip).copy()
+    if dead and spec.get("ship"):  # a wreck: grey, dim, drifting at an angle
+        gray = img.convert("LA").convert("RGBA")
+        gray.putalpha(img.getchannel("A").point(lambda a: a * 0.4))
+        return gray.rotate(-18 if not flip else 18, resample=Image.BICUBIC)
     if dead:
         gray = img.convert("LA").convert("RGBA")
         gray.putalpha(img.getchannel("A").point(lambda a: a * 0.35))

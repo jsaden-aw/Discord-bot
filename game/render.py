@@ -204,7 +204,8 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
     if active:  # whose turn it is: a gold glow behind them (their name turns gold too, below)
         glow(img, [x - size * 0.5, bottom - size * 0.95, x + size * 0.5, bottom], gold, radius=max(8, size // 8),
              strength=0.55)
-    paste_sprite(img, sprite(f.sprite, size, flip=enemy, dead=dead), (x, bottom), aura=None if dead else col)
+    paste_sprite(img, sprite(f.sprite, size, flip=enemy, dead=dead), (x, bottom), aura=None if dead else col,
+                 shadow=not f.sprite.get("ship"))  # ships float: no floor shadow
     d = ImageDraw.Draw(img)
     bx = x - size / 2 - bw - 8 if enemy else x + size / 2 + 8
     by = bottom - size * 0.6

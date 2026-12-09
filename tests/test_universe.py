@@ -1621,3 +1621,23 @@ def test_combat_anomalies_vary_and_harder_fights_pay_more_lp():
                     seen.add((sid, a["level"]))
     assert len({lv for s, lv in seen if s == "kessra"}) >= 4  # high-sec anomalies come in different sizes
     assert merc_lp(1, 1.0, 1) < merc_lp(1, 1.0, 4) == merc_lp(1) < merc_lp(1, 1.0, 20)
+
+
+def test_every_ship_has_its_own_battle_sprite():
+    from game.art import sprite
+    from game.combat import Fighter
+    from game.data import ENEMIES
+    from game.ship_sprites import SHIP_SHAPES
+    for hull, h in HULLS.items():
+        spec = {"shape": h.get("faction") or h["shape"], "size": h.get("size", 1), "color": h["color"], "ship": True}
+        assert spec["shape"] in SHIP_SHAPES
+        img = sprite(spec, 120)
+        assert img.getbbox() and sprite(spec, 120, flip=True, dead=True).getbbox()
+    for e in ENEMIES:
+        if e.get("ship"):
+            assert e["sprite"]["shape"] in SHIP_SHAPES and 1 <= e["sprite"]["size"] <= 5
+            assert sprite(dict(e["sprite"], ship=True), 120).getbbox()
+    c = pilot(12, ship=True)
+    f = Fighter.from_ship(c)
+    assert f.sprite == {"shape": "runner", "color": list(HULLS["rustwing"]["color"]), "ship": True,
+                        "size": HULLS["rustwing"].get("size", 1)}

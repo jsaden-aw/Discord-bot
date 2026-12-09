@@ -40,6 +40,7 @@ ATTACK_VERBS = {
     "mech": "stomps on", "wraith": "lashes",
     "ship_pirate": "fires on", "ship_drone": "strafes", "ship_scav": "fires on", "ship_sleeper": "lances",
     "runner": "fires on", "hauler": "fires on", "barge": "fires on", "explorer": "fires on", "frigate": "fires on",
+    "concord": "fires on", "compact": "fires on", "covenant": "fires on",
 }
 
 
@@ -130,8 +131,8 @@ class Fighter:
         h = HULLS[ship["hull"]] if ship else {}
         name = f"{c.name}'s {ship['name']}" if ship else f"{c.name}'s pod"
         return cls(name, "players", stats, abilities, passives, user_id=c.user_id,
-                   sprite={"shape": h.get("shape", "runner"), "color": list(h.get("color", [180, 180, 200])),
-                           "ship": True})
+                   sprite={"shape": h.get("faction") or h.get("shape", "runner"),
+                           "color": list(h.get("color", [180, 180, 200])), "ship": True, "size": h.get("size", 1)})
 
     @classmethod
     def from_enemy(cls, e: dict, label: str | None = None, scale: float = 1.0) -> "Fighter":
