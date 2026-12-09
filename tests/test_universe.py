@@ -2092,3 +2092,86 @@ def test_industry_menus_fit_discord():
     every = {o.value for i in screen["view"].children if hasattr(i.item, "options") for o in i.item.options}
     assert {b for b in BLUEPRINTS if not BLUEPRINTS[b].get("invented_from")} <= every  # every plan is on sale
     assert any(v.startswith("iv.") for v in every)
+
+
+# ---------------------------------------------------------------- 🤝 direct trades at one station
+def _two_docked(tmp_path):
+    from game.db import Database as DB
+    db = DB(str(tmp_path / "trade.db"))
+    a, b = pilot(12, ship=True, gold=5000), pilot(12, ship=True, gold=5000)
+    a.user_id, a.name, b.user_id, b.name = 21, "Ana", 22, "Bo"
+    dock_at(a, "aurel_exchange")
+    dock_at(b, "aurel_exchange")
+    db.save(a)
+    db.save(b)
+    return db, a, b
+
+
+def test_trade_needs_both_pilots_at_the_station_and_holds_the_goods(tmp_path):
+    from game import trading as TD
+    db, a, b = _two_docked(tmp_path)
+    assert [p.name for p in TD.pilots_here(db, a)] == ["Bo"]
+    U.store_add(a, "aurel_exchange", "shield_booster", 3)
+    ok, msg = TD.make_offer(db, a, "s-shield_booster", b.user_id, 2, 900, NOW)
+    assert ok and U.stored(a, "aurel_exchange", "shield_booster") == 1  # two held for the offer
+    db.save(a)
+    t = db.trades_of(b.user_id)[0]
+    dock_at(b, "kessra_complex")
+    assert "Dock at" in TD.accept(db, b, t["id"], NOW)[1]
+    dock_at(b, "aurel_exchange")
+    a2 = db.get(a.user_id)
+    dock_at(a2, "kessra_complex")
+    db.save(a2)
+    assert "docked here too" in TD.accept(db, b, t["id"], NOW)[1]  # the seller left
+    dock_at(a2, "aurel_exchange")
+    db.save(a2)
+    ok, msg = TD.accept(db, b, t["id"], NOW)
+    assert ok and b.gold == 5000 - 900 and U.stored(b, "aurel_exchange", "shield_booster") == 2
+    seller = db.get(a.user_id)
+    assert seller.gold == 5000 + 900 and "accepted" in seller.flags["notice"] and not db.trades_of(a.user_id)
+
+
+def test_trade_declines_cancels_lapses_and_gifts(tmp_path):
+    from game import trading as TD
+    db, a, b = _two_docked(tmp_path)
+    U.store_add(a, "aurel_exchange", "med_gel", 4)
+    TD.make_offer(db, a, "s-med_gel", b.user_id, 4, 0, NOW)
+    db.save(a)
+    t = db.trades_of(b.user_id)[0]
+    assert TD.decline(db, b, t["id"])[0]
+    assert U.stored(db.get(a.user_id), "aurel_exchange", "med_gel") == 4  # back with the offering pilot
+    a = db.get(a.user_id)
+    TD.make_offer(db, a, "s-med_gel", b.user_id, 1, 0, NOW)
+    assert TD.decline(db, a, db.trades_of(a.user_id)[0]["id"])[0] and U.stored(a, "aurel_exchange", "med_gel") == 4
+    TD.make_offer(db, a, "s-med_gel", b.user_id, 4, 50, NOW)
+    notes = TD.expire(db, a, NOW + TD.TRADE_HOURS * 3600 + 1)
+    assert "lapsed" in notes[0] and U.stored(a, "aurel_exchange", "med_gel") == 4
+    assert not TD.make_offer(db, a, "cr", b.user_id, 10 ** 6, 0, NOW)[0]  # not that rich
+    ok, _ = TD.make_offer(db, a, "cr", b.user_id, 1000, 0, NOW)
+    assert ok and a.gold == 4000
+    db.save(a)
+    assert TD.accept(db, b, db.trades_of(b.user_id)[0]["id"], NOW)[0] and b.gold == 6000
+
+
+def test_trade_screens_draw(tmp_path):
+    from game import trading as TD
+    import cogs.trade as TR
+    db, a, b = _two_docked(tmp_path)
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+    U.store_add(a, "aurel_exchange", "med_gel", 4)
+    TD.make_offer(db, a, "s-med_gel", b.user_id, 2, 40, NOW + 10 ** 7)
+    db.save(a)
+    for screen in (TR.ptrade_screen(bot, a), TR.ptrade_screen(bot, b), TR.ptrade_to_screen(bot, a, "s-med_gel"),
+                   TR.ptrade_to_screen(bot, a, "cr")):
+        assert len(screen["embed"].description) <= 4096
+        ids = [i.item.custom_id for i in screen["view"].children]
+        assert len(ids) == len(set(ids))
+        rows = {}
+        for i in screen["view"].children:
+            rows[i.item.row] = rows.get(i.item.row, 0) + 1
+        assert all(n <= 5 for n in rows.values())
+    assert "Accept" in str([o.label for i in TR.ptrade_screen(bot, b)["view"].children for o in getattr(i.item, "options", [])])

@@ -599,10 +599,11 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
             label=f"Take: {ITEMS[k]['name']}"[:100], value=k, emoji="🎒",
             description=ITEMS[k].get("desc", "")[:100] or None) for k in gear_here][:25],
             placeholder="Take gear or supplies into your gear…", row=0))
-    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=1),
-              NavButton("industry", label="Industry", emoji="🏭", row=1),
+    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=2),
+              NavButton("industry", label="Industry", emoji="🏭", row=2),
               NavButton("exchange", label="Sell on the Exchange", emoji="🏪", row=1),
-              NavButton("hub", row=1, **BACK)]
+              NavButton("ptrade", label="Trade with a pilot", emoji="🤝", row=1),
+              NavButton("hub", row=2, **BACK)]
     return embed_screen(f"📦 Station storage", "\n".join(lines), nav_view(*items), join(lock, note),
                         discord.Color.from_rgb(170, 160, 140))
 

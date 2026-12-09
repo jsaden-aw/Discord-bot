@@ -326,6 +326,43 @@ class Database:
         self.conn.execute("DELETE FROM listings WHERE id = ?", (listing_id,))
         self.conn.commit()
 
+    # ---------------------------------------------------------------- 🤝 direct trades (game/trading.py)
+    def _trades_table(self) -> None:
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS trades (
+                id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                from_id INTEGER NOT NULL,
+                to_id   INTEGER NOT NULL,
+                body    TEXT NOT NULL
+            )""")
+
+    def add_trade(self, t: dict) -> dict:
+        self._trades_table()
+        cur = self.conn.execute("INSERT INTO trades (from_id, to_id, body) VALUES (?, ?, ?)",
+                                (t["from_id"], t["to_id"], json.dumps(t)))
+        self.conn.commit()
+        t["id"] = cur.lastrowid
+        return t
+
+    def trades_of(self, user_id: int) -> list[dict]:
+        """Offers you made or got."""
+        self._trades_table()
+        return [dict(json.loads(body), id=i) for i, body in self.conn.execute(
+            "SELECT id, body FROM trades WHERE from_id = ? OR to_id = ? ORDER BY id", (user_id, user_id))]
+
+    def trade(self, trade_id) -> dict | None:
+        self._trades_table()
+        try:
+            trade_id = int(trade_id)
+        except (TypeError, ValueError):
+            return None
+        row = self.conn.execute("SELECT id, body FROM trades WHERE id = ?", (trade_id,)).fetchone()
+        return dict(json.loads(row[1]), id=row[0]) if row else None
+
+    def delete_trade(self, trade_id: int) -> None:
+        self.conn.execute("DELETE FROM trades WHERE id = ?", (trade_id,))
+        self.conn.commit()
+
     def save(self, c: Character) -> None:
         self.conn.execute(
             """INSERT INTO characters (user_id, name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state)

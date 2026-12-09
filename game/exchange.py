@@ -136,6 +136,27 @@ def describe(c, code: str) -> tuple[str, str, dict | None, int] | None:
     return None
 
 
+def take_thing(c, code: str, qty: int) -> tuple[str, str, dict | None, int] | None:
+    """Takes up to qty of a listable thing out of this station's storage: (kind, item, data, how many), or None."""
+    from . import universe as U
+    d = describe(c, code)
+    if not d:
+        return None
+    kind, item, data, have = d
+    qty = max(1, min(qty, have))
+    if kind == "item":
+        U.store_take(c, c.docked, item, qty)
+        return kind, item, None, qty
+    if kind == "bp":
+        c.bps.remove(data)
+        return kind, item, {k: v for k, v in data.items() if k not in ("uid", "at")}, 1
+    i = int(code.partition("-")[2])
+    ship = c.ships.pop(i)
+    if c.active_ship > i:
+        c.active_ship -= 1
+    return kind, item, {k: v for k, v in ship.items() if k != "at"}, 1
+
+
 def create(db, c, code: str, qty: int, price: int, now: float) -> tuple[bool, str]:
     from . import universe as U
     if not c.docked or not U.has_service(c, "market"):
@@ -153,18 +174,7 @@ def create(db, c, code: str, qty: int, price: int, now: float) -> tuple[bool, st
     if c.gold < fee:
         return False, f"Listing costs a {fee:,} Cr fee; you have {c.gold:,}."
     c.gold -= fee
-    if kind == "item":
-        U.store_take(c, c.docked, item, qty)
-        data = None
-    elif kind == "bp":
-        c.bps.remove(data)
-        data = {k: v for k, v in data.items() if k not in ("uid", "at")}
-    else:
-        i = int(code.partition("-")[2])
-        ship = c.ships.pop(i)
-        if c.active_ship > i:
-            c.active_ship -= 1
-        data = {k: v for k, v in ship.items() if k != "at"}
+    kind, item, data, qty = take_thing(c, code, qty)
     db.add_listing({"seller": c.user_id, "seller_name": c.name, "station": c.docked, "region": region_of(c.docked),
                     "kind": kind, "item": item, "data": data, "qty": qty, "price": int(price), "created": now,
                     "settled": now, "expires": now + LIST_DAYS * 86400})
@@ -172,7 +182,7 @@ def create(db, c, code: str, qty: int, price: int, now: float) -> tuple[bool, st
                   f"{region_name(region_of(c.docked))} (fee {fee:,} Cr). Buyers anywhere in the region can buy it.")
 
 
-def _deliver(c, listing: dict, n: int) -> None:
+def deliver(c, listing: dict, n: int) -> None:
     """Puts n of a listing into c's storage at the listing's station."""
     from . import universe as U
     st = listing["station"]
@@ -207,7 +217,7 @@ def buy(db, c, listing_id, qty: int, now: float) -> tuple[bool, str]:
     listing["sold"] = listing.get("sold", 0) + n
     listing["earned"] = listing.get("earned", 0) + int(cost * (1 - SALES_TAX))
     db.save_listing(listing)
-    _deliver(c, listing, n)
+    deliver(c, listing, n)
     where = STATIONS[listing["station"]]["name"]
     here = " (here)" if listing["station"] == c.docked else ": fly there to use it"
     return True, (f"🏪 Bought **{n:,}× {thing_name(listing['kind'], listing['item'], listing['data'])}** for "
@@ -267,7 +277,7 @@ def collect(db, c, now: float) -> list[str]:
             x["paid_for"] = x.get("sold", 0)
             x["earned"] = 0
         if x["qty"] > 0 and x["expires"] <= now:
-            _deliver(c, x, x["qty"])
+            deliver(c, x, x["qty"])
             notes.append(f"⌛ Your listing of **{name}** expired: {x['qty']:,} went back into storage at "
                          f"{STATIONS[x['station']]['name']}.")
             x["qty"] = 0
@@ -287,7 +297,7 @@ def cancel(db, c, listing_id, now: float) -> tuple[bool, str]:
     x = db.listing(listing_id)
     if not x:
         return True, "\n".join(notes + ["It had already sold out."])
-    _deliver(c, x, x["qty"])
+    deliver(c, x, x["qty"])
     db.delete_listing(x["id"])
     return True, "\n".join(notes + [f"Cancelled: {x['qty']:,}× {thing_name(x['kind'], x['item'], x['data'])} went "
                                     f"back into storage at {STATIONS[x['station']]['name']} (the fee isn't refunded)."])

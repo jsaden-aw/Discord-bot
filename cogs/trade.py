@@ -11,6 +11,7 @@ from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, sh
 from game import exchange as X
 from game import market as M
 from game import missions as MS
+from game import trading as TD
 from game import universe as U
 from game.data import COMMODITIES, PARTS, STATIONS, SYSTEMS
 
@@ -441,6 +442,8 @@ def exchange_screen(bot, c, note: str | None = None) -> dict:
             placeholder="Cancel one of your listings…", row=2))
     items.append(NavButton("exchange", label="Refresh", emoji="🔄", row=4))
     if c.docked:
+        items.append(NavButton("ptrade", label="Trade with a pilot", emoji="🤝", row=4))
+    if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
     items.append(NavButton("hub", row=4, **BACK))
     return embed_screen("🏪 Exchange", "\n".join(lines), nav_view(*items), S.join(lock, note), EXCH)
@@ -542,3 +545,156 @@ async def _ex_list(interaction, arg):
 async def _ex_cancel(interaction, arg):
     bot = interaction.client
     await _st().act(interaction, lambda c: X.cancel(bot.db, c, arg, time.time()), lambda c, n: exchange_screen(bot, c, n))
+
+
+# ================================================================ 🤝 direct trades between pilots at one station
+TRADE = discord.Color.from_rgb(120, 200, 190)
+
+
+def ptrade_screen(bot, c, note: str | None = None) -> dict:
+    S = _st()
+    lock = S.needs_ship(c)
+    now = time.time()
+    notes = TD.expire(bot.db, c, now)
+    if notes:
+        bot.db.save(c)
+    here = TD.pilots_here(bot.db, c)
+    mine = bot.db.trades_of(c.user_id)
+    incoming = [t for t in mine if t["to_id"] == c.user_id]
+    outgoing = [t for t in mine if t["from_id"] == c.user_id]
+    lines = []
+    if not c.docked:
+        lines.append("Dock at a station to trade with pilots docked there.")
+    else:
+        lines.append(f"**{U.station(c)['name']}** · 💰 **{c.gold:,} Cr** · docked here: "
+                     + (", ".join(f"**{p.name}**" for p in here) if here else "nobody else right now"))
+    if incoming:
+        lines += ["", "**Offers to you**"]
+        for t in incoming:
+            where = "" if t["station"] == c.docked else f" · at {STATIONS[t['station']]['name']} (dock there to accept)"
+            lines.append(f"• From **{t['from_name']}**: {TD.offer_text(t)} · lapses <t:{int(t['expires'])}:R>{where}")
+    if outgoing:
+        lines += ["", f"**Your offers** ({len(outgoing)}/{TD.MAX_OFFERS})"]
+        for t in outgoing:
+            lines.append(f"• To **{t['to_name']}**: {TD.offer_text(t)} · {STATIONS[t['station']]['name']} · lapses "
+                         f"<t:{int(t['expires'])}:R>")
+    lines.append("\n-# Trade straight with another pilot docked at this station: offer something from your storage "
+                 "here (or credits) at a price you type, 0 for a gift. It's held until they accept or decline, and "
+                 f"lapses after {TD.TRADE_HOURS} h. You both have to be docked here for the deal to go through. "
+                 "No fees or tax.")
+    items: list[discord.ui.Item] = []
+    if not lock:
+        answer = []
+        for t in incoming:
+            if t["station"] == c.docked:
+                answer.append(discord.SelectOption(label=f"Accept: {TD.thing_text(t)}"[:100], value=f"ok.{t['id']}",
+                                                   emoji="✅", description=(f"Pay {t['price']:,} Cr to {t['from_name']}"
+                                                                           if t["price"] else
+                                                                           f"A gift from {t['from_name']}")[:100]))
+            answer.append(discord.SelectOption(label=f"Decline: {TD.thing_text(t)}"[:100], value=f"no.{t['id']}",
+                                               emoji="✖️", description=f"From {t['from_name']}"[:100]))
+        if answer:
+            items.append(NavSelect("ptr_answer", answer[:25], placeholder="Answer an offer…", row=0))
+        if here:
+            stock = [(code, name, n) for code, name, n in X.listable(c)]
+            opts = [discord.SelectOption(label="Credits", value="cr", emoji="💰", description=f"You have {c.gold:,} Cr")]
+            opts += [discord.SelectOption(label=f"Offer: {name}"[:100], value=code, emoji="🤝",
+                                          description=f"{n:,} stored here") for code, name, n in stock]
+            items.append(NavSelect("ptr_pick", opts[:25], placeholder="Offer something to a pilot here…", row=1))
+        if outgoing:
+            items.append(NavSelect("ptr_cancel", [discord.SelectOption(
+                label=f"Cancel: {TD.thing_text(t)}"[:100], value=f"no.{t['id']}", emoji="↩️",
+                description=f"To {t['to_name']}"[:100]) for t in outgoing], placeholder="Cancel one of your offers…",
+                row=2))
+    items.append(NavButton("ptrade", label="Refresh", emoji="🔄", row=4))
+    if c.docked:
+        items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
+    items.append(NavButton("hub", row=4, **BACK))
+    return embed_screen("🤝 Trade", "\n".join(lines), nav_view(*items), S.join(lock, note, *notes), TRADE)
+
+
+def ptrade_to_screen(bot, c, code: str, note: str | None = None) -> dict:
+    """Who gets the offer."""
+    here = TD.pilots_here(bot.db, c)
+    if not here:
+        return ptrade_screen(bot, c, _st().join(note, "Nobody else is docked here any more."))
+    what = "credits" if code == "cr" else next((name for cd, name, n in X.listable(c) if cd == code), None)
+    if not what:
+        return ptrade_screen(bot, c, _st().join(note, "That isn't in this station's storage any more."))
+    items = [NavSelect("ptr_to", [discord.SelectOption(label=p.name[:100], value=f"{code}~{p.user_id}", emoji="🧑‍🚀",
+                                                       description=f"Lv {p.level} · docked here")
+                                  for p in here][:25], placeholder="Offer it to…", row=0),
+             NavButton("ptrade", label="Back", emoji="⬅️", row=1)]
+    return embed_screen("🤝 Trade", f"Who should get **{what}**? Next you'll type the price.", nav_view(*items), note,
+                        TRADE)
+
+
+class TradeModal(discord.ui.Modal, title="Make an offer"):
+    def __init__(self, bot, code: str, to_id: int, have: int, name: str):
+        super().__init__()
+        self.bot, self.code, self.to_id = bot, code, to_id
+        self.qty = None
+        if code == "cr":
+            self.qty = discord.ui.TextInput(label="How many credits to give", default="100", max_length=12)
+        elif have > 1:
+            self.qty = discord.ui.TextInput(label=f"How many (you have {have:,})"[:45], default=str(have), max_length=9)
+        if self.qty:
+            self.add_item(self.qty)
+        self.price = None
+        if code != "cr":
+            self.price = discord.ui.TextInput(label=f"Price for all of it, in Cr (0 = gift)"[:45], default="0",
+                                              max_length=12)
+            self.add_item(self.price)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        def num(field, fallback):
+            raw = str(field.value).replace(",", "").replace(" ", "").strip() if field else ""
+            return int(raw) if raw.isdigit() else fallback
+        qty, price = num(self.qty, 1), num(self.price, 0)
+        bot = self.bot
+        c, note = _st().load(bot, interaction.user.id)
+        if not c:
+            return await _st().with_char(interaction, lambda c, n: None)
+        ok, msg = TD.make_offer(bot.db, c, self.code, self.to_id, qty, price, time.time())
+        if ok:
+            bot.db.save(c)
+        await show(interaction, lambda: ptrade_screen(bot, c, _st().join(note, ("✅ " if ok else "❌ ") + msg)))
+
+
+@action("ptrade")
+async def _ptrade(interaction, arg):
+    bot = interaction.client
+    await _st().with_char(interaction, lambda c, n: ptrade_screen(bot, c, n))
+
+
+@action("ptr_pick")
+async def _ptr_pick(interaction, arg):
+    bot = interaction.client
+    await _st().with_char(interaction, lambda c, n: ptrade_to_screen(bot, c, arg, n))
+
+
+@action("ptr_to")
+async def _ptr_to(interaction, arg):
+    bot = interaction.client
+    code, _, uid = arg.partition("~")
+    c = bot.db.get(interaction.user.id)
+    if not c or not uid.isdigit():
+        return await _st().with_char(interaction, lambda c, n: ptrade_screen(bot, c, n))
+    if code == "cr":
+        have, name = c.gold, "credits"
+    else:
+        d = X.describe(c, code)
+        if not d:
+            return await _st().with_char(interaction, lambda c, n: ptrade_screen(
+                bot, c, _st().join(n, "That isn't in this station's storage any more.")))
+        have, name = d[3], X.thing_name(d[0], d[1], d[2])
+    await interaction.response.send_modal(TradeModal(bot, code, int(uid), have, name))
+
+
+@action("ptr_answer")
+@action("ptr_cancel")
+async def _ptr_answer(interaction, arg):
+    bot = interaction.client
+    kind, _, tid = arg.partition(".")
+    fn = (lambda c: TD.accept(bot.db, c, tid, time.time())) if kind == "ok" else (lambda c: TD.decline(bot.db, c, tid))
+    await _st().act(interaction, fn, lambda c, n: ptrade_screen(bot, c, n))
