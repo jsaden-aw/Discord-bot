@@ -1902,3 +1902,132 @@ def test_security_missions_point_the_way_and_show_up_in_the_warp_list(tmp_path):
     bot.db.save(c)
     text, opts = warp_options()
     assert any(o.value == f"mission:{m['id']}" for o in opts) and "is here" in text
+
+
+# ---------------------------------------------------------------- 🏪 Exchange: the player market
+def _traders(tmp_path):
+    from game.db import Database as DB
+    db = DB(str(tmp_path / "x.db"))
+    a = pilot(12, ship=True, gold=10 ** 5)
+    a.user_id, a.name = 11, "Seller"
+    b = pilot(12, ship=True, gold=10 ** 5)
+    b.user_id, b.name = 12, "Buyer"
+    dock_at(a, "aurel_exchange")
+    dock_at(b, "kessra_complex")  # same region (Concord Core), another system
+    return db, a, b
+
+
+def test_exchange_lists_in_the_region_and_delivers_to_the_listing_station(tmp_path):
+    from game import exchange as X
+    db, a, b = _traders(tmp_path)
+    U.store_add(a, "aurel_exchange", "shield_booster", 3)
+    val = X.value("item", "shield_booster")
+    gold = a.gold
+    ok, msg = X.create(db, a, "s-shield_booster", 3, val, NOW)
+    assert ok and not U.stored(a, "aurel_exchange", "shield_booster") and a.gold < gold  # fee paid
+    x = db.listings("concord_core")[0]
+    ok, msg = X.buy(db, b, x["id"], 2, NOW + 60)
+    assert ok and U.stored(b, "aurel_exchange", "shield_booster") == 2 and "fly there" in msg
+    assert not X.buy(db, a, x["id"], 1, NOW + 60)[0]  # your own
+    far = pilot(12, ship=True, gold=10 ** 5)
+    far.user_id = 13
+    dock_at(far, "cinder_foundry")  # Ashen Marches: another region
+    assert "region" in X.buy(db, far, x["id"], 1, NOW + 60)[1]
+    gold = a.gold
+    notes = X.collect(db, a, NOW + 120)
+    assert a.gold == gold + int(2 * val * (1 - X.SALES_TAX)) and notes
+
+
+def test_npc_buyers_are_slow_and_stop_above_value(tmp_path):
+    from game import exchange as X
+    db, a, b = _traders(tmp_path)
+    val = X.value("item", "shield_booster")
+    U.store_add(a, "aurel_exchange", "shield_booster", 20)
+    X.create(db, a, "s-shield_booster", 10, val, NOW)
+    X.create(db, a, "s-shield_booster", 10, int(val * 1.5), NOW)
+    X.settle_region(db, "concord_core", NOW + 86400)
+    fair, dear = sorted(db.listings_of(a.user_id), key=lambda x: x["price"])
+    assert 0 < 10 - fair["qty"] <= 4  # about 2 a day per region at the value
+    assert dear["qty"] == 10  # too dear for NPCs
+    X.settle_region(db, "concord_core", NOW + 86400)  # settling twice changes nothing
+    assert db.listing(fair["id"])["qty"] == fair["qty"]
+
+
+def test_listings_expire_back_into_storage_and_can_be_cancelled(tmp_path):
+    from game import exchange as X
+    db, a, b = _traders(tmp_path)
+    U.store_add(a, "aurel_exchange", "pulse_rifle", 1)
+    X.create(db, a, "s-pulse_rifle", 1, 10 ** 6, NOW)
+    notes = X.collect(db, a, NOW + (X.LIST_DAYS + 1) * 86400)
+    assert U.stored(a, "aurel_exchange", "pulse_rifle") == 1 and "expired" in notes[0] and not db.listings_of(a.user_id)
+    assert U.buy_blueprint(a, "bp_mule")[0]
+    bpo = a.bps[-1]
+    ok, _ = X.create(db, a, f"b-{bpo['uid']}", 1, 5000, NOW)
+    assert ok and bpo not in a.bps
+    x = db.listings_of(a.user_id)[0]
+    assert X.demand_class("bp", "bp_mule") is None  # blueprints: players only
+    assert X.cancel(db, a, x["id"], NOW)[0] and a.bps[-1]["bp"] == "bp_mule" and a.bps[-1]["at"] == "aurel_exchange"
+
+
+def test_ships_sell_parked_and_arrive_parked(tmp_path):
+    from game import exchange as X
+    db, a, b = _traders(tmp_path)
+    assert U.buy_hull(a, "mule")[0]
+    i = len(a.ships) - 1
+    assert X.create(db, a, f"p-{U.active_ship(a) and a.active_ship}", 1, 100, NOW)[0] is False  # not the one you fly
+    ok, _ = X.create(db, a, f"p-{i}", 1, 3000, NOW)
+    assert ok and len(a.ships) == 1
+    x = db.listings_of(a.user_id)[0]
+    assert X.buy(db, b, x["id"], 1, NOW)[0]
+    assert b.ships[-1]["hull"] == "mule" and b.ships[-1]["at"] == "aurel_exchange"
+
+
+def test_crafting_pays_and_shops_never_undercut_crafters():
+    from game import exchange as X
+    from game.data import ITEMS as IT, PARTS as PT, build_cost
+    for bp in BLUEPRINTS.values():
+        kind, pid, _ = bp["makes"]
+        table = {"item": IT, "part": PT, "hull": HULLS}.get(kind)
+        if not table:
+            continue
+        xkind = "ship" if kind == "hull" else "item"
+        val = X.value(xkind, pid)
+        assert val > build_cost(kind, pid) * 1.3, pid  # worth making
+        price = table[pid].get("price")
+        if price and not table[pid].get("crafted"):
+            assert price > val * 1.4, pid  # the shop costs more than a crafted one
+    for k, it in IT.items():  # nothing bought in a shop sells to NPCs at a profit
+        if it.get("price") and not it.get("crafted"):
+            assert X.value("item", k) * X.NPC_MAX < it["price"], k
+    for k, p in PT.items():
+        if p.get("price") and not p.get("crafted"):
+            assert X.value("item", k) * X.NPC_MAX < p["price"], k
+    c = pilot(12, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    assert not U.buy_part(c, "gravimetric_rig")[0] and not c.buy("plasma_cannon")[0]  # craft-only
+
+
+def test_exchange_screens_draw(tmp_path):
+    from game import exchange as X
+    import cogs.trade as TR
+    db, a, b = _traders(tmp_path)
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+    U.store_add(a, "aurel_exchange", "med_gel", 4)
+    U.store_add(a, "aurel_exchange", "shield_booster", 1)
+    X.create(db, a, "s-shield_booster", 1, 300, NOW)
+    for screen in (TR.exchange_screen(bot, a), TR.exchange_screen(bot, b),
+                   TR.exchange_buy_screen(bot, b, db.listings_of(a.user_id)[0]["id"]),
+                   TR.exchange_sell_screen(bot, a, "s-med_gel")):
+        e = screen["embed"]
+        assert len(e.description) <= 4096
+        rows = {}
+        for i in screen["view"].children:
+            rows[i.item.row] = rows.get(i.item.row, 0) + 1
+            if hasattr(i.item, "options"):
+                vals = [o.value for o in i.item.options]
+                assert len(vals) == len(set(vals)) <= 25
+        assert all(n <= 5 for n in rows.values())

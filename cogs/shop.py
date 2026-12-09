@@ -51,6 +51,9 @@ def shop_screen(c: Character, tab: str = "weapon", selected: str | None = None, 
         elif selected in c.gear:
             items.append(NavButton("equip", f"{selected}-shop", label=f"Equip {it['name']}", emoji="🧰", row=2,
                                    style=discord.ButtonStyle.success))
+        elif it.get("crafted"):
+            items.append(NavButton("noop", label="Crafted only: 🏪 Exchange or 🏭 Industry", emoji="🔒", row=2,
+                                   disabled=True))
         else:
             items.append(NavButton("buy", selected, label=f"Buy for {it['price']} cr", emoji="🛒", row=2,
                                    style=discord.ButtonStyle.success, disabled=c.gold < it["price"]))

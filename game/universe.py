@@ -558,8 +558,9 @@ def sold_here(c, hull: str) -> bool:
 
 def buy_part(c, part: str) -> tuple[bool, str]:
     p = PARTS.get(part)
-    if not p or p.get("price") is None:
-        return False, "That part isn't sold. Some can only be manufactured."
+    if not p or p.get("price") is None or p.get("crafted"):
+        return False, ("That part isn't sold in shops: it's built from an advanced blueprint. Buy one from another "
+                       "pilot on the 🏪 Exchange, or build it in 🏭 Industry.")
     if not (has_service(c, "outfit") or has_service(c, "shipyard")):
         return False, "No outfitter or shipyard here."
     if c.gold < p["price"]:

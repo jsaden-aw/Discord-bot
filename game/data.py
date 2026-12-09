@@ -39,3 +39,43 @@ SHIP_BOARD_RAW: dict = _load("ship_board.json")  # made by tools/gen_shipboard.p
 SHIP_BOARD_V1: dict = _load("ship_board_v1.json")  # the first ship board, kept to move old saves across
 SLOTS = ("weapon", "armor")  # gear you wear
 SHOP_TABS = ("weapon", "armor", "supply")  # supply = consumables, used between contract stages
+
+
+# ---------------------------------------------------------------- crafted goods: build costs and shop prices
+# Player-made goods have to be worth making and worth buying from other players (🏪 Exchange), so shops never
+# undercut a crafter: a shop charges at least SHOP_OVER_VALUE × the value of a crafted one, which is CRAFT_VALUE ×
+# what it costs to build (materials at their base price plus the job fee). Goods made from advanced blueprints
+# (Advanced Industry) aren't sold in shops at all: they're "crafted" only, bought from players or built yourself.
+# Prices are adjusted here when the game loads; "base_price" keeps the old one (selling gear back uses it).
+CRAFT_VALUE = 1.4
+SHOP_OVER_VALUE = 1.5
+_PRODUCTS = {"item": ITEMS, "part": PARTS, "hull": HULLS}
+
+
+def build_cost(kind: str, pid: str) -> float | None:
+    """Cheapest cost to build one, from any blueprint that makes it. None if nothing does."""
+    costs = [(sum(COMMODITIES[m]["price"] * q for m, q in bp["mats"].items()) + bp["fee"]) / bp["makes"][2]
+             for bp in BLUEPRINTS.values() if bp["makes"][0] == kind and bp["makes"][1] == pid]
+    return min(costs) if costs else None
+
+
+def _nice(x: float) -> int:
+    step = 5 if x < 100 else 10 if x < 1000 else 50 if x < 10_000 else 500
+    return int(-(-x // step) * step)
+
+
+def _price_crafted_goods() -> None:
+    for bp in BLUEPRINTS.values():
+        kind, pid, _ = bp["makes"]
+        table = _PRODUCTS.get(kind)
+        if table is None or pid not in table:
+            continue
+        p = table[pid]
+        p.setdefault("base_price", p.get("price"))
+        if bp.get("needs") == "bp_tier2" and kind in ("item", "part"):
+            p["crafted"] = True
+        if p.get("price") is not None:
+            p["price"] = max(p["price"], _nice(build_cost(kind, pid) * CRAFT_VALUE * SHOP_OVER_VALUE))
+
+
+_price_crafted_goods()

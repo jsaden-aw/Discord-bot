@@ -8,10 +8,11 @@ import time
 import discord
 
 from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, show
+from game import exchange as X
 from game import market as M
 from game import missions as MS
 from game import universe as U
-from game.data import COMMODITIES, STATIONS, SYSTEMS
+from game.data import COMMODITIES, PARTS, STATIONS, SYSTEMS
 
 GOLD = discord.Color.from_rgb(255, 200, 110)
 NEWS = discord.Color.from_rgb(120, 170, 255)
@@ -131,7 +132,9 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
     if hangar:
         items.append(NavButton("collect", label="Load storage into ship", emoji="📦", row=2,
                                style=discord.ButtonStyle.success))
-    items += [NavButton("news", label="Reach Newswire", emoji="📰", row=3), NavButton("hub", row=3, **BACK)]
+    items += [NavButton("exchange", label="Exchange (player market)", emoji="🏪", row=3,
+                        style=discord.ButtonStyle.success),
+              NavButton("news", label="Reach Newswire", emoji="📰", row=3), NavButton("hub", row=3, **BACK)]
     return embed_screen(f"📈 Market · {s['name']}", body, nav_view(*items), S.join(lock, note), GOLD, fields)
 
 
@@ -373,3 +376,169 @@ async def _job_done(interaction, arg):
 @action("job_drop")
 async def _job_drop(interaction, arg):
     await _st().act(interaction, lambda c: MS.abandon(c, arg), jobs_screen)
+
+
+# ================================================================ 🏪 Exchange: the player market
+EXCH = discord.Color.from_rgb(230, 170, 90)
+
+
+def _pct(f: float) -> str:
+    return "at its value" if f == 1.0 else f"{(f - 1) * 100:+.0f}%"
+
+
+def exchange_screen(bot, c, note: str | None = None) -> dict:
+    """Listings in your region: buy, list from this station's storage, and your own listings."""
+    S = _st()
+    lock = S.needs_ship(c)
+    now = time.time()
+    region = X.region_of(c.docked)
+    mine = bot.db.listings_of(c.user_id)
+    lines = []
+    others = []
+    if not region:
+        lines.append("Dock at a station to use the Exchange. Listings show up anywhere in their own region.")
+    else:
+        X.settle_region(bot.db, region, now)
+        others = sorted((x for x in bot.db.listings(region) if x["seller"] != c.user_id and x["qty"] > 0
+                         and x["expires"] > now), key=lambda x: (X.thing_name(x["kind"], x["item"], x["data"]), x["price"]))
+        lines.append(f"**{X.region_name(region)}** · 💰 **{c.gold:,} Cr** · {len(others)} listing"
+                     f"{'s' if len(others) != 1 else ''} from other pilots")
+        for x in others[:15]:
+            lines.append(f"• **{X.thing_name(x['kind'], x['item'], x['data'])}** ×{x['qty']:,} · **{x['price']:,} Cr** "
+                         f"each · {STATIONS[x['station']]['name']} · {x['seller_name']}")
+        if len(others) > 15:
+            lines.append(f"-# …and {len(others) - 15} more in the menu.")
+        if not others:
+            lines.append("Nobody else is selling anything in this region right now.")
+    if mine:
+        lines += ["", f"**Your listings** ({len(mine)}/{X.MAX_LISTINGS})"]
+        for x in mine:
+            lines.append(f"• {X.thing_name(x['kind'], x['item'], x['data'])} ×{x['qty']:,} at {x['price']:,} Cr · "
+                         f"{STATIONS[x['station']]['name']} ({X.region_name(x['region'])}) · ends "
+                         f"<t:{int(x['expires'])}:R> · {X.eta_text(x)}")
+    lines.append(f"\n-# Sell what you make or find: list it from this station's storage at your price (fee "
+                 f"{X.LIST_FEE:.0%} up front, {X.SALES_TAX:.0%} tax on sales). Pilots docked anywhere in the same "
+                 "region can buy it, and it goes into their storage at the station it was listed at. NPC buyers take "
+                 "ship parts, gear, supplies and ships slowly, at about what a crafted one is worth (faster if you "
+                 "undercut that); blueprints only sell to players. Your credits are paid when you open the Exchange.")
+    items: list[discord.ui.Item] = []
+    if region and not lock:
+        if others:
+            cheapest = sorted(others, key=lambda x: x["price"] / max(1, X.value(x["kind"], x["item"], x["data"])))
+            items.append(NavSelect("ex_pick", [discord.SelectOption(
+                label=f"{X.thing_name(x['kind'], x['item'], x['data'])} · {x['price']:,} Cr"[:100], value=str(x["id"]),
+                emoji="🛒", description=f"×{x['qty']:,} at {STATIONS[x['station']]['name']} · {x['seller_name']}"[:100])
+                for x in cheapest][:25], placeholder="Buy…", row=0))
+        stock = X.listable(c) if U.has_service(c, "market") else []
+        if stock:
+            items.append(NavSelect("ex_sell", [discord.SelectOption(
+                label=f"Sell: {name}"[:100], value=code, emoji="🏷️", description=f"{n:,} stored here")
+                for code, name, n in stock][:25], placeholder="Sell something stored here…", row=1))
+    if mine:
+        items.append(NavSelect("ex_cancel", [discord.SelectOption(
+            label=f"Cancel: {X.thing_name(x['kind'], x['item'], x['data'])}"[:100], value=str(x["id"]), emoji="✖️",
+            description=f"×{x['qty']:,} at {x['price']:,} Cr · {STATIONS[x['station']]['name']}"[:100]) for x in mine][:25],
+            placeholder="Cancel one of your listings…", row=2))
+    items.append(NavButton("exchange", label="Refresh", emoji="🔄", row=4))
+    if c.docked:
+        items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
+    items.append(NavButton("hub", row=4, **BACK))
+    return embed_screen("🏪 Exchange", "\n".join(lines), nav_view(*items), S.join(lock, note), EXCH)
+
+
+def exchange_buy_screen(bot, c, listing_id, note: str | None = None) -> dict:
+    S = _st()
+    x = bot.db.listing(listing_id)
+    if not x or x["qty"] <= 0:
+        return exchange_screen(bot, c, S.join(note, "That listing is gone."))
+    st = STATIONS[x["station"]]
+    lines = [f"**{X.thing_name(x['kind'], x['item'], x['data'])}** · ×{x['qty']:,} at **{x['price']:,} Cr** each · "
+             f"sold by {x['seller_name']}",
+             f"📍 At **{st['name']}** ({SYSTEMS[st['system']]['name']}): what you buy goes into your storage there.",
+             f"Worth about {X.value(x['kind'], x['item'], x['data']):,} Cr (what NPC buyers pay) · "
+             f"💰 you have **{c.gold:,} Cr**"]
+    if x["kind"] == "ship":
+        fit = x["data"].get("upgrades", []) + x["data"].get("rigs", [])
+        if fit:
+            lines.append("Comes fitted: " + ", ".join(PARTS[p]["name"] for p in fit))
+    items: list[discord.ui.Item] = []
+    for q in sorted({1, min(5, x["qty"]), x["qty"]}):
+        items.append(NavButton("ex_buy", f"{x['id']}-{q}", label=f"Buy {q:,} · {q * x['price']:,} Cr", emoji="🛒",
+                               row=0, style=discord.ButtonStyle.success, disabled=c.gold < q * x["price"]))
+    items.append(NavButton("exchange", label="Back to the Exchange", emoji="🏪", row=1))
+    return embed_screen("🏪 Exchange · buy", "\n".join(lines), nav_view(*items), note, EXCH)
+
+
+def exchange_sell_screen(bot, c, code: str, note: str | None = None) -> dict:
+    S = _st()
+    d = X.describe(c, code)
+    if not d:
+        return exchange_screen(bot, c, S.join(note, "That isn't in this station's storage any more."))
+    kind, item, data, have = d
+    val = X.value(kind, item, data)
+    npc = X.demand_class(kind, item)
+    lines = [f"**{X.thing_name(kind, item, data)}** · {have:,} stored here · worth about **{val:,} Cr** each",
+             f"Listing in **{X.region_name(X.region_of(c.docked))}** · fee {X.LIST_FEE:.0%} up front · "
+             f"{X.SALES_TAX:.0%} tax on sales",
+             (f"Pick a price. Nearer the value sells faster to NPC buyers; over {X.NPC_MAX:.0%} of it, only players "
+              "will buy.") if npc else "Blueprints only sell to other players: price it for them."]
+    opts, seen = [], set()
+    for q in ((have, 1) if have > 1 else (1,)):
+        for f in X.PRICE_STEPS:
+            price = max(1, round(val * f))
+            if (q, price) in seen:  # cheap things: two steps can round to one price
+                continue
+            seen.add((q, price))
+            eta = X.eta_text({"kind": kind, "item": item, "price": price, "qty": q})
+            opts.append(discord.SelectOption(label=f"List {q:,} at {price:,} Cr each ({_pct(f)})"[:100],
+                                             value=f"{code}~{q}~{price}", emoji="🏷️", description=eta[:100]))
+    items = [NavSelect("ex_list", opts[:25], placeholder="List at…", row=0),
+             NavButton("exchange", label="Back to the Exchange", emoji="🏪", row=1)]
+    return embed_screen("🏪 Exchange · sell", "\n".join(lines), nav_view(*items), note, EXCH)
+
+
+@action("exchange")
+async def _exchange(interaction, arg):
+    bot = interaction.client
+    c, note = _st().load(bot, interaction.user.id)
+    if not c:
+        return await _st().with_char(interaction, lambda c, n: None)
+    paid = X.collect(bot.db, c, time.time())
+    if paid:
+        bot.db.save(c)
+    await show(interaction, lambda: exchange_screen(bot, c, _st().join(note, *paid)))
+
+
+@action("ex_pick")
+async def _ex_pick(interaction, arg):
+    bot = interaction.client
+    await _st().with_char(interaction, lambda c, n: exchange_buy_screen(bot, c, arg, n))
+
+
+@action("ex_buy")
+async def _ex_buy(interaction, arg):
+    bot = interaction.client
+    lid, _, q = arg.partition("-")
+    await _st().act(interaction, lambda c: X.buy(bot.db, c, lid, int(q) if q.isdigit() else 1, time.time()),
+                    lambda c, n: exchange_screen(bot, c, n))
+
+
+@action("ex_sell")
+async def _ex_sell(interaction, arg):
+    bot = interaction.client
+    await _st().with_char(interaction, lambda c, n: exchange_sell_screen(bot, c, arg, n))
+
+
+@action("ex_list")
+async def _ex_list(interaction, arg):
+    bot = interaction.client
+    code, q, price = (arg.split("~") + ["", "", ""])[:3]
+    await _st().act(interaction, lambda c: X.create(bot.db, c, code, int(q) if q.isdigit() else 1,
+                                                    int(price) if price.isdigit() else 0, time.time()),
+                    lambda c, n: exchange_screen(bot, c, n))
+
+
+@action("ex_cancel")
+async def _ex_cancel(interaction, arg):
+    bot = interaction.client
+    await _st().act(interaction, lambda c: X.cancel(bot.db, c, arg, time.time()), lambda c, n: exchange_screen(bot, c, n))

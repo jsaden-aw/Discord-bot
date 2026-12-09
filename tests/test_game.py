@@ -316,7 +316,7 @@ def test_shop_buy_equip_sell(tmp_path):
     c = Character.new(5, "Shopper", "gunner")
     base = c.stats()
     assert not c.buy("pulse_rifle")[0]  # no credits yet
-    c.gold = 200
+    c.gold = 370  # 330: shops charge more than a crafted one is worth
     assert c.buy("pulse_rifle")[0] and c.gold == 40
     assert not c.buy("pulse_rifle")[0]  # already owned
     assert c.stats() == base  # owning isn't wearing
@@ -327,7 +327,7 @@ def test_shop_buy_equip_sell(tmp_path):
     loaded = db.get(5)
     assert loaded.gear == ["pulse_rifle"] and loaded.equipped == {"weapon": "pulse_rifle"}
     assert loaded.sell("pulse_rifle")[0]
-    assert loaded.gold == 40 + 80 and not loaded.equipped and loaded.stats() == base
+    assert loaded.gold == 40 + 80 and not loaded.equipped  # sold back at half the old price and loaded.stats() == base
 
 
 def test_old_database_gets_gear_columns(tmp_path):

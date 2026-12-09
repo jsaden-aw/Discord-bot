@@ -167,6 +167,9 @@ class Character:
         item = ITEMS.get(item_id)
         if not item:
             return False, "That item isn't sold here."
+        if item.get("crafted"):
+            return False, (f"The **{item['name']}** isn't sold in shops: it's built from an advanced blueprint. "
+                           "Buy one from another pilot on the 🏪 Exchange, or build it in 🏭 Industry.")
         supply = item["slot"] == "supply"
         if supply and self.supplies.get(item_id, 0) >= MAX_SUPPLY:
             return False, f"You can't carry more than {MAX_SUPPLY} **{item['name']}**."
@@ -192,7 +195,8 @@ class Character:
         return True
 
     def sell_price(self, item_id: str) -> int:
-        return int(ITEMS[item_id]["price"] * SELL_BACK)
+        it = ITEMS[item_id]
+        return int((it.get("base_price") or it["price"]) * SELL_BACK)
 
     def sell(self, item_id: str) -> tuple[bool, str]:
         if item_id not in self.gear:

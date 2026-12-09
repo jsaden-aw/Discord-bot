@@ -487,6 +487,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 placeholder="Buy capital ship plans…", row=3))
     if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
+        items.append(NavButton("exchange", label="Exchange", emoji="🏪", row=4))
     items.append(NavButton("industry", label="Refresh", emoji="🔄", row=4))
     items.append(NavButton("hub", row=4, **BACK))
     return embed_screen("🏭 Industry", "\n".join(lines), nav_view(*items), join(lock, note), discord.Color.from_rgb(150, 200, 255))
@@ -580,6 +581,7 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
             placeholder="Take gear or supplies into your gear…", row=0))
     items += [NavButton("hangar", label="Hangar", emoji="🛸", row=1),
               NavButton("industry", label="Industry", emoji="🏭", row=1),
+              NavButton("exchange", label="Sell on the Exchange", emoji="🏪", row=1),
               NavButton("hub", row=1, **BACK)]
     return embed_screen(f"📦 Station storage", "\n".join(lines), nav_view(*items), join(lock, note),
                         discord.Color.from_rgb(170, 160, 140))
@@ -668,7 +670,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
             # Discord shows 25 options at most: parts you can fit first (weapons and miners top), then locked ones
             def fits(k):
                 return not PARTS[k].get("license") or bool(U.perk(c, PARTS[k]["license"]))
-            ranked = sorted((k for k, p in PARTS.items() if p.get("price")),
+            ranked = sorted((k for k, p in PARTS.items() if p.get("price") and not p.get("crafted")),
                             key=lambda k: (not fits(k), PARTS[k].get("role") is None, str(PARTS[k].get("tier"))))
             store = [discord.SelectOption(label=f"{PARTS[k]['name']} · {PARTS[k]['price']:,} Cr"[:100], value=f"part.{k}",
                                           emoji=("🔫" if PARTS[k].get("role") == "weapon" else "⛏️" if PARTS[k].get("role") == "miner"

@@ -281,6 +281,51 @@ class Database:
         for sid in [system] if system else SYSTEMS:
             U.CONTROL[sid] = U.controller(self.influence(sid))
 
+    # ---------------------------------------------------------------- 🏪 Exchange listings (game/exchange.py)
+    def _listings_table(self) -> None:
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS listings (
+                id     INTEGER PRIMARY KEY AUTOINCREMENT,
+                seller INTEGER NOT NULL,
+                region TEXT NOT NULL,
+                body   TEXT NOT NULL
+            )""")
+
+    def add_listing(self, x: dict) -> dict:
+        self._listings_table()
+        cur = self.conn.execute("INSERT INTO listings (seller, region, body) VALUES (?, ?, ?)",
+                                (x["seller"], x["region"], json.dumps(x)))
+        self.conn.commit()
+        x["id"] = cur.lastrowid
+        return x
+
+    def _rows(self, where: str, args: tuple) -> list[dict]:
+        self._listings_table()
+        return [dict(json.loads(body), id=i) for i, body in
+                self.conn.execute(f"SELECT id, body FROM listings WHERE {where} ORDER BY id", args)]
+
+    def listings(self, region: str) -> list[dict]:
+        return self._rows("region = ?", (region,))
+
+    def listings_of(self, seller: int) -> list[dict]:
+        return self._rows("seller = ?", (seller,))
+
+    def listing(self, listing_id) -> dict | None:
+        try:
+            listing_id = int(listing_id)
+        except (TypeError, ValueError):
+            return None
+        rows = self._rows("id = ?", (listing_id,))
+        return rows[0] if rows else None
+
+    def save_listing(self, x: dict) -> None:
+        self.conn.execute("UPDATE listings SET body = ? WHERE id = ?", (json.dumps(x), x["id"]))
+        self.conn.commit()
+
+    def delete_listing(self, listing_id: int) -> None:
+        self.conn.execute("DELETE FROM listings WHERE id = ?", (listing_id,))
+        self.conn.commit()
+
     def save(self, c: Character) -> None:
         self.conn.execute(
             """INSERT INTO characters (user_id, name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state)
