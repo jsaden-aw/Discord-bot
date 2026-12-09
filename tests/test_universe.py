@@ -263,6 +263,7 @@ def test_rigs_are_destroyed_when_removed():
 
 def test_slots_fill_up():
     c = licensed(pilot(12, ship=True), "afterburner")
+    U.active_ship(c)["upgrades"] = []  # take the starter fit off
     c.parts += ["afterburner"] * 4
     results = [U.fit_part(c, "afterburner")[0] for _ in range(4)]
     assert results == [True, True, True, False]
@@ -955,7 +956,8 @@ def test_every_hull_license_is_on_the_ship_board():
     for f in ("concord", "compact", "covenant"):
         mine = {h["class"].split()[-1] for h in HULLS.values() if h.get("faction") == f}
         assert mine == {"Frigate", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f
-    licenses = [h["license"] for h in HULLS.values() if h.get("license")] + [p["license"] for p in PARTS.values()]
+    licenses = ([h["license"] for h in HULLS.values() if h.get("license")]
+                + [p["license"] for p in PARTS.values() if p.get("license")])
     assert len(licenses) == len(set(licenses))  # a node of its own for every ship and every part
     assert all(h.get("license") for h in HULLS.values() if h.get("price"))
     for pid, p in PARTS.items():  # every T1 module and rig has a T2
@@ -975,6 +977,7 @@ def test_t1_hulls_are_free_and_everything_else_costs_lp():
 
 def _in_hull(c, hull):
     c.ships.append(U.new_ship(hull))
+    c.ships[-1]["upgrades"] = ["pulse_laser"] * U.hardpoints(hull)  # armed, so its damage counts
     c.active_ship = len(c.ships) - 1
     return c
 
@@ -1209,3 +1212,46 @@ def test_unread_juno_story_shows_the_next_time_you_open_the_menu(tmp_path):
     c.flags.update(juno_seen=3, last_run_seen=True)
     bot.db.save(c)
     assert "PORT CALDER" in M.hub_screen(bot, User())["content"]
+
+
+def test_ships_need_fitted_weapons_and_miners():
+    c = pilot(12, ship=True)
+    rw = U.active_ship(c)
+    assert rw["upgrades"] == U.STARTER_FIT and U.armed(c)  # Juno's ship comes with a laser and a miner
+    assert U.mining_power(c) > 0 and U.ship_combat(c)["str"] > 0
+    dock_at(c, "aurel_exchange")
+    c.gold = 50_000
+    assert U.buy_hull(c, "mule")[0]
+    bare = c.ships[-1]
+    assert bare["upgrades"] == [] and bare["rigs"] == []  # bought hulls are bare
+    c.active_ship = len(c.ships) - 1
+    assert not U.armed(c) and U.mining_power(c) == 0 and "str" not in U.ship_combat(c)
+    in_space(c, "teshra", "belt:veldite")
+    ok, msg = U.start_mining(c, "veldite", NOW)
+    assert not ok and "No mining laser" in msg
+    bare["upgrades"] = ["civilian_miner", "miner"]
+    assert U.miner_power(bare) == 1.0 + 0.5 * 0.6  # best in full, extras at half
+    lancer = U.new_ship("lancer")
+    lancer["upgrades"] = ["pulse_laser", "civilian_laser", "civilian_laser"]  # 2 hardpoints: the third does nothing
+    assert U.hardpoints("lancer") == 2 and U.firepower(lancer) == (1.0 + 0.5) / 2
+
+
+def test_dying_issues_a_fitted_skiff_and_old_saves_get_civilian_fits():
+    c = pilot(12, ship=True)
+    in_space(c, "kessra")
+    lost, _ = U.lose_ship(c, NOW, random.Random(1))
+    skiff = U.active_ship(c)
+    assert lost["skiff"] and skiff["hull"] == "skiff" and skiff["upgrades"] == U.STARTER_FIT
+    assert HULLS["skiff"]["combat"] == HULLS["rustwing"]["combat"] and HULLS["skiff"]["slots"] == HULLS["rustwing"]["slots"]
+    old = pilot(12, ship=True)
+    old.ships[0]["upgrades"] = ["afterburner"]
+    old.ships.append(U.new_ship("lancer"))
+    state = old.to_state()
+    del state["fit_v"]
+    fresh = Character.new(old.user_id, old.name, old.cls)
+    fresh.load_state(state)
+    assert fresh.ships[0]["upgrades"] == ["afterburner", "civilian_laser", "civilian_miner"]
+    assert fresh.parts.count("civilian_laser") == 1 and fresh.parts.count("civilian_miner") == 1  # for the Lancer
+    again = Character.new(old.user_id, old.name, old.cls)
+    again.load_state(fresh.to_state())
+    assert again.parts == fresh.parts  # only once

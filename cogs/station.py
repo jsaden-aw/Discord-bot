@@ -397,8 +397,13 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
     if ship:
         h = HULLS[ship["hull"]]
         combat = ", ".join(f"+{v} {k.upper()}" for k, v in U.ship_combat(c).items())
+        weapons = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "weapon")
+        miners = ", ".join(PARTS[p]["name"] for p in ship["upgrades"] if PARTS[p].get("role") == "miner")
         lines += [f"**{ship['name']}** · {h['class']}", f"> {h['desc']}", ship_line(c),
                   f"⚔️ In ship fights: {combat or 'nothing'} (ground missions are on foot)",
+                  f"🔫 Weapons: {weapons or 'none (no damage in ship fights)'} · {U.hardpoints(ship['hull'])} "
+                  f"hardpoint{'s' if U.hardpoints(ship['hull']) > 1 else ''} · firepower {U.firepower(ship):.0%}",
+                  f"⛏️ Mining lasers: {miners or 'none (can’t mine)'}",
                   f"🔧 Upgrades ({len(ship['upgrades'])}/{U.slot_count(c, ship, 'upgrade')}): "
                   + (", ".join(PARTS[p]["name"] for p in ship["upgrades"]) or "none"),
                   f"🔩 Rigs ({len(ship['rigs'])}/{U.slot_count(c, ship, 'rig')}): "
@@ -441,9 +446,15 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
             if hulls:
                 items.append(NavSelect("hull_buy", hulls[:25], placeholder="Buy a ship…", row=2))
         if U.has_service(c, "shipyard") or U.has_service(c, "outfit"):
-            store = [discord.SelectOption(label=f"{p['name']} · {p['price']:,} Cr"[:100], value=f"part.{k}",
-                                          emoji="🔧" if p["type"] == "upgrade" else "🔩", description=p["desc"][:100])
-                     for k, p in PARTS.items() if p.get("price")]
+            # Discord shows 25 options at most: parts you can fit first (weapons and miners top), then locked ones
+            def fits(k):
+                return not PARTS[k].get("license") or bool(U.perk(c, PARTS[k]["license"]))
+            ranked = sorted((k for k, p in PARTS.items() if p.get("price")),
+                            key=lambda k: (not fits(k), PARTS[k].get("role") is None, str(PARTS[k].get("tier"))))
+            store = [discord.SelectOption(label=f"{PARTS[k]['name']} · {PARTS[k]['price']:,} Cr"[:100], value=f"part.{k}",
+                                          emoji=("🔫" if PARTS[k].get("role") == "weapon" else "⛏️" if PARTS[k].get("role") == "miner"
+                                                 else "🔧" if PARTS[k]["type"] == "upgrade" else "🔩") if fits(k) else "🔒",
+                                          description=PARTS[k]["desc"][:100]) for k in ranked]
             items.append(NavSelect("ship_buy", store[:25], placeholder="Buy a part…", row=3))
     items += [NavButton("ship_board", label="License board (LP)", emoji="🚀", style=discord.ButtonStyle.primary, row=4),
               NavButton("hub", row=4, **BACK)]

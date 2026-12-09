@@ -32,7 +32,7 @@
    ],
    "label_pos": [
     14,
-    5.66
+    6.93
    ]
   },
   "concord": {
@@ -44,7 +44,7 @@
     255
    ],
    "label_pos": [
-    47.26,
+    45.3,
     5
    ]
   },
@@ -57,7 +57,7 @@
     70
    ],
    "label_pos": [
-    84.99,
+    80.36,
     5
    ]
   },
@@ -71,7 +71,7 @@
    ],
    "label_pos": [
     86,
-    38.86
+    34.21
    ]
   },
   "modules": {
@@ -84,7 +84,7 @@
    ],
    "label_pos": [
     86,
-    94.34
+    93.07
    ]
   },
   "rigs": {
@@ -96,7 +96,7 @@
     255
    ],
    "label_pos": [
-    35.93,
+    32.89,
     95
    ]
   },
@@ -110,7 +110,7 @@
    ],
    "label_pos": [
     14,
-    75.34
+    73.54
    ]
   },
   "explore": {
@@ -123,7 +123,7 @@
    ],
    "label_pos": [
     14,
-    45.89
+    45.44
    ]
   }
  },
@@ -160,8 +160,8 @@
    "region": "piloting",
    "parent": "ship_root",
    "pos": [
-    42.0,
-    42.45
+    41.89,
+    42.57
    ]
   },
   "sk_gunnery1": {
@@ -176,8 +176,8 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    34.54,
-    42.24
+    34.51,
+    42.3
    ]
   },
   "sk_gunnery2": {
@@ -192,8 +192,8 @@
    "region": "piloting",
    "parent": "sk_gunnery1",
    "pos": [
-    28.91,
-    39.41
+    28.87,
+    39.5
    ]
   },
   "sk_gunnery3": {
@@ -207,8 +207,8 @@
    "region": "piloting",
    "parent": "sk_gunnery2",
    "pos": [
-    22.55,
-    38.16
+    22.52,
+    38.21
    ]
   },
   "sk_capital_gunnery": {
@@ -222,8 +222,8 @@
    "region": "piloting",
    "parent": "sk_gunnery3",
    "pos": [
-    16.76,
-    35.66
+    16.73,
+    35.73
    ]
   },
   "sk_fleet_command": {
@@ -237,8 +237,8 @@
    "region": "piloting",
    "parent": "sk_capital_gunnery",
    "pos": [
-    10.98,
-    33.17
+    10.94,
+    33.25
    ]
   },
   "sk_surgical": {
@@ -254,8 +254,8 @@
    "region": "piloting",
    "parent": "sk_gunnery2",
    "pos": [
-    24.11,
-    35.05
+    24.01,
+    35.21
    ]
   },
   "sk_motion": {
@@ -270,8 +270,8 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    34.1,
-    38.16
+    33.98,
+    38.33
    ]
   },
   "sk_sharpshooter": {
@@ -286,8 +286,8 @@
    "region": "piloting",
    "parent": "sk_motion",
    "pos": [
-    31.07,
-    35.91
+    30.92,
+    36.1
    ]
   },
   "sk_navigation": {
@@ -302,8 +302,8 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    38.13,
-    37.42
+    37.92,
+    37.62
    ]
   },
   "sk_evasive": {
@@ -318,8 +318,8 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    32.83,
-    33.8
+    32.6,
+    34.06
    ]
   },
   "sk_evasive2": {
@@ -334,8 +334,8 @@
    "region": "piloting",
    "parent": "sk_evasive",
    "pos": [
-    28.25,
-    29.48
+    27.96,
+    29.8
    ]
   },
   "sk_warp": {
@@ -350,8 +350,8 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    34.83,
-    31.92
+    34.49,
+    32.21
    ]
   },
   "sk_shield1": {
@@ -366,8 +366,8 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    40.09,
-    32.84
+    39.67,
+    33.09
    ]
   },
   "sk_shield2": {
@@ -382,8 +382,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    37.03,
-    30.28
+    36.58,
+    30.58
    ]
   },
   "sk_hull_upgrades": {
@@ -398,8 +398,8 @@
    "region": "piloting",
    "parent": "sk_shield2",
    "pos": [
-    33.57,
-    25.02
+    33.0,
+    25.4
    ]
   },
   "sk_armor": {
@@ -414,8 +414,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    39.41,
-    28.91
+    38.84,
+    29.2
    ]
   },
   "sk_resist": {
@@ -429,8 +429,8 @@
    "region": "piloting",
    "parent": "sk_armor",
    "pos": [
-    36.58,
-    23.28
+    35.86,
+    23.65
    ]
   },
   "lic_halberd": {
@@ -444,8 +444,8 @@
    "region": "concord",
    "parent": "ship_root",
    "pos": [
-    49.36,
-    39.02
+    48.9,
+    39.05
    ]
   },
   "lic_rampart": {
@@ -459,8 +459,8 @@
    "region": "concord",
    "parent": "lic_halberd",
    "pos": [
-    47.81,
-    31.25
+    47.07,
+    31.35
    ]
   },
   "lic_sovereign": {
@@ -474,8 +474,8 @@
    "region": "concord",
    "parent": "lic_rampart",
    "pos": [
-    43.83,
-    23.97
+    42.92,
+    24.21
    ]
   },
   "lic_arbiter": {
@@ -489,8 +489,8 @@
    "region": "concord",
    "parent": "lic_sovereign",
    "pos": [
-    40.07,
-    16.83
+    38.97,
+    17.18
    ]
   },
   "lic_aegis_throne": {
@@ -504,8 +504,8 @@
    "region": "concord",
    "parent": "lic_arbiter",
    "pos": [
-    35.46,
-    10.06
+    34.23,
+    10.54
    ]
   },
   "con_bastion": {
@@ -520,8 +520,8 @@
    "region": "concord",
    "parent": "lic_arbiter",
    "pos": [
-    40.2,
-    8.65
+    38.74,
+    9.02
    ]
   },
   "con_heavy_drones": {
@@ -535,8 +535,8 @@
    "region": "concord",
    "parent": "lic_sovereign",
    "pos": [
-    45.98,
-    15.61
+    44.63,
+    15.79
    ]
   },
   "con_shield": {
@@ -550,8 +550,8 @@
    "region": "concord",
    "parent": "lic_rampart",
    "pos": [
-    50.0,
-    20.1
+    48.7,
+    20.13
    ]
   },
   "con_armor": {
@@ -566,8 +566,8 @@
    "region": "concord",
    "parent": "lic_rampart",
    "pos": [
-    53.11,
-    23.43
+    51.83,
+    23.31
    ]
   },
   "con_drones": {
@@ -581,8 +581,8 @@
    "region": "concord",
    "parent": "lic_halberd",
    "pos": [
-    54.35,
-    31.63
+    53.39,
+    31.43
    ]
   },
   "con_drones2": {
@@ -597,8 +597,8 @@
    "region": "concord",
    "parent": "con_drones",
    "pos": [
-    56.17,
-    23.97
+    54.81,
+    23.69
    ]
   },
   "lic_cinder": {
@@ -612,8 +612,8 @@
    "region": "covenant",
    "parent": "ship_root",
    "pos": [
-    56.57,
-    41.18
+    55.97,
+    40.76
    ]
   },
   "lic_penitent": {
@@ -627,8 +627,8 @@
    "region": "covenant",
    "parent": "lic_cinder",
    "pos": [
-    60.37,
-    34.23
+    59.34,
+    33.6
    ]
   },
   "lic_reliquary": {
@@ -642,8 +642,8 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    62.01,
-    26.1
+    60.54,
+    25.42
    ]
   },
   "lic_pyre_saint": {
@@ -657,8 +657,8 @@
    "region": "covenant",
    "parent": "lic_reliquary",
    "pos": [
-    63.71,
-    18.21
+    61.84,
+    17.46
    ]
   },
   "lic_last_rite": {
@@ -672,8 +672,8 @@
    "region": "covenant",
    "parent": "lic_pyre_saint",
    "pos": [
-    64.54,
-    10.06
+    62.27,
+    9.31
    ]
   },
   "cov_martyr": {
@@ -688,8 +688,8 @@
    "region": "covenant",
    "parent": "lic_pyre_saint",
    "pos": [
-    69.07,
-    12.02
+    66.75,
+    10.94
    ]
   },
   "cov_burn": {
@@ -703,8 +703,8 @@
    "region": "covenant",
    "parent": "lic_reliquary",
    "pos": [
-    69.03,
-    21.07
+    67.13,
+    19.91
    ]
   },
   "cov_pyre": {
@@ -719,8 +719,8 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    69.22,
-    27.1
+    67.6,
+    25.83
    ]
   },
   "cov_zealot2": {
@@ -735,8 +735,8 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    69.46,
-    31.64
+    68.07,
+    30.28
    ]
   },
   "cov_zealot": {
@@ -750,8 +750,8 @@
    "region": "covenant",
    "parent": "lic_cinder",
    "pos": [
-    65.14,
-    38.73
+    64.23,
+    37.6
    ]
   },
   "cov_heat": {
@@ -766,8 +766,8 @@
    "region": "covenant",
    "parent": "cov_zealot",
    "pos": [
-    71.46,
-    34.03
+    70.17,
+    32.43
    ]
   },
   "lic_gadfly": {
@@ -781,8 +781,8 @@
    "region": "compact",
    "parent": "ship_root",
    "pos": [
-    60.7,
-    47.46
+    60.43,
+    46.5
    ]
   },
   "lic_privateer": {
@@ -796,8 +796,8 @@
    "region": "compact",
    "parent": "lic_gadfly",
    "pos": [
-    68.08,
-    44.59
+    67.53,
+    42.99
    ]
   },
   "lic_free_admiral": {
@@ -811,8 +811,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    74.56,
-    39.4
+    73.57,
+    37.35
    ]
   },
   "lic_liberator": {
@@ -826,8 +826,8 @@
    "region": "compact",
    "parent": "lic_free_admiral",
    "pos": [
-    80.94,
-    34.46
+    79.55,
+    31.95
    ]
   },
   "lic_open_sky": {
@@ -841,8 +841,8 @@
    "region": "compact",
    "parent": "lic_liberator",
    "pos": [
-    86.81,
-    28.75
+    84.97,
+    25.84
    ]
   },
   "cmp_logistics": {
@@ -857,8 +857,8 @@
    "region": "compact",
    "parent": "lic_liberator",
    "pos": [
-    89.02,
-    33.17
+    87.45,
+    29.91
    ]
   },
   "cmp_rr2": {
@@ -872,8 +872,8 @@
    "region": "compact",
    "parent": "lic_free_admiral",
    "pos": [
-    83.17,
-    40.07
+    82.15,
+    37.15
    ]
   },
   "cmp_evasive": {
@@ -888,8 +888,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    79.45,
-    44.81
+    78.83,
+    42.08
    ]
   },
   "cmp_ab": {
@@ -904,8 +904,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    76.7,
-    48.44
+    76.43,
+    45.85
    ]
   },
   "cmp_rr1": {
@@ -919,8 +919,8 @@
    "region": "compact",
    "parent": "lic_gadfly",
    "pos": [
-    68.84,
-    51.1
+    68.86,
+    49.18
    ]
   },
   "cmp_flight": {
@@ -935,8 +935,8 @@
    "region": "compact",
    "parent": "cmp_rr1",
    "pos": [
-    76.7,
-    51.56
+    76.72,
+    48.83
    ]
   },
   "sk_combat_mods": {
@@ -951,8 +951,38 @@
    "region": "modules",
    "parent": "ship_root",
    "pos": [
-    59.53,
-    55.5
+    59.85,
+    54.9
+   ]
+  },
+  "lic_pulse_laser": {
+   "name": "Pulse Laser I",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_pulse_laser": 1
+   },
+   "desc": "Fit the Pulse Laser I: Weapon: full damage from one of your hull's hardpoints",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    76.54,
+    53.33
+   ]
+  },
+  "lic_pulse_laser_t2": {
+   "name": "Pulse Laser II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_pulse_laser_t2": 1
+   },
+   "desc": "Fit the Pulse Laser II: Weapon: 130% damage from one of your hull's hardpoints",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    92.17,
+    55.28
    ]
   },
   "lic_weapon_battery": {
@@ -966,8 +996,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    76.03,
-    56.17
+    82.13,
+    57.76
    ]
   },
   "lic_weapon_battery_t2": {
@@ -981,8 +1011,8 @@
    "region": "modules",
    "parent": "lic_weapon_battery",
    "pos": [
-    91.35,
-    59.8
+    91.31,
+    59.97
    ]
   },
   "lic_targeting_uplink": {
@@ -996,8 +1026,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    81.06,
-    61.3
+    75.14,
+    59.15
    ]
   },
   "lic_targeting_uplink_t2": {
@@ -1026,8 +1056,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    73.9,
-    62.01
+    79.6,
+    64.71
    ]
   },
   "lic_shield_booster_t2": {
@@ -1041,8 +1071,8 @@
    "region": "modules",
    "parent": "lic_shield_booster",
    "pos": [
-    87.98,
-    69.07
+    88.06,
+    68.92
    ]
   },
   "lic_armor_plates": {
@@ -1056,8 +1086,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    77.61,
-    68.16
+    72.47,
+    64.51
    ]
   },
   "lic_armor_plates_t2": {
@@ -1071,8 +1101,8 @@
    "region": "modules",
    "parent": "lic_armor_plates",
    "pos": [
-    85.51,
-    73.35
+    85.7,
+    73.06
    ]
   },
   "lic_afterburner": {
@@ -1086,8 +1116,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    70.49,
-    67.19
+    75.58,
+    70.93
    ]
   },
   "lic_afterburner_t2": {
@@ -1101,8 +1131,8 @@
    "region": "modules",
    "parent": "lic_afterburner",
    "pos": [
-    82.56,
-    77.32
+    82.89,
+    76.91
    ]
   },
   "sk_fitting_mastery": {
@@ -1116,8 +1146,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    72.68,
-    74.04
+    68.68,
+    69.15
    ]
   },
   "sk_ind_mods": {
@@ -1132,8 +1162,38 @@
    "region": "modules",
    "parent": "ship_root",
    "pos": [
-    57.76,
-    65.46
+    57.31,
+    65.68
+   ]
+  },
+  "lic_miner": {
+   "name": "Miner I",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_miner": 1
+   },
+   "desc": "Fit the Miner I: Mining laser: the standard miner",
+   "region": "modules",
+   "parent": "sk_ind_mods",
+   "pos": [
+    66.42,
+    71.12
+   ]
+  },
+  "lic_miner_t2": {
+   "name": "Miner II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_miner_t2": 1
+   },
+   "desc": "Fit the Miner II: Mining laser: 40% more ore than a Miner I",
+   "region": "modules",
+   "parent": "lic_miner",
+   "pos": [
+    76.08,
+    83.56
    ]
   },
   "lic_mining_laser_ii": {
@@ -1147,8 +1207,8 @@
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    65.97,
-    71.46
+    67.23,
+    78.2
    ]
   },
   "lic_mining_laser_ii_t2": {
@@ -1162,8 +1222,8 @@
    "region": "modules",
    "parent": "lic_mining_laser_ii",
    "pos": [
-    75.38,
-    84.09
+    72.16,
+    86.26
    ]
   },
   "lic_cargo_expander": {
@@ -1177,8 +1237,8 @@
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    66.53,
-    78.62
+    61.31,
+    74.24
    ]
   },
   "lic_cargo_expander_t2": {
@@ -1192,8 +1252,8 @@
    "region": "modules",
    "parent": "lic_cargo_expander",
    "pos": [
-    71.25,
-    86.81
+    67.96,
+    88.52
    ]
   },
   "lic_survey_scanner": {
@@ -1207,8 +1267,8 @@
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    60.6,
-    74.56
+    60.53,
+    81.33
    ]
   },
   "lic_survey_scanner_t2": {
@@ -1222,8 +1282,8 @@
    "region": "modules",
    "parent": "lic_survey_scanner",
    "pos": [
-    66.83,
-    89.02
+    63.54,
+    90.29
    ]
   },
   "lic_warp_accelerator": {
@@ -1237,8 +1297,8 @@
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    59.48,
-    81.66
+    55.63,
+    76.15
    ]
   },
   "lic_warp_accelerator_t2": {
@@ -1252,8 +1312,8 @@
    "region": "modules",
    "parent": "lic_warp_accelerator",
    "pos": [
-    62.19,
-    90.71
+    58.94,
+    91.55
    ]
   },
   "sk_rigging": {
@@ -1268,8 +1328,8 @@
    "region": "rigs",
    "parent": "ship_root",
    "pos": [
-    46.85,
-    60.54
+    46.24,
+    60.34
    ]
   },
   "lic_hull_reinforcer": {
@@ -1283,8 +1343,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    53.11,
-    76.57
+    51.17,
+    76.72
    ]
   },
   "lic_hull_reinforcer_t2": {
@@ -1298,8 +1358,8 @@
    "region": "rigs",
    "parent": "lic_hull_reinforcer",
    "pos": [
-    54.93,
-    92.21
+    51.85,
+    92.46
    ]
   },
   "lic_mining_rig": {
@@ -1313,8 +1373,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    50.0,
-    83.05
+    47.74,
+    82.97
    ]
   },
   "lic_mining_rig_t2": {
@@ -1328,8 +1388,8 @@
    "region": "rigs",
    "parent": "lic_mining_rig",
    "pos": [
-    50.0,
-    92.5
+    47.09,
+    92.4
    ]
   },
   "lic_cargo_rig": {
@@ -1343,8 +1403,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    46.89,
-    76.57
+    45.19,
+    76.31
    ]
   },
   "lic_cargo_rig_t2": {
@@ -1358,8 +1418,8 @@
    "region": "rigs",
    "parent": "lic_cargo_rig",
    "pos": [
-    45.07,
-    92.21
+    42.36,
+    91.81
    ]
   },
   "lic_hyperspatial_rig": {
@@ -1373,8 +1433,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    42.38,
-    82.16
+    40.46,
+    81.64
    ]
   },
   "lic_hyperspatial_rig_t2": {
@@ -1388,8 +1448,8 @@
    "region": "rigs",
    "parent": "lic_hyperspatial_rig",
    "pos": [
-    40.2,
-    91.35
+    37.73,
+    90.69
    ]
   },
   "sk_adv_rigging": {
@@ -1403,8 +1463,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    36.63,
-    73.17
+    35.49,
+    72.47
    ]
   },
   "lic_fire_control_rig": {
@@ -1418,8 +1478,8 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    35.46,
-    89.94
+    33.25,
+    89.06
    ]
   },
   "lic_gravimetric_rig": {
@@ -1433,8 +1493,8 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    28.1,
-    93.61
+    25.86,
+    92.41
    ]
   },
   "lic_sleeper_core_rig": {
@@ -1448,8 +1508,8 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    26.65,
-    85.51
+    24.98,
+    84.35
    ]
   },
   "sk_rig_mastery": {
@@ -1463,8 +1523,8 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    18.63,
-    87.38
+    17.03,
+    85.98
    ]
   },
   "lic_prospector": {
@@ -1478,8 +1538,8 @@
    "region": "industry",
    "parent": "ship_root",
    "pos": [
-    40.99,
-    56.31
+    40.78,
+    56.0
    ]
   },
   "lic_bedrock": {
@@ -1493,8 +1553,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    29.02,
-    66.59
+    28.43,
+    65.82
    ]
   },
   "lic_maw": {
@@ -1508,8 +1568,8 @@
    "region": "industry",
    "parent": "lic_bedrock",
    "pos": [
-    16.66,
-    76.36
+    15.73,
+    75.13
    ]
   },
   "sk_mining": {
@@ -1524,8 +1584,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    27.23,
-    64.04
+    26.79,
+    63.3
    ]
   },
   "sk_mining2": {
@@ -1539,8 +1599,8 @@
    "region": "industry",
    "parent": "sk_mining",
    "pos": [
-    13.83,
-    72.31
+    13.13,
+    71.14
    ]
   },
   "lic_mule": {
@@ -1554,8 +1614,8 @@
    "region": "industry",
    "parent": "ship_root",
    "pos": [
-    33.92,
-    56.39
+    33.76,
+    55.97
    ]
   },
   "lic_packhorse": {
@@ -1569,8 +1629,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    25.76,
-    61.31
+    25.45,
+    60.62
    ]
   },
   "lic_atlas": {
@@ -1584,8 +1644,8 @@
    "region": "industry",
    "parent": "lic_packhorse",
    "pos": [
-    11.48,
-    67.96
+    10.99,
+    66.87
    ]
   },
   "sk_cargo": {
@@ -1600,8 +1660,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    24.61,
-    58.41
+    24.41,
+    57.8
    ]
   },
   "sk_cargo2": {
@@ -1615,8 +1675,8 @@
    "region": "industry",
    "parent": "sk_cargo",
    "pos": [
-    9.66,
-    63.37
+    9.35,
+    62.4
    ]
   },
   "lic_wayfinder": {
@@ -1630,8 +1690,8 @@
    "region": "explore",
    "parent": "ship_root",
    "pos": [
-    39.04,
-    49.04
+    39.05,
+    48.94
    ]
   },
   "lic_siphon": {
@@ -1645,8 +1705,8 @@
    "region": "explore",
    "parent": "lic_wayfinder",
    "pos": [
-    28.51,
-    49.37
+    28.52,
+    49.13
    ]
   },
   "lic_mistcaller": {
@@ -1660,8 +1720,8 @@
    "region": "explore",
    "parent": "lic_siphon",
    "pos": [
-    18.01,
-    50.93
+    18.0,
+    50.5
    ]
   },
   "lic_vortex": {
@@ -1675,8 +1735,8 @@
    "region": "explore",
    "parent": "lic_mistcaller",
    "pos": [
-    7.52,
-    51.24
+    7.51,
+    50.66
    ]
   },
   "sk_gas": {
@@ -1691,8 +1751,8 @@
    "region": "explore",
    "parent": "lic_siphon",
    "pos": [
-    18.12,
-    47.21
+    18.15,
+    46.91
    ]
   },
   "sk_gas2": {
@@ -1706,8 +1766,8 @@
    "region": "explore",
    "parent": "sk_gas",
    "pos": [
-    7.66,
-    46.3
+    7.7,
+    45.9
    ]
   },
   "sk_scan": {
@@ -1722,8 +1782,8 @@
    "region": "explore",
    "parent": "lic_wayfinder",
    "pos": [
-    28.94,
-    45.65
+    28.97,
+    45.54
    ]
   },
   "sk_scan2": {
@@ -1737,8 +1797,8 @@
    "region": "explore",
    "parent": "sk_scan",
    "pos": [
-    18.66,
-    43.53
+    18.7,
+    43.37
    ]
   }
  },
@@ -1952,6 +2012,14 @@
    "lic_open_sky"
   ],
   [
+   "lic_miner",
+   "lic_miner_t2"
+  ],
+  [
+   "lic_miner",
+   "sk_ind_mods"
+  ],
+  [
    "lic_mining_laser_ii",
    "lic_mining_laser_ii_t2"
   ],
@@ -1998,6 +2066,14 @@
   [
    "lic_prospector",
    "sk_mining"
+  ],
+  [
+   "lic_pulse_laser",
+   "lic_pulse_laser_t2"
+  ],
+  [
+   "lic_pulse_laser",
+   "sk_combat_mods"
   ],
   [
    "lic_pyre_saint",

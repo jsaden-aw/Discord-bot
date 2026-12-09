@@ -116,8 +116,62 @@ def sec_label(sec: float) -> str:
 
 
 # ---------------------------------------------------------------- ships
-def new_ship(hull: str, name: str | None = None) -> dict:
-    return {"hull": hull, "name": name or HULLS[hull]["name"], "upgrades": [], "rigs": []}
+STARTER_FIT = ["civilian_laser", "civilian_miner"]  # what Juno's Rustwing and the clone-issue Skiff come with
+WEAPON_BASE = 20  # damage per hull size for hulls with no combat damage of their own (haulers, barges...)
+
+
+def new_ship(hull: str, name: str | None = None, fitted: bool = False) -> dict:
+    """A bare hull, like every ship you buy or build. fitted: the starter fit (Juno's ship, the clone-issue one)."""
+    return {"hull": hull, "name": name or HULLS[hull]["name"], "upgrades": list(STARTER_FIT) if fitted else [],
+            "rigs": []}
+
+
+def hardpoints(hull: str) -> int:
+    """How many weapons a hull can use at once: combat hulls 2 (frigate) to 6 (titan), everything else 1."""
+    h = HULLS[hull]
+    if "turrets" in h:
+        return h["turrets"]
+    return h.get("size", 1) + 1 if h.get("shape") == "frigate" else 1
+
+
+def _role_power(ship: dict, role: str) -> list[float]:
+    return sorted((PARTS[p].get("power", 0) for p in ship["upgrades"] if PARTS[p].get("role") == role), reverse=True)
+
+
+def firepower(ship: dict | None) -> float:
+    """Share of the hull's damage your weapons deliver: each hardpoint's weapon power over the hull's hardpoints
+    (best weapons first; extras past the hardpoints do nothing). 0 with no weapon fitted."""
+    if not ship:
+        return 0.0
+    n = hardpoints(ship["hull"])
+    return sum(_role_power(ship, "weapon")[:n]) / n
+
+
+def miner_power(ship: dict | None) -> float:
+    """Mining lasers fitted: the best counts in full, each extra one half."""
+    powers = _role_power(ship, "miner") if ship else []
+    return (powers[0] + 0.5 * sum(powers[1:])) if powers else 0.0
+
+
+def armed(c) -> bool:
+    return firepower(active_ship(c)) > 0
+
+
+def migrate_fits(c) -> None:
+    """Ships used to shoot and mine without modules. Once per old save (Character.load_state): the Rustwing and Skiff get their starter fit
+    (in storage if the slots are full), and every other hull with no weapon or miner gets a civilian one of each
+    in storage, so nobody is left unable to fight or mine."""
+    for ship in c.ships:
+        if ship.get("hull") not in HULLS:
+            continue
+        has = {PARTS[p].get("role") for p in ship["upgrades"] if p in PARTS}
+        for part, role in (("civilian_laser", "weapon"), ("civilian_miner", "miner")):
+            if role in has:
+                continue
+            if ship["hull"] in ("rustwing", "skiff") and len(ship["upgrades"]) < HULLS[ship["hull"]]["slots"]["upgrade"]:
+                ship["upgrades"].append(part)
+            else:
+                c.parts.append(part)
 
 
 def active_ship(c) -> dict | None:
@@ -170,10 +224,11 @@ def mining_power(c, ore: str | None = None) -> float:
     if not ship:
         return 0.0
     h = HULLS[ship["hull"]]
+    lasers = miner_power(ship)  # no mining laser fitted, no ore
     if ore and is_gas(ore):
-        return h.get("gas", h["mining"] / 2) * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield")
-                                                + perk(c, "gas_yield"))
-    return h["mining"] * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield"))
+        return lasers * h.get("gas", h["mining"] / 2) * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield")
+                                                         + perk(c, "gas_yield"))
+    return lasers * h["mining"] * (1 + ship_bonus(ship)["mining"] + perk(c, "mining_yield"))
 
 
 def license_node(key: str) -> str:
@@ -203,7 +258,13 @@ def ship_combat(c) -> dict[str, int]:
     ship = active_ship(c)
     if not ship:
         return {}
-    total = dict(HULLS[ship["hull"]].get("combat", {}))
+    h = HULLS[ship["hull"]]
+    total = dict(h.get("combat", {}))
+    fire = firepower(ship)  # the hull's damage only comes through its weapons
+    for s in ("str", "mag"):
+        dmg = total.pop(s, 0) or WEAPON_BASE * h.get("size", 1)
+        if fire:
+            total[s] = dmg * fire
     for k, v in ship_bonus(ship)["combat"].items():
         total[k] = total.get(k, 0) + v
     fac = HULLS[ship["hull"]].get("faction")
@@ -212,6 +273,9 @@ def ship_combat(c) -> dict[str, int]:
         if v:
             for s in stats:
                 total[s] = total.get(s, 0) + v
+    if not fire:  # damage mods and gunnery skills need guns to work through
+        total.pop("str", None)
+        total.pop("mag", None)
     mult = 1 + perk(c, "ship_combat")
     return {k: round(v * mult) for k, v in total.items()}
 
@@ -358,7 +422,7 @@ def grant_rustwing(c) -> bool:
         return False
     c.flags["rustwing"] = True
     if not any(s["hull"] == "rustwing" for s in c.ships):
-        c.ships.append(new_ship("rustwing", "Rustwing"))
+        c.ships.append(new_ship("rustwing", "Rustwing", fitted=True))
     c.active_ship = next(i for i, s in enumerate(c.ships) if s["hull"] == "rustwing")
     return True
 
@@ -380,7 +444,7 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
     c.cargo = {}
     c.ships.pop(c.active_ship)
     if not c.ships:
-        c.ships.append(new_ship("skiff"))
+        c.ships.append(new_ship("skiff", fitted=True))
         out["skiff"] = True
     c.active_ship = 0
     wreck = None
@@ -1045,6 +1109,10 @@ def start_mining(c, ore: str, now: float, site: dict | None = None) -> tuple[boo
         return False, f"You need a Mining license node to mine {COMMODITIES[ore]['name']}."
     if cargo_free(c) < COMMODITIES[ore]["vol"]:
         return False, "Your cargo hold is full."
+    if not miner_power(active_ship(c)):
+        return False, "No mining laser fitted. Dock and fit one (a Civilian Miner or Miner I) in the 🚀 Hangar."
+    if mining_power(c, ore) <= 0:
+        return False, f"The {HULLS[active_ship(c)['hull']]['name']} can't mine: it has no mining hardpoints."
     mult = ORE_POCKET if site.get("kind") == "ore" else 1.0
     c.mining = {"system": c.location, "ore": ore, "start": now, "mult": mult}
     per_min = MINING_RATE * mining_power(c, ore) * mult

@@ -52,6 +52,9 @@ HOW_TO_PLAY = (
     "takes LP: a node for every hull (faction frigates up to titans, bigger mining, hauling and gas ships), every "
     "module and rig (T1, then T2), and piloting skills (damage, accuracy, speed, tanking). Each faction flies its "
     "own way: Concord tanks with drones, Covenant hits hardest, Compact is fast and repairs the squad. "
+    "**Ships are sold as bare hulls**: fit 🔫 weapons (they use the hull's hardpoints) to do damage in ship fights "
+    "and ⛏️ mining lasers to mine, in the 🛸 Hangar. Juno's Rustwing and the clone-issue Skiff come with a "
+    "civilian laser and miner. "
     "🪪 Profile → ⚔️ **Combat priority** sets the order you use your abilities in (abilities have cooldowns of "
     "2-5 of your turns).\n"
     "**6. Outfitter** 🛒: weapons, armor and supplies.\n"
@@ -628,6 +631,8 @@ AFTER_JUNO = ("🛸 **The Rustwing is yours, and so is the Reach.** What now:\n"
               "• 🗺️ **Star map**: set a destination. Shipyards for bigger hulls are one jump away in Halcyon Prime, "
               "Aurel and Kessra.\n"
               "• 🚀 **License board**: spend ✨ LP from ship fights on hulls, modules and piloting skills.\n"
+              "• 🛸 **Hangar**: ships come as bare hulls. Fit 🔫 lasers to fight and ⛏️ miners to mine. "
+              "Yours has a civilian one of each to start.\n"
               "• ⚔️ Combat sites and anomalies pay LP; ⛏️ mining, 💹 trading and 📋 corp jobs pay credits.\n"
               "-# 🟢 High-sec is safe-ish. 🟠 Low-sec and 🔴 null-sec pay more, hit much harder, and have gate camps.")
 
@@ -739,6 +744,9 @@ async def _engage(interaction: discord.Interaction, arg: str):
         return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ Warp to a combat site first."))
     if site.get("anomaly") and U.site_done(c, site["anomaly"], now):
         return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ You've cleared this one today."))
+    if not U.armed(c):
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, (
+            "❌ No weapons fitted. Dock and fit a laser in the 🚀 Hangar (a Civilian Pulse Laser or Pulse Laser I).")))
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
                                                          menu=True, site=site)
     note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Squadmates in this system can join. "

@@ -184,13 +184,13 @@ TREES = {
     "modules": [
         N("sk_combat_mods", "Combat Module Fitting", "stat", 100, {"ship_hp": 50},
           "+50 HP in ship fights. Opens the combat modules.",
-          t1t2("weapon_battery"), t1t2("targeting_uplink"), t1t2("shield_booster"), t1t2("armor_plates"),
+          t1t2("pulse_laser"), t1t2("weapon_battery"), t1t2("targeting_uplink"), t1t2("shield_booster"), t1t2("armor_plates"),
           t1t2("afterburner"),
           N("sk_fitting_mastery", "Fitting Mastery", "ability", 2000, {"extra_upgrade": 1},
             "+1 upgrade slot on every ship"), short="MOD"),
         N("sk_ind_mods", "Industrial Module Fitting", "stat", 100, {"cargo_bonus": 0.02},
           "+2% cargo space. Opens the industrial modules.",
-          t1t2("mining_laser_ii"), t1t2("cargo_expander"), t1t2("survey_scanner"), t1t2("warp_accelerator"),
+          t1t2("miner"), t1t2("mining_laser_ii"), t1t2("cargo_expander"), t1t2("survey_scanner"), t1t2("warp_accelerator"),
           short="MOD"),
     ],
     "rigs": [
@@ -299,7 +299,7 @@ def check(board):
     for hid, h in HULLS.items():
         assert not h.get("license") or h["license"] in keys, hid
     for pid, p in PARTS.items():
-        assert p["license"] in keys, pid
+        assert not p.get("license") or p["license"] in keys, pid
 
 
 def main():
