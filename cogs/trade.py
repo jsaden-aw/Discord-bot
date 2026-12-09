@@ -19,7 +19,7 @@ GOLD = discord.Color.from_rgb(255, 200, 110)
 NEWS = discord.Color.from_rgb(120, 170, 255)
 CORP = discord.Color.from_rgb(150, 220, 160)
 BACK = dict(label="Back to station", emoji="⬅️")
-CAT_ICON = {"ore": "🪨", "mineral": "💎", "trade": "📦", "salvage": "⚙️", "freight": "🔒", "moon": "🌕", "equipment": "🧰"}
+CAT_ICON = {"structure": "🏰", "ore": "🪨", "mineral": "💎", "trade": "📦", "salvage": "⚙️", "freight": "🔒", "moon": "🌕", "equipment": "🧰"}
 
 
 def _st():

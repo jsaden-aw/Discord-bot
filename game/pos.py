@@ -1,79 +1,276 @@
-"""Control towers (POS): player structures anchored at a moon in wormhole space.
+"""Player structures in wormhole space: Outposts, Citadels and Fortresses, anchored at a moon (one per moon; a
+pilot can own as many as they like, all over J-space).
 
-A tower burns fuel blocks every hour. While it has fuel it is **online**:
-- its moon drill mines the moon's material into the tower hangar (moon materials exist nowhere else),
-- its hangar holds anything you store there (safe from your ship blowing up),
-- its clone bay can hold your clone, so you wake up here instead of in known space.
-Out of fuel it goes offline: the drill stops, and the clone bay won't wake you (you wake in known space).
+- **Outpost** (small): a hangar and 1 add-on slot. You manage it from space at its moon.
+- **Citadel** (medium) and **Fortress** (large): real stations. Pilots dock (public: anyone; private: only the
+  owner), keep things in station storage, run industry and refine there, and build titans. More add-on slots.
 
-One tower per pilot, one per moon. Buy a Control Tower Kit (1,000 m³: a Mule or a Prospector can haul it)
-and fuel blocks at any market. A tower is a plain dict (see game/db.py for where it's kept).
+A structure burns fuel blocks every hour (more for bigger ones and for every add-on). While it has fuel it's
+**online** and its add-ons work; out of fuel, the add-ons stop (you can still dock and reach your storage).
+
+Add-ons are cargo items (built from blueprints) that you fit while you're at the structure:
+- Moon Drill: mines the moon's material into the structure hangar (moon materials exist nowhere else).
+- Gas Siphon: harvests the system's gas into the hangar.
+- Hangar Bay: more hangar space.
+- Clone Bay: hold your clone here (you wake up at the structure when you die, while it's online).
+- Refinery Array (Citadel+): a refinery that beats any NPC station's yield.
+- Manufacturing Array (Citadel+): industry with fewer materials and faster jobs; titans are only built at a Citadel
+  or Fortress with one.
+- Research Lab (Citadel+): faster copying, research and invention, and better invention odds.
+
+Defenses (weapons, shields, rigs, gas to power them) and Sleeper raids come in a later update; the slot counts are
+already set. A structure is a plain dict (game/db.py keeps them). Docking stations are registered in
+data.STATIONS as "pos<id>" so every station feature (storage, industry, refining, the station screen) works there.
 """
+import time
+
 from . import jspace as J
 from . import universe as U
-from .data import COMMODITIES
+from .data import COMMODITIES, STATIONS
 
-KIT = "tower_kit"
+KIT = "tower_kit"  # the Outpost kit (the old Control Tower Kit)
 FUEL = "fuel_blocks"
-FUEL_PER_HOUR = 3
-HANGAR_M3 = 20_000
 MOON_RATE = {"lunar_silicates": 10, "cobaltine": 6, "moon_ichor": 4}  # units an hour, online
+SIPHON_RATE = {"hollow_gas": 30, "ember_haze": 20, "veil_mist": 12}  # units an hour, split across the system's gases
+
+SIZES = {
+    "outpost": {"name": "Outpost", "kit": "tower_kit", "slots": 1, "defense": 2, "rigs": 1, "dock": False,
+                "fuel": 3, "hangar": 20_000},
+    "citadel": {"name": "Citadel", "kit": "citadel_kit", "slots": 3, "defense": 5, "rigs": 2, "dock": True,
+                "fuel": 6, "hangar": 60_000},
+    "fortress": {"name": "Fortress", "kit": "fortress_kit", "slots": 6, "defense": 10, "rigs": 3, "dock": True,
+                 "fuel": 12, "hangar": 200_000},
+}
+ADDON_FUEL = 1  # extra fuel blocks an hour per add-on
+ADDONS = {
+    "moon_drill": {"name": "Moon Drill", "item": "addon_moon_drill", "emoji": "⛏️", "big": False,
+                   "desc": "Mines the moon's material into the hangar"},
+    "gas_siphon": {"name": "Gas Siphon", "item": "addon_gas_siphon", "emoji": "🌫️", "big": False,
+                   "desc": "Harvests this system's gas into the hangar"},
+    "hangar": {"name": "Hangar Bay", "item": "addon_hangar", "emoji": "🏬", "big": False,
+               "desc": "+50% hangar space"},
+    "clone_bay": {"name": "Clone Bay", "item": "addon_clone_bay", "emoji": "🧬", "big": False,
+                  "desc": "Hold your clone here"},
+    "refinery": {"name": "Refinery Array", "item": "addon_refinery", "emoji": "🔥", "big": True,
+                 "desc": "Refine here at +15% yield over any NPC station"},
+    "factory": {"name": "Manufacturing Array", "item": "addon_factory", "emoji": "🏭", "big": True,
+                "desc": "Industry: -10% materials, -20% build time; titans can be built here"},
+    "lab": {"name": "Research Lab", "item": "addon_lab", "emoji": "🔬", "big": True,
+            "desc": "Science: -25% copy, research and invention time, +10% invention odds"},
+}
+REFINE_BONUS = 0.15
+FACTORY_MATS, FACTORY_TIME = 0.10, 0.20
+LAB_TIME, LAB_INVENT = 0.25, 0.10
+LEGACY_ADDONS = ["moon_drill", "clone_bay"]  # what towers anchored before structures had built in
 
 
-def new(c, system_id: str, moon: int, now: float) -> dict:
+# ---------------------------------------------------------------- what a structure is
+def size(t: dict) -> dict:
+    return SIZES[t.get("size", "outpost")]
+
+
+def addons(t: dict) -> list[str]:
+    return t.get("addons", LEGACY_ADDONS) if "size" not in t else t.get("addons", [])
+
+
+def has(t: dict, addon: str) -> bool:
+    return addon in addons(t)
+
+
+def name(t: dict) -> str:
+    return t.get("name") or f"{t.get('owner_name', 'Someone')}'s {size(t)['name']}"
+
+
+def station_id(t: dict) -> str:
+    return f"pos{t['id']}"
+
+
+def new(c, system_id: str, moon: int, now: float, kind: str = "outpost") -> dict:
     return {"owner": c.user_id, "owner_name": c.name, "system": system_id, "moon": moon, "fuel": 0,
-            "hangar": {}, "frac": 0.0, "updated": now, "anchored": now}
+            "hangar": {}, "frac": {}, "updated": now, "anchored": now, "size": kind, "addons": [], "public": False}
 
 
 def material(pos: dict) -> str:
     return J.JSYS[pos["system"]]["moons"][pos["moon"]]
 
 
+def gases(pos: dict) -> list[str]:
+    return list(J.JSYS[pos["system"]].get("gases", []))
+
+
+def hangar_m3(pos: dict) -> int:
+    return int(size(pos)["hangar"] * (1.5 if has(pos, "hangar") else 1))
+
+
 def hangar_volume(pos: dict) -> float:
     return sum(COMMODITIES[i]["vol"] * n for i, n in pos["hangar"].items())
 
 
+def fuel_rate(pos: dict) -> int:
+    return size(pos)["fuel"] + ADDON_FUEL * len(addons(pos))
+
+
 def settle(pos: dict, now: float) -> None:
-    """Burn fuel and run the drill for the time that passed."""
+    """Burn fuel and run the drill and siphon for the time that passed."""
     hours = max(0.0, (now - pos["updated"]) / 3600)
-    online = min(hours, pos["fuel"] / FUEL_PER_HOUR)
-    pos["fuel"] = round(max(0.0, pos["fuel"] - online * FUEL_PER_HOUR), 4)
-    mat = material(pos)
-    room = (HANGAR_M3 - hangar_volume(pos)) / COMMODITIES[mat]["vol"]
-    units = pos.get("frac", 0.0) + online * MOON_RATE[mat]
-    whole = int(max(0, min(units, room)))
-    if whole:
-        pos["hangar"][mat] = pos["hangar"].get(mat, 0) + whole
-    pos["frac"] = min(1.0, units - whole) if whole < room else 0.0
+    online_h = min(hours, pos["fuel"] / fuel_rate(pos))
+    pos["fuel"] = round(max(0.0, pos["fuel"] - online_h * fuel_rate(pos)), 4)
+    rates = {}
+    if has(pos, "moon_drill"):
+        rates[material(pos)] = MOON_RATE[material(pos)]
+    if has(pos, "gas_siphon") and gases(pos):
+        for g in gases(pos):
+            rates[g] = rates.get(g, 0) + SIPHON_RATE.get(g, 10) / len(gases(pos))
+    frac = pos["frac"] if isinstance(pos.get("frac"), dict) else {}
+    for item, rate in rates.items():
+        room = (hangar_m3(pos) - hangar_volume(pos)) / COMMODITIES[item]["vol"]
+        units = frac.get(item, 0.0) + online_h * rate
+        whole = int(max(0, min(units, room)))
+        if whole:
+            pos["hangar"][item] = pos["hangar"].get(item, 0) + whole
+        frac[item] = min(1.0, units - whole) if whole < room else 0.0
+    pos["frac"] = frac
     pos["updated"] = now
 
 
-def online(pos: dict) -> bool:
-    return pos["fuel"] > 1e-6
+def fuel_left(pos: dict, now: float) -> float:
+    return max(0.0, pos["fuel"] - max(0.0, now - pos["updated"]) / 3600 * fuel_rate(pos))
+
+
+def online(pos: dict, now: float | None = None) -> bool:
+    return (pos["fuel"] if now is None else fuel_left(pos, now)) > 1e-6
 
 
 def fuel_until(pos: dict) -> float:
-    return pos["updated"] + pos["fuel"] / FUEL_PER_HOUR * 3600
+    return pos["updated"] + pos["fuel"] / fuel_rate(pos) * 3600
+
+
+# ---------------------------------------------------------------- docking stations (Citadels and Fortresses)
+def services(pos: dict) -> list[str]:
+    out = []
+    if has(pos, "refinery"):
+        out.append("refinery")
+    if has(pos, "factory") or has(pos, "lab"):
+        out.append("industry")
+    return out
+
+
+def station_services_text(pos: dict) -> list[str]:
+    names = {"refinery": "🔥 refinery (+15% yield)", "industry": "🏭 industry"}
+    return [names[s] for s in services(pos)]
+
+
+def register(pos: dict) -> None:
+    """Puts a docking structure into data.STATIONS (or takes it out if it can't be docked at)."""
+    sid = station_id(pos)
+    if not size(pos)["dock"]:
+        STATIONS.pop(sid, None)
+        return
+    j = J.JSYS[pos["system"]]
+    STATIONS[sid] = {"id": sid, "name": name(pos), "owner": None, "services": services(pos), "system": pos["system"],
+                     "player": pos["owner"], "player_name": pos.get("owner_name", ""), "public": bool(pos.get("public")),
+                     "pos_id": pos["id"], "size": pos.get("size"), "fuel_until": fuel_until(pos),
+                     "addons": list(addons(pos)),
+                     "blurb": f"A player {size(pos)['name'].lower()} at moon {pos['moon'] + 1} of {j['name']}."}
+
+
+def unregister(pos_id: int) -> None:
+    STATIONS.pop(f"pos{pos_id}", None)
+
+
+def station_online(st: dict, now: float | None = None) -> bool:
+    return (now or time.time()) < st.get("fuel_until", 0)
+
+
+def bonus(c, kind: str) -> float:
+    """The add-on bonus at the player station you're docked at (0 elsewhere, or offline)."""
+    st = U.station(c)
+    if not st or not st.get("pos_id") or not station_online(st):
+        return 0.0
+    have = st.get("addons", [])
+    return {"refine": REFINE_BONUS if "refinery" in have else 0.0,
+            "mats": FACTORY_MATS if "factory" in have else 0.0,
+            "build_time": FACTORY_TIME if "factory" in have else 0.0,
+            "science_time": LAB_TIME if "lab" in have else 0.0,
+            "invent": LAB_INVENT if "lab" in have else 0.0,
+            "capital": 1.0 if "factory" in have else 0.0}[kind]
+
+
+def can_dock(c, st: dict) -> str | None:
+    """Why c can't dock at this player station, or None."""
+    if st.get("player") and not st.get("public") and st["player"] != c.user_id:
+        return f"**{st['name']}** is private: only {st.get('player_name') or 'its owner'} can dock."
+    return None
 
 
 # ---------------------------------------------------------------- what pilots do
-def anchor(c, moon: int, now: float, taken: bool, have_one: bool) -> tuple[bool, str, dict | None]:
-    """Anchor a tower at the moon you're at. taken: another tower is on this moon; have_one: you own a tower."""
+def anchor(c, moon: int, now: float, taken: bool, kind: str = "outpost") -> tuple[bool, str, dict | None]:
+    """Anchor a structure at the moon you're at. taken: another structure is on this moon."""
+    if kind not in SIZES:
+        return False, "No such structure.", None
+    kit = SIZES[kind]["kit"]
     if not J.is_j(c.location):
-        return False, "Towers can only be anchored in wormhole space.", None
+        return False, "Structures can only be anchored in wormhole space.", None
     if c.site != f"moon:{moon}":
         return False, "Warp to the moon first.", None
-    if c.cargo.get(KIT, 0) < 1:
-        return False, "You need a **Control Tower Kit** in your hold (sold at markets; 1,000 m³).", None
+    if c.cargo.get(kit, 0) < 1:
+        return False, f"You need a **{COMMODITIES[kit]['name']}** in your hold.", None
     if taken:
-        return False, "Someone's tower already sits on this moon.", None
-    if have_one:
-        return False, "You already own a tower. Unanchor it first.", None
-    U.take_cargo(c, KIT, 1)
-    pos = new(c, c.location, moon, now)
-    mat = COMMODITIES[material(pos)]["name"]
-    return True, (f"🏰 **Control tower anchored** at moon {moon + 1}. Its drill will mine **{mat}** "
-                  f"({MOON_RATE[material(pos)]}/h) once it has fuel: load **fuel blocks** ({FUEL_PER_HOUR}/h)."), pos
+        return False, "Someone's structure already sits on this moon.", None
+    U.take_cargo(c, kit, 1)
+    pos = new(c, c.location, moon, now, kind)
+    s = SIZES[kind]
+    return True, (f"🏰 **{s['name']} anchored** at moon {moon + 1}. Load **fuel blocks** to bring it online "
+                  f"({fuel_rate(pos)}/h, +{ADDON_FUEL}/h per add-on) and fit add-ons ({s['slots']} slot"
+                  f"{'s' if s['slots'] != 1 else ''})." + (" Pilots can dock here once it's up: it starts private."
+                                                            if s["dock"] else "")), pos
+
+
+def fit_addon(c, pos: dict, addon: str) -> tuple[bool, str]:
+    a = ADDONS.get(addon)
+    if not a:
+        return False, "No such add-on."
+    if has(pos, addon):
+        return False, f"This structure already has a {a['name']}."
+    if a["big"] and not size(pos)["dock"]:
+        return False, f"A {a['name']} needs a Citadel or a Fortress."
+    if len(addons(pos)) >= size(pos)["slots"]:
+        return False, f"All {size(pos)['slots']} add-on slots are full. Remove one first."
+    if not U.take_cargo(c, a["item"], 1):
+        if c.docked and c.stash.get(c.docked, {}).get(a["item"], 0) > 0:  # stored in this station
+            c.stash[c.docked][a["item"]] -= 1
+            if not c.stash[c.docked][a["item"]]:
+                del c.stash[c.docked][a["item"]]
+        else:
+            return False, f"You need a **{COMMODITIES[a['item']]['name']}** in your hold."
+    pos["addons"] = addons(pos) + [addon]
+    pos["size"] = pos.get("size", "outpost")
+    return True, f"{a['emoji']} Fitted the **{a['name']}**. It uses {ADDON_FUEL} more fuel block an hour."
+
+
+def remove_addon(pos: dict, addon: str) -> tuple[bool, str]:
+    if not has(pos, addon):
+        return False, "That add-on isn't fitted."
+    pos["size"] = pos.get("size", "outpost")
+    pos["addons"] = [a for a in addons(pos) if a != addon]
+    item = ADDONS[addon]["item"]
+    pos["hangar"][item] = pos["hangar"].get(item, 0) + 1
+    return True, f"Removed the **{ADDONS[addon]['name']}**: it's in the structure hangar."
+
+
+def set_public(pos: dict, public: bool) -> tuple[bool, str]:
+    if not size(pos)["dock"]:
+        return False, "Only Citadels and Fortresses can be docked at."
+    pos["public"] = bool(public)
+    return True, ("🔓 **Public:** any pilot can dock here." if public else "🔒 **Private:** only you can dock here.")
+
+
+def rename(pos: dict, new_name: str) -> tuple[bool, str]:
+    new_name = " ".join(new_name.split())[:40]
+    if len(new_name) < 3:
+        return False, "Names need at least 3 characters."
+    pos["name"] = new_name
+    return True, f"Renamed to **{new_name}**."
 
 
 def add_fuel(c, pos: dict) -> tuple[bool, str]:
@@ -88,7 +285,7 @@ def add_fuel(c, pos: dict) -> tuple[bool, str]:
 def store_all(c, pos: dict) -> tuple[bool, str]:
     if not c.cargo:
         return False, "Your hold is empty."
-    room = HANGAR_M3 - hangar_volume(pos)
+    room = hangar_m3(pos) - hangar_volume(pos)
     moved = []
     for item, n in list(c.cargo.items()):
         if item == FUEL:
@@ -101,8 +298,8 @@ def store_all(c, pos: dict) -> tuple[bool, str]:
         room -= k * COMMODITIES[item]["vol"]
         moved.append(f"{k:,} {COMMODITIES[item]['name']}")
     if not moved:
-        return False, "The tower hangar is full (or you only carry fuel: load that with ⛽)."
-    return True, "📦 Stored " + ", ".join(moved) + " in the tower hangar."
+        return False, "The structure hangar is full (or you only carry fuel: load that with ⛽)."
+    return True, "📦 Stored " + ", ".join(moved) + " in the structure hangar."
 
 
 def take(c, pos: dict, item: str | None = None) -> tuple[bool, str]:
@@ -124,25 +321,33 @@ def take(c, pos: dict, item: str | None = None) -> tuple[bool, str]:
 
 
 def clone_here(c, pos: dict, pos_id: int, cost: int) -> tuple[bool, str]:
+    if not has(pos, "clone_bay"):
+        return False, "This structure has no Clone Bay add-on."
     if not online(pos):
-        return False, "The clone bay needs power: fuel the tower first."
+        return False, "The clone bay needs power: fuel the structure first."
     if c.gold < cost:
         return False, f"Growing a clone costs **{cost} Cr**; you have {c.gold:,}."
     c.gold -= cost
     c.clone["pos"] = {"id": pos_id, "system": pos["system"], "site": f"moon:{pos['moon']}"}
-    return True, (f"🧬 Clone grown in your tower's clone bay ({cost} Cr). While the tower is online "
+    return True, (f"🧬 Clone grown in the clone bay ({cost} Cr). While the structure is online "
                   f"you wake up here when you die. Self-destructing still sends you to known space.")
 
 
-def unanchor(c, pos: dict) -> tuple[bool, str]:
+def unanchor(c, pos: dict, someone_docked: bool = False) -> tuple[bool, str]:
+    kit = size(pos)["kit"]
     if pos["hangar"]:
-        return False, "Empty the tower hangar first."
-    if U.cargo_free(c) < COMMODITIES[KIT]["vol"]:
-        return False, "You need 1,000 m³ free to carry the kit."
-    U.add_cargo(c, KIT, 1)
+        return False, "Empty the structure hangar first."
+    if addons(pos) and "size" in pos:
+        return False, "Remove its add-ons first (they go into the hangar: take them out too)."
+    if someone_docked:
+        return False, "Pilots are docked here, or still keep things here. They have to leave first."
+    if U.cargo_free(c) < COMMODITIES[kit]["vol"]:
+        return False, f"You need {COMMODITIES[kit]['vol']:,} m³ free to carry the kit."
+    U.add_cargo(c, kit, 1)
     fuel = int(pos["fuel"])
     if fuel:
         fuel = U.add_cargo(c, FUEL, fuel)
     if (c.clone.get("pos") or {}).get("id") == pos.get("id"):
         c.clone.pop("pos", None)
-    return True, f"🏰 Tower unanchored and packed into your hold{f' with {fuel:,} fuel blocks' if fuel else ''}."
+    return True, (f"🏰 {size(pos)['name']} unanchored and packed into your hold"
+                  f"{f' with {fuel:,} fuel blocks' if fuel else ''}.")

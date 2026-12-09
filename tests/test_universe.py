@@ -1,6 +1,7 @@
 """SP and clones, the level cap and story mission, and the universe: travel, market, mining, industry, ships,
 wormholes and professions."""
 import random
+import time
 
 import pytest
 
@@ -493,21 +494,25 @@ def test_tower_burns_fuel_mines_the_moon_and_holds_your_clone(tmp_path):
     j = next(iter(J.JSYS))
     in_space(c, j, "moon:0")
     c.ships[0]["hull"] = "mule"
-    assert not P.anchor(c, 0, NOW, False, False)[0]  # no kit
-    c.cargo.update(tower_kit=1, fuel_blocks=30)
+    assert not P.anchor(c, 0, NOW, False)[0]  # no kit
+    c.cargo.update(tower_kit=1, fuel_blocks=32, addon_moon_drill=1, addon_clone_bay=1)
     in_space(c, "teshra")
-    assert not P.anchor(c, 0, NOW, False, False)[0]  # known space
+    assert not P.anchor(c, 0, NOW, False)[0]  # known space
     in_space(c, j, "moon:0")
-    ok, msg, t = P.anchor(c, 0, NOW, False, False)
+    ok, msg, t = P.anchor(c, 0, NOW, False)
     t = db.add_tower(t)
     assert ok and "tower_kit" not in c.cargo and db.towers(j)[0]["id"] == t["id"]
-    assert not P.clone_here(c, t, t["id"], 100)[0]  # offline: no power
-    assert P.add_fuel(c, t)[0] and t["fuel"] == 30
+    assert P.fit_addon(c, t, "moon_drill")[0] and not P.fit_addon(c, t, "clone_bay")[0]  # an Outpost has 1 slot
+    assert not P.fit_addon(c, t, "refinery")[0]
+    assert P.add_fuel(c, t)[0] and t["fuel"] == 32 and P.fuel_rate(t) == 4
     P.settle(t, NOW + 5 * 3600)
     mat = P.material(t)
-    assert t["fuel"] == 30 - 5 * P.FUEL_PER_HOUR and t["hangar"][mat] == 5 * P.MOON_RATE[mat]
-    P.settle(t, NOW + 20 * 3600)  # ran dry after 10 h
-    assert not P.online(t) and t["hangar"][mat] == 10 * P.MOON_RATE[mat]
+    assert t["fuel"] == 32 - 5 * 4 and t["hangar"][mat] == 5 * P.MOON_RATE[mat]
+    P.settle(t, NOW + 20 * 3600)  # ran dry after 8 h
+    assert not P.online(t) and t["hangar"][mat] == 8 * P.MOON_RATE[mat]
+    assert P.remove_addon(t, "moon_drill")[0] and t["hangar"]["addon_moon_drill"] == 1
+    assert not P.clone_here(c, t, t["id"], 100)[0]  # no clone bay yet
+    assert P.fit_addon(c, t, "clone_bay")[0]
     t["fuel"] = 50
     db.save_tower(t)
     assert P.clone_here(c, t, t["id"], 100)[0] and c.clone["pos"]["id"] == t["id"]
@@ -515,7 +520,7 @@ def test_tower_burns_fuel_mines_the_moon_and_holds_your_clone(tmp_path):
     lost, _ = U.die(c, NOW + 20 * 3600, random.Random(1), pos=db.clone_tower(c, NOW + 20 * 3600))
     assert lost.get("pos") and c.location == j and c.site == "moon:0" and not c.docked
     assert "tower" in U.death_note(c, lost)
-    assert db.clone_tower(c, NOW + 60 * 3600) is None  # out of fuel again: you'd wake in known space
+    assert db.clone_tower(c, NOW + 80 * 3600) is None  # out of fuel again: you'd wake in known space
 
 
 def test_stranded_pilots_can_be_helped(tmp_path):
@@ -2175,3 +2180,95 @@ def test_trade_screens_draw(tmp_path):
             rows[i.item.row] = rows.get(i.item.row, 0) + 1
         assert all(n <= 5 for n in rows.values())
     assert "Accept" in str([o.label for i in TR.ptrade_screen(bot, b)["view"].children for o in getattr(i.item, "options", [])])
+
+
+# ---------------------------------------------------------------- player structures: Outposts, Citadels, Fortresses
+def _citadel(tmp_path, public=False):
+    from game import jspace as J, pos as P
+    db = Database(str(tmp_path / "s.db"))
+    c = pilot(16, ship=True, gold=10 ** 7)
+    c.user_id = 31
+    j = next(iter(J.JSYS))
+    in_space(c, j, "moon:0")
+    c.cargo.update(citadel_kit=1, fuel_blocks=500, addon_refinery=1, addon_factory=1, addon_lab=1, addon_moon_drill=1)
+    ok, msg, t = P.anchor(c, 0, NOW, False, "citadel")
+    t = db.add_tower(t)
+    for a in ("refinery", "factory", "lab"):
+        assert P.fit_addon(c, t, a)[0]
+    assert not P.fit_addon(c, t, "moon_drill")[0]  # 3 slots
+    P.add_fuel(c, t)
+    t["updated"] = time.time()
+    P.set_public(t, public)
+    db.save_tower(t)
+    db.save(c)
+    return db, c, t, j
+
+
+def test_citadels_are_stations_you_dock_at(tmp_path):
+    from game import pos as P
+    from game.data import STATIONS
+    db, c, t, j = _citadel(tmp_path)
+    sid = P.station_id(t)
+    assert sid in STATIONS and STATIONS[sid]["system"] == j
+    site = next(s for s in U.sites(c, time.time(), towers=db.towers(j)) if s.get("station") == sid)
+    c.site = site["id"]
+    other = pilot(12, ship=True)
+    other.user_id = 32
+    in_space(other, j, site["id"])
+    assert "private" in U.dock(other)[1]
+    assert U.dock(c)[0] and U.undock(c)[0]  # the owner always can
+    P.set_public(t, True)
+    db.save_tower(t)
+    assert U.dock(other)[0] and other.docked == sid
+    assert U.dock(c)[0] and U.has_service(c, "refinery") and U.has_service(c, "industry")
+    c.cargo["veldite"] = 100
+    ok, msg = U.refine(c, "veldite")
+    assert ok and "115%" in msg  # beats NPC refineries
+    U.store_add(c, sid, "shield_booster")
+    assert U.stored(c, sid, "shield_booster") == 1  # station storage works here
+    assert U.job_minutes(c, "bp_mule") < BLUEPRINTS["bp_mule"]["minutes"]  # Manufacturing Array
+    t["fuel"] = 0
+    t["updated"] = time.time()
+    db.save_tower(t)
+    assert not U.has_service(c, "refinery")  # offline: no services
+    db.delete_tower(t["id"])
+    assert sid not in STATIONS
+
+
+def test_titans_need_a_citadel_or_fortress(tmp_path):
+    db, c, t, j = _citadel(tmp_path)
+    own_node(c, "industry", "bp_ships")
+    own_node(c, "industry", "bp_tier2")
+    c.standing.update(concord=10.0, compact=10.0, covenant=10.0)
+    dock_at(c, "aurel_exchange")
+    titan = _copy(c, "bp_aegis_throne")
+    c.cargo = dict(BLUEPRINTS["bp_aegis_throne"]["mats"])
+    c.ships[0]["hull"] = "atlas"
+    assert "Citadel or Fortress" in U.start_job(c, titan["uid"], NOW)[1]
+
+
+def test_structure_screens_draw(tmp_path):
+    from game import pos as P
+    import cogs.wspace as W
+    import cogs.menu as M
+    db, c, t, j = _citadel(tmp_path, public=True)
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+
+    class User:
+        id, guild = 31, None
+    for docked in (False, True):
+        if docked:
+            c.docked, c.site = P.station_id(t), None
+        db.save(c)
+        for screen in (W.tower_screen(bot, c), M.hub_screen(bot, User())):
+            text = (screen.get("embed").description if screen.get("embed") else screen.get("content")) or ""
+            assert len(text) <= 4096
+            rows = {}
+            for i in screen["view"].children:
+                rows[i.item.row] = rows.get(i.item.row, 0) + 1
+            assert all(n <= 5 for n in rows.values()), rows
+        assert "Manage structure" in str([getattr(i.item, "label", "") for i in M.hub_screen(bot, User())["view"].children]) or not docked

@@ -480,9 +480,10 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
 
         def capital(b):
             return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
-        def big(b):  # rigs and ships: the second menu
+        def big(b):  # rigs, ships and structures: the second menu
             kind, pid, _ = BLUEPRINTS[b]["makes"]
-            return kind == "hull" or (kind == "part" and PARTS[pid]["type"] == "rig")
+            return (kind == "hull" or (kind == "part" and PARTS[pid]["type"] == "rig")
+                    or (kind == "goods" and COMMODITIES[pid]["cat"] == "structure"))
         sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")]
         shop = [b for b in sold if not big(b)]
         caps = [b for b in sold if big(b)]
@@ -499,12 +500,16 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 if kind == "hull":
                     return (f"{HULLS[pid]['class']} · {U.job_minutes(c, b) / 60:.1f} h build · "
                             f"fee {BLUEPRINTS[b]['fee']:,} Cr")
+                if kind == "goods":
+                    return (f"Structure · {U.job_minutes(c, b) / 60:.1f} h build · fee {BLUEPRINTS[b]['fee']:,} Cr · "
+                            "needs wormhole materials")
                 return f"Rig · copies of {U.copy_runs(b)} runs · " + _mats_text(c, b)
             items.append(NavSelect("cap_buy", [discord.SelectOption(
                 label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
-                emoji="👑" if capital(b) else "🚀" if BLUEPRINTS[b]["makes"][0] == "hull" else "🔩",
+                emoji="👑" if capital(b) else "🚀" if BLUEPRINTS[b]["makes"][0] == "hull"
+                else "🏰" if BLUEPRINTS[b]["makes"][0] == "goods" else "🔩",
                 description=about(b)[:100]) for b in caps][:25],
-                placeholder="Buy rig and ship plans…", row=3))
+                placeholder="Buy rig, ship and structure plans…", row=3))
     if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
         items.append(NavButton("exchange", label="Exchange", emoji="🏪", row=4))

@@ -60,6 +60,9 @@ def station(c) -> dict | None:
 
 def has_service(c, service: str) -> bool:
     st = station(c)
+    if st and st.get("pos_id"):  # a player structure: its add-ons only work while it has fuel
+        from .pos import station_online
+        return service in st["services"] and station_online(st)
     return bool(st) and service in st["services"]
 
 
@@ -1151,6 +1154,11 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
             else:
                 out.append(dict(site, id=f"site:{site['id']}"))
         by_moon = {t["moon"]: t for t in towers or []}
+        from .pos import name as pos_name, size as pos_size, station_id as pos_station
+        for t in towers or []:
+            if pos_size(t)["dock"] and t.get("id"):
+                out.append({"id": f"station:{pos_station(t)}", "kind": "station", "name": f"🏰 {pos_name(t)}",
+                            "owner": None, "station": pos_station(t)})
         for i, mat in enumerate(j["moons"]):
             t = by_moon.get(i)
             name = f"Moon {i + 1} · {COMMODITIES[mat]['name']}" + (f" · 🏰 {t['owner_name']}'s tower" if t else "")
@@ -1233,6 +1241,11 @@ def dock(c) -> tuple[bool, str]:
     st = STATIONS.get(c.site.split(":", 1)[1])
     if not st or st["system"] != c.location:
         return False, "That station isn't here."
+    if st.get("pos_id"):
+        from .pos import can_dock
+        why = can_dock(c, st)
+        if why:
+            return False, why
     if st["owner"] and standing(c, st["owner"]) <= DOCK_BAN:
         return False, (f"**{st['name']}** refuses docking: your standing with the "
                        f"{FACTIONS[st['owner']]['name']} is {standing(c, st['owner']):+.2f}.")
@@ -1246,7 +1259,8 @@ def dock(c) -> tuple[bool, str]:
         b["at"] = st["id"]
     stored_note = (f" 📜 {len(aboard)} blueprint{'s' if len(aboard) != 1 else ''} from your hold "
                    "went into storage here.") if aboard else ""
-    return True, f"🛬 Docked at **{st['name']}** ({owner_name(st['owner'])}).{stored_note}"
+    who = f"{st['player_name']}'s structure" if st.get("pos_id") else owner_name(st["owner"])
+    return True, f"🛬 Docked at **{st['name']}** ({who}).{stored_note}"
 
 
 def undock(c) -> tuple[bool, str]:
@@ -1696,7 +1710,8 @@ def refine(c, ore: str) -> tuple[bool, str]:
     batches = c.cargo.get(ore, 0) // 10
     if batches <= 0:
         return False, "Refining takes ore in batches of 10."
-    mult = 1 + perk(c, "refine_yield")
+    from .pos import bonus
+    mult = 1 + perk(c, "refine_yield") + bonus(c, "refine")
     take_cargo(c, ore, batches * 10)
     out = []
     for m, n in info["refine"].items():
@@ -1859,12 +1874,14 @@ def build_jobs(c) -> list[dict]:
 
 
 def job_mats(c, bp_id: str, lvl: int = 0) -> dict[str, int]:
-    eff = min(0.6, perk(c, "material_eff") + lvl * (RESEARCH_ME + perk(c, "research_me")))
+    from .pos import bonus
+    eff = min(0.6, perk(c, "material_eff") + lvl * (RESEARCH_ME + perk(c, "research_me")) + bonus(c, "mats"))
     return {m: max(1, math.ceil(n * (1 - eff))) for m, n in BLUEPRINTS[bp_id]["mats"].items()}
 
 
 def job_minutes(c, bp_id: str, lvl: int = 0) -> float:
-    return BLUEPRINTS[bp_id]["minutes"] * (1 - min(0.7, perk(c, "time_eff") + lvl * RESEARCH_TE))
+    from .pos import bonus
+    return BLUEPRINTS[bp_id]["minutes"] * (1 - min(0.7, perk(c, "time_eff") + lvl * RESEARCH_TE + bonus(c, "build_time")))
 
 
 def mats_on_hand(c, item: str) -> int:
@@ -1955,6 +1972,11 @@ RESEARCH_CORES = 2  # data cores per level being researched
 RESEARCH_PRICE = 0.25  # credits per level: this share of the blueprint's price
 
 
+def _lab(c) -> float:
+    from .pos import bonus
+    return bonus(c, "science_time")
+
+
 def research_cap(c) -> int:
     return RESEARCH_MAX + int(perk(c, "research_cap"))
 
@@ -1975,7 +1997,7 @@ def research_cost(c, b: dict) -> tuple[int, int, float]:
     cheap = 1 - min(0.5, perk(c, "research_cost"))
     return (round(BLUEPRINTS[b["bp"]]["price"] * RESEARCH_PRICE * nxt * cheap),
             max(1, math.ceil(RESEARCH_CORES * nxt * cheap)),
-            RESEARCH_MINUTES * nxt * (1 - min(0.6, perk(c, "research_speed"))))
+            RESEARCH_MINUTES * nxt * (1 - min(0.7, perk(c, "research_speed") + _lab(c))))
 
 
 def copy_cost(c, b: dict) -> tuple[int, float, int]:
@@ -1983,7 +2005,8 @@ def copy_cost(c, b: dict) -> tuple[int, float, int]:
     runs = copy_runs(b["bp"])
     bp = BLUEPRINTS[b["bp"]]
     fee = max(10, round(bp["price"] * COPY_FEE * runs))
-    minutes = max(1.0, job_minutes(c, b["bp"], b["lvl"]) * COPY_TIME * runs * (1 - min(0.6, perk(c, "research_speed"))))
+    minutes = max(1.0, BLUEPRINTS[b["bp"]]["minutes"] * (1 - min(0.7, perk(c, "time_eff") + b["lvl"] * RESEARCH_TE))
+                  * COPY_TIME * runs * (1 - min(0.7, perk(c, "research_speed") + _lab(c))))
     return fee, minutes, runs
 
 
@@ -2032,8 +2055,9 @@ def invent_cost(c, b: dict) -> tuple[str, int, int, float, float, int]:
     t2 = t2_of(b["bp"])
     bp = BLUEPRINTS[t2]
     fee = max(10, round(bp["price"] * INVENT_FEE * (1 - perk(c, "research_cost"))))
-    minutes = bp["minutes"] * (1 - min(0.6, perk(c, "research_speed")))
-    chance = min(0.95, INVENT_BASE + INVENT_PER_LEVEL * (b.get("lvl") or 0))
+    from .pos import bonus
+    minutes = bp["minutes"] * (1 - min(0.7, perk(c, "research_speed") + bonus(c, "science_time")))
+    chance = min(0.95, INVENT_BASE + INVENT_PER_LEVEL * (b.get("lvl") or 0) + bonus(c, "invent"))
     return t2, fee, INVENT_CORES, minutes, chance, invent_runs(t2)
 
 
@@ -2121,6 +2145,12 @@ def start_job(c, uid, now: float) -> tuple[bool, str]:
         return False, f"That copy is stored at **{STATIONS[b['at']]['name']}**: build there."
     if bp.get("needs") and not perk(c, bp["needs"]):
         return False, "You need an Industry license node to run that blueprint."
+    made = HULLS.get(bp["makes"][1]) if bp["makes"][0] == "hull" else None
+    if made and made.get("size", 1) >= 5:
+        from .pos import bonus
+        if not bonus(c, "capital"):
+            return False, ("Titans are too big for any NPC station: build them at a **Citadel or Fortress** in "
+                           "wormhole space with a Manufacturing Array (online).")
     if len(build_jobs(c)) >= job_slots(c):
         return False, f"All your job slots ({job_slots(c)}) are busy."
     mats = job_mats(c, b["bp"], b["lvl"])

@@ -420,7 +420,19 @@ class Database:
         cur = self.conn.execute("INSERT INTO towers (owner, system, moon, state) VALUES (?, ?, ?, ?)",
                                 (pos["owner"], pos["system"], pos["moon"], json.dumps(pos)))
         self.conn.commit()
-        return dict(pos, id=cur.lastrowid)
+        pos = dict(pos, id=cur.lastrowid)
+        from .pos import register
+        register(pos)  # Citadels and Fortresses are stations you can dock at
+        return pos
+
+    def register_towers(self) -> None:
+        """Puts every docking structure into data.STATIONS (at startup)."""
+        from .pos import register
+        for t in self._towers("1 = 1", ()):
+            register(t)
+
+    def towers_of(self, owner: int) -> list[dict]:
+        return self._towers("owner = ?", (owner,))
 
     def _towers(self, where: str, args: tuple) -> list[dict]:
         rows = self.conn.execute(f"SELECT id, state FROM towers WHERE {where} ORDER BY id", args).fetchall()
@@ -445,10 +457,27 @@ class Database:
         self.conn.execute("UPDATE towers SET state = ? WHERE id = ?",
                           (json.dumps({k: v for k, v in pos.items() if k != "id"}), pos["id"]))
         self.conn.commit()
+        from .pos import register
+        register(pos)
 
     def delete_tower(self, tower_id: int) -> None:
         self.conn.execute("DELETE FROM towers WHERE id = ?", (tower_id,))
         self.conn.commit()
+        from .pos import unregister
+        unregister(tower_id)
+
+    def docked_or_stored_at(self, station_id: str, exclude: int | None = None) -> bool:
+        """Is anyone (but exclude) docked at this station, or keeping anything there?"""
+        rows = self.conn.execute("SELECT user_id FROM characters WHERE state LIKE ?",
+                                 (f'%{json.dumps(station_id)}%',)).fetchall()
+        for (uid,) in rows:
+            if uid == exclude:
+                continue
+            c = self.get(uid)
+            if c and (c.docked == station_id or c.store.get(station_id) or c.stash.get(station_id)
+                      or any(b.get("at") == station_id for b in c.bps) or any(s.get("at") == station_id for s in c.ships)):
+                return True
+        return False
 
     def clone_tower(self, c, now: float) -> dict | None:
         """The tower holding c's clone, if it still stands and is online (else you wake in known space)."""

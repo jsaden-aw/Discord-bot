@@ -22,6 +22,7 @@ class RPGBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=discord.Intents.default())
         self.db = Database(os.getenv("DB_PATH", "game.db"))
+        self.db.register_towers()  # player Citadels and Fortresses are stations you can dock at
         # The clickable skill grid web page. Listens on this PC only unless WEB_HOST says otherwise.
         self.web = WebServer(self.db, host=os.getenv("WEB_HOST", "127.0.0.1"), port=int(os.getenv("WEB_PORT", "8080")),
                              public_url=os.getenv("PUBLIC_URL") or None)
