@@ -79,7 +79,7 @@ SERVICE_LINES = [  # (service, line) shown on the station screen when the statio
     ("clone", "🧬 **Cloning bay**: insure your unspent SP and choose where you wake up when you die"),
     ("outfit", "🛒 **Outfitter**: weapons, armor and field supplies"),
     ("market", "📈 **Market**: trade commodities, place buy and sell orders, read the 📰 Newswire"),
-    ("refinery", "🔥 **Refinery**: turn ore into minerals (in ⛏️ Mining)"),
+    ("refinery", "🔥 **Refinery**: turn ore into minerals (press ⛏️ **Mining & Refinery**)"),
     ("industry", "🏭 **Industry**: manufacture from blueprints"),
     ("shipyard", "🚀 **Shipyard**: new hulls and parts (in 🛸 Hangar)"),
 ]
@@ -331,6 +331,9 @@ def _docked_screen(bot, user, c, note):
                 "hulls, modules, rigs and piloting skills")
     if has_ship:
         head.append("🚀 **Undock** to fly out: other stations, gates, belts, anomalies and combat sites are in space")
+    ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
+    if ore and "refinery" in svc:
+        head.append(f"🔥 You have **{ore:,} ore** in your hold: refine it into minerals with ⛏️ **Mining & Refinery**.")
     text = "\n".join(head) + "\n\n" + _status_line(c)
 
     pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
@@ -361,7 +364,8 @@ def _docked_screen(bot, user, c, note):
                   NavButton("map", label="Star map", emoji="🌌", row=2)]
         if "market" in svc:
             items.append(NavButton("market", label="Market", emoji="📈", row=2))
-        items += [NavButton("mine", label="Mining", emoji="⛏️", row=2),
+        items += [NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️", row=2,
+                            style=discord.ButtonStyle.success if ore and "refinery" in svc else discord.ButtonStyle.secondary),
                   NavButton("industry", label="Industry", emoji="🏭", row=2),
                   NavButton("prof", label="Professions", emoji="🛠️", row=3)]
     if "outfit" in svc:
