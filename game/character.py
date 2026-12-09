@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from .data import CLASS_COMBOS, CLASSES, ITEMS, SHIP_BOARD_RAW, STARTER_CLASSES
-from .skilltree import TREE
+from .skilltree import THIRD_LICENSE_SP, TREE
 from .universe import ship_combat
 
 STATS = ("hp", "str", "mag", "def", "spd", "crit", "critdmg", "acc", "eva", "res")
@@ -238,7 +238,10 @@ class Character:
         return CLASSES[self.cls]["keystone"]
 
     def node_price(self, node_id: str) -> int:
-        return TREE.price(node_id, self.home_node)
+        price = TREE.price(node_id, self.home_node)
+        if node_id in TREE.keystones and node_id not in self.unlocked and TREE.keystone_count(self.unlocked) == 2:
+            price += THIRD_LICENSE_SP  # your third class license
+        return price
 
     def board_paid(self) -> int:
         """SP actually paid for the nodes you own (what a reset refunds). Older saves paid base prices."""

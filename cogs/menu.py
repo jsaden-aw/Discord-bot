@@ -52,7 +52,7 @@ HOW_TO_PLAY = (
     "one death, and move your clone to the station you want to wake up at.\n"
     "**5. Skill board** 🧠: spend SP on stats, abilities and class licenses. Every SP you spend there also "
     "raises your **level** (and each level gives your class's stat growth). The other classes' licenses sit on the far rim and "
-    "take a long walk to reach; each one opens a few rare nodes behind it. The 🚀 **License board** "
+    "take a long walk to reach; each one opens a few rare nodes behind it. You can hold three: a second license takes about a day of play, a third about a week (it costs 10,000 SP more), and the whole board a couple of months. The 🚀 **License board** "
     "takes LP: a node for every hull (faction frigates up to titans, bigger mining, hauling and gas ships), every "
     "module and rig (T1, then T2), and piloting skills (damage, accuracy, speed, tanking). Each faction flies its "
     "own way: Concord tanks with drones, Covenant hits hardest, Compact is fast and repairs the squad. "

@@ -876,8 +876,18 @@ def _group_value(level: int, size: int) -> float:
 
 MERC_LP = 25  # LP for a won ship fight (combat site, anomaly, ambush), solo, before pay multiplier and squad share.
 # LP buys the 🚀 License board (data/ship_board.json): 100-3,000 LP a node.
-MERC_SP = 1.0  # a won merc contract on foot pays this many average fights' worth of SP (Skill board / levels)
-GUILD_SP = 1.0  # guild runs pay this many average fights' worth of SP per stage (×(0.8 + 0.1 × job weight))
+# Skill board pace (SP): a won fight on foot pays 55 SP, +0.4 per level, so SP doesn't snowball with level.
+# At ~2 minutes a fight: a 2nd class license in ~95 fights (about a day of play), a 3rd in ~350 (about a week,
+# with skilltree.THIRD_LICENSE_SP), and the whole board in ~1,800 (a couple of months).
+SP_PER_FIGHT = (55, 0.4)
+MERC_SP = 1.0  # a won merc contract on foot pays this many fights' worth of SP
+GUILD_SP = 1.0  # guild runs pay this many fights' worth of SP per stage (×(0.8 + 0.1 × job weight))
+
+
+def fight_sp(level: float) -> float:
+    """SP one won fight on foot is worth at this level, solo."""
+    base, growth = SP_PER_FIGHT
+    return base + growth * (max(1, round(level)) - 1)
 
 
 def merc_lp(size: int, pay: float = 1.0, level: float | None = None) -> int:
@@ -889,14 +899,14 @@ def merc_lp(size: int, pay: float = 1.0, level: float | None = None) -> int:
 
 def merc_sp(level: float, size: int, pay: float = 1.0) -> int:
     """SP each squad member gets for winning a merc contract on foot (a station deck or a planet)."""
-    return max(1, round(_group_value(max(1, round(level)), 1) * MERC_SP * pay * squad_share(size)))
+    return max(1, round(fight_sp(level) * MERC_SP * pay * squad_share(size)))
 
 
 def guild_sp(contract_id: str, size: int, level: float) -> int:
     """SP each squad member gets for clearing a guild run: a few fights' worth for your level, more for harder
     jobs (the contract's "ap" weight), times the squad share."""
     con = CONTRACTS[contract_id]
-    per_fight = _group_value(max(1, round(level)), 1)
+    per_fight = fight_sp(level)
     weight = 0.8 + 0.1 * con["ap"]
     return max(1, round(per_fight * len(con["stages"]) * GUILD_SP * weight * squad_share(size)))
 

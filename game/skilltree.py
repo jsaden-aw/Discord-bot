@@ -11,6 +11,7 @@ from .data import ABILITIES, SKILL_TREE_RAW
 
 
 DEPTH_RATE = 0.2  # each step away from your class's starting keystone makes a node 20% pricier
+THIRD_LICENSE_SP = 10_000  # extra SP for your third class license: a 2nd takes about a day, a 3rd about a week
 
 
 class SkillTree:

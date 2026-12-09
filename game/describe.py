@@ -4,7 +4,7 @@ Used by the Combat priority screen (what each of your abilities does) and the sk
 """
 from .art import STAT_LABELS, stat_str
 from .data import ABILITIES, STATUSES
-from .skilltree import TREE
+from .skilltree import THIRD_LICENSE_SP, TREE
 
 KIND_ICON = {"damage": "💥", "heal": "💚", "buff": "🛡️", "debuff": "☠️"}
 STAT_NAME = {"str": "ATK", "mag": "TECH"}
@@ -94,7 +94,9 @@ def node_text(node_id: str, unlocked: set[str] | None = None, price: int | None 
     node = TREE.nodes[node_id]
     lines = [f"{NODE_KIND.get(node['kind'], node['kind'])} · {TREE.region_label(node_id)} · "
              f"**{(TREE.cost(node_id) if price is None else price):,} SP**"
-             + (" (+20% per step from your class's start)" if price and price > TREE.cost(node_id) else "")]
+             + (f" (+20% per step from your class's start, +{THIRD_LICENSE_SP:,} for a third class license)"
+                if node["kind"] == "keystone" and price and price >= THIRD_LICENSE_SP
+                else " (+20% per step from your class's start)" if price and price > TREE.cost(node_id) else "")]
     if node.get("stats"):
         lines.append("📈 " + ", ".join(stat_str(k, v) for k, v in node["stats"].items()))
     if node.get("passive"):

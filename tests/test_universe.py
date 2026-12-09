@@ -1677,3 +1677,17 @@ def test_ship_balance_guards():
     assert wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[3], 0.8) <= 0.1  # level 3 is not for starters
     bounties = [U.ship_bounty(lv) for lv in (3, 9, 16, 21)]
     assert bounties == sorted(bounties) and bounties[0] > U.repair_cost(dict(U.new_ship("rustwing"), dmg=0.6))
+
+
+def test_skill_board_pace():
+    """SP per fight stays nearly flat with level (no snowball), and a third class license costs a lot more."""
+    from game.combat import merc_sp
+    from game.skilltree import THIRD_LICENSE_SP, TREE
+    assert 50 <= merc_sp(1, 1) <= 60 and merc_sp(40, 1) < 1.4 * merc_sp(1, 1)
+    c = pilot(5)
+    second, third = [k for k in sorted(TREE.keystones) if k not in c.unlocked][:2]
+    plain = c.node_price(third)
+    c.unlocked.add(second)
+    assert c.node_price(third) == plain + THIRD_LICENSE_SP
+    c.unlocked.add(third)
+    assert all(c.node_price(k) < THIRD_LICENSE_SP for k in TREE.keystones)  # no surcharge once you hold 3
