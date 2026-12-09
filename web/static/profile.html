@@ -232,6 +232,8 @@ function render() {
     <div class="track"><div data-w="${Math.round(100 * a / b)}" style="background:${col}"></div></div></div>`;
   $("progress").innerHTML = bar("🧠 Skill board", sk[0], sk[1], "linear-gradient(90deg,#fde68a,#f59e0b)") +
     bar("🚀 License board", li[0], li[1], "linear-gradient(90deg,#7dd3fc,#6366f1)") +
+    (P.board.professions ? bar("🛠️ Profession boards", P.board.professions[0], P.board.professions[1],
+                               "linear-gradient(90deg,#86efac,#14b8a6)") : "") +
     `<div class="prog"><div class="row">🚀 Juno's Last Run<span>${P.juno.rustwing ? "Finished" : P.juno.done + " / 3"}</span></div>
       <div class="juno">${["Ch. 1", "Ch. 2", "Ch. 3"].map((c, i) => `<div class="${P.juno.rustwing || P.juno.done > i ? "done" : ""}">${c}</div>`).join("")}</div></div>`;
   setTimeout(() => { for (const d of document.querySelectorAll(".track div")) d.style.width = d.dataset.w + "%"; }, 120);

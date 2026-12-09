@@ -702,6 +702,7 @@ def prof_screen(c: Character, note: str | None = None) -> dict:
     lock = needs_ship(c)
     view = nav_view(*[NavButton("prof_board", pid, label=info["name"], emoji=info["emoji"],
                                 style=discord.ButtonStyle.primary, row=i // 3) for i, (pid, info) in enumerate(PROF_INFO.items())],
+                    NavButton("web", "professions", label="Open in browser", emoji="🌐", row=3),
                     NavButton("hub", row=3, **BACK))
     return embed_screen("🛠️ Professions", body, view, join(lock, note), discord.Color.from_rgb(150, 220, 160), fields)
 
@@ -719,7 +720,9 @@ def prof_board_screen(c: Character, pid: str, note: str | None = None) -> dict:
                                          emoji=("✴️" if node["kind"] == "ability" else "🌀" if node["kind"] == "passive"
                                                 else "📈") if p["pp"] >= tree.cost(n) else "🔒"))
     items = [NavSelect("prof_unlock", opts, placeholder=f"Unlock a {info['name']} node…", row=0),
-             NavButton("prof", label="All professions", emoji="🛠️", row=1), NavButton("hub", row=1, **BACK)]
+             NavButton("prof", label="All professions", emoji="🛠️", row=1),
+             NavButton("web", f"prof-{pid}", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
+             NavButton("hub", row=1, **BACK)]
     text = (f"{info['emoji']} **{info['name']}** · rank {p['level']} · **{p['pp']} PP** to spend · "
             f"{p.get('earned', 0)} PP earned\n-# {info['jobs']}. Perks cost 1 PP, bigger passives 2, unlocks 3.")
     png = render_grid(owned, f"{c.name} · {info['name']} board", full=True, tree=tree)

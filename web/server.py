@@ -1,7 +1,8 @@
 """A small web server that runs inside the bot and serves the browser pages.
 
-Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🌌 Star map (/map) and your 🪪 Pilot
-profile (/profile). The two boards are the same page (index.html) pointed at a different tree.
+Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🛠️ Profession boards (/professions?p=mining),
+the 🌌 Star map (/map) and your 🪪 Pilot profile (/profile). The boards are all the same page (index.html) pointed
+at a different tree.
 
 Login works with one-time links: the bot makes a link with a random token (valid a few minutes,
 usable once). Opening it gives the browser a session cookie tied to that Discord user.
@@ -19,7 +20,7 @@ from game import universe as U
 from game.art import PCT_STATS, STAT_LABELS
 from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, SYSTEMS
 from game.describe import ability_text
-from game.professions import SHIP_TREE, unlock_ship
+from game.professions import PROF_INFO, PROF_TREES, SHIP_TREE, prof, unlock_prof, unlock_ship
 from game.skilltree import TREE
 
 log = logging.getLogger(__name__)
@@ -27,7 +28,9 @@ STATIC = Path(__file__).resolve().parent / "static"
 LINK_TTL = 10 * 60  # seconds a login link stays valid
 SESSION_TTL = 12 * 60 * 60
 COOKIE = "nebulizer_session"
-PAGES = {"skill": "/", "licenses": "/licenses", "map": "/map", "profile": "/profile"}  # Discord button -> page
+PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
+         "profile": "/profile"}  # Discord button -> page
+PAGES.update({f"prof:{pid}": f"/professions?p={pid}" for pid in PROF_TREES})
 
 
 SHORT = {"hp": "HP", "str": "ATK", "mag": "TEC", "def": "DEF", "spd": "SPD", "crit": "CRT", "critdmg": "CDM",
@@ -53,7 +56,7 @@ def _info(tree, nid: str) -> str:
 
 
 def tree_json(tree) -> dict:
-    ship = tree is SHIP_TREE
+    ship = tree is not TREE  # License and profession boards: each node says what it does in its desc
     return {
         "regions": {rid: {"name": r["name"], "color": r.get("color", [200, 200, 200]), "label_pos": r.get("label_pos")}
                     for rid, r in tree.regions.items()},
@@ -83,7 +86,8 @@ class WebServer:
         self._links: dict[str, tuple[int, float, str]] = {}  # token -> (user_id, expires, page)
         self._sessions: dict[str, tuple[int, float]] = {}  # session id -> (user_id, expires)
         self._runner: web.AppRunner | None = None
-        self._trees = {"skill": tree_json(TREE), "licenses": tree_json(SHIP_TREE)}
+        self._trees = {"skill": tree_json(TREE), "licenses": tree_json(SHIP_TREE),
+                       **{f"prof:{pid}": tree_json(t) for pid, t in PROF_TREES.items()}}
 
     # ------------------------------------------------------------ links and sessions
     def login_link(self, user_id: int, page: str = "skill") -> str:
@@ -130,7 +134,18 @@ class WebServer:
     # ---- the two boards
     def _board_state(self, c, board: str) -> dict:
         info = c.class_info
-        if board == "licenses":
+        if board.startswith("prof:"):
+            pid = board[5:]
+            p, pinfo, tree = prof(c, pid), PROF_INFO[pid], PROF_TREES[pid]
+            owned = set(p["unlocked"])
+            me = {"points": p["pp"], "unit": "PP", "unlocked": sorted(owned), "available": tree.available(owned),
+                  "stats": {}, "capped": False, "max_licenses": 1,
+                  "sub": f"{pinfo['emoji']} {pinfo['name']} · rank {p['level']} · {p.get('earned', 0)} PP earned",
+                  "jobs": pinfo["jobs"], "blurb": pinfo["blurb"], "prof": pid,
+                  "profs": [{"id": k, "name": v["name"], "emoji": v["emoji"],
+                             "pp": (c.prof.get(k) or {}).get("pp", 2), "rank": (c.prof.get(k) or {}).get("level", 1)}
+                            for k, v in PROF_INFO.items()]}
+        elif board == "licenses":
             owned = set(c.ship_nodes)
             ship = U.active_ship(c)
             me = {"points": c.ap, "unit": "LP", "unlocked": sorted(owned), "available": SHIP_TREE.available(owned),
@@ -151,8 +166,10 @@ class WebServer:
         c, err = self._char(request)
         if err:
             return err
-        board = "licenses" if request.query.get("board") == "licenses" else "skill"
-        return web.json_response(self._board_state(c, board))
+        return web.json_response(self._board_state(c, self._board_name(request.query.get("board", ""))))
+
+    def _board_name(self, board: str) -> str:
+        return board if board in self._trees else "skill"
 
     async def unlock(self, request: web.Request) -> web.Response:
         # The custom header can't be sent cross-site without CORS, which blocks forged requests.
@@ -166,7 +183,10 @@ class WebServer:
             node, board = str(body.get("node", "")), str(body.get("board", "skill"))
         except Exception:  # noqa: BLE001 - any bad body is just a bad request
             return web.json_response({"error": "bad request"}, status=400)
-        if board == "licenses":
+        board = self._board_name(board)
+        if board.startswith("prof:"):
+            ok, msg = unlock_prof(c, board[5:], node)
+        elif board == "licenses":
             ok, msg = unlock_ship(c, node)
         else:
             board = "skill"
@@ -237,7 +257,9 @@ class WebServer:
             "name": c.name, "title": c.title, "class_name": info["name"], "role": info["role"],
             "color": info["sprite"]["color"], "level": c.level, "sp": c.sp, "lp": c.ap, "gold": c.gold,
             "licenses": [CLASSES[k]["name"] for k in c.licenses],
-            "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(c.ship_nodes), len(SHIP_TREE.nodes)]},
+            "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(c.ship_nodes), len(SHIP_TREE.nodes)],
+                      "professions": [sum(len((c.prof.get(k) or {}).get("unlocked", [1])) for k in PROF_TREES),
+                                      sum(len(t.nodes) for t in PROF_TREES.values())]},
             "stats": _fmt_stats(c.stats()), "ship_stats": _fmt_stats(c.stats(True)) if U.active_ship(c) else None,
             "abilities": abilities, "auto_priority": not c.priority, "gear": gear,
             "supplies": [{"name": ITEMS[i]["name"], "qty": n} for i, n in c.supplies.items() if i in ITEMS],
@@ -254,6 +276,7 @@ class WebServer:
         app.add_routes([
             web.get("/", self._page("index.html")),
             web.get("/licenses", self._page("index.html")),
+            web.get("/professions", self._page("index.html")),
             web.get("/map", self._page("map.html")),
             web.get("/profile", self._page("profile.html")),
             web.get("/login", self.login),

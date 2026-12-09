@@ -1,9 +1,10 @@
-// The tab bar shared by every Nebulizer page: Skill board, License board, Star map, Profile.
+// The tab bar shared by every Nebulizer page: Skill board, License board, Professions, Star map, Profile.
 (function () {
   "use strict";
   const TABS = [
     ["/", "🧠", "Skill board"],
     ["/licenses", "🚀", "License board"],
+    ["/professions", "🛠️", "Professions"],
     ["/map", "🌌", "Star map"],
     ["/profile", "🪪", "Profile"],
   ];

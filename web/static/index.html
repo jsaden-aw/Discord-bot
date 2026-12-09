@@ -78,6 +78,9 @@
   #fly { margin-top: 10px; font-size: 12px; color: var(--muted); max-width: 300px; line-height: 1.4; }
   #fly b { color: var(--text); }
   #legend { left: 16px; bottom: 20px; padding: 10px 14px; font-size: 12px; color: var(--muted); display: flex; gap: 14px; }
+  @media (max-width: 1100px) {  /* the page tabs move to the bottom here: keep the card's buttons above them */
+    #card, #zoom, #legend { bottom: 76px; }
+  }
   @media (max-width: 800px) {
     #side { display: none; }
     #legend { display: none; }
@@ -85,17 +88,27 @@
     #hud .name { font-size: 20px; }
     #stats { display: none; }
   }
+  #profs { display: none; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; max-width: 320px; }
+  #profs a { font: 700 12px/1 "Bahnschrift", "Segoe UI", system-ui, sans-serif; color: #96a0bf; text-decoration: none;
+    padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(110,125,190,.35); background: rgba(20,26,48,.7); }
+  #profs a:hover { color: #eef2ff; }
+  #profs a.on { color: #0a0c18; background: var(--accent, #8b9bff); border-color: transparent; }
+  #profs a .pp { opacity: .75; font-weight: 600; }
+  #pjobs { font-size: 12px; color: #aab3d1; margin-top: 8px; max-width: 320px; line-height: 1.45; }
+  #pjobs:empty { display: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div id="hud" class="panel" style="display:none">
+  <div id="profs"></div>
   <div class="name" id="hname"></div>
   <div class="sub" id="hsub"></div>
   <div class="row"><span class="chip ap" id="hap"></span><span class="chip cr" id="hcr"></span><span class="chip gr" id="hgr"></span></div>
   <div id="stats"></div>
   <div id="fly"></div>
+  <div id="pjobs"></div>
 </div>
 
 <div id="side" class="panel" style="display:none">
@@ -132,14 +145,22 @@
 "use strict";
 const MARGIN = 60, WORLD = 2000;
 const RADIUS = { stat: 20, ability: 27, passive: 27, keystone: 42 };
-const BOARD = location.pathname.startsWith("/licenses") ? "licenses" : "skill";
-const KIND_NAME = BOARD === "licenses"
+const PAGE = location.pathname.startsWith("/licenses") ? "licenses"
+  : location.pathname.startsWith("/professions") ? "professions" : "skill";
+const PROF = new URLSearchParams(location.search).get("p") || "mining";
+const BOARD = PAGE === "professions" ? `prof:${PROF}` : PAGE;
+const KIND_NAME = PAGE === "licenses"
   ? { stat: "Skill", ability: "License", passive: "Big skill", keystone: "Start" }
+  : PAGE === "professions"
+  ? { stat: "Perk", ability: "Unlock", passive: "Big perk", keystone: "Certification" }
   : { stat: "Stat", ability: "Ability", passive: "Passive", keystone: "Class license" };
-const LEGEND = BOARD === "licenses"
+const LEGEND = PAGE === "licenses"
   ? "● Skill · ◆ License (a hull or a part) · ⬢ Big skill · faction skills work only in that faction's hulls"
+  : PAGE === "professions"
+  ? "● Perk 1 PP · ⬢ Big perk 2 PP · ◆ Unlock 3 PP · PP comes from doing the work"
   : "● Stat 100 SP · ◆ Ability 250 SP · ⬢ Passive 400 SP · ■ Class license 1,000 SP";
-document.title = BOARD === "licenses" ? "Nebulizer · License Board" : "Nebulizer · Skill Board";
+document.title = PAGE === "licenses" ? "Nebulizer · License Board"
+  : PAGE === "professions" ? "Nebulizer · Profession Boards" : "Nebulizer · Skill Board";
 
 const cv = document.getElementById("c");
 const ctx = cv.getContext("2d");
@@ -376,6 +397,21 @@ function renderUI() {
   $("hcr").textContent = `${m.gold.toLocaleString()} credits`;
   $("hgr").textContent = `Board ${m.unlocked.length}/${Object.keys(state.tree.nodes).length}`;
   $("fly").innerHTML = m.flyable ? `<b>You can fly:</b> ${m.flyable.join(", ")}<br>Stats below: your ship in fights` : "";
+  $("pjobs").textContent = m.jobs ? `${m.blurb} Earn PP: ${m.jobs}.` : "";
+  const pr = $("profs");
+  if (m.profs) {
+    pr.style.display = "flex";
+    pr.innerHTML = "";
+    for (const p of m.profs) {
+      const a = document.createElement("a");
+      a.href = `/professions?p=${p.id}`;
+      a.className = p.id === m.prof ? "on" : "";
+      a.title = `${p.name} · rank ${p.rank} · ${p.pp} PP to spend`;
+      a.innerHTML = `${p.emoji} <span class="nm"></span> <span class="pp">${p.pp}</span>`;
+      a.querySelector(".nm").textContent = p.name;
+      pr.appendChild(a);
+    }
+  }
   $("legendkinds").textContent = LEGEND;
   $("stats").innerHTML = Object.entries(m.stats).map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   const av = $("avail");
@@ -461,7 +497,7 @@ async function load() {
   const res = await fetch(`/api/state?board=${BOARD}`, { credentials: "same-origin" });
   if (res.status === 401) {
     $("gatemsg").innerHTML = (params.has("expired") ? "That link has expired or was already used.<br>" : "") +
-      "Open this page from Discord: on the 🧠 Skill board or 🚀 License board press <b>Open in browser</b>.";
+      "Open this page from Discord: on the 🧠 Skill board, 🚀 License board or a 🛠️ Profession board press <b>Open in browser</b>.";
     $("gate").style.display = "flex"; return;
   }
   if (res.status === 404) {
