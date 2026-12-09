@@ -273,7 +273,7 @@ function draw(t) {
       ctx.shadowBlur = 0;
       shape(n.kind, x, y, r); ctx.fillStyle = rgb(col); ctx.fill();
     } else if (available.has(id)) {
-      const can = state.me.points >= n.cost;
+      const can = state.me.points >= costOf(id);
       ctx.shadowColor = rgb(col, .9); ctx.shadowBlur = can ? 10 + 14 * pulse : 0;
       shape(n.kind, x, y, r + (5 + 4 * pulse) * S);
       ctx.strokeStyle = rgb(col, can ? .5 + .5 * pulse : .35); ctx.lineWidth = 2; ctx.stroke();
@@ -343,19 +343,25 @@ function draw(t) {
   }
 }
 
+// what a node costs this player (skill board prices grow away from their class start); else the base price
+function costOf(id) {
+  const p = state.me.prices;
+  return p && p[id] != null ? p[id] : state.tree.nodes[id].cost;
+}
+
 function statusText(id) {
   const n = state.tree.nodes[id];
   if (unlocked.has(id)) return "Unlocked";
   if (n.kind === "keystone" && state.me.capped) return `You already hold ${state.me.max_licenses} class licenses`;
   const u = state.me.unit;
-  if (!available.has(id)) return `Locked · ${n.cost.toLocaleString()} ${u} · not connected yet`;
-  return state.me.points >= n.cost ? `Can unlock · ${n.cost.toLocaleString()} ${u}`
-    : `Needs ${n.cost.toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
+  if (!available.has(id)) return `Locked · ${costOf(id).toLocaleString()} ${u} · not connected yet`;
+  return state.me.points >= costOf(id) ? `Can unlock · ${costOf(id).toLocaleString()} ${u}`
+    : `Needs ${costOf(id).toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
 }
 function statusColor(id) {
   if (unlocked.has(id)) return "#a7f3d0";
   if (!available.has(id)) return "#8a92b2";
-  return state.me.points >= state.tree.nodes[id].cost ? "#ffe08a" : "#ff9a9a";
+  return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";
 }
 
 function loop(t) { draw(t); requestAnimationFrame(loop); }
@@ -381,7 +387,7 @@ function renderUI() {
     el.className = "item" + (id === selected ? " sel" : "");
     el.innerHTML = `<canvas class="dot" width="28" height="28"></canvas>
       <div class="t"><div class="n"></div><div class="d"></div></div>
-      <div class="c ${m.points >= n.cost ? "" : "no"}">${n.cost.toLocaleString()} ${m.unit}</div>`;
+      <div class="c ${m.points >= costOf(id) ? "" : "no"}">${costOf(id).toLocaleString()} ${m.unit}</div>`;
     el.querySelector(".n").textContent = n.name;
     el.querySelector(".d").textContent = n.desc;
     drawIcon(el.querySelector("canvas").getContext("2d"), n.kind, col);
@@ -421,8 +427,8 @@ function renderCard() {
   $("cstate").textContent = statusText(selected);
   $("cstate").style.color = statusColor(selected);
   const btn = $("cunlock");
-  const can = available.has(selected) && state.me.points >= n.cost;
-  const price = `${n.cost.toLocaleString()} ${state.me.unit}`;
+  const can = available.has(selected) && state.me.points >= costOf(selected);
+  const price = `${costOf(selected).toLocaleString()} ${state.me.unit}`;
   btn.style.display = unlocked.has(selected) ? "none" : "";
   btn.disabled = !can;
   btn.textContent = can ? `Unlock for ${price}` : available.has(selected) ? `Need ${price}` : "Not connected yet";
@@ -552,7 +558,7 @@ cv.addEventListener("pointerleave", () => { hover = null; });
 cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
 cv.addEventListener("dblclick", e => {
   const id = nodeAt(e.clientX, e.clientY);
-  if (id && available.has(id) && state.me.points >= state.tree.nodes[id].cost) { select(id); unlockSelected(); }
+  if (id && available.has(id) && state.me.points >= costOf(id)) { select(id); unlockSelected(); }
 });
 window.addEventListener("keydown", e => {
   if (e.key === "Escape") select(null);

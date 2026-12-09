@@ -824,7 +824,7 @@ def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None 
 
 # Squads are paid more than the sum of their parts: the whole squad's payout is this many times what one
 # player would get alone, shared evenly. So each player gets 1x, 1.5x, 3x and 4x a solo payout.
-SQUAD_PAYOUT = {1: 1, 2: 3, 3: 9, 4: 16}
+SQUAD_PAYOUT = {1: 1, 2: 2.5, 3: 4.5, 4: 7}  # whole squad's pay: each player gets x1, x1.25, x1.5, x1.75
 def squad_share(size: int) -> float:
     """Each player's pay, as a multiple of what they'd get doing it alone."""
     size = max(1, min(size, max(SQUAD_PAYOUT)))

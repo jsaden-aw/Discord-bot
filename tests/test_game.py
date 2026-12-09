@@ -47,7 +47,7 @@ def test_unlock_rules():
     assert not c.unlock(stat)[0]  # board nodes cost SP, and a new pilot has none
     c.sp = 500
     ok, _ = c.unlock(stat)
-    assert ok and c.sp == 400 and c.ap == 300 and c.level == 2  # LP is for ship licenses; SP spent levels you
+    assert ok and c.sp == 500 - c.board_paid() and c.ap == 300 and c.level == 2  # LP is for ship licenses; SP spent levels you
     c.sp = 0
     ok, msg = c.unlock(TREE.available(c.unlocked)[0])
     assert not ok and "SP" in msg
@@ -100,7 +100,7 @@ def test_respec_refunds_everything_and_changes_class():
     spent = 0
     for _ in range(6):
         n = TREE.available(c.unlocked)[0]
-        spent += TREE.cost(n)
+        spent += c.node_price(n)  # what you actually paid comes back
         c.unlock(n)
     sp, level = c.sp, c.level
     assert not c.respec("psion")[0]  # advanced classes can't be a starting class
@@ -113,15 +113,15 @@ def test_respec_refunds_everything_and_changes_class():
 
 def test_squads_are_paid_more_per_player():
     from game.combat import guild_sp, merc_lp, squad_rewards, squad_share
-    assert [squad_share(n) * n for n in (1, 2, 3, 4)] == [1, 3, 9, 16]
-    assert [merc_lp(n) for n in (1, 2, 3, 4)] == [25, 38, 75, 100]
+    assert [squad_share(n) for n in (1, 2, 3, 4)] == [1, 1.25, 1.5, 1.75]
+    assert [merc_lp(n) for n in (1, 2, 3, 4)] == [25, 31, 38, 44]
     assert merc_lp(1, 1.6) == 40  # anomalies pay more
-    assert abs(guild_sp("sewer_sweep", 4, 5) - 4 * guild_sp("sewer_sweep", 1, 5)) <= 4
+    assert abs(guild_sp("sewer_sweep", 4, 5) - 1.75 * guild_sp("sewer_sweep", 1, 5)) <= 4
     assert guild_sp("sewer_sweep", 1, 10) > guild_sp("sewer_sweep", 1, 2)  # scales with your level
     assert guild_sp("ember_crusade", 1, 10) > guild_sp("sewer_sweep", 1, 10)  # harder jobs pay more
     solo = sum(squad_rewards(pick_enemies(5, 1, random.Random(i + 500)), 1, 5)[0] for i in range(100))
     four = sum(squad_rewards(pick_enemies(5, 4, random.Random(i + 500)), 4, 5)[0] for i in range(100))
-    assert 3.4 < four / solo < 4.6  # about 4x each
+    assert 1.5 < four / solo < 2.0  # about 1.75x each
 
 
 def test_stats_include_nodes_and_levels():

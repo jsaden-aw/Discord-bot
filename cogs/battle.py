@@ -113,7 +113,7 @@ class LobbyView(discord.ui.View):
             what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight · pays **credits and SP**.\n"
                     "-# Ground missions: no ships, just you, your gear and your skill board. "
                     "Spend SP on the 🧠 Skill board: every SP spent there also raises your level.\n")
-        what += ("-# Squads pay more: each player gets ×1 solo, ×1.5 in a pair, ×3 in a trio, ×4 in a full squad "
+        what += ("-# Squads pay more: each player gets ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad "
                  "of 4. Enemies get tougher too.\n")
         text = (what + f"**{self.leader.display_name}** is forming a squad ({len(self.members)}/{MAX_PARTY}). "
                 f"Press **Join** to sign on (you must be in {self.where}). Launching <t:{self.launch_at}:R>, "

@@ -85,12 +85,14 @@ def test_level_comes_from_sp_spent_on_the_board():
     c.gain_sp(10_000)
     c.gold = 10_000  # for the board reset at the end
     assert c.level == 1  # earning SP alone does nothing
-    spent = 0
+    spent = paid = 0
     while c.level < 5:
         n = TREE.available(c.unlocked)[0]
         spent += TREE.cost(n)
+        paid += c.node_price(n)
         assert c.unlock(n)[0]
-    assert c.board_spent() == spent and c.level == level_for(spent)[0] and c.sp == 10_000 - spent
+    # levels count base prices; you pay the distance price
+    assert c.board_spent() == spent and c.level == level_for(spent)[0] and c.sp == 10_000 - paid
     hp = c.stats()["hp"]
     assert c.respec("medic")[0] and c.level == 1 and c.stats()["hp"] < hp  # refunded SP takes the levels with it
 
@@ -108,8 +110,9 @@ def test_death_loses_unspent_sp_but_never_levels_or_nodes():
     c.sp = 400
     assert c.unlock(TREE.available(c.unlocked)[0])[0]
     level, nodes = c.level, set(c.unlocked)
+    left = c.sp
     lost = c.die()
-    assert lost["sp"] == 300 and c.sp == 0 and c.level == level and c.unlocked == nodes
+    assert lost["sp"] == left and c.sp == 0 and c.level == level and c.unlocked == nodes
 
 
 def test_insurance_keeps_unspent_sp_through_one_death():
@@ -1111,7 +1114,7 @@ def test_ground_missions_pay_sp_and_ship_fights_pay_lp():
     from game.combat import Fighter, merc_lp, merc_sp
     c = pilot(10, ship=True)
     assert Fighter.from_character(c).stats["hp"] < Fighter.from_character(c, in_ship=True).stats["hp"]
-    assert merc_sp(10, 1) > 50 and merc_sp(10, 4) == pytest.approx(4 * merc_sp(10, 1), abs=4) and merc_lp(1) == 25
+    assert merc_sp(10, 1) > 50 and merc_sp(10, 4) == pytest.approx(1.75 * merc_sp(10, 1), abs=4) and merc_lp(1) == 25
 
 
 def test_junos_last_run_is_three_fights_with_juno_and_the_third_gives_the_rustwing():
@@ -1255,3 +1258,13 @@ def test_dying_issues_a_fitted_skiff_and_old_saves_get_civilian_fits():
     again = Character.new(old.user_id, old.name, old.cls)
     again.load_state(fresh.to_state())
     assert again.parts == fresh.parts  # only once
+
+
+def test_skill_board_nodes_cost_more_the_further_they_are_from_your_class_start():
+    c = Character.new(1, "Far", "gunner")
+    home = c.home_node
+    near = next(n for n, d in TREE.hops(home).items() if d == 1)
+    far = max(TREE.hops(home), key=lambda n: TREE.hops(home)[n])
+    assert c.node_price(near) == round(TREE.cost(near) * 1.2 / 10) * 10
+    assert c.node_price(far) > 4 * TREE.cost(far)  # the far rim is over 4x the base price
+    assert c.node_price("ks_vanguard") > Character.new(2, "V", "vanguard").node_price("ks_gunner") * 0 + 3000

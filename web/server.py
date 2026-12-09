@@ -141,7 +141,8 @@ class WebServer:
             me = {"points": c.sp, "unit": "SP", "unlocked": sorted(c.unlocked), "available": TREE.available(c.unlocked),
                   "stats": _fmt_stats(c.stats()),
                   "capped": TREE.keystone_count(c.unlocked) >= TREE.max_keystones, "max_licenses": TREE.max_keystones,
-                  "sub": f"LV {c.level} · {c.title} · {info['role']}"}
+                  "sub": f"LV {c.level} · {c.title} · {info['role']}",
+                  "prices": {nid: c.node_price(nid) for nid in TREE.nodes}}
         me.update(name=c.name, cls=c.cls, class_name=info["name"], color=info["sprite"]["color"], level=c.level,
                   gold=c.gold, board=board)
         return {"me": me, "tree": self._trees[board]}

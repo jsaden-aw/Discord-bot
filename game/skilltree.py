@@ -4,10 +4,13 @@ Node kinds: stat, ability, passive, and keystone (a class license: a big passive
 Everyone starts owning their class's keystone and may hold at most max_keystones of them, but can unlock
 every other node, including the ones around another class's keystone.
 """
-from collections import defaultdict
+from collections import defaultdict, deque
 
 from .art import stat_str
 from .data import ABILITIES, SKILL_TREE_RAW
+
+
+DEPTH_RATE = 0.2  # each step away from your class's starting keystone makes a node 20% pricier
 
 
 class SkillTree:
@@ -34,8 +37,34 @@ class SkillTree:
         return list(node.get("abilities", [])) + ([node["ability"]] if node.get("ability") else [])
 
     def cost(self, node_id: str) -> int:
+        """A node's base price. Levels count this (so pricier far nodes don't give extra levels)."""
         node = self.nodes[node_id]
         return node["cost"] if node.get("cost") is not None else self.costs[node["kind"]]
+
+    def hops(self, home: str) -> dict[str, int]:
+        """Steps from the home node to every node on the board (cached per home)."""
+        cache = self.__dict__.setdefault("_hops", {})
+        if home not in cache:
+            dist, q = {home: 0}, deque([home])
+            while q:
+                n = q.popleft()
+                for m in self.links[n]:
+                    if m not in dist:
+                        dist[m] = dist[n] + 1
+                        q.append(m)
+            cache[home] = dist
+        return cache[home]
+
+    def price(self, node_id: str, home: str | None = None) -> int:
+        """What a node costs you: its base price, +20% for every step from your class's starting keystone
+        (home), rounded to 10. Without a home (or on a board with no such keystone), the base price."""
+        if node_id not in self.nodes:
+            return 0  # can_unlock says it doesn't exist
+        base = self.cost(node_id)
+        if not home or home not in self.nodes:
+            return base
+        steps = self.hops(home).get(node_id, 0)
+        return max(base, round(base * (1 + DEPTH_RATE * steps) / 10) * 10)
 
     def keystone_count(self, unlocked: set[str]) -> int:
         return len(unlocked & self.keystones)
@@ -53,7 +82,7 @@ class SkillTree:
         # cheapest first, so the unlock menu leads with stats
         return sorted(frontier, key=lambda n: (self.cost(n), n))
 
-    def can_unlock(self, node_id: str, unlocked: set[str], ap: int) -> tuple[bool, str]:
+    def can_unlock(self, node_id: str, unlocked: set[str], ap: int, price: int | None = None) -> tuple[bool, str]:
         if node_id not in self.nodes:
             return False, "That node doesn't exist."
         if node_id in unlocked:
@@ -63,8 +92,9 @@ class SkillTree:
         if node_id in self.keystones and self.keystone_count(unlocked) >= self.max_keystones:
             return False, (f"You already hold {self.max_keystones} class licenses (keystones). "
                            "You can still unlock everything around this one.")
-        if ap < self.cost(node_id):
-            return False, f"You need {self.cost(node_id)} AP (you have {ap})."
+        price = self.cost(node_id) if price is None else price
+        if ap < price:
+            return False, f"You need {price:,} AP (you have {ap:,})."
         return True, ""
 
     def describe(self, node_id: str) -> str:

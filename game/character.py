@@ -230,6 +230,19 @@ class Character:
         return total
 
     # ---------------------------------------------------------------- level = SP spent on the board
+    @property
+    def home_node(self) -> str:
+        """Your starting class license: skill board prices grow with every step away from it."""
+        return CLASSES[self.cls]["keystone"]
+
+    def node_price(self, node_id: str) -> int:
+        return TREE.price(node_id, self.home_node)
+
+    def board_paid(self) -> int:
+        """SP actually paid for the nodes you own (what a reset refunds). Older saves paid base prices."""
+        start = self.home_node
+        return int(self.flags.get("board_paid", sum(TREE.cost(n) for n in self.unlocked if n != start)))
+
     def board_spent(self) -> int:
         """SP spent on the skill board (your starting class license was free)."""
         start = CLASSES[self.cls]["keystone"]
@@ -252,12 +265,12 @@ class Character:
         cost = self.respec_cost()
         if self.gold < cost:
             return False, f"A license reset costs **{cost:,} Cr**; you have {self.gold:,}."
-        start = CLASSES[self.cls]["keystone"]  # your starting license was free
-        refund = sum(TREE.cost(n) for n in self.unlocked if n != start)
+        refund = self.board_paid()  # every SP you paid comes back (your starting license was free)
         self.gold -= cost
         self.sp += refund
         self.cls = new_cls
         self.unlocked = {CLASSES[new_cls]["keystone"]}
+        self.flags["board_paid"] = 0
         self.sync_level()
         return True, (f"Skill board reset for {cost:,} Cr: **+{refund:,} SP** refunded (spend it again to get your "
                       f"levels back). You're now a **{CLASSES[new_cls]['name']}**.")
@@ -321,11 +334,13 @@ class Character:
         return lost
 
     def unlock(self, node_id: str) -> tuple[bool, str]:
-        ok, reason = TREE.can_unlock(node_id, self.unlocked, self.sp)
+        price = self.node_price(node_id)
+        ok, reason = TREE.can_unlock(node_id, self.unlocked, self.sp, price)
         if not ok:
             return False, reason.replace("AP", "SP")
         before = self.title
-        self.sp -= TREE.cost(node_id)
+        self.flags["board_paid"] = self.board_paid() + price
+        self.sp -= price
         self.unlocked.add(node_id)
         up = self.sync_level()
         msg = f"Unlocked **{TREE.nodes[node_id]['name']}** ({TREE.describe(node_id)})"

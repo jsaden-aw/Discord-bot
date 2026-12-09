@@ -71,7 +71,7 @@ async def send_browser_link(bot, interaction: discord.Interaction, page: str = "
 def respec_screen(c: Character, note: str | None = None) -> dict:
     cost = c.respec_cost()
     start = CLASSES[c.cls]["keystone"]
-    refund = sum(TREE.cost(n) for n in c.unlocked if n != start)
+    refund = c.board_paid()
     body = (f"Wipe your whole skill board and start again from one of the four starting classes.\n\n"
             f"♻️ Cost: **{cost:,} Cr** (you have {c.gold:,})\n"
             f"🧠 Refund: **{refund:,} SP** (everything you spent, as pending SP on top of your {c.sp:,})\n"
@@ -115,11 +115,11 @@ class UnlockSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:unl
     def __init__(self, back: bool, c: Character | None = None):
         options = []
         # Discord allows 25 options per menu: licenses, abilities and passives first, then stats
-        for n in (sorted(TREE.available(c.unlocked), key=lambda n: -TREE.cost(n))[:25] if c else []):
+        for n in (sorted(TREE.available(c.unlocked), key=lambda n: -c.node_price(n))[:25] if c else []):
             node = TREE.nodes[n]
-            affordable = c.sp >= TREE.cost(n)
+            affordable = c.sp >= c.node_price(n)
             options.append(discord.SelectOption(
-                label=f"{node['name']} ({TREE.cost(n):,} SP)"[:100], value=n,
+                label=f"{node['name']} ({c.node_price(n):,} SP)"[:100], value=n,
                 description=_blurb(n), emoji=KIND_ICON[node["kind"]] if affordable else "🔒"))
         super().__init__(discord.ui.Select(
             custom_id=f"neb:unlock:{int(back)}", placeholder="Unlock a license node…", row=0,
@@ -147,13 +147,13 @@ def node_screen(c: Character, node_id: str, note: str | None = None) -> dict:
     """One skill board node in full, with an Unlock button."""
     node = TREE.nodes[node_id]
     owned = node_id in c.unlocked
-    ok, why = TREE.can_unlock(node_id, c.unlocked, c.sp)
-    body = node_text(node_id, c.unlocked) + f"\n\n🧠 You have **{c.sp:,} SP**."
+    ok, why = TREE.can_unlock(node_id, c.unlocked, c.sp, c.node_price(node_id))
+    body = node_text(node_id, c.unlocked, c.node_price(node_id)) + f"\n\n🧠 You have **{c.sp:,} SP**."
     if owned:
         body += " ✅ You own this node."
     elif not ok:
         body += f" ❌ {why.replace('AP', 'SP')}"
-    unlock = NavButton("node_unlock", node_id, label=f"Unlock for {TREE.cost(node_id):,} SP", emoji="🔓",
+    unlock = NavButton("node_unlock", node_id, label=f"Unlock for {c.node_price(node_id):,} SP", emoji="🔓",
                        style=discord.ButtonStyle.success, disabled=owned or not ok)
     view = nav_view(unlock, NavButton("grid", label="Back to board", emoji="🗺️"),
                     NavButton("prio", label="My abilities", emoji="⚔️"))
