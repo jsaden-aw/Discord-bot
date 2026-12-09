@@ -151,6 +151,17 @@ class LobbyView(discord.ui.View):
                 report = await ops.run_contract(self.message, self.members, self.contract, self.leader.id)
             else:
                 report = await self.cog.play_battle(self.message, self.members, self.site)
+        except Exception:
+            # Never fail silently: say so in the channel (the full error goes to bot.log).
+            log.exception("Battle crashed (members %s, contract %s, site %s)", self.members, self.contract,
+                          (self.site or {}).get("id"))
+            report = {}
+            if self.message:
+                try:
+                    await self.message.reply("⚠️ That fight hit a bug and was called off. Nobody lost anything: "
+                                             "open a new lobby to try again. (The error is in the bot's log.)")
+                except discord.HTTPException:
+                    pass
         finally:
             for uid in self.members:
                 self.cog.busy.discard(uid)
