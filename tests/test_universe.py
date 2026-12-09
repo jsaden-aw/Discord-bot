@@ -1702,3 +1702,22 @@ def test_license_sections_and_profession_boards_are_long_term():
     assert all(abs(t - LICENSE_SECTION_LP) < 1000 for t in totals.values())  # about two weeks each
     assert SHIP_TREE.cost("lic_pulse_laser") <= LICENSE_BASIC_LP if "lic_pulse_laser" in SHIP_TREE.nodes else True
     assert all(sum(t.cost(n) for n in t.nodes) >= 90 for t in PROF_TREES.values())
+
+
+def test_capitals_are_crafted_and_insurance_is_a_sink():
+    from game.data import BLUEPRINTS
+    c = pilot(5)
+    c.gold = 10 ** 8
+    ok, why = U.buy_hull(c, "aegis_throne")
+    assert not ok and "blueprint" in why
+    assert all(f"bp_{h}" in BLUEPRINTS for h in ("arbiter", "liberator", "pyre_saint", "aegis_throne", "open_sky", "last_rite"))
+    s = U.new_ship("rampart")
+    c.ships.append(s)
+    c.active_ship = len(c.ships) - 1
+    gold = c.gold
+    ok, _ = U.insure_ship(c, NOW)
+    premium, payout = U.insurance(s)
+    assert ok and c.gold == gold - premium and payout > premium and U.insured(s, NOW + 86400)
+    lost, _ = U.lose_ship(c, NOW + 3600, random.Random(1))
+    assert lost["insurance"] == payout and c.gold == gold - premium + payout
+    assert U.ship_bounty(28) < U.ship_bounty(21) * 2.5  # late bounties grow slower

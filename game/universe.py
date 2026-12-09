@@ -415,11 +415,15 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
 SHIP_BOUNTY = (150, 1.24)  # credits for a won ship fight: 150 x 1.24^level (about 290 at 3, 4,700 at 16)
 
 
+BOUNTY_KNEE, BOUNTY_LATE = 21, 1.12  # above level 21, bounties grow 12% a level instead of 24%
+
+
 def ship_bounty(level: float) -> int:
     """Credits each pilot gets for winning a ship fight of this enemy level, solo and before the site's pay
     multiplier. Sized to pay for the hull damage a ship of that level takes, with profit to spare."""
     base, growth = SHIP_BOUNTY
-    return round(base * growth ** max(1.0, level))
+    level = max(1.0, level)
+    return round(base * growth ** min(level, BOUNTY_KNEE) * BOUNTY_LATE ** max(0.0, level - BOUNTY_KNEE))
 
 
 def fight_odds(c, level: int) -> tuple[str, str]:
@@ -518,6 +522,8 @@ def take_cargo(c, item: str, qty: int) -> bool:
 
 def buy_hull(c, hull: str) -> tuple[bool, str]:
     h = HULLS.get(hull)
+    if h and h.get("crafted"):
+        return False, f"No shipyard sells the {h['name']}: buy its blueprint at an industry office and build it."
     if not h or not h.get("shipyard") or h.get("price") is None:
         return False, "That hull isn't for sale."
     if not has_service(c, "shipyard"):
@@ -722,6 +728,37 @@ def grant_rustwing(c) -> bool:
     return True
 
 
+INSURE_PREMIUM = 0.10  # of the hull's value, for...
+INSURE_DAYS = 14
+INSURE_PAYOUT = 0.50  # ...and this much of its value back if it's destroyed while covered
+
+
+def insurance(ship: dict) -> tuple[int, int]:
+    """(premium, payout) to insure this ship. Hulls with no value (Rustwing, Skiff) can't be insured."""
+    value = HULLS[ship["hull"]].get("price") or 0
+    return round(value * INSURE_PREMIUM), round(value * INSURE_PAYOUT)
+
+
+def insured(ship: dict, now: float) -> bool:
+    return ship.get("insured_until", 0) > now
+
+
+def insure_ship(c, now: float) -> tuple[bool, str]:
+    """Insure (or renew) the ship you're flying, at a station."""
+    ship = active_ship(c)
+    if not c.docked or not ship:
+        return False, "Dock at a station in the ship you want to insure."
+    premium, payout = insurance(ship)
+    if not premium:
+        return False, "Nobody insures that hull: it's worth nothing on the market."
+    if c.gold < premium:
+        return False, f"Insurance costs **{premium:,} Cr**; you have {c.gold:,}."
+    c.gold -= premium
+    ship["insured_until"] = max(now, ship.get("insured_until", 0)) + INSURE_DAYS * 86400
+    return True, (f"📜 **{ship['name']}** insured for {INSURE_DAYS} more days (until <t:{int(ship['insured_until'])}:D>) "
+                  f"for {premium:,} Cr. If it's destroyed you get **{payout:,} Cr**.")
+
+
 def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
     """Your active ship is destroyed with everything in its hold. Some cargo may survive in the wreck.
 
@@ -737,6 +774,9 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
         if n > 0 and rng.random() < keep:
             floating[item] = max(1, int(n * rng.uniform(0.25, 0.75)))
     out.update(ship=ship["name"], cargo=dict(c.cargo), floating=floating)
+    if insured(ship, now):
+        out["insurance"] = insurance(ship)[1]
+        c.gold += out["insurance"]
     c.cargo = {}
     c.ships.pop(c.active_ship)
     if not c.ships:
@@ -791,6 +831,8 @@ def death_note(c, lost: dict) -> str:
         stuff = ", ".join(f"{n} {COMMODITIES[i]['name']}" for i, n in lost["floating"].items())
         text += (f"\n🛰️ Some cargo survived in your **wreck** in {lost.get('died_in', 'space')} ({stuff}). It breaks up "
                  f"in {WRECK_MINUTES // 60} hours, and anyone can loot it.")
+    if lost.get("insurance"):
+        text += f"\n📜 Your insurance paid out **{lost['insurance']:,} Cr** for the lost ship."
     if lost.get("skiff"):
         text += "\n🚀 With no ship left, the clone vats issued you a **Calder Skiff**. Buy a better hull at a shipyard."
     return text
@@ -1667,6 +1709,10 @@ def buy_blueprint(c, bp_id: str) -> tuple[bool, str]:
         return False, "There's no industry office here."
     if bp_id in c.blueprints:
         return False, "You already own that blueprint."
+    made = HULLS.get(bp["makes"][1]) if bp["makes"][0] == "hull" else None
+    if made and made.get("faction") and not good_standing(c, made["faction"]):
+        return False, (f"The {FACTIONS[made['faction']]['name']} only licenses its {made['class']} plans to friends: you "
+                       f"need +{GOOD_STANDING} standing (you have {standing(c, made['faction']):+.2f}).")
     if c.gold < bp["price"]:
         return False, f"That blueprint costs **{bp['price']:,} Cr**; you have {c.gold:,}."
     c.gold -= bp["price"]

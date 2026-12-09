@@ -427,7 +427,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
         if runnable:
             items.append(NavSelect("job_go", [discord.SelectOption(
                 label=f"Run: {U.product_name(b)}"[:100], value=b, emoji="🏭",
-                description=_mats_text(c, b)[:100]) for b in runnable], placeholder="Start a manufacturing job…", row=0))
+                description=_mats_text(c, b)[:100]) for b in runnable][:25], placeholder="Start a manufacturing job…", row=0))
         studyable = [b for b in owned if U.bp_level(c, b) < U.research_cap(c)
                      and not any(j["bp"] == b for j in U.research_jobs(c))]
         if studyable:
@@ -438,7 +438,19 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                                             description=f"{cr:,} Cr · {cores} Data Cores · {minutes:.0f} min"[:100])
             items.append(NavSelect("rs_go", [rs_opt(b) for b in studyable][:25],
                                    placeholder="Research a blueprint…", row=2))
-        shop = [b for b in BLUEPRINTS if b not in c.blueprints]
+        def offered(b):  # capital plans: only from a faction that counts you as a friend
+            made = HULLS.get(BLUEPRINTS[b]["makes"][1]) if BLUEPRINTS[b]["makes"][0] == "hull" else None
+            return not (made and made.get("crafted") and not U.good_standing(c, made["faction"]))
+        def capital(b):
+            return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
+        shop = [b for b in BLUEPRINTS if b not in c.blueprints and offered(b) and not capital(b)]
+        caps = [b for b in BLUEPRINTS if b not in c.blueprints and offered(b) and capital(b)]
+        if caps:  # marauder and titan plans: their own menu
+            items.append(NavSelect("cap_buy", [discord.SelectOption(
+                label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="👑",
+                description=f"{HULLS[BLUEPRINTS[b]['makes'][1]]['class']} · {U.job_minutes(c, b) / 60:.0f} h build · "
+                            f"fee {BLUEPRINTS[b]['fee']:,} Cr"[:100]) for b in caps],
+                placeholder="Buy capital ship plans…", row=4))
         if shop:
             items.append(NavSelect("bp_buy", [discord.SelectOption(
                 label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="📘",
@@ -477,6 +489,7 @@ async def _job_go(interaction, arg):
 
 
 @action("bp_buy")
+@action("cap_buy")
 async def _bp_buy(interaction, arg):
     await act(interaction, lambda c: U.buy_blueprint(c, arg), industry_screen)
 
@@ -556,6 +569,14 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                                  else "🔧" if PARTS[k]["type"] == "upgrade" else "🔩") if fits(k) else "🔒",
                                           description=PARTS[k]["desc"][:100]) for k in ranked]
             items.append(NavSelect("ship_buy", store[:25], placeholder="Buy a part…", row=3))
+    if ship and c.docked and not lock and U.insurance(ship)[0]:
+        premium, payout = U.insurance(ship)
+        cover = U.insured(ship, time.time())
+        lines.append(f"📜 Insurance: " + (f"covered until <t:{int(ship['insured_until'])}:D>, pays **{payout:,} Cr** if "
+                                          f"it's destroyed" if cover else
+                                          f"**not insured**. {premium:,} Cr covers it for {U.INSURE_DAYS} days and "
+                                          f"pays {payout:,} Cr if it's destroyed"))
+        items.append(NavButton("insure", label=f"{'Extend' if cover else 'Insure'} · {premium:,} Cr", emoji="📜", row=4))
     repair = sum(U.repair_cost(s, c) for s in c.ships if s.get("dmg"))
     if repair and c.docked and not lock:
         items.append(NavButton("repair", label=f"Repair all · {repair:,} Cr", emoji="🔧",
@@ -574,6 +595,11 @@ async def _hangar(interaction, arg):
 @action("repair")
 async def _repair(interaction, arg):
     await act(interaction, U.repair_ships, hangar_screen)
+
+
+@action("insure")
+async def _insure(interaction, arg):
+    await act(interaction, lambda c: U.insure_ship(c, time.time()), hangar_screen)
 
 
 @action("ship_use")
