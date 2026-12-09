@@ -1869,3 +1869,36 @@ def test_dropped_blueprints_ride_aboard_until_you_dock():
     lost, _ = U.die(c, NOW, random.Random(1))
     assert lost["bps"] == 1 and [b["bp"] for b in c.bps] == ["bp_med_gel"]  # went down with the ship
     assert "blueprint" in U.death_note(c, lost)
+
+
+def test_security_missions_point_the_way_and_show_up_in_the_warp_list(tmp_path):
+    """Player report: an accepted mission's site wasn't in the warp list. It's in a neighbouring system, so the
+    space screen now names the gate to take, and the site is there once you arrive."""
+    import cogs.menu as M
+    from game import security as SEC
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    bot, c = Bot(), pilot(12, ship=True)
+    c.flags["rustwing"] = True
+    dock_at(c, "halcyon_bastion")
+    m = next(x for x in SEC.offers("halcyon_bastion", NOW) if x["system"] != c.location)
+    assert SEC.accept(c, m["id"], NOW)[0] and U.undock(c)[0]
+    bot.db.save(c)
+
+    def warp_options():
+        screen = M.hub_screen(bot, User())
+        sel = next(i.item for i in screen["view"].children if getattr(i.item, "options", None))
+        return screen["content"], sel.options
+    text, opts = warp_options()
+    gate = next(o for o in opts if o.value == f"gate:{m['system']}")
+    assert m["name"] in text and "🎯" in gate.label and m["name"] in gate.description
+    c = bot.db.get(1)
+    c.location, c.site = m["system"], None
+    bot.db.save(c)
+    text, opts = warp_options()
+    assert any(o.value == f"mission:{m['id']}" for o in opts) and "is here" in text

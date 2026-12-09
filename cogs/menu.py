@@ -429,6 +429,19 @@ def _space_screen(bot, user, c, note):
     hidden = U.hidden_sigs(c, now)
     head.append(f"📡 **{J.probes(c)}** probes aboard · {hidden} unresolved signature{'s' if hidden != 1 else ''} here"
                 if hidden or inside else f"📡 **{J.probes(c)}** probes aboard · no signatures here")
+    from game import security as SEC
+    toward = {}  # gate -> your missions that way
+    for m, gate, jumps in SEC.elsewhere(c):
+        where = SYSTEMS[m["system"]]["name"]
+        if gate:
+            toward.setdefault(gate, []).append(m)
+            head.append(f"🎯 Your mission **{m['name']}** is in **{where}**, {jumps} jump{'s' if jumps != 1 else ''} away: "
+                        f"take the **{SYSTEMS[gate]['name']} gate**. Its site shows up in the warp list once you're there.")
+        else:
+            head.append(f"🎯 Your mission **{m['name']}** is in **{where}** (in known space).")
+    for m in SEC.active(c):
+        if m["system"] == c.location:
+            head.append(f"🎯 Your mission **{m['name']}** is here: warp to **🎯 {m['name']}** and engage.")
     head.append("")
     for kind, label in SITE_GROUPS:
         group = [x for x in sites if x["kind"] == kind]
@@ -443,6 +456,8 @@ def _space_screen(bot, user, c, note):
                 name += " ~~cleared~~"
             if x.get("level") and kind == "combat":
                 name += f" · {U.fight_odds(c, x['level'])[0]} Lv {x['level']}"
+            if kind == "gate" and x["to"] in toward:
+                name += " 🎯"
             names.append(f"**{name}**" if at and x["id"] == at["id"] else name)
         if inside and kind == "belt":
             label = "Gas clouds"
@@ -450,8 +465,12 @@ def _space_screen(bot, user, c, note):
     text = "\n".join(head) + "\n\n" + _status_line(c)
 
     items: list[discord.ui.Item] = []
-    opts = [discord.SelectOption(label=x["name"][:100], value=x["id"], emoji=SITE_ICON[x["kind"]],
-                                 description={"station": "Dock, trade, take jobs", "gate": "Jump to the next system",
+    opts = [discord.SelectOption(label=(x["name"] + (" 🎯" if x.get("to") in toward else ""))[:100], value=x["id"],
+                                 emoji=SITE_ICON[x["kind"]],
+                                 description={"station": "Dock, trade, take jobs",
+                                              "gate": "Toward your security mission: " + ", ".join(
+                                                  m["name"] for m in toward[x["to"]]) if x.get("to") in toward
+                                              else "Jump to the next system",
                                               "belt": "Mine ore · " + U.belt_note(c.location, x.get("ore", ""), now)
                                               if x["kind"] == "belt" else "",
                                               "ore": "Rich ore: mining pays ×2 (yours for the day)",

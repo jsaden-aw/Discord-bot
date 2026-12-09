@@ -119,6 +119,18 @@ def sites_here(c) -> list[dict]:
     return [site_for(m) for m in active(c) if m["system"] == c.location]
 
 
+def elsewhere(c) -> list[tuple[dict, str | None, int]]:
+    """Your missions in other systems: (mission, the gate to take from here, jumps). Gate None: no route from here
+    (e.g. in a wormhole)."""
+    out = []
+    for m in active(c):
+        if m["system"] == c.location:
+            continue
+        path = U.route(c.location, m["system"]) if c.location in SYSTEMS else None
+        out.append((m, path[0] if path else None, len(path) if path else 0))
+    return out
+
+
 def complete(c, mission_id: str) -> str:
     """Pay out a won mission to its holder. Returns a note ("" if they don't hold it)."""
     m = next((x for x in active(c) if x["id"] == mission_id), None)
