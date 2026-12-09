@@ -1417,3 +1417,33 @@ def test_salvaging_and_diplomacy_perks():
     assert U.standing(c, "concord") > 1.0 and U.standing(c, target) > -1.0
     c.standing["concord"] = 1.0
     assert U.good_standing(c, "concord")  # Ambassador lowers the bar from 2 to 1
+
+
+def test_territory_home_turf_and_hostile_space(tmp_path):
+    db = Database(str(tmp_path / "t.db"))
+    sid = next(s for s in SYSTEMS if SYSTEMS[s]["sec"] < 0.5 and any(st["owner"] for st in SYSTEMS[s]["stations"]))
+    st = next(st for st in SYSTEMS[sid]["stations"] if st["owner"])
+    fac = st["owner"]
+    for f in list(db.influence(sid)):  # hand the system to the station's faction
+        db.add_influence(sid, f, -10_000)
+    db.add_influence(sid, fac, 500)
+    assert U.control_of(sid) == fac
+    c = pilot(level=12, ship=True)
+    c.location = sid
+    assert U.territory(c) is None
+    c.standing[fac] = 3.0
+    dock_at(c, st["id"])
+    assert U.territory(c) == "home" and "Friendly" in U.territory_note(c)
+    assert U.price_discount(c) == pytest.approx(0.03 + U.HOME_DISCOUNT)
+    U.set_hull(c, 0.5)
+    home = U.repair_cost(U.active_ship(c), c)
+    assert home < U.repair_cost(U.active_ship(c))
+    c.standing[fac] = -2.0
+    assert U.territory(c) == "hostile"
+    assert U.gate_camp_chance(sid, c) > U.gate_camp_chance(sid)
+    calm = U.AMBUSH_RATE * (1 - max(0.0, SYSTEMS[sid]["sec"])) ** 2
+    assert U.threat_step(c) == pytest.approx(calm * U.HOSTILE_THREAT)
+    c.standing[fac] = -3.5
+    c.docked, c.site = None, f"station:{st['id']}"
+    ok, msg = U.dock(c)
+    assert not ok and "hold this system" in msg

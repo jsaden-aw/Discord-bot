@@ -106,14 +106,60 @@ def controller(influence: dict[str, float]) -> str | None:
     return max(influence, key=influence.get) if influence else None
 
 
+# ---------------------------------------------------------------- territory: who holds the system you're in
+CONTROL: dict[str, str | None] = {}  # system -> controlling faction, kept current by the database
+HOME_DISCOUNT = 0.05  # friendly territory: buy this much cheaper at every station in the system...
+HOME_REPAIR = 0.25  # ...and repairs cost this much less
+HOSTILE_AT = -1.0  # standing at or below this with the faction holding a system: it's hostile territory
+HOSTILE_CAMPS = 1.75  # hostile territory: gate camps this many times as likely...
+HOSTILE_THREAT = 1.5  # ...pirates find you this much faster while mining or hacking...
+HOSTILE_DOCK = -3  # ...and the holder's own stations there turn you away at this standing or worse
+
+
+def control_of(system_id: str | None) -> str | None:
+    if system_id in CONTROL:
+        return CONTROL[system_id]
+    return controller(SYSTEMS.get(system_id or "", {}).get("influence", {}))
+
+
+def territory(c, system_id: str | None = None) -> str | None:
+    """'home' where a faction you're in good standing with holds the system, 'hostile' where its holder dislikes
+    you, else None. Wormhole space belongs to nobody."""
+    sid = system_id or c.location
+    if sid not in SYSTEMS:
+        return None
+    ctl = control_of(sid)
+    if not ctl:
+        return None
+    if good_standing(c, ctl):
+        return "home"
+    if standing(c, ctl) <= HOSTILE_AT:
+        return "hostile"
+    return None
+
+
+def territory_note(c, system_id: str | None = None) -> str:
+    kind = territory(c, system_id)
+    if kind == "home":
+        return (f"🏠 **Friendly territory:** {HOME_DISCOUNT:.0%} off at every market and shop here, "
+                f"repairs {HOME_REPAIR:.0%} cheaper.")
+    if kind == "hostile":
+        return ("⚠️ **Hostile territory:** the faction holding this system doesn't like you. More gate camps, "
+                "pirates find you faster, and its stations may turn you away.")
+    return ""
+
+
 def price_discount(c) -> float:
     """Faction stations sell cheaper to friends: 1% per standing point above 0, up to 10%."""
     st = station(c)
-    if not st or not st["owner"]:
+    if not st:
         return 0.0
+    if not st["owner"]:
+        return HOME_DISCOUNT if territory(c, st["system"]) == "home" else 0.0
     s = standing(c, st["owner"])
     extra = perk(c, "faction_discount") if s > 0 else 0.0  # Diplomacy: Trade Delegation
-    return max(0.0, min(0.10 + extra, s / 100 + extra))
+    home = HOME_DISCOUNT if territory(c, st["system"]) == "home" else 0.0
+    return max(0.0, min(0.10 + extra, s / 100 + extra)) + home
 
 
 def sec_label(sec: float) -> str:
@@ -449,9 +495,11 @@ def gas_damage(c, rng: random.Random) -> float:
     return rng.uniform(*GAS_DMG) * (1 + 0.5 * (sec < 0.5) + 0.5 * (sec < 0.2)) / (1 + 0.25 * (size - 1))
 
 
-def repair_cost(ship: dict) -> int:
+def repair_cost(ship: dict, c=None) -> int:
     h = HULLS[ship["hull"]]
     full = max(REPAIR_FLOOR * h.get("size", 1), (h.get("price") or 0) * REPAIR_RATE)
+    if c is not None and c.docked and territory(c) == "home":
+        full *= 1 - HOME_REPAIR
     return math.ceil(full * ship.get("dmg", 0.0))
 
 
@@ -465,7 +513,7 @@ def repair_ships(c) -> tuple[bool, str]:
         return False, "Your ships are in perfect shape."
     fixed, spent = [], 0
     for s in hurt:
-        cost = repair_cost(s)
+        cost = repair_cost(s, c)
         if cost <= c.gold:
             c.gold -= cost
             spent += cost
@@ -480,7 +528,7 @@ def repair_ships(c) -> tuple[bool, str]:
         else:
             break
     if not fixed:
-        return False, f"You can't afford it: {repair_cost(hurt[0]):,} Cr for the {hurt[0]['name']}."
+        return False, f"You can't afford it: {repair_cost(hurt[0], c):,} Cr for the {hurt[0]['name']}."
     return True, f"🔧 Repaired the {', '.join(fixed)} for **{spent:,} Cr**."
 
 
@@ -629,9 +677,10 @@ def jump_cost(c) -> int:
     return max(1, round(FUEL_PER_JUMP * (1 - perk(c, "fuel_eff"))))
 
 
-def gate_camp_chance(system_id: str) -> float:
+def gate_camp_chance(system_id: str, c=None) -> float:
     sec = max(0.0, min(1.0, SYSTEMS[system_id]["sec"]))
-    return GATE_CAMP * (1 - sec) ** 2
+    hostile = c is not None and territory(c, system_id) == "hostile"
+    return min(0.9, GATE_CAMP * (1 - sec) ** 2 * (HOSTILE_CAMPS if hostile else 1))
 
 
 JUMP_SECONDS = {1: 60, 2: 90, 3: 120, 4: 150, 5: 180}  # one gate jump, by hull size, before warp modules
@@ -756,7 +805,7 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     camp = None
     if rng:
         for i, sid in enumerate(path):
-            if rng.random() < gate_camp_chance(sid) * (1 - min(0.6, perk(c, "camp_dodge"))):
+            if rng.random() < gate_camp_chance(sid, c) * (1 - min(0.6, perk(c, "camp_dodge"))):
                 camp, path = sid, path[:i + 1]
                 break
     cost = jump_cost(c) * len(path)
@@ -778,7 +827,7 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
 def threat_step(c) -> float:
     """How much each mining/hacking action raises the chance of pirates showing up. Wormholes count as 0.0."""
     sec = max(0.0, min(1.0, system(c).get("sec", 0.0)))
-    return AMBUSH_RATE * (1 - sec) ** 2
+    return AMBUSH_RATE * (1 - sec) ** 2 * (HOSTILE_THREAT if territory(c) == "hostile" else 1)
 
 
 def threat_label(threat: float) -> str:
@@ -942,6 +991,10 @@ def dock(c) -> tuple[bool, str]:
     if st["owner"] and standing(c, st["owner"]) <= DOCK_BAN:
         return False, (f"**{st['name']}** refuses docking: your standing with the "
                        f"{FACTIONS[st['owner']]['name']} is {standing(c, st['owner']):+.2f}.")
+    own_turf = st["owner"] and st["owner"] == control_of(st["system"])
+    if own_turf and standing(c, st["owner"]) <= HOSTILE_DOCK and st["id"] != c.clone.get("station"):
+        return False, (f"**{st['name']}** refuses docking: the {FACTIONS[st['owner']]['name']} hold this system and "
+                       f"your standing with them is {standing(c, st['owner']):+.2f}. Find a neutral station.")
     if c.mining:
         collect_mining(c, 0 if not c.mining else c.mining["start"] + mining_minutes(c) * 60)
     c.docked, c.site, c.game = st["id"], None, None

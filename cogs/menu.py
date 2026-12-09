@@ -305,6 +305,8 @@ def _docked_screen(bot, user, c, note):
     head = [f"## {title}",
             f"-# {s['name']} system · security {U.sec_label(s['sec'])} · system held by {U.owner_name(ctl)}",
             f"{U.owner_name(owner)} station · {_standing_text(c, owner)}"]
+    if U.territory_note(c):
+        head.append(U.territory_note(c))
     pending = story_pending(c)
     if pending:
         head.insert(1, "📜 **New story:** press **📜 Read the story** to see what happened.")
@@ -402,6 +404,8 @@ def _space_screen(bot, user, c, note):
     else:
         ctl = U.controller(bot.db.influence(c.location))
         head = [f"## {s['name']}", f"-# In space · security {U.sec_label(s['sec'])} · held by {U.owner_name(ctl)}"]
+        if U.territory_note(c):
+            head.append(U.territory_note(c))
     head.append(f"📍 You're at **{at['name']}**." if at else "📍 You're drifting between sites.")
     hidden = U.hidden_sigs(c, now)
     head.append(f"📡 **{J.probes(c)}** probes aboard · {hidden} unresolved signature{'s' if hidden != 1 else ''} here"
@@ -525,7 +529,10 @@ def standings_screen(bot, c, note: str | None = None) -> dict:
         control.append(f"{FACTIONS[ctl]['emoji'] if ctl else '·'} **{sysd['name']}** · {split}")
     fields.append(("🗺️ Who holds the Reach",
                    "\n".join(control) + "\n-# Every guild job you finish shifts influence in that system. The holder's "
-                                        "jobs there pay +10% SP."))
+                                        "jobs there pay +10% SP. 🏠 Systems held by a faction that likes you (standing "
+                                        "+2) give 5% off and 25% cheaper repairs. ⚠️ Systems held by one that dislikes "
+                                        "you (-1 or worse) have more gate camps and pirates, and at -3 its stations "
+                                        "there turn you away."))
     view = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
     return embed_screen("⚖️ Factions and standing", "\n".join(lines), view, note, fields=fields)
 

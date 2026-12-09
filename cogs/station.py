@@ -252,7 +252,8 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
             opts.append(discord.SelectOption(
                 label=(f"{s['name']} · {len(r)} jump{'s' if len(r) != 1 else ''} · "
                        f"{U.fmt_duration(U.route_seconds(c, r))} · {U.jump_cost(c) * len(r)} Cr"),
-                value=sid, description=(f"sec {s['sec']:.1f} · {FACTIONS[control[sid]]['short']} space · "
+                value=sid, description=(f"sec {s['sec']:.1f} · {U.owner_name(control[sid]).split(' ', 1)[-1]} space · "
+                                        + {"home": "🏠 friendly · ", "hostile": "⚠️ hostile · "}.get(U.territory(c, sid), "")
                                         + ", ".join(st['name'] for st in s['stations']))[:100],
                 emoji="🟢" if s["sec"] >= 0.5 else "🟠" if s["sec"] > 0 else "🔴"))
         opts.sort(key=lambda o: len(U.route(here, o.value) or []))  # nearest first; Discord shows at most 25
@@ -555,7 +556,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                                  else "🔧" if PARTS[k]["type"] == "upgrade" else "🔩") if fits(k) else "🔒",
                                           description=PARTS[k]["desc"][:100]) for k in ranked]
             items.append(NavSelect("ship_buy", store[:25], placeholder="Buy a part…", row=3))
-    repair = sum(U.repair_cost(s) for s in c.ships if s.get("dmg"))
+    repair = sum(U.repair_cost(s, c) for s in c.ships if s.get("dmg"))
     if repair and c.docked and not lock:
         items.append(NavButton("repair", label=f"Repair all · {repair:,} Cr", emoji="🔧",
                                style=discord.ButtonStyle.success, row=4))

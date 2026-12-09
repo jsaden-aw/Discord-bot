@@ -113,6 +113,7 @@ class Database:
             )"""
         )
         self.conn.commit()
+        self.refresh_control()
 
     # ---------------------------------------------------------------- character slots
     _COLS = "name, cls, level, xp, ap, gold, unlocked, gear, equipped, supplies, state"
@@ -243,6 +244,13 @@ class Database:
         self.conn.execute("INSERT INTO influence (system, faction, points) VALUES (?, ?, ?) "
                           "ON CONFLICT(system, faction) DO UPDATE SET points = excluded.points", (system, faction, new))
         self.conn.commit()
+        self.refresh_control(system)
+
+    def refresh_control(self, system: str | None = None) -> None:
+        """Keep game.universe.CONTROL (who holds each system) in step with the influence table."""
+        from . import universe as U  # imported here: universe is a heavy module
+        for sid in [system] if system else SYSTEMS:
+            U.CONTROL[sid] = U.controller(self.influence(sid))
 
     def save(self, c: Character) -> None:
         self.conn.execute(
