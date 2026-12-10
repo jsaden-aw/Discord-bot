@@ -3172,3 +3172,73 @@ def test_buying_a_ship_asks_first_and_space_shows_ship_hp():
     in_space(c, "aurel")
     line = M._ship_hp_line(c)
     assert "Shields" in line and "(50%)" in line
+
+
+def test_unknown_signatures_scan_down_and_play_once():
+    import random as _r
+    import time as _t
+    from game import unknown as UK, jspace as J
+    from game.data import SYSTEMS
+    now = _t.time()
+    found = next(((sid, s) for sid in SYSTEMS for s in UK.in_system(sid, now) if s["tier"] == 1), None)
+    assert found, "some known system should hold a faint signature"
+    sid, sig = found
+    c = pilot(level=12, ship=True, gold=50_000)
+    in_space(c, sid)
+    c.cargo[J.PROBE] = 20
+    assert U.hidden_sigs(c, now) >= 1
+    assert not UK.sites_here(c, now)
+    for i in range(20):
+        U.scan(c, now, _r.Random(i))
+        if UK.sites_here(c, now):
+            break
+    site = next(x for x in UK.sites_here(c, now) if x["unk"]["id"] == sig["id"])
+    assert any(x["id"] == site["id"] for x in U.sites(c, now))
+    assert not UK.play(c, sig["id"], UK.EVENTS[sig["event"]][4][0][0], now)[0]  # not there yet
+    c.site = site["id"]
+    choice = UK.EVENTS[sig["event"]][4][-1][0]
+    ok, lines = UK.play(c, sig["id"], choice, now, _r.Random(3))
+    assert ok and lines
+    assert not any(x["unk"]["id"] == sig["id"] for x in UK.sites_here(c, now))  # each pilot plays it once
+    assert U.active_ship(c).get("dmg", 0) < 1.0
+
+
+def test_unknown_signature_hazards_never_destroy_a_ship():
+    import random as _r
+    from game import unknown as UK
+    c = pilot(level=12, ship=True)
+    in_space(c, "redline")
+    U.active_ship(c)["dmg"] = 0.9
+    s = {"id": "u0-x-0", "event": "gravity", "tier": 2, "system": "redline", "band": "low", "ends": 0}
+    for i in range(30):
+        UK.OUTCOMES["gravity"](c, s, "dive", 2000, _r.Random(i))
+    assert U.active_ship(c)["dmg"] <= UK.MAX_HULL_LOSS + 1e-9
+
+
+def test_unknown_signature_screens_draw(tmp_path):
+    import time as _t
+    import cogs.menu as M
+    import cogs.unknown as CU
+    from game import unknown as UK
+    from game.data import SYSTEMS
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    now = _t.time()
+    sid, sig = next((sid, s) for sid in list(SYSTEMS) for s in UK.in_system(sid, now))
+    bot = Bot()
+    c = pilot(level=12, ship=True)
+    in_space(c, sid)
+    UK._state(c)["fix"][sig["id"]] = 100
+    c.site = f"unk:{sig['id']}"
+    bot.db.save(c)
+    screen = M.hub_screen(bot, User())
+    assert "Unknown signatures" in screen["content"]
+    assert any(getattr(i, "custom_id", "") == f"neb:unk:{sig['id']}" for i in screen["view"].children)
+    ev = CU.event_screen(c, sig["id"])
+    assert ev["embed"].title == UK.EVENTS[sig["event"]][0] and len(ev["view"].children) >= 2

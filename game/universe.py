@@ -1467,7 +1467,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
             name = f"Moon {i + 1} · {COMMODITIES[mat]['name']}" + (f" · 🏰 {t['owner_name']}'s tower" if t else "")
             out.append({"id": f"moon:{i}", "kind": "moon", "name": name, "moon": i, "mat": mat, "tower": t})
         from .expeditions import sites_here as exp_sites  # abandoned stations
-        return out + exp_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
+        from .unknown import sites_here as unknown_sites
+        return out + exp_sites(c, now) + unknown_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
     out = [{"id": f"station:{st['id']}", "kind": "station", "name": st["name"], "owner": st["owner"],
             "station": st["id"]} for st in s["stations"]]
     out += [{"id": f"gate:{g}", "kind": "gate", "name": f"{SYSTEMS[g]['name']} gate", "to": g} for g in s["gates"]]
@@ -1481,7 +1482,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += exp_sites(c, now)
     from .relichunt import sites_here as relic_sites  # your pinned-down relic hunts (only you can see them)
     out += relic_sites(c)
-    return out + _sig_sites(c, now) + _wreck_sites(wrecks)
+    from .unknown import sites_here as unknown_sites  # ❔ unknown signatures you've locked
+    return out + unknown_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
 
 
 def here(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | None = None) -> dict | None:
@@ -2632,7 +2634,9 @@ def scan_chance(c) -> float:
 
 
 def hidden_sigs(c, now: float) -> int:
-    return len([w for w in J.at(c.location, now) if w["id"] not in c.bookmarks])
+    """Signatures here you haven't resolved: wormholes and ❔ unknown signatures."""
+    from .unknown import unresolved
+    return len([w for w in J.at(c.location, now) if w["id"] not in c.bookmarks]) + len(unresolved(c, now))
 
 
 def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
@@ -2653,6 +2657,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
     hidden = [w for w in J.at(c.location, now) if w["id"] not in c.bookmarks]
     from .relichunt import probe as relic_probe  # your relic hunts' signals firm up with each probe
     relic = "".join("\n" + x for x in relic_probe(c, rng))
+    from .unknown import probe as unknown_probe  # ❔ unknown signatures firm up too
+    relic += "".join("\n" + x for x in unknown_probe(c, now, rng))
     if not hidden:
         return [], (f"📡 No unknown wormhole signatures in this system.{kept} ({J.probes(c)} probes left)"
                     if not relic else f"📡 Probes out.{kept} ({J.probes(c)} probes left)") + relic

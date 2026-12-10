@@ -59,5 +59,7 @@
   "aether_vapor": {"name": "Aether Vapor", "cat": "ore", "price": 420, "vol": 1, "color": [180, 250, 255], "refine": {"zydrine": 8, "nocturne": 5}, "unlock": "gas_harvest"},
   "voidglass": {"name": "Voidglass", "cat": "moon", "price": 260, "vol": 1, "color": [120, 90, 200]},
   "neutronium": {"name": "Neutronium", "cat": "moon", "price": 520, "vol": 1, "color": [240, 240, 255]},
-  "sleeper_core": {"name": "Sleeper Core", "cat": "salvage", "price": 6000, "vol": 5, "color": [60, 230, 200]}
+  "sleeper_core": {"name": "Sleeper Core", "cat": "salvage", "price": 6000, "vol": 5, "color": [60, 230, 200]},
+  "stellar_isotopes": {"name": "Stellar Isotopes", "cat": "salvage", "price": 120, "vol": 0.5, "color": [255, 200, 90]},
+  "xeno_tissue": {"name": "Xeno Tissue", "cat": "salvage", "price": 350, "vol": 1, "color": [140, 255, 120]}
 }
