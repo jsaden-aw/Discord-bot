@@ -393,6 +393,7 @@ def _docked_screen(bot, user, c, note):
         items.append(NavButton("cargo", label="Cargo", emoji="📦", row=4))
     if c.docked and SEC.office(c.docked):
         items.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger, row=4))
+    items.append(NavButton("log", label="Mission log", emoji="📜", row=4))
     items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
     if st["id"] == "port_calder":
         png = render_spaceport(c, xp_to_next(c.level))
@@ -552,7 +553,8 @@ def _space_screen(bot, user, c, note):
               NavButton("card", label="Profile", emoji="🪪", row=3),
               NavButton("how", label="How to play", emoji="📖", row=3),
               NavButton("hub", label="Refresh", emoji="🔄", row=3),
-              NavButton("cargo", label="Cargo", emoji="📦", row=4)]
+              NavButton("cargo", label="Cargo", emoji="📦", row=4),
+              NavButton("log", label="Mission log", emoji="📜", row=4)]
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),
@@ -918,3 +920,63 @@ async def setup(bot):
     bot.add_view(GamePanelView(bot))  # re-attach the Play button after restarts
     bot.add_dynamic_items(NavButton)  # every NavButton keeps working after restarts
     await bot.add_cog(MenuCog(bot))
+
+
+# ---------------------------------------------------------------- 📜 mission log
+def mission_log_screen(bot, c, note: str | None = None) -> dict:
+    """Everything you've signed up for, wherever you are: the story, security missions, corp jobs, and raids on
+    your structures."""
+    now = time.time()
+    lines = []
+    if story_ready(c):
+        lines += ["**📡 Story**",
+                  f"🚀 **Juno's Last Run**: chapter {JR.done(c) + 1} of 3. Talk to Juno at **Port Calder**.", ""]
+    secm = SEC.active(c)
+    lines.append(f"**🎯 Security missions** ({len(secm)})")
+    if secm:
+        away = {m["id"]: (gate, jumps) for m, gate, jumps in SEC.elsewhere(c)}
+        for m in secm:
+            where = ""
+            if m["id"] in away:
+                gate, jumps = away[m["id"]]
+                where = (f"\n  ↳ {jumps} jump{'s' if jumps != 1 else ''} away: take the **{SYSTEMS[gate]['name']}** "
+                         "gate" if gate else "\n  ↳ no route from here")
+            else:
+                where = "\n  ↳ 🎯 **in this system**: warp to its site"
+            lines.append("• " + SEC.describe(m, c) + where)
+    else:
+        lines.append("None. Security offices post them at faction stations (🎯 on the station screen).")
+    lines.append("")
+    lines.append(f"**🏢 Corp jobs** ({len(c.missions)})")
+    if c.missions:
+        for job in c.missions:
+            st = STATIONS.get(job.get("to") or job.get("station"), {})
+            lines.append(f"• **{job['title']}** for {MS.CORPS[job['corp']]['short']} · 💰 {job['reward']:,} Cr · "
+                         f"deliver to **{st.get('name', '?')}** · due <t:{int(job['expires'])}:R>")
+    else:
+        lines.append("None. Corp jobs are posted on 🏢 **Corp jobs** at stations.")
+    alerts = []
+    for t in bot.db.towers_of(c.user_id):
+        r = t.get("raid", {})
+        j = J.JSYS[t["system"]]["name"]
+        if r.get("state") == "warned":
+            alerts.append(f"• 🚨 **{P.name(t)}** in {j}: Sleeper raid hits <t:{int(r['due'])}:R>")
+        elif r.get("state") == "reinforced":
+            alerts.append(f"• 🔥 **{P.name(t)}** in {j}: **reinforced**, destroyed <t:{int(r['until'])}:R> "
+                          "unless you beat the raid")
+    if alerts:
+        lines += ["", "**🛡️ Raids on your structures**", *alerts]
+    text = "\n".join(lines)
+    if len(text) > 4000:
+        text = text[:3990] + "…"
+    view = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
+    return embed_screen("📜 Mission log", text, view, note, discord.Color.from_rgb(230, 200, 120))
+
+
+@action("log")
+async def _log(interaction, arg):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: hub_screen(bot, interaction.user))
+    await show(interaction, lambda: mission_log_screen(bot, c))

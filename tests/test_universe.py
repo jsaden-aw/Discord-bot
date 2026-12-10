@@ -2471,3 +2471,43 @@ def test_wormhole_generator(tmp_path):
     assert P.remove_addon(t, "generator")[0]
     db2.save_tower(t)
     assert J.find(g["id"], later) is None  # removing the generator collapses it
+
+
+def test_mission_log(tmp_path):
+    import cogs.menu as M
+    from game import security as SEC, missions as MS, raids as R
+    db, c, t, j = _citadel(tmp_path)
+    t["raid"] = {"state": "warned", "due": time.time() + 3600, "plan": R.raid_plan(t), "n": 0}
+    db.save_tower(t)
+    dock_at(c, "aurel_exchange")
+    now = time.time()
+    board = SEC.offers("aurel_exchange", now) or next(SEC.offers(s, now) for s in STATIONS if SEC.offers(s, now))
+    assert SEC.accept(c, board[0]["id"], now)[0]
+    station = next(s for s in STATIONS if MS.offers(s, now))
+    dock_at(c, station)
+    ok, msg = MS.accept(c, MS.offers(station, now)[0]["id"], now)
+    assert ok, msg
+    dock_at(c, "aurel_exchange")
+    db.save(c)
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+    text = M.mission_log_screen(bot, c)["embed"].description
+    assert board[0]["name"] in text and c.missions[0]["title"] in text and "raid hits" in text
+    assert "Juno" not in text or not c.flags.get("rustwing")
+
+    class User:
+        id, guild = c.user_id, None
+    for where in ("aurel_exchange", None):
+        if not where:
+            U.undock(c)
+            db.save(c)
+        screen = M.hub_screen(bot, User())
+        labels = [getattr(i.item, "label", None) for i in screen["view"].children]
+        assert "Mission log" in labels
+        rows = {}
+        for i in screen["view"].children:
+            rows[i.item.row] = rows.get(i.item.row, 0) + 1
+        assert max(rows.values()) <= 5
