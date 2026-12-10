@@ -7,7 +7,7 @@
    190,
    90
   ],
-  "blurb": "Strip ore out of asteroid belts and harvest gas. Earn PP for the value of the ore you mine.",
+  "blurb": "Strip ore out of asteroid belts and harvest gas. PP comes from ⛏️ Ferrocline jobs: deliver the ore or minerals they ask for.",
   "start": "mining_root",
   "regions": {
    "mining": {
@@ -608,7 +608,7 @@
    200,
    255
   ],
-  "blurb": "Run blueprints in station factories. Earn PP for every job you finish (longer jobs pay more).",
+  "blurb": "Run blueprints in station factories. PP comes from 🏭 Halvorsen-Teague build orders.",
   "start": "industry_root",
   "regions": {
    "industry": {
@@ -1209,7 +1209,7 @@
    230,
    150
   ],
-  "blurb": "Buy low, haul, sell high. Earn PP for the value of everything you sell.",
+  "blurb": "Buy low, haul, sell high. PP comes from 📦 Lantern Line procurement jobs: buy the goods they want and bring them in.",
   "start": "trade_root",
   "regions": {
    "trade": {
@@ -1810,7 +1810,7 @@
    160,
    255
   ],
-  "blurb": "Get where you're going: faster jumps, less fuel, fewer gate camps. Earn PP for every gate you jump. (Ship fitting and combat live on the 🚀 License board.)",
+  "blurb": "Get where you're going: faster jumps, less fuel, fewer gate camps. PP comes from 📦 Lantern Line courier runs. (Ship fitting and combat live on the 🚀 License board.)",
   "start": "navigation_root",
   "regions": {
    "navigation": {
@@ -2411,7 +2411,7 @@
    230,
    220
   ],
-  "blurb": "Crack relic and data sites with your analyzer. Earn PP for every core you crack and the loot you pull.",
+  "blurb": "Crack relic and data sites with your analyzer. PP comes from 🔐 Quietus jobs: recover data cores, neural lattice and Sleeper relics.",
   "start": "hacking_root",
   "regions": {
    "hacking": {
@@ -3012,7 +3012,7 @@
    150,
    255
   ],
-  "blurb": "Scan down wormholes and work wormhole space. Earn PP for every signature you resolve and wormhole you jump.",
+  "blurb": "Scan down wormholes and hidden signals. PP comes from 🧭 relic hunts: find the relic and deliver it to the collector.",
   "start": "exploration_root",
   "regions": {
    "exploration": {
@@ -3613,7 +3613,7 @@
    170,
    120
   ],
-  "blurb": "Strip what's left after a ship fight. Earn PP for the salvage you recover from fights and wrecks.",
+  "blurb": "Strip what's left after a ship fight. PP comes from 🔐 Quietus jobs: recover salvaged parts and reaver tags.",
   "start": "salvaging_root",
   "regions": {
    "salvaging": {
@@ -4214,7 +4214,7 @@
    220,
    255
   ],
-  "blurb": "Research your blueprints at an industry office so they build cheaper and faster. Earn PP for every level you finish.",
+  "blurb": "Research your blueprints at an industry office so they build cheaper and faster. PP comes from 🏭 Halvorsen-Teague research commissions.",
   "start": "research_root",
   "regions": {
    "research": {
@@ -4815,7 +4815,7 @@
    200,
    150
   ],
-  "blurb": "Work the factions: more standing, fewer enemies, better prices, more sway. Earn PP for standing you gain.",
+  "blurb": "Work the factions: more standing, fewer enemies, better prices, more sway. PP comes from 🏛️ guild jobs, 🎯 security missions and 🪐 distress calls.",
   "start": "diplomacy_root",
   "regions": {
    "diplomacy": {

@@ -804,8 +804,8 @@ def test_mining_game():
         i = next(i for i in range(G.CELLS) if i not in c.game["mined"])
         G.mine(c, i, random.Random(5))
     assert c.cargo["veldite"] > 3 * g["unit"]
-    p = prof(c, "mining")  # mining pays PP for the value of the ore (fractions build up)
-    assert p["pp"] + p.get("frac", 0) > pp
+    p = prof(c, "mining")  # mining pays in ore only: PP comes from jobs
+    assert p["pp"] == pp and not p.get("frac")
 
 
 def test_pirates_end_the_game_in_nullsec():
@@ -1422,7 +1422,7 @@ def test_hull_damage_stays_until_you_pay_for_repairs():
     assert not U.repair_ships(c)[0]
 
 
-def test_pp_comes_from_doing_the_work():
+def test_pp_comes_from_jobs_not_from_doing_the_work():
     c = pilot(level=12, ship=True)
     assert earn_pp(c, "trade", 0.6) == "" and prof(c, "trade")["frac"] == pytest.approx(0.6)
     assert "+1 PP" in earn_pp(c, "trade", 0.6) and prof(c, "trade")["frac"] == pytest.approx(0.2)
@@ -1432,8 +1432,58 @@ def test_pp_comes_from_doing_the_work():
     for _ in range(10):
         U.transit_tick(c, NOW + 10_000, camps=False)
     p = prof(c, "navigation")
-    assert c.location == "grave_drift" and p["pp"] + p.get("frac", 0) > pp
+    assert c.location == "grave_drift" and p["pp"] == pp and not p.get("frac")  # jumping gates pays nothing
 
+
+def test_corp_jobs_pay_each_profession_and_stay_buildable():
+    import random
+    from game import missions as MS
+    profs, plans = set(), set()
+    for cid, corp in MS.CORPS.items():
+        for i in range(300):
+            j = MS._make(cid, corp["stations"][0], random.Random(f"{cid}{i}"), "x")
+            profs.add(j["prof"])
+            if j["kind"] == "build":
+                plans.add(j["bp"])
+                assert j["reward"] < 60_000
+    assert profs == {"mining", "industry", "research", "trade", "navigation", "hacking", "salvaging"}
+    for b in plans:  # no structure kits, hulls or Tech III; Tech II only through invention
+        bp = BLUEPRINTS[b]
+        assert bp["makes"][0] != "hull" and not bp.get("drop_only")
+        assert bp["makes"][0] != "goods" or COMMODITIES[bp["makes"][1]]["cat"] != "structure"
+
+
+def test_research_commission_takes_a_researched_copy():
+    import random
+    from game import missions as MS
+    c = pilot(level=12, ship=True, gold=100_000)
+    dock_at(c, "aurel_exchange")
+    job = next(j for i in range(400) for j in [MS._make("halvorsen", "aurel_exchange", random.Random(i), "x")]
+               if j["kind"] == "bpc" and j["lvl"] == 1)
+    job = dict(job, to="aurel_exchange", accepted=NOW, expires=NOW + 3600)
+    c.missions.append(job)
+    assert U.buy_blueprint(c, job["bp"])[0]
+    bpo = c.bps[-1]
+    U.start_copy(c, bpo["uid"], NOW)
+    U.collect_jobs(c, NOW + 100_000)
+    assert MS.have(c, job) == 0  # a level 0 copy doesn't count
+    U.add_cargo(c, "data_cores", 10)
+    assert U.start_research(c, bpo["uid"], NOW)[0]
+    U.collect_jobs(c, NOW + 100_000)
+    assert U.start_copy(c, bpo["uid"], NOW)[0]
+    U.collect_jobs(c, NOW + 200_000)
+    assert MS.have(c, job) == 1
+    pp, copies = prof(c, "research")["pp"], len(c.bps)
+    ok, msg = MS.deliver(c, job["id"], NOW + 1000)
+    assert ok and prof(c, "research")["pp"] > pp and len(c.bps) == copies - 1 and bpo in c.bps
+
+
+def test_profession_guides_fit_discord():
+    from game.profguide import page
+    from game.professions import PROF_INFO
+    for pid in ["", *PROF_INFO]:
+        title, text = page(pid)
+        assert len(text) <= 4096 and len(title) <= 256, pid
 
 
 def test_research_makes_a_blueprint_cheaper_and_faster():

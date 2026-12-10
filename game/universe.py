@@ -1245,8 +1245,7 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
     came_from = ([t["from"]] + t["path"])[-2]
     c.transit, c.site, c.docked = None, f"gate:{came_from}", None
     text = (f"🌌 Arrived in **{SYSTEMS[c.location]['name']}** "
-            f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**."
-            + earn_pp(c, "navigation", NAV_PP_JUMP * len(t["path"])).replace("\n", " "))
+            f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**.")
     if t.get("camp") and camps:
         c.ambush = ambush_site(c, "camp")
         return text + " 🚨 **GATE CAMP!** Pirates were waiting on the gate."
@@ -1458,8 +1457,7 @@ def loot_wreck(c, wreck: dict) -> tuple[bool, str, dict]:
             left[item] = n - k
     if not got:
         return False, "Your hold is full.", left
-    return True, (f"🛰️ Scooped {', '.join(got)} from the wreck." + (" Your hold is full; some is still in there." if left else "")
-                  + salvage_pp(c, haul)), left
+    return True, (f"🛰️ Scooped {', '.join(got)} from the wreck." + (" Your hold is full; some is still in there." if left else "")), left
 
 
 def site_done(c, anomaly_id: str, now: float) -> bool:
@@ -1662,7 +1660,7 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
     moved = (f" Dumping that much dropped the price here {1 - math.exp(delta):.0%}; it recovers over a few hours."
              if delta <= -0.01 else "")
     return True, (f"Sold **{qty:,} {COMMODITIES[item]['name']}** for **{total:,} Cr** "
-                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}" + earn_pp(c, "trade", total / TRADE_PP_CR))
+                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}")
 
 
 # ---------------------------------------------------------------- station trading: orders and the station hangar
@@ -1720,8 +1718,7 @@ def settle_orders(c, now: float) -> list[str]:
                 notes.append(f"📥 Buy order: {filled:,} {name} bought at {where} (in the station hangar there).")
             else:
                 c.gold += int(paid)
-                notes.append(f"📤 Sell order: {filled:,} {name} sold at {where} for {int(paid):,} Cr."
-                             + earn_pp(c, "trade", paid / TRADE_PP_CR))
+                notes.append(f"📤 Sell order: {filled:,} {name} sold at {where} for {int(paid):,} Cr.")
         if o["qty"] <= 0:
             c.orders.remove(o)
             notes.append(f"✅ Your {o['side']} order for {COMMODITIES[o['item']]['name']} at "
@@ -1947,8 +1944,7 @@ def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
         belt_take(run["system"], run["ore"], got, now)
     ore = COMMODITIES[run["ore"]]
     note = (f"⛏️ Auto-mining stopped: **{got:,} {ore['name']}** went into your hold"
-            + (" (it's full)" if got < want else "") + "."
-            + earn_pp(c, "mining", got * ore["price"] / MINING_PP_CR))
+            + (" (it's full)" if got < want else "") + ".")
     if rng and afk_ambushed(c, run, now, rng):
         c.ambush = ambush_site(c, "ambush")
         note += "\n🚨 **Pirates found your unattended rig!** You're tackled: fight your way out."
@@ -2496,23 +2492,20 @@ def collect_jobs(c, now: float) -> list[str]:
                 b["lvl"] += 1
                 done.append(f"🔬 Research done at {where}: **{product_name(b['bp'])}** original is now level "
                             f"{b['lvl']} (-{b['lvl'] * (RESEARCH_ME + perk(c, 'research_me')):.0%} materials, "
-                            f"-{b['lvl'] * RESEARCH_TE:.0%} time)" + earn_pp(c, "research", 1 + b["lvl"] / 2))
+                            f"-{b['lvl'] * RESEARCH_TE:.0%} time)")
         elif kind == "invent":
             if job.get("ok"):
                 c.bps.append(new_bp(c, job["bp"], "bpc", st, runs=job["runs"]))
                 done.append(f"🧪 Invention worked at {where}: a **Tech II copy of {product_name(job['bp'])}** "
-                            f"({job['runs']} run{'s' if job['runs'] != 1 else ''})" + earn_pp(c, "research", 2))
+                            f"({job['runs']} run{'s' if job['runs'] != 1 else ''})")
             else:
-                done.append(f"🧪 Invention failed at {where}: **{product_name(job['bp'])}**. The Data Cores are spent."
-                            + earn_pp(c, "research", 0.5))
+                done.append(f"🧪 Invention failed at {where}: **{product_name(job['bp'])}**. The Data Cores are spent.")
         elif kind == "copy":
             c.bps.append(new_bp(c, job["bp"], "bpc", st, runs=job["runs"], lvl=job.get("lvl", 0)))
-            done.append(f"📄 Copy done at {where}: **{product_name(job['bp'])}** ({job['runs']} runs)"
-                        + earn_pp(c, "research", 0.5 + job["runs"] / 10))
+            done.append(f"📄 Copy done at {where}: **{product_name(job['bp'])}** ({job['runs']} runs)")
         else:
             got = _deliver(c, dict(job, station=st))
-            done.append(f"🏭 Built at {where}: **{got}** (in that station's storage)"
-                        + earn_pp(c, "industry", 0.5 + BLUEPRINTS[job["bp"]].get("minutes", 30) / 60))
+            done.append(f"🏭 Built at {where}: **{got}** (in that station's storage)")
     c.jobs = left
     return done
 
@@ -2626,8 +2619,7 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
         return [], f"📡 Probes picked up {len(hidden)} signature{'s' if len(hidden) > 1 else ''} but couldn't resolve " \
                    f"any.{kept} ({J.probes(c)} probes left)" + relic
     names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
-    return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)"
-                   + earn_pp(c, "exploration", SCAN_PP * len(found)) + relic)
+    return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)" + relic)
 
 
 def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
@@ -2649,7 +2641,6 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
     c.location, c.site, c.docked, c.game, c.wh = dest, f"sig:{conn_id}", None, None, None
     if conn_id not in c.bookmarks:
         c.bookmarks.append(conn_id)
-    note += earn_pp(c, "exploration", WH_PP).strip()
     note = note + "\n" if note and not note.endswith("\n") else note
     back = f"The way back collapses <t:{int(w['end'])}:R>." + (" ⚠️ It's at end of life." if J.eol(w, now) else "")
     if J.is_j(dest):

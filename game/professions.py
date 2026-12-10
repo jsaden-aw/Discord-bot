@@ -43,16 +43,16 @@ _scale_tree(SHIP_TREE, lambda nid, base: base if base <= LICENSE_BASIC_LP
 SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "start")}
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
-JOBS = {  # how each profession earns PP, shown on the profession screens
-    "mining": "1 PP per ~3,000 Cr of ore you mine · ⛏️ Ferrocline corp jobs +1 to +3",
-    "industry": "PP for every job you finish (+0.5, more for long jobs) · 🏭 Halvorsen-Teague corp jobs +2 to +3",
-    "trade": "1 PP per ~6,000 Cr you sell · 📦 Lantern Line corp jobs +1 to +3",
-    "navigation": "+¼ PP per gate you jump",
-    "hacking": "+1 PP per core cracked, plus 1 per ~2,500 Cr of loot · 🔐 Quietus corp jobs +1 to +3",
-    "exploration": "+½ PP per signature you resolve, +¼ per wormhole you jump",
-    "salvaging": "1 PP per ~1,500 Cr of salvage from ship fights and wrecks",
-    "research": "+1½ PP and up for each research level you finish",
-    "diplomacy": "1½ PP per point of standing you gain from 🏛️ guild jobs",
+JOBS = {  # where each profession's PP comes from: chores somebody hires you for, never the work itself
+    "mining": "PP from ⛏️ Ferrocline jobs (deliver ore or minerals), +1 to +3 each",
+    "industry": "PP from 🏭 Halvorsen-Teague build orders, +2 to +4 each (Tech II orders pay most)",
+    "trade": "PP from 📦 Lantern Line procurement jobs (buy goods, deliver them), +1 to +2 each",
+    "navigation": "PP from 📦 Lantern Line courier runs (sealed crates, against a deadline), +1 to +3 each",
+    "hacking": "PP from 🔐 Quietus jobs for data cores, neural lattice and Sleeper relics, +1 to +3 each",
+    "exploration": "PP from 🧭 relic hunts, paid when you deliver the relic: +2 / +4 / +6 by signal",
+    "salvaging": "PP from 🔐 Quietus jobs for salvaged parts and reaver tags, +1 to +2 each",
+    "research": "PP from 🏭 Halvorsen-Teague research commissions (a researched blueprint copy), +2 to +4 each",
+    "diplomacy": "PP from standing you gain (🏛️ guild jobs, 🎯 security missions) and 🪐 distress calls",
 }
 for _pid, _info in PROF_INFO.items():
     _info["jobs"] = JOBS.get(_pid, "PP from finishing jobs")

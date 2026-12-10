@@ -133,8 +133,7 @@ def probe(c, rng: random.Random) -> list[str]:
         gain = max(4, round(RES_PER_SCAN * strength / t["hard"] * rng.uniform(0.6, 1.3)))
         h["fix"] = min(100, h.get("fix", 0) + gain)
         if h["fix"] >= 100:
-            out.append(f"🧭 **Signal locked:** the **{h['relic']}** is here. Warp to it."
-                       + earn_pp(c, "exploration", 1.0 * h["tier"]))
+            out.append(f"🧭 **Signal locked:** the **{h['relic']}** is here. Warp to it.")
         else:
             out.append(f"🧭 Relic signal **{h['fix']}%** resolved (+{gain}%).")
     return out

@@ -470,7 +470,7 @@ def leave(c, rng: random.Random | None = None) -> tuple[bool, str]:
             left.append(f"{n - fit} {COMMODITIES[k]['name']}")
     if e.get("bp"):
         lines.append(U.grant_blueprint(c, tuple(e["bp"])))
-    pp = earn_pp(c, "salvaging" if e["kind"] == "derelict" else "diplomacy", 1 + e["fights"] * 0.5)
+    pp = "" if e["kind"] == "derelict" else earn_pp(c, "diplomacy", 1 + e["fights"] * 0.5)  # a call for help: a chore
     got = [f"**{e['cr']:,} Cr**"] + [f"{n} {COMMODITIES[k]['name']}" for k, n in e["haul"].items()
                                        if not k.startswith("sup:") and k in COMMODITIES]
     lines.insert(0, ("🚪 You make it out with " if e.get("over") != "cleared" or e["kind"] == "derelict"

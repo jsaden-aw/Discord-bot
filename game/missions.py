@@ -1,13 +1,16 @@
 """Corp jobs: independent industrial corporations hire pilots. They pay credits and PP (profession points).
 
-Mining, hacking, manufacturing and trading themselves pay only in what they produce (ore, loot, goods, credits).
-PP comes from these jobs:
+Mining, hacking, manufacturing, trading, scanning and salvaging themselves pay only in what they produce (ore,
+loot, goods, credits). PP is the reward for chores somebody hired you for, and most of it comes from these jobs:
 
 - ⛏️ Ferrocline (Mining): deliver ore or minerals here.
 - 🏭 Halvorsen-Teague (Industry): manufacture something from a blueprint and deliver it here.
-- 📦 Lantern Line (Trade): courier sealed crates to another station before the deadline (you put up collateral,
-  refunded on delivery), or procure trade goods and deliver them here.
-- 🔐 Quietus (Navigation): recover salvage and relic loot (data cores, neural lattice, Sleeper relics...).
+  (Research): a research commission: deliver a blueprint copy researched to a given level.
+- 📦 Lantern Line (Trade): procure trade goods and deliver them here.
+  (Navigation): courier sealed crates to another station before the deadline (you put up collateral,
+  refunded on delivery).
+- 🔐 Quietus (Hacking): recover data cores, neural lattice and Sleeper relics.
+  (Salvaging): recover salvaged parts and reaver tags.
 
 Each station with a corp office posts a few new jobs every BOARD_HOURS hours, the same for every pilot. You can
 hold MAX_ACTIVE jobs at once. Everything works on a Character and the time, so it can be tested without Discord.
@@ -26,6 +29,25 @@ MAX_ACTIVE = 3
 DEADLINE_HOURS = 48
 COURIER_HOURS = 24
 CRATES = "sealed_crates"
+SALVAGE_ITEMS = ("salvaged_parts", "reaver_tags")  # Quietus jobs for these pay Salvaging PP, the rest Hacking
+RESEARCH_SHARE = 0.35  # share of Halvorsen-Teague jobs that are research commissions (Research PP)
+T2_SHARE = 0.12  # share of their build orders that want a Tech II module (invention first)
+
+
+def _plans(t2: bool) -> list[str]:
+    """Plans a build order can ask for: Tech I plans the industry offices sell (no structures, hulls or Tech III),
+    or Tech II plans, which come only from invention."""
+    out = []
+    for b, bp in BLUEPRINTS.items():
+        kind, pid, _ = bp["makes"]
+        if kind == "hull" or bp.get("drop_only") or (kind == "goods" and COMMODITIES[pid]["cat"] == "structure"):
+            continue
+        if bool(bp.get("invented_from")) == t2:
+            out.append(b)
+    return sorted(out)
+
+
+T1_PLANS, T2_PLANS = _plans(False), _plans(True)
 
 
 def corps_at(station_id: str) -> list[str]:
@@ -71,27 +93,36 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
         job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.35, 1.6) + 100),
                    pp=1 + (value > 3000) + (COMMODITIES[item]["price"] >= 30),
                    title=f"Deliver {qty:,} {COMMODITIES[item]['name']}")
+    elif corp["prof"] == "industry" and rng.random() < RESEARCH_SHARE:  # research commission
+        bp = rng.choice(T1_PLANS)
+        lvl = rng.choice([1, 1, 2, 2, 3])
+        name = product(bp)[2]
+        job.update(kind="bpc", prof="research", bp=bp, item=bp, lvl=lvl, qty=1,
+                   reward=_round(BLUEPRINTS[bp]["price"] * (0.35 + 0.2 * lvl) + 400 * lvl), pp=1 + lvl,
+                   title=f"Research commission: {name} plans, level {lvl}+")
     elif corp["prof"] == "industry":
-        bps = sorted(b for b, bp in BLUEPRINTS.items() if bp["makes"][0] != "hull")
-        bp = rng.choice(bps)
+        tech2 = rng.random() < T2_SHARE
+        bp = rng.choice(T2_PLANS if tech2 else T1_PLANS)
         kind, pid, name = product(bp)
         made = BLUEPRINTS[bp]["makes"][2]
         qty = 1 if kind == "item" and ITEMS[pid]["slot"] != "supply" else min(4, made * rng.randint(1, 2)) if kind == "item" \
-            else made * rng.randint(1, 2)
+            else 1 if tech2 else made * rng.randint(1, 2)
         runs = math.ceil(qty / made)
         cost = (_value(BLUEPRINTS[bp]["mats"]) + BLUEPRINTS[bp]["fee"]) * runs
-        job.update(kind="build", bp=bp, item=pid, made=kind, qty=qty,
-                   reward=_round(cost * rng.uniform(1.6, 2.0) + 150 + BLUEPRINTS[bp]["minutes"] * 5),
-                   pp=2 + bool(BLUEPRINTS[bp].get("needs")), title=f"Manufacture {qty} {name}")
+        job.update(kind="build", bp=bp, item=pid, made=kind, qty=qty, tech2=tech2,
+                   reward=_round(cost * rng.uniform(1.5, 1.8) + 200 + BLUEPRINTS[bp]["minutes"] * 4
+                                 + (1500 if tech2 else 0)),
+                   pp=(4 if tech2 else 2 + bool(BLUEPRINTS[bp].get("needs"))),
+                   title=f"Manufacture {qty} {name}" + (" (Tech II)" if tech2 else ""))
     elif corp["prof"] == "trade":
-        if rng.random() < 0.55:  # courier
+        if rng.random() < 0.5:  # courier: a Navigation chore
             dests = [sid for sid, s2 in STATIONS.items() if s2["system"] != st["system"]
                      and 1 <= len(U.route(st["system"], s2["system"]) or []) <= 4]
             dest = rng.choice(sorted(dests))
             jumps = len(U.route(st["system"], STATIONS[dest]["system"]))
             vol = rng.choice([40, 60, 80, 120, 160])
             risk = 1 + (1 - min(1.0, SYSTEMS[STATIONS[dest]["system"]]["sec"])) * 1.5
-            job.update(kind="courier", item=CRATES, qty=vol, to=dest, collateral=_round(vol * 25),
+            job.update(kind="courier", prof="navigation", item=CRATES, qty=vol, to=dest, collateral=_round(vol * 25),
                        reward=_round((150 + 110 * jumps + vol * 2) * risk), pp=1 + (jumps >= 3) + (risk > 1.8),
                        hours=COURIER_HOURS,
                        title=f"Courier {vol} m³ of sealed crates to {STATIONS[dest]['name']} ({jumps} jump{'s' if jumps > 1 else ''})")
@@ -107,6 +138,7 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
         qty = max(1, _round(rng.uniform(600, 2200) / COMMODITIES[item]["price"], 1))
         value = qty * COMMODITIES[item]["price"]
         job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.5, 1.8) + 120),
+                   prof="salvaging" if item in SALVAGE_ITEMS else "hacking",
                    pp=1 + (item in ("neural_lattice", "sleeper_relics")) + (value > 1500),
                    title=f"Recover {qty:,} {COMMODITIES[item]['name']}")
     return job
@@ -158,8 +190,16 @@ def accept(c, job_id: str, now: float) -> tuple[bool, str]:
     return True, f"{corp['emoji']} Accepted for {corp['short']}: **{job['title']}**.{where} Due <t:{int(job['expires'])}:R>."
 
 
+def _copies(c, job: dict) -> list[dict]:
+    """Blueprint copies at this station that satisfy a research commission (not busy in a job)."""
+    return [b for b in c.bps if b["kind"] == "bpc" and b["bp"] == job["bp"] and b.get("at") == c.docked
+            and b.get("lvl", 0) >= job["lvl"] and not U.bp_busy(c, b["uid"])]
+
+
 def have(c, job: dict) -> int:
     """How much of the job's goods you have on hand (here, for delivery)."""
+    if job["kind"] == "bpc":
+        return min(1, len(_copies(c, job)))
     if job["kind"] in ("deliver", "courier") or job.get("made") == "goods":
         return c.cargo.get(job["item"], 0)
     if job.get("made") == "part":
@@ -171,6 +211,9 @@ def have(c, job: dict) -> int:
 
 def _take(c, job: dict) -> None:
     n = job["qty"]
+    if job["kind"] == "bpc":
+        c.bps.remove(max(_copies(c, job), key=lambda b: -b.get("lvl", 0)))  # hand over the least-researched one that fits
+        return
     if job["kind"] in ("deliver", "courier") or job.get("made") == "goods":
         U.take_cargo(c, job["item"], n)
     elif job.get("made") == "part":
@@ -233,8 +276,14 @@ def describe(job: dict, c=None) -> str:
     if job["kind"] == "build":
         bp = BLUEPRINTS[job["bp"]]
         mats = ", ".join(f"{n} {COMMODITIES[m]['name']}" for m, n in bp["mats"].items())
-        parts.append(f"🏭 Blueprint: {job['bp'].removeprefix('bp_').replace('_', ' ').title()} "
-                     f"({bp['price']:,} Cr at an industry station) · per run: {mats}")
+        name = job['bp'].removeprefix('bp_').replace('_', ' ').title()
+        where = (f"Tech II: no office sells these plans. Invent them from the Tech I plans "
+                 f"({BLUEPRINTS[bp['invented_from']]['price']:,} Cr) in 🏭 Industry" if job.get("tech2")
+                 else f"{bp['price']:,} Cr at an industry station")
+        parts.append(f"🏭 Blueprint: {name} ({where}) · per run: {mats}")
+    elif job["kind"] == "bpc":
+        parts.append(f"🔬 Buy the original ({BLUEPRINTS[job['bp']]['price']:,} Cr at an industry office), research it to "
+                     f"**level {job['lvl']}**, then copy it and hand in one copy here. The copy keeps its level.")
     elif job["kind"] == "courier":
         parts.append(f"📦 {job['qty']} m³ of sealed crates to **{STATIONS[job['to']]['name']}** "
                      f"({SYSTEMS[STATIONS[job['to']]['system']]['name']}) within {job.get('hours', DEADLINE_HOURS)} h")

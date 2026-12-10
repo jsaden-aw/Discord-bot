@@ -28,7 +28,6 @@ MINE_UNIT = 12  # ore per richness point per laser cycle, at mining power 1.0
 MINE_CYCLES = 8
 FIREWALL_DMG = (22, 40)
 RESTORE = 30
-HACK_PP_CR = 2500  # Hacking PP: one per this much loot (plus one for cracking the core)
 HACK_TABLE = [("data_cores", 2, 5), ("neural_lattice", 1, 3)]
 
 
@@ -52,6 +51,14 @@ def neighbours(i: int) -> list[int]:
 
 def _sec(c) -> float:
     return max(0.0, min(1.0, U.system(c).get("sec", 0.0)))
+
+
+def hack_danger(c) -> float:
+    """Loot multiplier for hacking: riskier space keeps richer caches."""
+    if U.in_wormhole(c):
+        return 3.0
+    sec = U.system(c).get("sec", 1.0)
+    return 1.0 if sec >= 0.5 else 1.6 if sec > 0.0 else 2.2
 
 
 def _threat(c, game: dict, rng: random.Random) -> bool:
@@ -263,15 +270,13 @@ def _payout(c, g: dict, kind: str) -> str:
     """Bank what the game earned (hack loot into the hold; mined ore is already there) and profession XP."""
     if kind == "hack":
         more = perk(c, "hack_loot")
-        loot = {k: max(1, round(n * (1 + more))) for k, n in g["loot"].items()}
+        loot = {k: max(1, round(n * (1 + more) * hack_danger(c))) for k, n in g["loot"].items()}
         text = U.take_loot(c, loot) if loot else "Nothing recovered."
-        value = sum(COMMODITIES[k]["price"] * n for k, n in loot.items())
         found = U.roll_blueprint(U.area_level(c), random.Random(), U.BP_DROP_HACK[bool(g.get("cracked"))])
         plans = "\n" + U.grant_blueprint(c, found) if found else ""
-        return "\n" + text + earn_pp(c, "hacking", bool(g.get("cracked")) + value / HACK_PP_CR) + plans
+        return "\n" + text + plans
     ore = COMMODITIES[g["ore"]]
-    return (f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all."
-            + earn_pp(c, "mining", g["got"] * ore["price"] / U.MINING_PP_CR))
+    return f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all."
 
 
 def finish(c, rng=None) -> str:

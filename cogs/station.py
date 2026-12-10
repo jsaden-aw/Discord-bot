@@ -998,12 +998,15 @@ def prof_screen(c: Character, note: str | None = None) -> dict:
         fields.append((f"{info['emoji']} {info['name']} · rank {p['level']} · {p['pp']} PP to spend",
                        f"{info['blurb']}\n{info['jobs']} · {p.get('earned', 0)} PP earned · "
                        f"{len(p['unlocked'])}/{len(tree.nodes)} nodes"))
-    body = ("Doing the work pays **PP** to that profession's own board: mining, building, selling, jumping gates, "
-            "hacking and scanning. 📋 Corp jobs pay extra. Spend PP on better yields, cheaper trades, new ores, "
-            f"advanced blueprints, extra fitting slots. Rank goes up every {RANK_PP} PP earned.")
+    body = ("**PP** is the reward for chores somebody hires you for: 📋 **corp jobs** (⚔️ Missions → Corp jobs), "
+            "🧭 relic hunts, guild jobs and distress calls. Mining, hacking, building and trading pay in what they "
+            "produce. Spend PP on better yields, cheaper trades, new ores, advanced blueprints, extra slots. "
+            f"Rank goes up every {RANK_PP} PP earned. 📘 **How professions work** explains each one.")
     lock = needs_ship(c)
     view = nav_view(*[NavButton("prof_board", pid, label=info["name"], emoji=info["emoji"],
                                 style=discord.ButtonStyle.primary, row=i // 3) for i, (pid, info) in enumerate(PROF_INFO.items())],
+                    NavButton("prof_howto", "", label="How professions work", emoji="📘",
+                              style=discord.ButtonStyle.success, row=3),
                     NavButton("web", "professions", label="Open in browser", emoji="🌐", row=3),
                     NavButton("hub", row=3, **BACK))
     return embed_screen("🛠️ Professions", body, view, join(lock, note), discord.Color.from_rgb(150, 220, 160), fields)
@@ -1023,6 +1026,8 @@ def prof_board_screen(c: Character, pid: str, note: str | None = None) -> dict:
                                                 else "📈") if p["pp"] >= tree.cost(n) else "🔒"))
     items = [NavSelect("prof_unlock", opts, placeholder=f"Unlock a {info['name']} node…", row=0),
              NavButton("prof", label="All professions", emoji="🛠️", row=1),
+             NavButton("prof_howto", pid, label=f"How to: {info['name']}", emoji="📘",
+                       style=discord.ButtonStyle.success, row=1),
              NavButton("web", f"prof-{pid}", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
              NavButton("hub", row=1, **BACK)]
     text = (f"{info['emoji']} **{info['name']}** · rank {p['level']} · **{p['pp']} PP** to spend · "
@@ -1041,6 +1046,34 @@ async def _prof_board(interaction, arg):
     if arg not in PROF_TREES:
         return await _prof(interaction, "")
     await with_char(interaction, lambda c, n: prof_board_screen(c, arg, n))
+
+
+def prof_howto_screen(c: Character, pid: str, note: str | None = None) -> dict:
+    """📘 How a profession works (pid "" for the overview, with a button for each profession)."""
+    from game.profguide import page
+    title, text = page(pid)
+    if pid in PROF_INFO:
+        info = PROF_INFO[pid]
+        items = [NavButton("prof_board", pid, label=f"{info['name']} board", emoji=info["emoji"],
+                           style=discord.ButtonStyle.primary, row=0),
+                 NavButton("prof_howto", "", label="All professions", emoji="📘", row=0)]
+        if pid in ("industry", "research"):
+            other = "research" if pid == "industry" else "industry"
+            items.append(NavButton("prof_howto", other, label=f"How to: {PROF_INFO[other]['name']}",
+                                   emoji=PROF_INFO[other]["emoji"], row=0))
+        items.append(NavButton("hub", row=0, **BACK))
+        color = discord.Color.from_rgb(*info["color"]) if isinstance(info.get("color"), list) else discord.Color.from_rgb(150, 220, 160)
+    else:
+        items = [NavButton("prof_howto", p, label=info["name"], emoji=info["emoji"], row=i // 3)
+                 for i, (p, info) in enumerate(PROF_INFO.items())]
+        items += [NavButton("prof", label="Professions", emoji="🛠️", row=3), NavButton("hub", row=3, **BACK)]
+        color = discord.Color.from_rgb(150, 220, 160)
+    return embed_screen(title, text, nav_view(*items), note, color)
+
+
+@action("prof_howto")
+async def _prof_howto(interaction, arg):
+    await with_char(interaction, lambda c, n: prof_howto_screen(c, arg if arg in PROF_INFO else "", n))
 
 
 @action("prof_unlock")
