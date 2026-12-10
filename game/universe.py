@@ -1344,6 +1344,39 @@ def space_danger(sec: float) -> int:
     return max(1, round((1 - sec) * 8)) if sec >= 0.5 else round(4 + (1 - sec) * 14)
 
 
+ESCAPE_BASE = {1: 0.6, 2: 0.45, 3: 0.35, 4: 0.25, 5: 0.12}  # chance to warp off when jumped, by hull size
+ESCAPE_MODS = {"afterburner": 0.1, "afterburner_t2": 0.15, "warp_accelerator": 0.12, "warp_accelerator_t2": 0.18}
+ESCAPE_CAMP = 0.15  # a gate camp was waiting for you: harder to slip
+ESCAPE_MAX = 0.9
+
+
+def escape_chance(c, site: dict) -> float:
+    """Your odds of warping off before pirates lock you down: small hulls align fastest, an afterburner and a warp
+    accelerator help, and so does the Navigation board's gate-camp training."""
+    ship = active_ship(c)
+    if not ship:
+        return 0.0
+    p = ESCAPE_BASE.get(HULLS[ship["hull"]].get("size", 1), 0.12)
+    fitted = set(ship.get("upgrades", []))
+    for group in (("afterburner", "afterburner_t2"), ("warp_accelerator", "warp_accelerator_t2")):
+        p += max((ESCAPE_MODS[m] for m in group if m in fitted), default=0.0)
+    p += 2 * perk(c, "camp_dodge")
+    if site.get("name", "").endswith("gate camp"):
+        p -= ESCAPE_CAMP
+    return round(max(0.05, min(ESCAPE_MAX, p)), 2)
+
+
+def warp_off(c, site: dict, rng: random.Random) -> tuple[bool, str]:
+    """Try to warp away from an ambush. Made it: you're off grid at a safe spot in the system (cargo and all).
+    Didn't: they've got you, and the fight starts now."""
+    chance = escape_chance(c, site)
+    if rng.random() < chance:
+        c.site, c.game = None, None
+        return True, (f"💨 **You warp off** before they can lock you down ({chance:.0%} chance). You drop out at a "
+                      f"safe spot in {system(c)['name']}, cargo and all.")
+    return False, f"🔒 **Warp scrambled!** ({chance:.0%} chance) They've got a point on you: fight your way out."
+
+
 def ambush_site(c, kind: str = "ambush") -> dict:
     """A fight you didn't pick: pirates on a gate, or jumping you while you mine or hack."""
     s = system(c)

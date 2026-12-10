@@ -27,6 +27,7 @@ MAX_RES = 75  # RES never blocks more than this % of debuffs
 HURT_AT = 0.3  # below this share of max HP a fighter is "badly hurt"
 MAX_ENEMIES = 4
 ENEMY_STRAY = 0.35  # chance an enemy hits a random target instead of focusing the weakest
+BEYOND_TOP = 0.03  # open-pool fights (merc contracts, guild runs) past the strongest enemy's level: this much more per level
 SCALE_PER_LEVEL = 0.065  # enemies get 6.5% tougher for each level the party is above them
 SQUAD_BONUS = 0.15  # and 15% tougher for each crew member after the first
 DETONATE_AT = 1.5  # the AI fires a combo finisher once it would deal at least this multiple
@@ -345,6 +346,10 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random,
     if not picks:
         picks.append(pool[0])
     extra = max(0, budget) / len(picks)  # leftover threat, shared out as extra toughness
+    # Past the toughest enemy there is (merc work on foot tops out at level 20), a full skill board keeps
+    # outgrowing them: open-pool fights scale harder for every level beyond it.
+    top = max(e["level"] for e in source)
+    past_top = BEYOND_TOP * max(0.0, party_level - top) if pool_ids is None else 0.0
     # Number duplicates: "Void Mite A", "Void Mite B"
     totals: dict[str, int] = {}
     for e in picks:
@@ -357,7 +362,7 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random,
             label = f"{label} {chr(ord('A') + seen.get(e['name'], 0))}"
             seen[e["name"]] = seen.get(e["name"], 0) + 1
         gap = max(0.0, party_level - e["level"]) + extra / max(1, e["level"])
-        scale = (1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (party_size - 1) * squad_bonus)
+        scale = (1 + SCALE_PER_LEVEL * gap + past_top) * (1 + SQUAD_BONUS * (party_size - 1) * squad_bonus)
         fighters.append(Fighter.from_enemy(e, label, scale=round(scale, 2)))
     return fighters
 
@@ -515,6 +520,19 @@ def _explode(bearer: Fighter, side: list[Fighter], rng: random.Random) -> list[s
     return lines
 
 
+FOOT_DEF = 1.0  # on foot, a hit lands at punch² / (punch + FOOT_DEF × DEF): armor always matters, never walls
+
+
+def mitigate(punch: float, defense: float, ship: bool = False) -> float:
+    """A hit's damage after the target's DEF. Ships subtract half their DEF (10% always gets through); on foot
+    the ratio form keeps a well-armored target from shrugging off every hit at high level."""
+    if ship:
+        return max(punch * 0.1, punch - defense * 0.5)
+    if punch <= 0:
+        return 0.0
+    return punch * punch / (punch + FOOT_DEF * max(0.0, defense))
+
+
 def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, target_side: list[Fighter],
             area: bool = False, counter: bool = False) -> list[str]:
     """One damaging hit (with its statuses) from actor on target. Returns log lines."""
@@ -530,7 +548,7 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
         power *= 1 + actor.passives.get("spell_power", 0)
     pierce = min(1.0, ab.get("pierce", 0) + actor.passives.get("pierce", 0))
     punch = actor.stat(stat) * power
-    raw = max(punch * 0.1, punch - target.stat("def") * 0.5 * (1 - pierce)) * rng.uniform(0.9, 1.1)
+    raw = mitigate(punch, target.stat("def") * (1 - pierce), ship=bool(target.layers or actor.layers)) * rng.uniform(0.9, 1.1)
 
     notes: list[str] = []
     after: list[dict] = []  # statuses to apply once the hit lands
@@ -739,6 +757,8 @@ def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], 
             return _repair_wanted(actor, ab), actor
         sid = _main_status(ab)
         if target == "self":
+            if _taunt_only(ab) and len([f for f in allies if f.alive]) <= 1:
+                return False, actor
             return not actor.has(sid), actor
         lacking = [f for f in allies if not f.has(sid)]
         return bool(lacking), (min(lacking, key=lambda f: f.hp / f.max_hp) if lacking else None)
@@ -752,6 +772,12 @@ def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], 
     if _vs_mult(ab, best) <= 1 and not best.has("marked"):
         best = _focus(actor, pickable, rng)
     return True, best
+
+
+def _taunt_only(ab: dict) -> bool:
+    """A self buff whose only point is drawing enemy fire (Provoke): wasted when you fight alone."""
+    ids = [s["status"] for s in ab.get("apply", []) if s.get("to", "self") == "self" or ab["target"] == "self"]
+    return bool(ids) and all(STATUSES[s].get("taunt") for s in ids)
 
 
 def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], rng: random.Random,
@@ -806,9 +832,25 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
     if best:
         return best[1], best[2]
 
+    pick = None if getattr(actor, "utility_streak", 0) >= UTILITY_RUN else _utility(actor, allies, foes, pickable, by_kind)
+    if pick:
+        actor.utility_streak = getattr(actor, "utility_streak", 0) + 1
+        return pick
+    actor.utility_streak = 0
+    return _attack_choice(actor, foes, pickable, by_kind, ready, disarmed, rng)
+
+
+UTILITY_RUN = 1  # the auto choice takes at most this many buff/debuff turns in a row before it attacks
+
+
+def _utility(actor: Fighter, allies: list[Fighter], foes: list[Fighter], pickable: list[Fighter], by_kind):
+    """A self buff, debuff or ally buff worth casting now, or None."""
+    solo = len([f for f in allies if f.alive]) <= 1
     for a in by_kind("buff"):
         ab = ABILITIES[a]
         if ab["target"] == "self" and not ab.get("repair") and not actor.has(_main_status(ab)):
+            if solo and _taunt_only(ab):  # nobody to protect: drawing fire does nothing
+                continue
             return a, actor
     for a in by_kind("debuff"):
         ab = ABILITIES[a]
@@ -823,15 +865,23 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
             lacking = [f for f in allies if not f.has(sid)]
             if lacking:
                 return a, min(lacking, key=lambda f: f.hp / f.max_hp)
+    return None
 
+
+def _attack_choice(actor: Fighter, foes: list[Fighter], pickable: list[Fighter], by_kind, ready: list[str],
+                   disarmed: bool, rng: random.Random):
+    """The strongest hit: an area attack into a group, else the best single-target move, else a basic attack."""
     dmg = by_kind("damage")
     aoe = [a for a in dmg if ABILITIES[a]["target"] == "all"]
+    punch = lambda a: ABILITIES[a]["power"] * actor.stat(ABILITIES[a].get("stat", actor.attack_stat))  # noqa: E731
     if aoe and len(foes) >= 2:
-        return max(aoe, key=lambda a: ABILITIES[a]["power"]), None
+        return max(aoe, key=punch), None
     target = _focus(actor, pickable, rng)
     single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
     if single:
-        return max(single, key=lambda a: ABILITIES[a]["power"] * _vs_mult(ABILITIES[a], target)), target
+        best = max(single, key=lambda a: punch(a) * _vs_mult(ABILITIES[a], target))
+        if disarmed or actor.passives.get("unarmed") or punch(best) >= actor.stat(actor.attack_stat):
+            return best, target  # (an ATK move from a TECH class can be weaker than just shooting)
     if not disarmed and not actor.passives.get("unarmed"):
         return "attack", target
     if ready:  # disarmed, but some TECH move is ready (e.g. a debuff nobody "needs")

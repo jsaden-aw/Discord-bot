@@ -90,6 +90,9 @@ class LobbyView(discord.ui.View):
         # port when the fight ends. "edit" swaps their open menu back to the port; "send" posts a new
         # private port screen. Discord lets a bot use an interaction for 15 minutes.
         self.returns: dict[int, tuple[discord.Interaction, str]] = {}
+        self.tried_escape = False
+        if not (site and site.get("ambush")):
+            self.remove_item(self.warp_off)
 
     def screen(self) -> dict:
         chars = [c for c in (self.cog.bot.db.get(uid) for uid in self.members) if c]
@@ -105,9 +108,15 @@ class LobbyView(discord.ui.View):
                         "-# HP and status effects carry over between fights. Bring 🧪 supplies. "
                         "A wipe counts as death: unspent SP is lost.\n")
         elif self.site and self.site.get("ambush"):
+            lc = self.cog.bot.db.get(self.leader.id)
+            odds = U.escape_chance(lc, self.site) if lc else 0
+            run = ("-# The escape attempt failed: the fight is on.\n" if self.tried_escape else
+                   f"-# {self.leader.display_name} can press 💨 **Warp off** to try to escape: **{odds:.0%}** chance "
+                   "(small hulls, an afterburner, a warp accelerator and Navigation training help). Fail and the "
+                   "fight starts at once.\n")
             what = (f"🚨 **{self.site['name']}!** {self.leader.display_name} got jumped in {self.where}. "
-                    f"Pirates around level {self.site['level']}. This fight is happening whether you like it or not; "
-                    "squadmates in the system can jump in to help. Losing means losing your ship.\n")
+                    f"Pirates around level {self.site['level']}. Squadmates in the system can jump in to help. "
+                    "Losing means losing your ship.\n" + run)
         elif self.site:
             lv = f" · enemy ships around **level {self.site['level']}**" if self.site.get("level") else ""
             what = (f"🚀 **{self.site['name']}** · {self.where}{lv} · pays **×{self.site.get('pay', 1):g} "
@@ -173,6 +182,39 @@ class LobbyView(discord.ui.View):
             return await interaction.response.send_message("Only the squad leader can launch.", ephemeral=True)
         await interaction.response.defer()
         await self.begin()
+
+    @discord.ui.button(label="Warp off", style=discord.ButtonStyle.secondary, emoji="💨")
+    async def warp_off(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.leader.id:
+            return await interaction.response.send_message("Only the pilot who got jumped can try to warp off.",
+                                                           ephemeral=True)
+        if self.started or self.tried_escape:
+            return await interaction.response.send_message("Too late to run.", ephemeral=True)
+        self.tried_escape = True
+        c = self.cog.bot.db.get(self.leader.id)
+        ok, msg = U.warp_off(c, self.site, random.Random()) if c else (False, "No character.")
+        if not ok:
+            self.remove_item(self.warp_off)
+            await interaction.response.defer()
+            try:
+                await self.message.reply(msg, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                pass
+            return await self.begin()
+        self.cog.bot.db.save(c)
+        self.started = True
+        self.stop()
+        if self.timer:
+            self.timer.cancel()
+        for uid in self.members:
+            self.cog.busy.discard(uid)
+        await interaction.response.edit_message(content=None, embed=discord.Embed(
+            description=f"💨 **{self.leader.display_name} got away.** The pirates are left holding nothing.",
+            color=discord.Color.from_rgb(120, 200, 255)), attachments=[], view=None)
+        try:
+            await interaction.followup.send(msg + " Press **Play** to carry on.", ephemeral=True)
+        except discord.HTTPException:
+            pass
 
     def start_timer(self) -> None:
         """Launch at launch_at, whatever happens on the lobby meanwhile."""
@@ -450,8 +492,8 @@ class BattleCog(commands.Cog):
         ok, msg = await self.open_lobby(interaction.channel, interaction.user, interaction, menu=True, site=site,
                                         seconds=AMBUSH_SECONDS)
         if ok:
-            return (f"🚨 **{site['name']}!** You're tackled and can't warp. The fight is in the channel and starts "
-                    f"in {AMBUSH_SECONDS} seconds: squadmates in this system can still join.")
+            return (f"🚨 **{site['name']}!** The fight is in the channel and starts in {AMBUSH_SECONDS} seconds: "
+                    "squadmates in this system can still join, or press 💨 **Warp off** there to try to escape.")
         return f"🚨 **{site['name']}!** but you slipped away ({msg})"
 
     async def play_battle(self, message: discord.Message, member_ids: list[int],

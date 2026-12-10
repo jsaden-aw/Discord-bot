@@ -3134,3 +3134,21 @@ def test_tech3_and_role_hulls():
     before = U.weapon_mix(s)[0]
     s["charges"] = ["crystal_sleeper"]
     assert U.weapon_mix(s)[0] > before
+
+
+def test_warp_off_from_an_ambush():
+    import random
+    c = pilot(level=12, ship=True)
+    in_space(c, "redline")
+    site = U.ambush_site(c, "ambush")
+    small = U.escape_chance(c, site)
+    assert 0.05 <= small <= U.ESCAPE_MAX
+    camp = dict(site, name="Pirate gate camp")
+    assert U.escape_chance(c, camp) < small
+    U.active_ship(c)["upgrades"] = list(U.active_ship(c).get("upgrades", [])) + ["afterburner"]
+    assert U.escape_chance(c, site) > small
+    outcomes = {U.warp_off(c, site, random.Random(i))[0] for i in range(40)}
+    assert outcomes == {True, False}
+    c.site = "x"
+    ok, msg = next(r for r in (U.warp_off(c, site, random.Random(i)) for i in range(40)) if r[0])
+    assert c.site is None and "warp off" in msg
