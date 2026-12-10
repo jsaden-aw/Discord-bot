@@ -44,7 +44,7 @@ SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
 JOBS = {  # how each profession earns PP, shown on the profession screens
-    "mining": "1 PP per ~1,200 Cr of ore you mine · ⛏️ Ferrocline corp jobs +1 to +3",
+    "mining": "1 PP per ~3,000 Cr of ore you mine · ⛏️ Ferrocline corp jobs +1 to +3",
     "industry": "PP for every job you finish (+0.5, more for long jobs) · 🏭 Halvorsen-Teague corp jobs +2 to +3",
     "trade": "1 PP per ~6,000 Cr you sell · 📦 Lantern Line corp jobs +1 to +3",
     "navigation": "+¼ PP per gate you jump",

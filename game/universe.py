@@ -1897,7 +1897,7 @@ def belt_note(system_id: str, ore: str, now: float) -> str:
     return f"{left / belt_size(system_id):.0%} left"
 
 
-MINING_PP_CR = 1200  # Mining PP: one per this much ore value mined
+MINING_PP_CR = 3000  # Mining PP: one per this much ore value mined
 TRADE_PP_CR = 6000  # Trade PP: one per this much sold
 NAV_PP_JUMP = 0.25  # Navigation PP per gate jumped
 SCAN_PP = 0.5  # Exploration PP per signature resolved
