@@ -15,7 +15,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S",
                     handlers=[logging.StreamHandler(), logging.FileHandler("bot.log", mode="w", encoding="utf-8")])
 
-EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle", "cogs.contracts", "cogs.shop", "cogs.station", "cogs.menu", "cogs.duel"]
+EXTENSIONS = ["cogs.character", "cogs.skilltree", "cogs.battle", "cogs.contracts", "cogs.shop", "cogs.station", "cogs.menu", "cogs.duel", "cogs.raids"]
 
 
 class RPGBot(commands.Bot):

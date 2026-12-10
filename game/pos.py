@@ -106,8 +106,15 @@ def hangar_volume(pos: dict) -> float:
     return sum(COMMODITIES[i]["vol"] * n for i, n in pos["hangar"].items())
 
 
-def fuel_rate(pos: dict) -> int:
-    return size(pos)["fuel"] + ADDON_FUEL * len(addons(pos))
+def fuel_rate(pos: dict) -> float:
+    """Fuel blocks an hour: the size's base, +1 per add-on, -25% per Fuel Rig."""
+    base = size(pos)["fuel"] + ADDON_FUEL * len(addons(pos))
+    return base * max(0.25, 1 - 0.25 * pos.get("rigs", []).count("fuel"))
+
+
+def under_siege(pos: dict) -> bool:
+    """Reinforced by Sleepers: add-ons and services are offline until the raid is beaten."""
+    return pos.get("raid", {}).get("state") == "reinforced"
 
 
 def settle(pos: dict, now: float) -> None:
@@ -116,9 +123,11 @@ def settle(pos: dict, now: float) -> None:
     online_h = min(hours, pos["fuel"] / fuel_rate(pos))
     pos["fuel"] = round(max(0.0, pos["fuel"] - online_h * fuel_rate(pos)), 4)
     rates = {}
-    if has(pos, "moon_drill"):
+    if under_siege(pos):
+        pass
+    elif has(pos, "moon_drill"):
         rates[material(pos)] = MOON_RATE[material(pos)]
-    if has(pos, "gas_siphon") and gases(pos):
+    if has(pos, "gas_siphon") and gases(pos) and not under_siege(pos):
         for g in gases(pos):
             rates[g] = rates.get(g, 0) + SIPHON_RATE.get(g, 10) / len(gases(pos))
     frac = pos["frac"] if isinstance(pos.get("frac"), dict) else {}
@@ -170,7 +179,7 @@ def register(pos: dict) -> None:
     STATIONS[sid] = {"id": sid, "name": name(pos), "owner": None, "services": services(pos), "system": pos["system"],
                      "player": pos["owner"], "player_name": pos.get("owner_name", ""), "public": bool(pos.get("public")),
                      "pos_id": pos["id"], "size": pos.get("size"), "fuel_until": fuel_until(pos),
-                     "addons": list(addons(pos)),
+                     "addons": list(addons(pos)), "siege": under_siege(pos),
                      "blurb": f"A player {size(pos)['name'].lower()} at moon {pos['moon'] + 1} of {j['name']}."}
 
 
@@ -179,7 +188,7 @@ def unregister(pos_id: int) -> None:
 
 
 def station_online(st: dict, now: float | None = None) -> bool:
-    return (now or time.time()) < st.get("fuel_until", 0)
+    return (now or time.time()) < st.get("fuel_until", 0) and not st.get("siege")
 
 
 def bonus(c, kind: str) -> float:
@@ -339,6 +348,10 @@ def unanchor(c, pos: dict, someone_docked: bool = False) -> tuple[bool, str]:
         return False, "Empty the structure hangar first."
     if addons(pos) and "size" in pos:
         return False, "Remove its add-ons first (they go into the hangar: take them out too)."
+    if pos.get("defenses"):
+        return False, "Remove its defenses first (they go into the hangar: take them out too)."
+    if pos.get("raid", {}).get("state") in ("warned", "reinforced"):
+        return False, "Sleepers are coming for it: you can't pack up with a raid on the way. Beat the raid first."
     if someone_docked:
         return False, "Pilots are docked here, or still keep things here. They have to leave first."
     if U.cargo_free(c) < COMMODITIES[kit]["vol"]:

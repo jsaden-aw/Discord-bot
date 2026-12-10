@@ -46,5 +46,12 @@
   "addon_clone_bay": {"name": "Clone Bay (add-on)", "cat": "structure", "price": 80000, "vol": 500, "color": [190, 140, 255]},
   "addon_refinery": {"name": "Refinery Array (add-on)", "cat": "structure", "price": 150000, "vol": 1000, "color": [255, 140, 90]},
   "addon_factory": {"name": "Manufacturing Array (add-on)", "cat": "structure", "price": 200000, "vol": 1000, "color": [150, 200, 255]},
-  "addon_lab": {"name": "Research Lab (add-on)", "cat": "structure", "price": 150000, "vol": 1000, "color": [200, 160, 255]}
+  "addon_lab": {"name": "Research Lab (add-on)", "cat": "structure", "price": 150000, "vol": 1000, "color": [200, 160, 255]},
+  "def_battery": {"name": "Sleeper-Grade Battery", "cat": "structure", "price": 120000, "vol": 800, "color": [255, 120, 90]},
+  "def_shield": {"name": "Shield Generator", "cat": "structure", "price": 120000, "vol": 800, "color": [90, 200, 255]},
+  "def_capacitor": {"name": "Capacitor Array", "cat": "structure", "price": 90000, "vol": 500, "color": [255, 230, 120]},
+  "rig_struct_damage": {"name": "Structure Weapon Rig", "cat": "structure", "price": 150000, "vol": 500, "color": [255, 150, 120]},
+  "rig_struct_shield": {"name": "Structure Shield Rig", "cat": "structure", "price": 150000, "vol": 500, "color": [120, 200, 255]},
+  "rig_struct_cap": {"name": "Structure Capacitor Rig", "cat": "structure", "price": 120000, "vol": 500, "color": [255, 230, 150]},
+  "rig_struct_fuel": {"name": "Structure Fuel Rig", "cat": "structure", "price": 100000, "vol": 500, "color": [255, 190, 80]}
 }

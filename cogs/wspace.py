@@ -11,6 +11,7 @@ from game.character import POS_CLONE_COST
 from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, show
 from game import jspace as J
 from game import pos as P
+from game import raids as R
 from game import universe as U
 from game.data import COMMODITIES
 
@@ -56,7 +57,7 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
               f"🔴 **Offline: out of fuel.** Add-ons are stopped. It burns {P.fuel_rate(t)} fuel blocks an hour."),
              f"🧩 Add-ons **{len(have)}/{s['slots']}**: "
              + (", ".join(f"{P.ADDONS[a]['emoji']} {P.ADDONS[a]['name']}" for a in have) or "none"),
-             f"🛡️ Defense slots {s['defense']} · rig slots {s['rigs']} (defenses and Sleeper raids come in a later update)"]
+             *defense_lines(t)]
     if s["dock"]:
         lines.append(("🔓 **Public:** any pilot can dock" if t.get("public") else "🔒 **Private:** only you can dock")
                      + " · services: " + (", ".join(P.station_services_text(t)) or "storage only (fit add-ons)"))
@@ -83,6 +84,9 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
     if P.has(t, "clone_bay"):
         items.append(NavButton("pos_clone", label="Clone is here" if clone else "Grow clone here", emoji="🧬", row=0,
                                disabled=clone or not on))
+    if R.can_start(t):
+        items.append(NavButton("raid", label="Defend" if not t.get("fight") else "Back to the fight", emoji="🛡️",
+                               style=discord.ButtonStyle.danger, row=0, disabled=not on))
     if t["hangar"]:
         items.append(NavSelect("pos_take", [discord.SelectOption(label=f"{COMMODITIES[i]['name']} ({n:,})"[:100], value=i)
                                             for i, n in t["hangar"].items()][:25], placeholder="Take one thing…", row=1))
@@ -98,14 +102,65 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
                                  description="Goes into the structure hangar") for a in have]
     if fit:
         items.append(NavSelect("pos_addon", fit[:25], placeholder="Fit or remove an add-on…", row=2))
+    dfit = defense_options(c, t)
+    if dfit:
+        items.append(NavSelect("pos_def", dfit[:25], placeholder="Fit or remove a defense or rig…", row=3))
     if s["dock"]:
         items.append(NavButton("pos_public", "0" if t.get("public") else "1",
                                label="Make private" if t.get("public") else "Make public",
-                               emoji="🔒" if t.get("public") else "🔓", row=3))
-    items.append(NavButton("pos_rename", label="Rename", emoji="✏️", row=3))
-    items += [NavButton("pos_pack", label="Unanchor", emoji="📦", style=discord.ButtonStyle.danger, row=3),
-              NavButton("hub", label="Back", emoji="⬅️", row=3)]
+                               emoji="🔒" if t.get("public") else "🔓", row=4))
+    items.append(NavButton("pos_rename", label="Rename", emoji="✏️", row=4))
+    items += [NavButton("pos_pack", label="Unanchor", emoji="📦", style=discord.ButtonStyle.danger, row=4),
+              NavButton("hub", label="Back", emoji="⬅️", row=4)]
     return embed_screen(f"🏰 {s['name']}", "\n".join(lines), nav_view(*items), note, TEAL)
+
+
+def defense_lines(t: dict) -> list[str]:
+    s = P.size(t)
+    d, r = R.defenses(t), R.rigs(t)
+    st = R.stats(t)
+
+    def listed(keys, table):
+        return ", ".join(f"{table[k]['emoji']} {table[k]['name']}" + (f" ×{keys.count(k)}" if keys.count(k) > 1 else "")
+                         for k in dict.fromkeys(keys)) or "none"
+    full = R.full_defense(t)
+    out = [f"🛡️ Defenses **{len(d)}/{s['defense']}**: {listed(d, R.DEFENSES)}",
+           f"🔧 Rigs **{len(r)}/{s['rigs']}**: {listed(r, R.RIGS)}",
+           f"⚔️ {st['dmg']:,} damage a volley · 🛡️ {st['shield']:,} shields · 🏗️ {st['hull']:,} hull · "
+           f"🔋 {st['cap']} capacitor (+{st['regen']}/turn) · gas: {t['hangar'].get(R.AMMO_GAS, 0):,} Ember Haze, "
+           f"{t['hangar'].get(R.BOOST_GAS, 0):,} Hollow Gas",
+           ("✅ **Full defense:** it can beat raids on its own (with gas in the hangar)." if full else
+            "⚠️ **Not a full defense:** if nobody defends it, a raid wins. Fill every defense and rig slot.")]
+    r_ = t.get("raid", {})
+    if r_.get("state") == "warned":
+        p = r_["plan"]
+        out.append(f"🚨 **Sleeper raid incoming:** {p['waves']} waves hit <t:{int(r_['due'])}:R>. "
+                   "Press 🛡️ **Defend** when you're ready.")
+    elif r_.get("state") == "reinforced":
+        out.append(f"🔥 **REINFORCED.** Add-ons and services are offline. Win the fight before "
+                   f"<t:{int(r_['until'])}:f> (<t:{int(r_['until'])}:R>) or the structure is destroyed.")
+    else:
+        out.append("🌙 No raid on the way. Sleepers probe structures every few days; you'll get a message a day ahead.")
+    return out
+
+
+def defense_options(c, t: dict) -> list[discord.SelectOption]:
+    s = P.size(t)
+    opts = []
+    for kind, table, slots, field in (("def", R.DEFENSES, s["defense"], "defenses"), ("rig", R.RIGS, s["rigs"], "rigs")):
+        if len(t.get(field, [])) < slots:
+            for k, info in table.items():
+                item = info["item"]
+                have = c.cargo.get(item, 0) or (c.stash.get(c.docked, {}).get(item, 0) if c.docked else 0)
+                if have:
+                    opts.append(discord.SelectOption(label=f"Fit: {info['name']}", value=f"fit.{kind}.{k}",
+                                                     emoji=info["emoji"], description=info["desc"][:100]))
+        for k in dict.fromkeys(t.get(field, [])):
+            info = table[k]
+            opts.append(discord.SelectOption(
+                label=f"Remove: {info['name']}", value=f"rm.{kind}.{k}", emoji="➖",
+                description=("Goes into the structure hangar" if kind == "def" else "Destroys the rig")))
+    return opts
 
 
 def _tower_act(fn):
@@ -167,6 +222,16 @@ def _addon(bot, c, t, arg):
 
 
 action("pos_addon")(_tower_act(_addon))
+
+
+def _defense(bot, c, t, arg):
+    what, kind, key = (arg.split(".") + ["", ""])[:3]
+    if t.get("fight"):
+        return False, "Not in the middle of a fight: finish it first."
+    return R.fit(c, t, kind, key) if what == "fit" else R.unfit(t, kind, key)
+
+
+action("pos_def")(_tower_act(_defense))
 
 
 def _pack(bot, c, t, arg):
@@ -289,3 +354,99 @@ async def _sd_go(interaction, arg):
             bot.db.add_wreck(wreck)
         bot.db.save(c)
     await show(interaction, lambda: _hub(bot, interaction.user, S.join(note, msg if ok else "❌ " + msg)))
+
+
+# ---------------------------------------------------------------- 🛡️ the raid defense mini-game
+def _bar(now_: float, top: float, width: int = 12) -> str:
+    n = 0 if top <= 0 else max(0, min(width, round(width * now_ / top)))
+    return "█" * n + "░" * (width - n)
+
+
+def raid_screen(bot, c, t: dict, note: str | None = None) -> dict:
+    f = t["fight"]
+    st = R.stats(t)
+    lines = [f"**{P.name(t)}** against a Class {J.JSYS[t['system']]['cls']} Sleeper raid · turn {f['turn'] + 1}",
+             "",
+             f"🌊 **Wave {f['wave']}/{f['waves']}** · Sleepers `{_bar(f['enemy_hp'], f['enemy_max'])}` "
+             f"{max(0, f['enemy_hp']):,}/{f['enemy_max']:,} · they hit for ~{f['dmg']:,}",
+             f"🛡️ Shields `{_bar(f['shield'], f['shield_max'])}` {f['shield']:,}/{f['shield_max']:,}",
+             f"🏗️ Hull    `{_bar(f['hull'], f['hull_max'])}` {f['hull']:,}/{f['hull_max']:,}",
+             f"🔋 Cap     `{_bar(f['cap'], f['cap_max'])}` {f['cap']}/{f['cap_max']} (+{f['regen']} a turn)",
+             f"⛽ {t['hangar'].get(R.AMMO_GAS, 0):,} Ember Haze (weapons) · {t['hangar'].get(R.BOOST_GAS, 0):,} "
+             "Hollow Gas (shields)" + (" · 🌡️ batteries overheated" if f["heat"] else "")]
+    if not f["over"]:
+        lines.append(f"\n🔭 **Next:** {R.INTENT_TEXT[f['intent']]}")
+    if f["log"]:
+        lines.append("\n" + "\n".join(f["log"]))
+    if not f["over"]:
+        lines.append("\n-# Fire costs capacitor and Ember Haze. Overload doubles damage for triple the capacitor, then "
+                     "the batteries need a turn to cool. Boost spends Hollow Gas to restore shields. Harden halves the "
+                     "next hit: save it for a heavy salvo. Recharge when you run dry. Neutralizers drain capacitor.")
+    items = []
+    if f["over"]:
+        items.append(NavButton("pos", label="Back to the structure", emoji="🏰", style=discord.ButtonStyle.primary))
+    else:
+        cost = {"fire": R.CAP_FIRE * st["batteries"], "overload": R.CAP_OVERLOAD * st["batteries"],
+                "boost": R.CAP_BOOST * max(1, st["generators"]), "harden": R.CAP_HARDEN, "recharge": 0}
+        for key, (emoji, label, _) in R.ACTIONS.items():
+            off = (key in ("fire", "overload") and not st["batteries"]) or (key == "boost" and not st["generators"]) \
+                or (key == "overload" and f["heat"]) or f["cap"] < cost[key]
+            items.append(NavButton("raid_act", key, label=f"{label} ({cost[key]}⚡)" if cost[key] else label,
+                                   emoji=emoji, row=0, disabled=off,
+                                   style=discord.ButtonStyle.danger if key in ("fire", "overload")
+                                   else discord.ButtonStyle.primary if key in ("boost", "harden")
+                                   else discord.ButtonStyle.secondary))
+        items.append(NavButton("pos", label="Step away (the fight waits)", emoji="⏸️", row=1))
+    color = discord.Color.green() if f["over"] == "won" else discord.Color.red() if f["over"] else TEAL
+    return embed_screen("🛡️ Raid defense", "\n".join(lines), nav_view(*items), note, color)
+
+
+@action("raid")
+async def _raid(interaction, arg):
+    bot = interaction.client
+    S = _st()
+    c, note = S.load(bot, interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: _hub(bot, interaction.user, None))
+    now = time.time()
+    t = _my_tower_here(bot, c, now)
+    if not t:
+        return await show(interaction, lambda: _hub(bot, interaction.user, "❌ Get to your structure first."))
+    if not t.get("fight"):
+        if not R.can_start(t):
+            return await show(interaction, lambda: tower_screen(bot, c, "❌ No raid to fight here."))
+        if not P.online(t):
+            return await show(interaction, lambda: tower_screen(bot, c, "❌ Out of fuel: the defenses have no power."))
+        r = t["raid"]
+        r["tries"] = r.get("tries", 0) + 1
+        t["fight"] = R.new_fight(t, r["plan"], f"{t['id']}:{r['n']}:{r['tries']}")
+        bot.db.save_tower(t)
+    await show(interaction, lambda: raid_screen(bot, c, t, note))
+
+
+@action("raid_act")
+async def _raid_act(interaction, arg):
+    bot = interaction.client
+    S = _st()
+    c, note = S.load(bot, interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: _hub(bot, interaction.user, None))
+    now = time.time()
+    t = _my_tower_here(bot, c, now)
+    if not t or not t.get("fight"):
+        return await show(interaction, lambda: _hub(bot, interaction.user, "❌ That fight is over."))
+    f = R.step(t, t["fight"], arg if arg in R.ACTIONS else "recharge")
+    end = None
+    if f["over"]:
+        was = t["raid"]["state"]
+        R.finish(t, f, now)
+        if f["over"] == "won":
+            end = "🏆 **Raid beaten.** The structure is safe" + (" and back online." if was == "reinforced" else ".")
+        elif was == "warned":
+            end = (f"🔥 **The structure is reinforced.** Add-ons and services are offline. You have until "
+                   f"<t:{int(t['raid']['until'])}:f> to beat the raid, or it's destroyed. Restock gas and try again.")
+        else:
+            end = (f"🔥 Still reinforced. You have until <t:{int(t['raid']['until'])}:f>. Restock gas, check your "
+                   "fit, and try again.")
+    bot.db.save_tower(t)
+    await show(interaction, lambda: raid_screen(bot, c, dict(t, fight=f), S.join(note, end)))

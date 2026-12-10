@@ -2299,3 +2299,129 @@ def test_license_board_buttons_draw(tmp_path, monkeypatch):
     for name, arg in (("ship_board", ""), ("ship_board", "full"), ("ship_node", node)):
         asyncio.run(ACTIONS[name](IA(), arg))
     assert len(drawn) == 3 and all(d.get("view") for d in drawn)
+
+
+# ---------------------------------------------------------------- 🛡️ structure defenses and Sleeper raids
+def _full_defense(t, gas=5000):
+    from game import pos as P
+    s = P.size(t)
+    n = s["defense"]
+    nb, ns = -(-n // 2), -(-n * 3 // 10)
+    t["defenses"] = ["battery"] * nb + ["shield"] * ns + ["capacitor"] * (n - nb - ns)
+    t["rigs"] = (["damage", "shield", "capacitor"] * 3)[:s["rigs"]]
+    t["hangar"].update(ember_haze=gas, hollow_gas=gas)
+
+
+def test_defenses_fit_and_rigs_burn_out(tmp_path):
+    from game import raids as R, pos as P
+    db, c, t, j = _citadel(tmp_path)
+    rate = P.fuel_rate(t)
+    c.cargo.update(def_battery=6, rig_struct_fuel=1, rig_struct_damage=2)
+    for _ in range(5):
+        assert R.fit(c, t, "def", "battery")[0]
+    assert not R.fit(c, t, "def", "battery")[0]  # a Citadel has 5 defense slots
+    assert R.fit(c, t, "rig", "fuel")[0] and P.fuel_rate(t) == rate * 0.75
+    assert R.fit(c, t, "rig", "damage")[0] and not R.fit(c, t, "rig", "damage")[0]  # 2 rig slots
+    assert R.full_defense(t)
+    assert R.unfit(t, "def", "battery")[0] and t["hangar"]["def_battery"] == 1  # back to the hangar
+    assert R.unfit(t, "rig", "damage")[0] and "rig_struct_damage" not in t["hangar"]  # rigs are destroyed
+    assert not P.unanchor(c, t)[0]  # defenses have to come off first
+
+
+def test_raid_clock_warns_reinforces_and_destroys(tmp_path):
+    from game import raids as R, pos as P
+    db, c, t, j = _citadel(tmp_path, public=True)
+    sid = P.station_id(t)
+    other = pilot(12, ship=True)
+    other.user_id, other.clone["station"] = 33, "aurel_exchange"
+    U.store_add(other, sid, "shield_booster", 2)
+    db.save(other)
+    t0 = time.time()
+    assert R.run_clock(db, t0) == []  # the clock starts: a grace period
+    t = db.tower(t["id"])
+    t["fuel"] = 10 ** 5
+    db.save_tower(t)
+    first = t["raid"]["next"]
+    assert first >= t0 + R.FIRST_RAID_DAYS * 86400 - 1
+    pings = R.run_clock(db, first + 1)
+    assert [o for o, _ in pings] == [c.user_id] and "raid incoming" in pings[0][1]
+    t = db.tower(t["id"])
+    assert R.can_start(t) and not P.unanchor(c, t)[0]
+    due = t["raid"]["due"]
+    pings = R.run_clock(db, due + 1)  # nobody came, and it has no defenses
+    assert "reinforced" in pings[0][1]
+    t = db.tower(t["id"])
+    assert P.under_siege(t)
+    c.docked, c.site = sid, None
+    assert not U.has_service(c, "refinery")  # services are offline under siege
+    pings = R.run_clock(db, t["raid"]["until"] + 1)
+    assert "destroyed" in pings[0][1]
+    assert db.tower(t["id"]) is None and sid not in STATIONS
+    assert any(w["name"].startswith("Wreck of") for w in db.wrecks(j, time.time()))
+    other = db.get(33)
+    assert U.stored(other, "aurel_exchange", "shield_booster") == 2 and sid not in other.store  # moved to safety
+
+
+def test_full_defense_holds_on_its_own(tmp_path):
+    from game import raids as R
+    db, c, t, j = _citadel(tmp_path)
+    t["fuel"] = 10 ** 5
+    _full_defense(t)
+    db.save_tower(t)
+    R.run_clock(db, time.time())
+    t = db.tower(t["id"])
+    first = t["raid"]["next"]
+    R.run_clock(db, first + 1)
+    t = db.tower(t["id"])
+    pings = R.run_clock(db, t["raid"]["due"] + 1)
+    assert "beat off" in pings[0][1]
+    t = db.tower(t["id"])
+    assert t["raid"]["state"] == "quiet" and t["raid"]["n"] == 1
+    assert t["hangar"]["ember_haze"] < 5000  # it burned gas
+    # half a defense never holds alone
+    t["defenses"] = t["defenses"][:2]
+    assert not R.auto_defend(t, R.raid_plan(t), 9)
+
+
+def test_raid_minigame_fight(tmp_path):
+    from game import raids as R
+    db, c, t, j = _citadel(tmp_path)
+    _full_defense(t)
+    f = R.new_fight(t, R.raid_plan(t), "test")
+    assert f["intent"] in R.INTENT_TEXT
+    t["hangar"].pop("ember_haze")
+    R.step(t, f, "fire")
+    assert "Ember Haze" in " ".join(f["log"]) and f["enemy_hp"] == f["enemy_max"]  # no gas, no guns
+    t["hangar"]["ember_haze"] = 5000
+    hp = f["enemy_hp"]
+    R.step(t, f, "overload")
+    assert f["enemy_hp"] == hp - 2 * R.stats(t)["dmg"] and f["heat"]
+    cap = f["cap"]
+    R.step(t, f, "overload")  # still hot: a normal volley
+    assert "overheated" in " ".join(f["log"])
+    while not f["over"]:
+        R.step(t, f, R.autopilot(t, f))
+    assert f["over"] == "won"
+
+
+def test_raid_screens_draw(tmp_path):
+    from game import raids as R, pos as P
+    import cogs.wspace as W
+    db, c, t, j = _citadel(tmp_path)
+    _full_defense(t)
+    c.cargo.update(def_shield=1, rig_struct_cap=1)
+    t["raid"] = {"state": "warned", "due": time.time() + 3600, "plan": R.raid_plan(t), "n": 0}
+    db.save_tower(t)
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+    screen = W.tower_screen(bot, c)
+    labels = [getattr(i.item, "label", None) for i in screen["view"].children]
+    assert "Defend" in labels and "raid incoming" in screen["embed"].description
+    t["fight"] = R.new_fight(t, t["raid"]["plan"], "x")
+    for _ in range(3):
+        R.step(t, t["fight"], "fire")
+        s = W.raid_screen(bot, c, t)
+        assert len(s["embed"].description) <= 4096 and len(s["view"].children) <= 25

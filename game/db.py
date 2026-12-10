@@ -431,6 +431,45 @@ class Database:
         for t in self._towers("1 = 1", ()):
             register(t)
 
+    def all_towers(self) -> list[dict]:
+        return self._towers("1 = 1", ())
+
+    def evacuate(self, station_id: str) -> int:
+        """A player station is gone: everything pilots kept there moves to their home station (their clone's, or
+        Port Calder), and anyone docked there is put out into space. Returns how many pilots it touched."""
+        rows = self.conn.execute("SELECT user_id FROM characters WHERE state LIKE ?",
+                                 (f'%{json.dumps(station_id)}%',)).fetchall()
+        moved = 0
+        for (uid,) in rows:
+            c = self.get(uid)
+            if not c:
+                continue
+            home = c.clone.get("station") or "port_calder"
+            if home == station_id:
+                home = "port_calder"
+            touched = False
+            for field in ("store", "stash"):
+                box = getattr(c, field).pop(station_id, None)
+                if box:
+                    dest = getattr(c, field).setdefault(home, {})
+                    for k, n in box.items():
+                        dest[k] = dest.get(k, 0) + n
+                    touched = True
+            for thing in c.bps + c.ships:
+                if thing.get("at") == station_id:
+                    thing["at"] = home
+                    touched = True
+            if c.docked == station_id:
+                c.docked, c.site = None, None
+                touched = True
+            if c.clone.get("station") == station_id:
+                c.clone["station"] = "port_calder"
+                touched = True
+            if touched:
+                self.save(c)
+                moved += 1
+        return moved
+
     def towers_of(self, owner: int) -> list[dict]:
         return self._towers("owner = ?", (owner,))
 
