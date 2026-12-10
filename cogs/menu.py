@@ -518,6 +518,7 @@ def _space_screen(bot, user, c, note):
         dot, word = U.fight_odds(c, at["level"])
         head.append(f"⚔️ Enemy ships around **level {at['level']}** · your {U.active_ship(c)['name']} is rated "
                     f"level {U.ship_level(c)}: {dot} **{word}** for it solo (squads make it easier).")
+        head += U.site_intel(c, at, at["level"], s)
     run = c.mining if c.mining and c.mining.get("afk") else None
     if run and at and run["site"] == at["id"]:
         ends = int(run["start"] + U.AFK_MAX_HOURS * 3600)
@@ -1039,8 +1040,10 @@ SHIP_GUIDE = (
     "🔷 **Concord** (armor): lasers +15% damage and 25% less capacitor, armor repairs +25%, remote repairs +25%.\n"
     "🌹 **Compact** (shields, speed): missiles +15%, shield boosts +25%, electronic warfare +15% chance.\n"
     "🔥 **Covenant** (hits hardest): guns +15%, drones +50%, neutralizers and Nosferatus +50%.\n"
-    "Light reavers shield-tank and heavy ones armor-tank; rogue drones shield-tank (bring lasers); Sleepers use "
-    "everything (missiles never miss).\n\n"
+    "**🛰️ Know your enemy:** light reavers shield-tank, heavy reavers armor-tank and use webs and neutralizers; "
+    "scavengers are all hull; rogue drones shield-tank with lasers; **Sleepers adapt**: they take up to 15% less "
+    "from a single weapon type, so mix weapons in wormholes. At a combat site the space screen shows 🛰️ **Intel**; "
+    "with Exploration level 3+ it also names the ships and the weapon to bring.\n\n"
     "**🎛️ Fight style** (🛸 Hangar, per ship): ⚖️ Balanced · 🔥 Aggressive (hits first, repairs late) · 🛡️ "
     "Defensive (repairs early, jams the hardest hitter) · 🔧 Support (repairs squadmates early). Your ship picks "
     "targets itself: painted ones, then enemy logistics, then whatever your weapons hurt most.\n\n"

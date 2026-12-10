@@ -641,6 +641,53 @@ def ship_squad_budget(size: int) -> float:
 DRONE_THEMED = {"scrap_drone", "rogue_ai", "drone_swarm", "sentinel_drone"}
 
 
+INTEL_NAMES_AT = 3  # Exploration level that also names the ships you'll likely meet and the best weapon
+EWAR_TAGS = {"sh_web": "🕸️ webs", "sh_neut": "⚡ neutralizers", "sh_ecm": "📡 ECM", "sh_painter": "🎯 painters",
+             "sh_disrupt": "📡 tracking disruptors", "sh_remote_repair": "🔧 logistics", "emp": "⚡ EMP",
+             "static_field": "⚡ static fields"}
+
+
+def site_intel(c, site: dict, level: float, s: dict | None = None) -> list[str]:
+    """What you know before engaging a ship fight: the enemies' tank, weapons and tricks. Explorers (Exploration
+    level 3+) also see which ships and which of your weapons suits them best."""
+    from .combat import enemy_look
+    from .professions import prof
+    s = s or system(c)
+    ids = ship_enemy_pool(s, site, level)
+    by = {e["id"]: e for e in ENEMIES}
+    likely = sorted((by[i] for i in ids if i in by and by[i]["level"] <= level + 1), key=lambda e: e["level"])[-4:] \
+        or sorted((by[i] for i in ids if i in by), key=lambda e: e["level"])[:1]
+    if not likely:
+        return []
+    tank = {L: 0.0 for L in "sah"}
+    guns: dict[str, float] = {}
+    tags: list[str] = []
+    adaptive = False
+    for e in likely:
+        layers, mix = enemy_look(e)
+        for L, v in zip("sah", layers):
+            tank[L] += v / len(likely)
+        for f, v in mix.items():
+            guns[f] = guns.get(f, 0) + v / len(likely)
+        for a in e["abilities"]:
+            if a in EWAR_TAGS and EWAR_TAGS[a] not in tags:
+                tags.append(EWAR_TAGS[a])
+        adaptive = adaptive or bool(e.get("passives", {}).get("adaptive"))
+    main = max("sa", key=lambda L: tank[L])
+    word = ("adaptive (they harden against a single weapon type: mix weapons)" if adaptive
+            else f"mostly {'shield' if main == 's' else 'armor'}-tanked" if tank[main] >= 0.42 else "mixed tanks")
+    icons = {"laser": "🔆 lasers", "gun": "🟡 guns", "missile": "🚀 missiles"}
+    out = [f"🛰️ **Intel:** {word} · they fly " + ", ".join(icons[f] for f, _ in sorted(guns.items(), key=lambda x: -x[1]))
+           + (f" · watch for {', '.join(tags)}" if tags else "")]
+    if prof(c, "exploration")["level"] >= INTEL_NAMES_AT:
+        best = ("a mix of weapon types" if adaptive else ("🔆 lasers" if main == "s" else "🟡 guns")
+                if tank[main] >= 0.42 else "🚀 missiles")
+        out.append(f"-# 🧭 Explorer's read: likely {', '.join(e['name'] for e in likely)} · bring {best}")
+    else:
+        out.append(f"-# 🧭 Exploration level {INTEL_NAMES_AT}+ also names the ships and the weapon to bring.")
+    return out
+
+
 def ship_enemy_pool(s: dict, site: dict | None = None, level: float = 0) -> list[str]:
     """Which enemy ships turn up in this system (Sleepers in wormholes; rogue drones at drone sites). A ship far
     too big for the local pirates draws heavier ones from deeper space instead of swarms of pumped-up frigates."""

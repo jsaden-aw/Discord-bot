@@ -3021,3 +3021,37 @@ def test_phase2_ewar_capwar_logistics_and_drones():
     assert me.drones_lost > 0  # area attacks shoot drones down
     s["style"] = "aggressive"
     assert C.Fighter.from_character(c, True).style == "aggressive"
+
+
+def test_enemy_fits_and_site_intel():
+    import random
+    from game import combat as C
+    from game.data import ENEMIES
+    from game.professions import prof
+    for e in ENEMIES:
+        if e.get("ship"):
+            assert e.get("layers") and e.get("weapons"), e["id"]  # every enemy ship has its own fit
+            assert abs(sum(e["layers"]) - 1) < 0.02 and abs(sum(e["weapons"].values()) - 1) < 0.02, e["id"]
+    c = pilot(20, ship=True)
+    low = {"id": "x", "sec": 0.3}
+    lines = U.site_intel(c, {"kind": "combat"}, 9, low)
+    assert "Intel" in lines[0] and "shield" in lines[0] and "Exploration level" in lines[1]
+    prof(c, "exploration")["level"] = 3
+    assert "bring 🔆 lasers" in U.site_intel(c, {"kind": "combat"}, 9, low)[1]
+    wh = U.site_intel(c, {"kind": "combat"}, 20, {"id": "wh-1", "wormhole": True})
+    assert "adaptive" in wh[0] and "mix of weapon" in wh[1]
+    # Sleepers harden against a single weapon type
+    sleeper = C.Fighter.from_enemy(next(e for e in ENEMIES if e["id"] == "sleeper_guardian"))
+    me = C.Fighter.from_character(c, True)
+    me.mix = {"laser": 1.0}
+    me.stats.update(acc=500, str=400, crit=0)
+    mixed = C.Fighter.from_character(c, True)
+    mixed.mix = {"laser": 0.5, "missile": 0.5}
+    mixed.stats.update(acc=500, str=400, crit=0)
+    def hit(f):
+        s2 = C.Fighter.from_enemy(next(e for e in ENEMIES if e["id"] == "sleeper_guardian"))
+        s2.stats["def"] = 0
+        hp = s2.hp
+        C._strike(f, s2, "attack", random.Random(5), [s2])
+        return hp - s2.hp
+    assert sleeper.passives.get("adaptive") and hit(me) < hit(mixed) * 1.05

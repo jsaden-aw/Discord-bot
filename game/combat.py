@@ -279,7 +279,8 @@ class Fighter:
             layers = {L: round(hp * sh) for L, sh in zip(LAYERS, shares)}
             layers["h"] = max(1, hp - layers["s"] - layers["a"])
             ship = {"layers": layers, "mix": mix, "vs": mix_vs(mix), "s_regen": ENEMY_SHIP_REGEN}
-        return cls(label or e["name"], "enemies", stats, list(e["abilities"]), enemy_id=e["id"],
+        return cls(label or e["name"], "enemies", stats, list(e["abilities"]), dict(e.get("passives", {})),
+                   enemy_id=e["id"],
                    sprite=sprite, scale=scale, attack_stat=e.get("attack_stat", "str"), **ship)
 
     @property
@@ -578,6 +579,10 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
 
     dmg = max(1, round(raw * mult))
     before = target.hp
+    if target.passives.get("adaptive") and actor.mix:  # Sleepers harden against whatever hits them most
+        top = max(actor.mix.values())
+        if top > 0.6:
+            dmg = max(1, round(dmg * (1 - target.passives["adaptive"] * (top - 0.6) / 0.4)))
     soaked, dealt, broke = _apply(target, dmg, _vs_now(actor))
     if target.layers:
         dmg = dealt
