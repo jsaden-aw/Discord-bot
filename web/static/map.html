@@ -105,6 +105,7 @@
   <span><i style="background:#fbbf24"></i>Low security</span>
   <span><i style="background:#f87171"></i>Null security</span>
   <span>◎ You · 🧬 Your clone · lines are stargates</span>
+  <span>🛰️ Derelict · 🪐 Distress call · 🧭 Your relic hunt · 🎯 Your mission</span>
   <span>Click a system · drag to move · scroll or pinch to zoom</span>
 </div>
 <div id="gate"><div class="panel"><h1>NEBULIZER</h1>
@@ -256,6 +257,22 @@ function draw(t) {
       ctx.font = `${Math.max(14, 18 * S)}px Segoe UI Emoji, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("🧬", x + r + 24, y - r - 6);
     }
+    // live pins: derelicts, distress calls, your relic hunts and security missions in this system
+    const pinRow = pinIcons(id);
+    if (pinRow.length) {
+      const fs = Math.max(13, 16 * S);
+      ctx.font = `${fs}px Segoe UI Emoji, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      pinRow.forEach((p, i) => {
+        const px = x - r - 14 - i * (fs + 8), py = y - r - 4 + Math.sin(t / 500 + i) * 2;
+        ctx.fillStyle = "rgba(8,10,22,.82)"; ctx.beginPath(); ctx.arc(px, py, fs * .72, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = p.color; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.fillText(p.icon, px, py + 1);
+        if (p.n > 1) {
+          ctx.font = `800 ${Math.max(9, 11 * S)}px Bahnschrift, sans-serif`; ctx.fillStyle = p.color;
+          ctx.fillText(p.n, px + fs * .62, py - fs * .55); ctx.font = `${fs}px Segoe UI Emoji, sans-serif`;
+        }
+      });
+    }
     if (id === selected) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(t / 1000);
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([5, 7]);
@@ -298,6 +315,34 @@ function renderHud() {
   $("hud").style.display = ""; $("legend").style.display = ""; $("zoom").style.display = "flex";
 }
 
+let pins = null;
+const ago = ts => { const m = Math.round((ts * 1000 - Date.now()) / 60000);
+  return m <= 0 ? "now" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+function pinsHere(id) {
+  if (!pins) return [];
+  const out = [];
+  for (const d of pins.derelicts) if (d.system === id && !d.done)
+    out.push({ kind: "derelict", icon: "🛰️", color: "#fbbf24", text: `<b>${esc(d.name)}</b> (${d.size}, level ${d.level}) · drifts off in ${ago(d.until)}` });
+  for (const p of pins.distress) if (p.system === id && !p.done)
+    out.push({ kind: "distress", icon: "🪐", color: "#f87171", text: `<b>${esc(p.name)}</b> on ${esc(p.planet)}: ${esc(p.threat)} · level ${p.level}, ${p.stages} stages · ends in ${ago(p.until)}` });
+  for (const h of pins.hunts) {
+    if (h.system === id && !h.has) out.push({ kind: "hunt", icon: "🧭", color: "#5eead4", text: `Your relic hunt: <b>${esc(h.name)}</b> · signal ${h.fix}% resolved` });
+    if (h.deliver === id && h.has) out.push({ kind: "hunt", icon: "🏺", color: "#5eead4", text: `Deliver the <b>${esc(h.name)}</b> to ${esc(h.station)}` });
+  }
+  for (const m of pins.missions) if (m.system === id)
+    out.push({ kind: "mission", icon: "🎯", color: "#c4b5fd", text: `Your security mission: <b>${esc(m.name)}</b> (level ${m.level})` });
+  return out;
+}
+function pinIcons(id) {
+  const groups = {};
+  for (const p of pinsHere(id)) { const g = groups[p.icon] || (groups[p.icon] = { icon: p.icon, color: p.color, n: 0 }); g.n++; }
+  return Object.values(groups);
+}
+async function loadPins() {
+  try { const r = await fetch("/api/map_pins", { credentials: "same-origin" }); if (r.ok) { pins = await r.json(); if (selected) renderInfo(); } }
+  catch (e) { /* the map works without them */ }
+}
+
 function renderInfo() {
   const box = $("info");
   document.body.classList.toggle("sheet", !!selected);
@@ -315,6 +360,8 @@ function renderInfo() {
     <span class="sec" style="color:${rgb(col)};border-color:${rgb(col, .6)}">${esc(s.sec_label).toUpperCase()}</span>
     <div class="blurb">${esc(s.blurb)}</div>
     <h4>ROUTE</h4><div class="route">${routeHtml}</div>
+    ${pinsHere(selected).length ? `<h4>HAPPENING HERE</h4>${pinsHere(selected).map(p =>
+      `<div class="station" style="border-color:${p.color}"><div class="so" style="color:#eef2ff">${p.icon} ${p.text}</div></div>`).join("")}` : ""}
     <h4>STATIONS</h4>
     ${s.stations.map(st => {
       const f = st.owner && data.factions[st.owner];
@@ -402,6 +449,7 @@ async function load() {
   }
   data = await res.json();
   renderHud(); lastW = W;
+  loadPins(); setInterval(loadPins, 60000);
   // on a big screen, open on where you are; on tablets and phones, show the whole map first (tap for details)
   if (W > 1100 && data.me.location && data.systems[data.me.location]) { selected = data.me.location; renderInfo(); }
   fit(false);

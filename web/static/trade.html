@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Trade Routes</title>
+<style>
+  .route { display: grid; grid-template-columns: 1.4fr 1.6fr .7fr .9fr .9fr 1fr; gap: 10px; align-items: center; padding: 12px 14px;
+           border-radius: 12px; background: rgba(255,255,255,.035); margin-top: 8px; border-left: 3px solid var(--hue); }
+  .route .item { font-weight: 800; font-size: 15px; }
+  .route .item small { display: block; color: var(--muted); font-weight: 600; font-size: 12px; margin-top: 2px; }
+  .route .path { font-size: 14px; } .route .path b { font-weight: 800; }
+  .route .k { font-size: 10px; color: var(--muted); letter-spacing: 1.2px; font-weight: 800; text-transform: uppercase; }
+  .route .v { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .trip { font-size: 20px !important; color: var(--good); }
+  .sec { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .news { padding: 10px 14px; border-radius: 12px; margin-top: 8px; font-size: 14px; display: flex; gap: 10px; align-items: center;
+          background: rgba(255,255,255,.035); }
+  .news .when { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  td.cell { text-align: right; white-space: nowrap; font-size: 13px; }
+  td.cell.lo { color: var(--good); font-weight: 800; } td.cell.hi { color: #fca5a5; font-weight: 800; }
+  .arrow { font-size: 11px; margin-left: 3px; }
+  #matrix th.sys { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; height: 120px; white-space: nowrap; }
+  @media (max-width: 900px) { .route { grid-template-columns: 1fr 1fr; } .route .path { grid-column: span 2; } }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Loading market prices…</div></main>
+<script src="/static/nav.js"></script>
+<script src="/static/page.js"></script>
+<script>
+let D = null, cat = "all", sortBy = "trip", from = "any", maxJumps = 99, cargo = 0, view = "routes";
+const secCol = s => s >= .5 ? "#6ee7b7" : s > 0 ? "#fbbf24" : "#f87171";
+const sysTag = id => { const s = D.systems[id]; return `<b>${esc(s.name)}</b><span class="sec" style="color:${secCol(s.sec)};border:1px solid ${secCol(s.sec)}">${s.sec.toFixed(1)}</span>`; };
+
+function routes() {
+  return D.routes.filter(r => (cat === "all" || D.items[r.item].cat === cat) && (from === "any" || r.from === from) && r.jumps <= maxJumps)
+    .map(r => ({ ...r, units: cargo ? Math.floor(cargo / D.items[r.item].vol) : 0 }))
+    .map(r => ({ ...r, trip: r.units * r.profit, cost: r.units * r.buy }))
+    .sort((a, b) => sortBy === "trip" && cargo ? b.trip - a.trip : sortBy === "jump" ? b.per_m3 / Math.max(1, b.jumps) - a.per_m3 / Math.max(1, a.jumps) : b.per_m3 - a.per_m3)
+    .slice(0, 40);
+}
+
+function render() {
+  const cats = [...new Set(Object.values(D.items).map(i => i.cat))];
+  $("main").innerHTML = `
+    <section class="head panel"><div><h1>📈 Trade routes</h1>
+      <p>Live prices at every market, and the best buy-here, sell-there runs right now. Profit is after the ${Math.round(D.tax * 100)}% sales tax.
+      Prices move as players trade and as news breaks, so check before you fly.</p></div>
+      <span class="chip">💰 ${fmt(D.me.credits)} Cr${D.me.cargo ? ` · 📦 ${fmt(D.me.cargo)} m³ hold` : ""}</span></section>
+    <div class="bar">
+      ${[["routes", "🚀 Best runs"], ["matrix", "📊 All prices"], ["news", "📰 Newswire"]].map(([k, t]) =>
+        `<button class="pill ${view === k ? "on" : ""}" data-view="${k}">${t}</button>`).join("")}
+    </div>
+    <div class="bar">
+      <button class="pill ${cat === "all" ? "on" : ""}" data-cat="all">Everything</button>
+      ${cats.map(c => `<button class="pill ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}
+    </div>
+    <div id="body"></div>`;
+  body();
+}
+
+function body() {
+  const el = $("body");
+  if (view === "routes") {
+    const list = routes();
+    el.innerHTML = `<div class="bar">
+        <select class="pick" id="from"><option value="any">Starting anywhere</option>
+          ${Object.entries(D.systems).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, s]) =>
+            `<option value="${id}" ${from === id ? "selected" : ""}>Starting in ${esc(s.name)}${id === D.me.location ? " (you're here)" : ""}</option>`).join("")}</select>
+        <select class="pick" id="jumps">${[[99, "Any distance"], [2, "Up to 2 jumps"], [4, "Up to 4 jumps"], [6, "Up to 6 jumps"]].map(([v, t]) =>
+          `<option value="${v}" ${maxJumps == v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <input class="search" id="cargo" type="number" min="0" step="50" value="${cargo}" style="width:150px" title="Your hold in m³">
+        <span class="muted" style="font-size:13px">m³ hold</span>
+        <span style="flex:1"></span>
+        ${[["trip", "Most per trip"], ["m3", "Most per m³"], ["jump", "Most per jump"]].map(([k, t]) =>
+          `<button class="pill ${sortBy === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}
+      </div>
+      <section class="sect panel"><h2>🚀 Best runs <span>${list.length ? "" : "Nothing profitable with these filters right now."}</span></h2>
+      ${list.map(r => { const it = D.items[r.item]; return `<div class="route" style="--hue:${rgb(it.color)}">
+        <div class="item"><span class="dot" style="background:${rgb(it.color)}"></span>${esc(it.name)}<small>${esc(it.cat)} · ${it.vol} m³ each</small></div>
+        <div class="path">${sysTag(r.from)} → ${sysTag(r.to)} <span class="muted">· ${r.jumps} jump${r.jumps === 1 ? "" : "s"}</span></div>
+        <div><div class="k">Buy</div><div class="v">${fmt(r.buy, 1)}</div></div>
+        <div><div class="k">Sell</div><div class="v">${fmt(r.sell, 1)}</div></div>
+        <div><div class="k">Per unit</div><div class="v good">+${fmt(r.profit, 1)}</div></div>
+        <div><div class="k">${cargo ? `${fmt(r.units)} units` : "Per m³"}</div>
+          <div class="v trip">+${cargo ? fmt(r.trip) : fmt(r.per_m3, 1)}</div>
+          ${cargo ? `<div class="muted" style="font-size:11px">costs ${fmt(r.cost)} Cr</div>` : ""}</div></div>`; }).join("")}
+      </section>`;
+    $("from").onchange = e => { from = e.target.value; body(); };
+    $("jumps").onchange = e => { maxJumps = +e.target.value; body(); };
+    $("cargo").onchange = e => { cargo = Math.max(0, +e.target.value || 0); body(); };
+  } else if (view === "matrix") {
+    const items = Object.entries(D.items).filter(([, i]) => cat === "all" || i.cat === cat);
+    const sys = Object.entries(D.systems).sort((a, b) => b[1].sec - a[1].sec);
+    el.innerHTML = `<section class="sect panel"><h2>📊 What stations pay <span>Sell price at each market (what you get). Green: cheapest. Red: pays the most. Arrows: where it's heading.</span></h2>
+      <div class="scroll"><table id="matrix"><tr><th>Item</th>${sys.map(([id, s]) =>
+        `<th class="sys" style="color:${secCol(s.sec)}">${esc(s.name)}${id === D.me.location ? " ◎" : ""}</th>`).join("")}</tr>
+      ${items.map(([iid, it]) => { const vals = sys.map(([id]) => D.prices[id][iid].sell), lo = Math.min(...vals), hi = Math.max(...vals);
+        return `<tr><td style="white-space:nowrap"><span class="dot" style="background:${rgb(it.color)}"></span>${esc(it.name)}</td>
+          ${sys.map(([id]) => { const p = D.prices[id][iid];
+            const ar = p.trend > .01 ? `<span class="arrow good">▲</span>` : p.trend < -.01 ? `<span class="arrow bad">▼</span>` : "";
+            return `<td class="cell ${p.sell === lo ? "lo" : p.sell === hi ? "hi" : ""}">${fmt(p.sell, 1)}${ar}</td>`; }).join("")}</tr>`; }).join("")}
+      </table></div></section>`;
+  } else {
+    el.innerHTML = `<section class="sect panel"><h2>📰 Newswire <span>Shortages push prices up, gluts push them down, for a day or two.</span></h2>
+      ${D.news.length ? D.news.map(n => `<div class="news"><span style="font-size:20px">${n.kind === "shortage" ? "📈" : "📉"}</span>
+        <div><b>${esc(n.text)}</b><div class="muted" style="font-size:12px">${esc(D.items[n.item]?.name || n.item)} in ${esc(D.systems[n.system]?.name || n.system)}</div></div>
+        <span class="when">ends in ${until(n.until)}</span></div>`).join("") : `<div class="muted">Quiet markets right now.</div>`}</section>`;
+  }
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-view],[data-cat],[data-sort]");
+  if (!t) return;
+  if (t.dataset.view) { view = t.dataset.view; render(); }
+  else if (t.dataset.cat) { cat = t.dataset.cat; render(); }
+  else if (t.dataset.sort) { sortBy = t.dataset.sort; body(); }
+});
+
+loadJSON("/api/trade", "📈 Trade → 🌐 Trade routes").then(j => {
+  if (!j) return;
+  D = j; cargo = j.me.cargo || 0; if (j.me.location && j.systems[j.me.location]) from = j.me.location; render();
+});
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 """A small web server that runs inside the bot and serves the browser pages.
 
 Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🛠️ Profession boards (/professions?p=mining),
-the 🌌 Star map (/map), your 🪪 Pilot profile (/profile) and the 📖 Ship catalog (/ships). The boards are all the same page (index.html) pointed
+the 🌌 Star map (/map), your 🪪 Pilot profile (/profile), the 📖 Ship catalog (/ships), 📈 Trade routes (/trade), the 🏭 Crafting tree
+(/crafting), 🏰 My structures (/structures) and 🏆 Leaderboards (/leaders). The boards are all the same page (index.html) pointed
 at a different tree.
 
 Login works with one-time links: the bot makes a link with a random token (valid a few minutes,
@@ -29,7 +30,8 @@ LINK_TTL = 10 * 60  # seconds a login link stays valid
 SESSION_TTL = 12 * 60 * 60
 COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
-         "profile": "/profile", "ships": "/ships"}  # Discord button -> page
+         "profile": "/profile", "ships": "/ships", "trade": "/trade", "crafting": "/crafting",
+         "structures": "/structures", "leaders": "/leaders"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": f"/professions?p={pid}" for pid in PROF_TREES})
 
 
@@ -278,6 +280,50 @@ class WebServer:
         from game.shipcatalog import catalog
         return web.json_response(catalog(c))
 
+    async def trade_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        from game.webdata import trade_routes
+        data = trade_routes(self.db)
+        ship = U.active_ship(c)
+        data["me"] = {"location": c.location if c.location in SYSTEMS else None,
+                      "cargo": U.cargo_capacity(c) if ship else 0,
+                      "credits": c.gold}
+        return web.json_response(data)
+
+    async def crafting_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        from game.webdata import crafting
+        data = crafting()
+        data["owned"] = sorted({b["bp"] for b in c.bps})
+        return web.json_response(data)
+
+    async def pins_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        from game.webdata import map_pins
+        return web.json_response(map_pins(c, self.db))
+
+    async def structures_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        from game.webdata import my_structures
+        return web.json_response({"structures": my_structures(c, self.db), "now": time.time()})
+
+    async def leaders_state(self, request: web.Request) -> web.Response:
+        c, err = self._char(request)
+        if err:
+            return err
+        from game.webdata import leaderboards
+        data = dict(leaderboards(self.db))
+        data["me"] = c.name
+        return web.json_response(data)
+
     # ------------------------------------------------------------ lifecycle
     def app(self) -> web.Application:
         app = web.Application()
@@ -289,6 +335,15 @@ class WebServer:
             web.get("/profile", self._page("profile.html")),
             web.get("/ships", self._page("ships.html")),
             web.get("/api/ships", self.ships_state),
+            web.get("/trade", self._page("trade.html")),
+            web.get("/crafting", self._page("crafting.html")),
+            web.get("/structures", self._page("structures.html")),
+            web.get("/leaders", self._page("leaders.html")),
+            web.get("/api/trade", self.trade_state),
+            web.get("/api/crafting", self.crafting_state),
+            web.get("/api/map_pins", self.pins_state),
+            web.get("/api/structures", self.structures_state),
+            web.get("/api/leaders", self.leaders_state),
             web.get("/login", self.login),
             web.get("/api/state", self.state),
             web.post("/api/unlock", self.unlock),

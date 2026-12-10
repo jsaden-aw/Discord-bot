@@ -337,11 +337,14 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     if "outfit" in svc:
         trade.append(NavButton("shop", label="Outfitter", emoji="🛒"))
     trade.append(NavButton("ptrade", label="Trade with a pilot", emoji="🤝"))
+    trade.append(NavButton("web", "trade", label="Trade routes (browser)", emoji="🌐"))
     industry = []
     if has_ship:
         industry += [NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary),
                      NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️")]
     industry.append(NavButton("struct_bps", label="Structure plans", emoji="🏰"))
+    industry += [NavButton("web", "crafting", label="Crafting tree (browser)", emoji="🌐"),
+                 NavButton("web", "structures", label="My structures (browser)", emoji="🌐")]
     ships = []
     if has_ship:
         ships += [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
@@ -355,7 +358,8 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
                NavButton("gear", label="My gear", emoji="🎒"),
                NavButton("prof", label="Professions", emoji="🛠️"),
                NavButton("standings", label="Factions", emoji="⚖️"),
-               NavButton("card", label="Profile", emoji="🪪")]
+               NavButton("card", label="Profile", emoji="🪪"),
+               NavButton("web", "leaders", label="Leaderboards (browser)", emoji="🏆")]
     help_g = [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
               NavButton("how", label="How to play", emoji="📖")]
     out = {"missions": missions, "trade": trade, "industry": industry, "ships": ships, "pilot": pilot_g,

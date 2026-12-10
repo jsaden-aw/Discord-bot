@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Crafting Tree</title>
+<style>
+  .layout { display: grid; grid-template-columns: 380px 1fr; gap: 18px; margin-top: 16px; align-items: start; }
+  #list { padding: 10px; max-height: calc(100vh - 230px); overflow-y: auto; position: sticky; top: 80px; }
+  .grp { font-size: 11px; letter-spacing: 2px; color: var(--muted); font-weight: 800; margin: 14px 8px 6px; text-transform: uppercase; }
+  .bp { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; }
+  .bp:hover { background: rgba(124,140,255,.1); }
+  .bp.on { background: rgba(124,140,255,.2); }
+  .bp .nm { flex: 1; font-weight: 700; }
+  .bp .own { font-size: 11px; color: #f9a8d4; font-weight: 800; }
+  .bp .t2 { font-size: 10px; font-weight: 800; color: #c4b5fd; border: 1px solid #c4b5fd; border-radius: 99px; padding: 0 6px; }
+  #detail { padding: 22px 24px; min-height: 400px; }
+  #detail h2 { margin: 0; font-size: 28px; }
+  #detail .desc { color: #cfd6f5; font-size: 14px; margin-top: 6px; line-height: 1.5; }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .fact { background: rgba(255,255,255,.045); border-radius: 12px; padding: 9px 14px; }
+  .fact .k { font-size: 10px; color: var(--muted); letter-spacing: 1.3px; font-weight: 800; text-transform: uppercase; }
+  .fact .v { font-size: 18px; font-weight: 800; margin-top: 2px; }
+  .tree { margin-top: 22px; position: relative; }
+  .root { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; font-weight: 800; font-size: 16px;
+          border: 2px solid var(--hue); background: rgba(255,255,255,.04); }
+  .kids { margin-left: 26px; padding-left: 22px; border-left: 2px dashed rgba(124,140,255,.35); }
+  .mat { position: relative; margin-top: 10px; padding: 11px 14px; border-radius: 12px; background: rgba(255,255,255,.035); cursor: pointer;
+         border: 1px solid transparent; transition: border-color .2s; }
+  .mat:hover { border-color: rgba(124,140,255,.5); }
+  .mat::before { content: ""; position: absolute; left: -24px; top: 22px; width: 22px; border-top: 2px dashed rgba(124,140,255,.35); }
+  .mat .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mat .q { font-weight: 800; font-size: 16px; min-width: 52px; }
+  .mat .n { font-weight: 800; font-size: 15px; }
+  .mat .c { color: var(--muted); font-size: 12px; }
+  .mat .val { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .src { margin: 6px 0 0 62px; font-size: 13px; color: #cfd6f5; line-height: 1.6; }
+  .ore { margin: 6px 0 0 62px; font-size: 12px; color: var(--muted); }
+  .uses { margin-top: 20px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #list { position: static; max-height: 40vh; } .src, .ore { margin-left: 0; } }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Loading blueprints…</div></main>
+<script src="/static/nav.js"></script>
+<script src="/static/page.js"></script>
+<script>
+let D = null, sel = null, q = "", matSel = null;
+
+function render() {
+  $("main").innerHTML = `
+    <section class="head panel"><div><h1>🏭 Crafting tree</h1>
+      <p>Every blueprint in the game: what it makes, what it takes, and where each material comes from. Pick a blueprint;
+      click a material to see everything else that uses it.</p></div>
+      <span class="chip">📜 You own ${D.owned.length} blueprint${D.owned.length === 1 ? "" : "s"}</span></section>
+    <div class="layout"><div><input class="search" id="q" placeholder="Search blueprints or materials…" style="width:100%;margin-bottom:10px" value="${esc(q)}">
+      <div id="list" class="panel"></div></div>
+      <section id="detail" class="panel"></section></div>`;
+  $("q").oninput = e => { q = e.target.value.toLowerCase(); list(); };
+  list(); detail();
+}
+
+function matches(b) {
+  if (!q) return true;
+  return b.name.toLowerCase().includes(q) || Object.keys(b.mats).some(m => (D.materials[m]?.name || m).toLowerCase().includes(q));
+}
+
+function list() {
+  const groups = {};
+  for (const b of D.blueprints.filter(matches)) (groups[b.group] = groups[b.group] || []).push(b);
+  $("list").innerHTML = Object.entries(groups).map(([g, bs]) => `<div class="grp">${esc(g)} · ${bs.length}</div>` +
+    bs.map(b => `<div class="bp ${sel === b.id ? "on" : ""}" data-bp="${b.id}"><span class="dot" style="background:${rgb(b.color)}"></span>
+      <span class="nm">${esc(b.name)}</span>${b.t2 ? `<span class="t2">T2</span>` : ""}${D.owned.includes(b.id) ? `<span class="own">OWNED</span>` : ""}</div>`).join("")).join("")
+    || `<div class="muted" style="padding:20px">Nothing matches.</div>`;
+}
+
+function matBlock(m, qty) {
+  const it = D.materials[m] || { name: m, cat: "", sources: [], price: 0, refined_from: [] };
+  return `<div class="mat" data-mat="${m}"><div class="top"><span class="q">${qty ? "×" + fmt(qty) : ""}</span>
+      <span class="dot" style="background:${rgb(it.color || [180, 180, 200])}"></span><span class="n">${esc(it.name)}</span><span class="c">${esc(it.cat)}</span>
+      ${qty ? `<span class="val">≈ ${fmt(qty * it.price)} Cr</span>` : ""}</div>
+    <div class="src">${it.sources.map(esc).join("<br>")}</div></div>`;
+}
+
+function detail() {
+  const el = $("detail");
+  if (matSel) {
+    const it = D.materials[matSel], users = D.blueprints.filter(b => b.mats[matSel]);
+    window.PAGE_GLOW = it.color;
+    el.innerHTML = `<h2><span class="dot" style="background:${rgb(it.color)};width:16px;height:16px"></span>${esc(it.name)}</h2>
+      <div class="desc">${esc(it.cat)} · about ${fmt(it.price)} Cr each · ${it.vol} m³</div>
+      <div class="sect" style="padding:0;margin-top:18px"><h2 style="font-size:15px">Where it comes from</h2><div class="src" style="margin:0">${it.sources.map(esc).join("<br>")}</div></div>
+      <div class="uses"><h2 style="font-size:15px">Used by ${users.length} blueprint${users.length === 1 ? "" : "s"}</h2>
+      <table>${users.sort((a, b) => b.mats[matSel] - a.mats[matSel]).map(b => `<tr data-bp="${b.id}" style="cursor:pointer">
+        <td><span class="dot" style="background:${rgb(b.color)}"></span><b>${esc(b.name)}</b> <span class="muted">${esc(b.group)}</span></td>
+        <td class="num">×${fmt(b.mats[matSel])}</td></tr>`).join("")}</table></div>`;
+    return;
+  }
+  const b = D.blueprints.find(x => x.id === sel);
+  if (!b) { el.innerHTML = `<div class="err" style="padding:80px 20px">Pick a blueprint on the left.</div>`; return; }
+  window.PAGE_GLOW = b.color;
+  const matCost = Object.entries(b.mats).reduce((s, [m, n]) => s + n * (D.materials[m]?.price || 0), 0);
+  el.innerHTML = `<h2>${esc(b.name)}${b.qty > 1 ? ` <span class="muted" style="font-size:18px">×${b.qty} per run</span>` : ""}</h2>
+    <div class="desc">${esc(b.desc)}</div>
+    <div class="facts">
+      <div class="fact"><div class="k">Blueprint</div><div class="v">${b.price ? fmt(b.price) + " Cr" : "Not sold"}</div></div>
+      <div class="fact"><div class="k">Build time</div><div class="v">${b.minutes >= 60 ? fmt(b.minutes / 60, 1) + " h" : b.minutes + " min"}</div></div>
+      <div class="fact"><div class="k">Job fee</div><div class="v">${fmt(b.fee)} Cr</div></div>
+      <div class="fact"><div class="k">Materials ≈</div><div class="v">${fmt(matCost)} Cr</div></div>
+      <div class="fact"><div class="k">You</div><div class="v">${D.owned.includes(b.id) ? "✅ own it" : "—"}</div></div>
+    </div>
+    ${b.t2 ? `<p class="muted" style="font-size:13px;margin-top:12px">🧪 Tech II: not sold. Invent a Tech II copy from a Tech I copy and Data Cores, then build it with Advanced Industry.</p>` : ""}
+    ${b.needs ? `<p class="muted" style="font-size:13px">🔒 Needs an Industry node on the Industry profession board.</p>` : ""}
+    <div class="tree"><div class="root" style="--hue:${rgb(b.color)}"><span class="dot" style="background:${rgb(b.color)}"></span>${esc(b.name)}</div>
+      <div class="kids">${Object.entries(b.mats).sort((x, y) => y[1] * (D.materials[y[0]]?.price || 0) - x[1] * (D.materials[x[0]]?.price || 0))
+        .map(([m, n]) => matBlock(m, n)).join("") || `<div class="muted" style="padding:12px">No materials.</div>`}</div></div>`;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-bp],[data-mat]");
+  if (!t) return;
+  if (t.dataset.bp) { sel = t.dataset.bp; matSel = null; list(); detail(); scrollTo({ top: 0, behavior: "smooth" }); }
+  else { matSel = t.dataset.mat; detail(); scrollTo({ top: 0, behavior: "smooth" }); }
+});
+
+loadJSON("/api/crafting", "🏭 Industry → 🌐 Crafting tree").then(j => {
+  if (!j) return;
+  D = j; sel = (D.blueprints.find(b => D.owned.includes(b.id)) || D.blueprints[0]).id; render();
+});
+</script>
+</body>
+</html>

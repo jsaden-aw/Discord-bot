@@ -2825,3 +2825,38 @@ def test_ship_catalog_web_api(tmp_path):
         finally:
             await client.close()
     asyncio.run(go())
+
+
+def test_every_web_page_and_api_answers(tmp_path):
+    import asyncio
+    from aiohttp.test_utils import TestClient, TestServer
+    from web.server import WebServer
+    db, c, t, j = _citadel(tmp_path)
+    _full_defense(t)
+    t["raid"] = {"state": "warned", "due": time.time() + 3600, "plan": {"waves": 3}, "next": time.time()}
+    db.save_tower(t)
+    srv = WebServer(db, public_url="http://test")
+
+    async def go():
+        client = TestClient(TestServer(srv.app()))
+        await client.start_server()
+        try:
+            r = await client.get(srv.login_link(c.user_id, "trade").replace("http://test", ""), allow_redirects=False)
+            assert r.headers["Location"] == "/trade"
+            client.session.cookie_jar.update_cookies(r.cookies)
+            for page in ("/trade", "/crafting", "/structures", "/leaders", "/ships", "/map"):
+                assert (await client.get(page)).status == 200, page
+            trade = await (await client.get("/api/trade")).json()
+            assert trade["routes"] and trade["prices"]
+            craft = await (await client.get("/api/crafting")).json()
+            assert craft["blueprints"] and all(m in craft["materials"] for b in craft["blueprints"] for m in b["mats"]
+                                               if m in COMMODITIES)
+            mine = await (await client.get("/api/structures")).json()
+            assert mine["structures"][0]["full_defense"] and mine["structures"][0]["raid"]["state"] == "warned"
+            pins = await (await client.get("/api/map_pins")).json()
+            assert len(pins["derelicts"]) == 18 and pins["structures"]
+            leaders = await (await client.get("/api/leaders")).json()
+            assert leaders["boards"]["level"]["rows"][0]["name"] == c.name
+        finally:
+            await client.close()
+    asyncio.run(go())
