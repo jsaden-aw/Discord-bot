@@ -61,7 +61,7 @@ ADDONS = {
     "generator": {"name": "Wormhole Generator", "item": "addon_wh_generator", "emoji": "🌀", "big": True,
                   "desc": "Opens a wormhole to the kind of space you choose (1 h to spin up)"},
 }
-GEN_KINDS = ["hi", "lo", "null", "c1", "c2", "c3"]
+GEN_KINDS = {"k": "known space", "j": "wormhole space"}  # the system (and its security or class) is random
 GEN_CHARGE_HOURS = 1  # spinning up
 GEN_OPEN_HOURS = 16  # how long the wormhole stays open
 GEN_GAS, GEN_GAS_COST = "veil_mist", 80  # from the structure hangar, per wormhole
@@ -223,7 +223,8 @@ def generate(pos: dict, kind: str, now: float) -> tuple[bool, str]:
         return False, f"It burns {GEN_FUEL} fuel blocks: load more fuel first."
     n = pos.get("gen_n", 0) + 1
     rng = random.Random(f"gen:{pos.get('id')}:{n}")
-    dest = rng.choice([d for d in J._pool(kind) if d != pos["system"]])
+    pool = sorted(J.KSPACE_ENDS) if kind == "k" else [j for j in sorted(J.JSYS) if j != pos["system"]]
+    dest = rng.choice(pool)
     pos["hangar"][GEN_GAS] -= GEN_GAS_COST
     if not pos["hangar"][GEN_GAS]:
         del pos["hangar"][GEN_GAS]

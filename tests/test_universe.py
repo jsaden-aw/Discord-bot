@@ -2436,15 +2436,22 @@ def test_wormhole_generator(tmp_path):
     c.cargo["addon_wh_generator"] = 1
     assert P.fit_addon(c, t, "generator")[0]
     now = time.time()
-    assert "Veil Mist" in P.generate(t, "hi", now)[1]  # needs gas in the hangar
+    assert not P.generate(t, "hi", now)[0]  # no picking a security level
+    assert "Veil Mist" in P.generate(t, "k", now)[1]  # needs gas in the hangar
     t["hangar"]["veil_mist"] = 100
     t["fuel"] = 500
-    ok, msg = P.generate(t, "hi", now)
+    ok, msg = P.generate(t, "k", now)
     assert ok and t["hangar"]["veil_mist"] == 20 and t["fuel"] == 440
-    assert not P.generate(t, "lo", now)[0]  # one at a time
+    assert not P.generate(t, "j", now)[0]  # one at a time
     db.save_tower(t)
     g = t["gen"]
-    assert J.kind_of(g["b"]) == "hi"
+    assert not J.is_j(g["b"])
+    kinds = set()
+    for n in range(40):  # known space at every security level, chosen at random
+        x = dict(t, id=900 + n, gen=None, fuel=500, hangar={"veil_mist": 100})
+        P.generate(x, "k", now)
+        kinds.add(J.kind_of(x["gen"]["b"]))
+    assert len(kinds) >= 2
     in_space(c, j, None)
     assert not any(w.get("generated") for w in J.known(c, now))  # still spinning up
     later = g["start"] + 60

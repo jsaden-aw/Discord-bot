@@ -111,7 +111,7 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
             fit.append(discord.SelectOption(label=f"Fit: {info['name']}", value=f"fit.{a}", emoji=info["emoji"],
                                             description=info["desc"][:100]))
     if P.has(t, "generator") and not P.generated(t, now) and on:
-        fit += [discord.SelectOption(label=f"Open a wormhole to {J.KIND_LABEL[k]}", value=f"gen.{k}", emoji="🌀",
+        fit += [discord.SelectOption(label=f"Open a wormhole to {P.GEN_KINDS[k]}", value=f"gen.{k}", emoji="🌀",
                                      description=f"Opens in 1 h for {P.GEN_OPEN_HOURS} h · {P.GEN_GAS_COST} "
                                                  f"{COMMODITIES[P.GEN_GAS]['name']}, {P.GEN_FUEL} fuel")
                 for k in P.GEN_KINDS]
