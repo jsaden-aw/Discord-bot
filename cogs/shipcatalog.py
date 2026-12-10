@@ -72,7 +72,7 @@ def ship_screen(c, hull: str, note: str | None = None, buying: bool = False) -> 
                   "-# It goes into this station's hangar; switch to it in the 🛸 Hangar."]
         items = [NavButton("ship_buy", f"hull.{hull}", label=f"Confirm: buy for {h['price']:,} Cr", emoji="✅",
                            style=discord.ButtonStyle.success, disabled=not (ok and afford)),
-                 NavButton("hangar", label="Cancel", emoji="✖️"),
+                 NavButton("shipyard" if U.has_service(c, "shipyard") else "hangar", label="Cancel", emoji="✖️"),
                  NavButton("web", "ships", label="Compare in browser", emoji="🌐")]
         return embed_screen(f"🛒 Buy a {h['name']}?", "\n".join(lines), nav_view(*items), note,
                             class_color(c.class_info))

@@ -59,6 +59,9 @@ def shop_screen(c: Character, tab: str = "weapon", selected: str | None = None, 
                                    style=discord.ButtonStyle.success, disabled=c.gold < it["price"]))
     items += [NavButton("gear", label="My Gear", emoji="🎒", row=2),
               NavButton("hub", label="Back to port", emoji="⬅️", row=2)]
+    if c.docked:
+        from cogs.station import market_tabs  # imported here to avoid a circular import
+        items += market_tabs(c, "shop", row=3)
     text = f"🛒 **Outfitter** · you have **{c.gold:,} Cr**. Pick an item from the menu to look at it."
     return image_screen(render_shop(c, tab, selected), nav_view(*items), note=note, text=text,
                         color=class_color(c.class_info), filename="shop.png")

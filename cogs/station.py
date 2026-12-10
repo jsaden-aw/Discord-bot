@@ -826,6 +826,60 @@ async def _ship_insure(interaction, arg):
     await act(interaction, lambda c: U.insure_ship(c, time.time()), hangar_screen)
 
 
+def market_tabs(c: Character, current: str, row: int = 4) -> list:
+    """The Market's tabs: goods, ship modules, ships and on-foot gear, whichever this station sells."""
+    tabs = []
+    if U.has_service(c, "market"):
+        tabs.append(("market", "Goods", "📦"))
+    if U.has_service(c, "shipyard") or U.has_service(c, "outfit"):
+        tabs.append(("modshop", "Modules & rigs", "🔧"))
+    if U.has_service(c, "shipyard"):
+        tabs.append(("shipyard", "Ships", "🚀"))
+    if U.has_service(c, "outfit"):
+        tabs.append(("shop", "Gear", "🎒"))
+    if len(tabs) < 2:
+        return []
+    return [NavButton(k, label=label, emoji=emoji, row=row,
+                      style=discord.ButtonStyle.primary if k == current else discord.ButtonStyle.secondary,
+                      disabled=k == current) for k, label, emoji in tabs]
+
+
+def shipyard_screen(c: Character, note: str | None = None) -> dict:
+    """Every ship this shipyard sells. Picking one shows it in full, with a Confirm button."""
+    lock = needs_ship(c)
+    lines = ["Pick a ship to see its full stats before you buy. It goes into this station's hangar.",
+             "🔒 needs a License board node or better faction standing first. Ships not listed are built by "
+             "players (🏭 Industry) or bought on the 🏪 Exchange.", ""]
+    opts = []
+    if U.has_service(c, "shipyard"):
+        sold = sorted((k for k, h in HULLS.items() if h.get("shipyard") and h.get("price") and U.sold_here(c, k)),
+                      key=lambda k: HULLS[k]["price"])
+        for k in sold:
+            h = HULLS[k]
+            flyable = U.can_fly(c, k)[0] and (not h.get("faction") or U.good_standing(c, h["faction"]))
+            lines.append(f"{'🚀' if flyable else '🔒'} **{h['name']}** · {h['class']} · fight level "
+                         f"{U.hull_level(k)} · {h['price']:,} Cr")
+            opts.append(discord.SelectOption(label=f"{h['name']} ({h['class']}) · {h['price']:,} Cr"[:100],
+                                             value=f"hull.{k}", emoji="🚀" if flyable else "🔒",
+                                             description=h["desc"][:100]))
+    else:
+        lines.append("There's no shipyard at this station.")
+    lines.append(f"\n💰 {c.gold:,} Cr")
+    items: list[discord.ui.Item] = []
+    if opts and not lock:
+        items.append(NavSelect("hull_buy", opts[:25], placeholder="Look at a ship to buy…", row=0))
+    items += [NavButton("web", "ships", label="Compare in browser", emoji="🌐", row=3),
+              NavButton("hangar", label="Hangar", emoji="🛸", row=3), NavButton("hub", row=3, **BACK)]
+    items += market_tabs(c, "shipyard")
+    return embed_screen("🚀 Ships for sale", "\n".join(lines)[:4000], nav_view(*items), join(lock, note),
+                        discord.Color.from_rgb(120, 170, 255))
+
+
+@action("shipyard")
+async def _shipyard(interaction, arg):
+    await with_char(interaction, shipyard_screen)
+
+
 def modshop_screen(c: Character, note: str | None = None) -> dict:
     """Ship modules for sale here, a menu for each kind of slot (Discord menus hold 25 options)."""
     def fits(k):
@@ -836,6 +890,7 @@ def modshop_screen(c: Character, note: str | None = None) -> dict:
              "🔴 **High:** weapons, miners, neutralizers, Nosferatus, remote repairers, drones",
              "🔵 **Mid:** shields, capacitor, propulsion, targeting, electronic warfare, webs",
              "🟠 **Low:** armor, damage and cargo upgrades · 🔧 **Rigs** · 💠 **Charges**",
+             "Bought modules go into this station's storage: fit them from the 🛸 Hangar. Sell spares on the 🏪 Exchange.",
              f"\n💰 {c.gold:,} Cr"]
     groups = (("high", ("high",), "Buy a high slot module…"), ("mid", ("mid",), "Buy a mid slot module…"),
               ("low", ("low", "rig", "charge"), "Buy a low slot module, rig or charge…"))
@@ -849,7 +904,8 @@ def modshop_screen(c: Character, note: str | None = None) -> dict:
                     emoji=("⛏️" if PARTS[k].get("role") == "miner" else U.SLOT_ICON[U.part_slot(k)]) if fits(k) else "🔒",
                     description=PARTS[k]["desc"][:100]) for k in ks][:25], placeholder=ph, row=row))
     items += [NavButton("hangar", label="Hangar", emoji="🛸", row=3), NavButton("hub", row=3, **BACK)]
-    return embed_screen("🛒 Ship modules", "\n".join(lines), nav_view(*items), note, discord.Color.from_rgb(120, 170, 255))
+    items += market_tabs(c, "modshop")
+    return embed_screen("🔧 Ship modules, rigs and charges", "\n".join(lines), nav_view(*items), note, discord.Color.from_rgb(120, 170, 255))
 
 
 @action("modshop")

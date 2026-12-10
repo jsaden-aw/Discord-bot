@@ -136,6 +136,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
     items += [NavButton("exchange", label="Exchange (player market)", emoji="🏪", row=3,
                         style=discord.ButtonStyle.success),
               NavButton("news", label="Reach Newswire", emoji="📰", row=3), NavButton("hub", row=3, **BACK)]
+    items += S.market_tabs(c, "market")
     return embed_screen(f"📈 Market · {s['name']}", body, nav_view(*items), S.join(lock, note), GOLD, fields)
 
 

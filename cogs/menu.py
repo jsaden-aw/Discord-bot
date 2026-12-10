@@ -434,7 +434,9 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
                  NavButton("pilot", label=pilot[0], emoji=pilot[1])]
     trade = []
     if has_ship and "market" in svc:
-        trade.append(NavButton("market", label="Market", emoji="📈", style=discord.ButtonStyle.primary))
+        trade.append(NavButton("market", label="Market: goods, modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
+    elif has_ship and ("shipyard" in svc or "outfit" in svc):
+        trade.append(NavButton("modshop", label="Market: modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
     trade.append(NavButton("exchange", label="Exchange", emoji="🏪"))
     if "outfit" in svc:
         trade.append(NavButton("shop", label="Outfitter", emoji="🛒"))

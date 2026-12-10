@@ -2861,7 +2861,7 @@ def test_station_mission_log_lives_in_the_missions_group(tmp_path):
     st = STATIONS["port_calder"]
     groups = M._station_groups(c, st, set(st["services"]), True)
     labels = {k: [b.item.label for b in v] for k, v in groups.items()}
-    assert "Mission log" in labels["missions"] and "Ship catalog" in labels["ships"] and "Market" in labels["trade"]
+    assert "Mission log" in labels["missions"] and "Ship catalog" in labels["ships"] and any(l.startswith("Market") for l in labels["trade"])
 
 
 def test_ship_catalog_web_api(tmp_path):
@@ -3346,3 +3346,22 @@ def test_button_ids_with_dots_still_route():
     for cid in ("neb:ship_buy:hull.lancer", "neb:unk_do:u124786-redline-0.ride", "neb:rdig_go:abc123.brush",
                 "neb:hub", "neb:web:ships"):
         assert pattern.fullmatch(cid), cid
+
+
+def test_market_has_module_ship_and_gear_tabs():
+    import cogs.station as S
+    import cogs.trade as TR
+    import cogs.shop as SH
+    from types import SimpleNamespace
+    from game.db import Database
+    import tempfile, os
+    c = pilot(level=12, ship=True, gold=100_000)
+    dock_at(c, "aurel_exchange")
+    bot = SimpleNamespace(db=Database(os.path.join(tempfile.mkdtemp(), "t.db")))
+    def ids(screen):
+        return [getattr(ch, "custom_id", None) or ch.item.custom_id for ch in screen["view"].children]
+    for screen in (TR.market_screen(bot, c), S.modshop_screen(c), S.shipyard_screen(c), SH.shop_screen(c)):
+        got = ids(screen)
+        assert any("shipyard" in i for i in got) and any("modshop" in i for i in got), got
+    assert any(i.startswith("neb:sel:hull_buy") for i in ids(S.shipyard_screen(c)))
+    assert len(S.shipyard_screen(c)["embed"].description) <= 4096
