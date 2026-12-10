@@ -1980,6 +1980,141 @@
     76.5,
     40.5
    ]
+  },
+  "lic_pulse_laser_t3": {
+   "name": "Sleeper Lasers",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_pulse_laser_t3": 1
+   },
+   "desc": "Fit the Sleeper Pulse Array (Tech III laser)",
+   "region": "modules",
+   "parent": "lic_pulse_laser_t2",
+   "pos": [
+    97.17,
+    55.28
+   ]
+  },
+  "lic_autocannon_t3": {
+   "name": "Sleeper Guns",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_autocannon_t3": 1
+   },
+   "desc": "Fit the Sleeper Mass Driver (Tech III gun)",
+   "region": "modules",
+   "parent": "lic_autocannon_t2",
+   "pos": [
+    96.5,
+    43.5
+   ]
+  },
+  "lic_missile_launcher_t3": {
+   "name": "Sleeper Missiles",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_missile_launcher_t3": 1
+   },
+   "desc": "Fit the Sleeper Seeker Pod (Tech III missiles)",
+   "region": "modules",
+   "parent": "lic_missile_launcher_t2",
+   "pos": [
+    96.5,
+    49.0
+   ]
+  },
+  "lic_shield_booster_t3": {
+   "name": "Adaptive Shields",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_shield_booster_t3": 1
+   },
+   "desc": "Fit the Adaptive Shield Matrix (Tech III)",
+   "region": "modules",
+   "parent": "lic_shield_booster_t2",
+   "pos": [
+    92.89,
+    70.21
+   ]
+  },
+  "lic_armor_plates_t3": {
+   "name": "Adaptive Armor",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_armor_plates_t3": 1
+   },
+   "desc": "Fit the Adaptive Armor Lattice (Tech III)",
+   "region": "modules",
+   "parent": "lic_armor_plates_t2",
+   "pos": [
+    90.53,
+    74.35
+   ]
+  },
+  "lic_targeting_uplink_t3": {
+   "name": "Sleeper Capacitor",
+   "kind": "ability",
+   "cost": 1500,
+   "passive": {
+    "part_targeting_uplink_t3": 1
+   },
+   "desc": "Fit the Sleeper Capacitor Core (Tech III)",
+   "region": "modules",
+   "parent": "lic_targeting_uplink_t2",
+   "pos": [
+    85.11,
+    65.83
+   ]
+  },
+  "lic_mender": {
+   "name": "Mender",
+   "kind": "ability",
+   "cost": 2500,
+   "passive": {
+    "hull_mender": 1
+   },
+   "desc": "Fly the Mender (Concord Logistics Cruiser): remote repairs +50%. Built from plans, friends only.",
+   "region": "concord",
+   "parent": "lic_rampart",
+   "pos": [
+    50.61,
+    34.89
+   ]
+  },
+  "lic_whisper": {
+   "name": "Whisper",
+   "kind": "ability",
+   "cost": 2500,
+   "passive": {
+    "hull_whisper": 1
+   },
+   "desc": "Fly the Whisper (Compact ECM Cruiser): electronic warfare +25%, 5 mid slots. Built from plans, friends only.",
+   "region": "compact",
+   "parent": "lic_privateer",
+   "pos": [
+    65.03,
+    47.32
+   ]
+  },
+  "lic_hollow_choir": {
+   "name": "Hollow Choir",
+   "kind": "ability",
+   "cost": 2500,
+   "passive": {
+    "hull_hollow_choir": 1
+   },
+   "desc": "Fly the Hollow Choir (Covenant Cap Warfare Cruiser): neutralizers +100%, drones +50%. Built from plans, friends only.",
+   "region": "covenant",
+   "parent": "lic_penitent",
+   "pos": [
+    55.01,
+    36.1
+   ]
   }
  },
  "links": [
@@ -2462,6 +2597,42 @@
   [
    "lic_drones_t2",
    "lic_drones"
+  ],
+  [
+   "lic_pulse_laser_t3",
+   "lic_pulse_laser_t2"
+  ],
+  [
+   "lic_autocannon_t3",
+   "lic_autocannon_t2"
+  ],
+  [
+   "lic_missile_launcher_t3",
+   "lic_missile_launcher_t2"
+  ],
+  [
+   "lic_shield_booster_t3",
+   "lic_shield_booster_t2"
+  ],
+  [
+   "lic_armor_plates_t3",
+   "lic_armor_plates_t2"
+  ],
+  [
+   "lic_targeting_uplink_t3",
+   "lic_targeting_uplink_t2"
+  ],
+  [
+   "lic_mender",
+   "lic_rampart"
+  ],
+  [
+   "lic_whisper",
+   "lic_privateer"
+  ],
+  [
+   "lic_hollow_choir",
+   "lic_penitent"
   ]
  ]
 }

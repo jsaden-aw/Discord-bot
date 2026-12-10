@@ -483,7 +483,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
         def big(b):  # high and mid slot modules: the second menu (low slot, rigs and ships: Ship & structure plans)
             kind, pid, _ = BLUEPRINTS[b]["makes"]
             return kind == "part" and U.part_slot(pid) in ("high", "mid")
-        sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")
+        sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from") and not BLUEPRINTS[b].get("drop_only")
                 and not structure_plan(b) and BLUEPRINTS[b]["makes"][0] != "hull" and not low_plan(b)]
         shop = [b for b in sold if not big(b)]
         caps = [b for b in sold if big(b)]
@@ -562,7 +562,7 @@ def structure_plans_screen(c: Character, note: str | None = None) -> dict:
     def offered(b):  # capital plans: only from a faction that counts you as a friend
         made = HULLS[BLUEPRINTS[b]["makes"][1]]
         return not (made.get("crafted") and not U.good_standing(c, made["faction"]))
-    ships = [b for b in BLUEPRINTS if BLUEPRINTS[b]["makes"][0] == "hull" and not BLUEPRINTS[b].get("invented_from")
+    ships = [b for b in BLUEPRINTS if BLUEPRINTS[b]["makes"][0] == "hull" and not BLUEPRINTS[b].get("invented_from") and not BLUEPRINTS[b].get("drop_only")
              and offered(b)]
     lines = ["**🚀 Ship plans:** " + (", ".join(f"{U.product_name(b)}{' ✅' if b in mine else ''}" for b in ships)
                                      or "none for you yet (capital plans need friendly faction standing)"), "",
@@ -591,7 +591,7 @@ def structure_plans_screen(c: Character, note: str | None = None) -> dict:
                              f"{U.job_minutes(c, b) / 60:.1f} h build · fee {BLUEPRINTS[b]['fee']:,} Cr")[:100])
                 for b in ships][:25], placeholder="Buy a ship plan…", row=0))
         items.append(NavSelect("st_buy", options[:25], placeholder="Buy a structure plan…", row=1))
-        lows = [b for b in BLUEPRINTS if low_plan(b) and not BLUEPRINTS[b].get("invented_from")]
+        lows = [b for b in BLUEPRINTS if low_plan(b) and not BLUEPRINTS[b].get("invented_from") and not BLUEPRINTS[b].get("drop_only")]
         items.append(NavSelect("low_buy", [discord.SelectOption(
             label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
             emoji=U.SLOT_ICON[U.part_slot(BLUEPRINTS[b]["makes"][1])],
@@ -730,6 +730,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                   *([f"🏳️ {HULLS[ship['hull']]['faction'].title()} hull: "
                      f"{U.FACTION_SHIP_BONUS[HULLS[ship['hull']]['faction']]['text']}"]
                     if HULLS[ship["hull"]].get("faction") in U.FACTION_SHIP_BONUS else []),
+                  *([f"🎖️ Role bonus: {HULLS[ship['hull']]['role_text']}"] if HULLS[ship["hull"]].get("role_text") else []),
                   slot_line("high"), slot_line("mid"), slot_line("low"),
                   f"🔩 Rigs ({len(ship['rigs'])}/{U.slot_count(c, ship, 'rig')}): "
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none"),

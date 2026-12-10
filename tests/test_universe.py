@@ -1013,7 +1013,7 @@ def test_every_hull_license_is_on_the_ship_board():
         assert not p.get("license") or p["license"] in keys, pid
     for f in ("concord", "compact", "covenant"):
         mine = {h["class"].split()[-1] for h in HULLS.values() if h.get("faction") == f}
-        assert mine == {"Frigate", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f
+        assert mine == {"Frigate", "Cruiser", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f  # Cruiser: the role hull
     licenses = ([h["license"] for h in HULLS.values() if h.get("license")]
                 + [p["license"] for p in PARTS.values() if p.get("license")])
     hull_lic = [h["license"] for h in HULLS.values() if h.get("license")]
@@ -2111,7 +2111,8 @@ def test_industry_menus_fit_discord():
     plans = S.structure_plans_screen(c)
     every |= {o.value for i in plans["view"].children if hasattr(i.item, "options") for o in i.item.options}
     assert all(len(i.item.options) <= 25 for i in plans["view"].children if hasattr(i.item, "options"))
-    assert {b for b in BLUEPRINTS if not BLUEPRINTS[b].get("invented_from")} <= every  # every plan is on sale
+    assert {b for b in BLUEPRINTS if not BLUEPRINTS[b].get("invented_from")
+            and not BLUEPRINTS[b].get("drop_only")} <= every  # every plan is on sale (not Tech II or III)
     assert any(v.startswith("iv.") for v in every)
 
 
@@ -3055,3 +3056,31 @@ def test_enemy_fits_and_site_intel():
         C._strike(f, s2, "attack", random.Random(5), [s2])
         return hp - s2.hp
     assert sleeper.passives.get("adaptive") and hit(me) < hit(mixed) * 1.05
+
+
+def test_tech3_and_role_hulls():
+    import random
+    from game.data import BLUEPRINTS
+    t3 = [b for b in BLUEPRINTS if BLUEPRINTS[b].get("drop_only")]
+    assert len(t3) == 9 and all(U.bp_tier(b) == 6 for b in t3)
+    c = pilot(30, ship=True, gold=10 ** 7)
+    dock_at(c, "aurel_exchange")
+    assert not U.buy_blueprint(c, t3[0])[0]  # never sold
+    assert not PARTS["pulse_laser_t3"].get("price") or PARTS["pulse_laser_t3"].get("crafted")  # not in shops
+    rng = random.Random(3)
+    drops = [U.roll_blueprint(30, rng, 1.0) for _ in range(800)]
+    deep = [d for d in drops if d and BLUEPRINTS[d[0]].get("drop_only")]
+    assert deep and all(d[1] == "bpc" for d in deep)  # Tech III drops in the deepest fights, copies only
+    shallow = [U.roll_blueprint(15, rng, 1.0) for _ in range(400)]
+    assert not any(d and BLUEPRINTS[d[0]].get("drop_only") for d in shallow)
+    # role hulls: their own slot layout and bonus
+    assert [HULLS["whisper"]["slots"][k] for k in ("high", "mid", "low")] == [3, 5, 2]
+    s = U.active_ship(c)
+    s["hull"] = "mender"
+    s["upgrades"] = []
+    assert U.ship_fight(c)[2]["rr"] == 0.25 + 0.5  # Concord bonus + Mender role bonus
+    assert not HULLS["mender"].get("shipyard") and "bp_mender" in BLUEPRINTS
+    s["upgrades"], s["charges"] = ["pulse_laser"], []
+    before = U.weapon_mix(s)[0]
+    s["charges"] = ["crystal_sleeper"]
+    assert U.weapon_mix(s)[0] > before

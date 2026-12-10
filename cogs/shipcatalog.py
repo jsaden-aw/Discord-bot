@@ -57,6 +57,7 @@ def ship_screen(c, hull: str, note: str | None = None) -> dict:
              f"🔧 {h['slots']['rig']} rig",
              *([f"**🏳️ Hull bonuses:** {U.FACTION_SHIP_BONUS[h['faction']]['text']}"]
                if h.get("faction") in U.FACTION_SHIP_BONUS else []),
+             *([f"**🎖️ Role bonus:** {h['role_text']}"] if h.get("role_text") else []),
              f"**🚀 License:** {_license(c, hull)[1]}",
              "", "**How to get one**", how_to_get(hull)]
     if any(s["hull"] == hull for s in c.ships):

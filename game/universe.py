@@ -204,7 +204,9 @@ NONCOMBAT_SLOTS = {  # (high, mid, low)
 
 def hull_slots(hull: str) -> dict[str, int]:
     h = HULLS[hull]
-    if hull in NONCOMBAT_SLOTS or not h.get("faction"):
+    if h.get("layout"):  # role hulls set their own
+        hi, mid, low = h["layout"]
+    elif hull in NONCOMBAT_SLOTS or not h.get("faction"):
         hi, mid, low = NONCOMBAT_SLOTS.get(hull, (1, 1, 1))
     else:
         other = 2 + h.get("size", 1)
@@ -583,6 +585,8 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
         for k, v in fb.items():
             if k not in ("weapon", "text"):
                 passives[k] = passives.get(k, 0) + v
+    for k, v in h.get("role_bonus", {}).items():  # role hulls (Mender, Whisper, Hollow Choir)
+        passives[k] = passives.get(k, 0) + v
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives
@@ -2176,9 +2180,9 @@ BP_TIER_ODDS = [  # (up to this enemy level, {tier: weight})
     (9, {1: 65, 2: 30, 3: 5}),
     (15, {1: 25, 2: 45, 3: 30}),
     (22, {2: 25, 3: 60, 4: 15}),
-    (999, {3: 50, 4: 45, 5: 5}),
+    (999, {3: 45, 4: 40, 5: 5, 6: 10}),
 ]
-TIER_NAMES = {1: "basic", 2: "standard", 3: "advanced", 4: "marauder", 5: "titan"}
+TIER_NAMES = {1: "basic", 2: "standard", 3: "advanced", 4: "marauder", 5: "titan", 6: "Sleeper tech (Tech III)"}
 
 
 def bp_tier(bp_id: str) -> int:
@@ -2209,7 +2213,8 @@ def roll_blueprint(level: float, rng: random.Random, chance: float) -> tuple[str
     tiers = [t for t in odds if any(bp_tier(b) == t for b in BLUEPRINTS)]
     tier = rng.choices(tiers, weights=[odds[t] for t in tiers])[0]
     bp_id = rng.choice(sorted(b for b in BLUEPRINTS if bp_tier(b) == tier))
-    if rng.random() < BPO_SHARE and not BLUEPRINTS[bp_id].get("invented_from"):  # no Tech II originals exist
+    if rng.random() < BPO_SHARE and not (BLUEPRINTS[bp_id].get("invented_from") or BLUEPRINTS[bp_id].get("drop_only")):
+        # no Tech II or Tech III originals exist
         return bp_id, "bpo", None
     return bp_id, "bpc", rng.randint(max(1, copy_runs(bp_id) // 2), copy_runs(bp_id))
 
@@ -2402,6 +2407,8 @@ def buy_blueprint(c, bp_id: str) -> tuple[bool, str]:
         return False, "No such blueprint."
     if bp.get("invented_from"):
         return False, "Tech II blueprints aren't for sale: invent them from a Tech I copy."
+    if bp.get("drop_only"):
+        return False, "Tech III plans aren't for sale: they're recovered from the deepest fights, as copies."
     if not has_service(c, "industry"):
         return False, "There's no industry office here."
     made = HULLS.get(bp["makes"][1]) if bp["makes"][0] == "hull" else None
