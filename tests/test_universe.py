@@ -3153,3 +3153,22 @@ def test_warp_off_from_an_ambush():
     c.site = "x"
     ok, msg = next(r for r in (U.warp_off(c, site, random.Random(i)) for i in range(40)) if r[0])
     assert c.site is None and "warp off" in msg
+
+
+def test_buying_a_ship_asks_first_and_space_shows_ship_hp():
+    import cogs.menu as M
+    import cogs.shipcatalog as SC
+    c = pilot(level=12, ship=True, gold=100_000)
+    dock_at(c, "aurel_exchange")
+    s = SC.ship_screen(c, "mule", buying=True)
+    buttons = [b.item for b in s["view"].children]
+    assert buttons[0].custom_id == "neb:ship_buy:hull.mule" and not buttons[0].disabled
+    assert len(c.ships) == 1  # nothing bought yet
+    c.gold = 0
+    assert [b.item for b in SC.ship_screen(c, "mule", buying=True)["view"].children][0].disabled
+    spec = U.hull_specs("sovereign")
+    assert spec["shield"] + spec["armor"] + spec["hull"] == spec["hp"] and spec["atk"] > 0
+    U.active_ship(c)["dmg"] = 0.5
+    in_space(c, "aurel")
+    line = M._ship_hp_line(c)
+    assert "Shields" in line and "(50%)" in line

@@ -74,15 +74,17 @@ def catalog(c) -> dict:
     ships = {}
     for hull, h in HULLS.items():
         have, lic = _license(c, hull)
+        sp = U.hull_specs(hull)
         ships[hull] = {"id": hull, "name": h["name"], "class": h["class"], "desc": h.get("desc", ""),
                        "size": h.get("size", 1), "size_name": SIZE.get(h.get("size", 1), "frigate"),
                        "shape": h.get("shape", "frigate"), "color": h.get("color", [180, 180, 200]),
                        "faction": h.get("faction"), "level": U.hull_level(hull),
                        "bonus": U.FACTION_SHIP_BONUS.get(h.get("faction"), {}).get("text", "")
                        + (f" · Role: {h['role_text']}" if h.get("role_text") else ""),
-                       "combat": {STAT_NAMES.get(k, k): v for k, v in h["combat"].items()},
-                       "hp": h["combat"].get("hp", 0), "power": max(h["combat"].get("str", 0), h["combat"].get("mag", 0)),
-                       "def": h["combat"].get("def", 0), "cargo": h["cargo"], "mining": h["mining"],
+                       "combat": {"Shields": sp["shield"], "Armor": sp["armor"], "Hull": sp["hull"],
+                                  "Attack": sp["atk"], "Defense": sp["def"]},
+                       "hp": sp["hp"], "power": sp["atk"],
+                       "def": sp["def"], "cargo": h["cargo"], "mining": h["mining"],
                        "scan": h["scan"], "slots": h["slots"], "licensed": have, "license": lic.replace("**", ""),
                        "owned": sum(1 for s in c.ships if s["hull"] == hull),
                        "get": how_to_get(hull).replace("**", "").split("\n"), "line": line_of(hull)}

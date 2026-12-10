@@ -253,7 +253,8 @@ class WebServer:
             h = HULLS[s["hull"]]
             ships.append({"name": s.get("name") or h["name"], "hull": h["name"], "class": h["class"],
                           "color": h.get("color", [180, 180, 200]), "active": i == c.active_ship,
-                          "faction": h.get("faction"), "combat": _fmt_stats(h.get("combat", {})),
+                          "faction": h.get("faction"), "combat": _fmt_stats({k: v for k, v in U.ship_combat(c, s).items()
+                                                                            if k in ("shield", "armor", "hull", "str", "def")}),
                           "cargo": h["cargo"], "parts": [PARTS[p]["name"] for p in s.get("upgrades", []) + s.get("rigs", [])
                                                          if p in PARTS]})
         return web.json_response({

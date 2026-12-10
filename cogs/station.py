@@ -786,6 +786,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                 items.append(NavSelect("hull_buy", hulls[:25], placeholder="Buy a ship…", row=2))
         if U.has_service(c, "shipyard") or U.has_service(c, "outfit"):
             items.append(NavButton("modshop", label="Buy modules", emoji="🛒", style=discord.ButtonStyle.primary, row=3))
+        items.append(NavButton("web", "ships", label="Ships in browser", emoji="🌐", row=3))
         if ship:
             icon, _ = U.SHIP_STYLES[ship.get("style", "balanced")]
             items.append(NavButton("ship_style", label=f"Fight style: {ship.get('style', 'balanced').title()}",
@@ -900,7 +901,12 @@ async def _part_do(interaction, arg):
 
 @action("hull_buy")
 async def _hull_buy(interaction, arg):
-    await act(interaction, lambda c: U.buy_hull(c, arg.partition(".")[2]), hangar_screen)
+    """Picking a ship from the shipyard menu shows it in full first; the Confirm button there buys it."""
+    from cogs.shipcatalog import ship_screen  # imported here to avoid a circular import
+    hull = arg.partition(".")[2]
+    if hull not in HULLS:
+        return await with_char(interaction, hangar_screen)
+    await with_char(interaction, lambda c, n: ship_screen(c, hull, n, buying=True))
 
 
 # ================================================================ License board (LP)

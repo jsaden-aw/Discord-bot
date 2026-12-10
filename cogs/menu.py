@@ -128,6 +128,21 @@ SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("belt", "Astero
                ("relic_hunt", "Your relic hunts")]
 
 
+def _ship_hp_line(c) -> str:
+    """Your ship's layers in space. Shields and armor are always full between fights; hull damage stays until you
+    repair it at a station."""
+    ship = U.active_ship(c)
+    if not ship:
+        return "🛸 No ship."
+    st = U.ship_combat(c)
+    frac = U.hull_integrity(ship)
+    now_hull = round(st["hull"] * frac)
+    warn = " ⚠️ repair at a station" if frac < 0.4 else " 🔧" if frac < 1 else ""
+    return (f"🛸 **{ship['name']}** · 🔵 Shields **{st['shield']:,}** · 🟠 Armor **{st['armor']:,}** · "
+            f"🔴 Hull **{now_hull:,}/{st['hull']:,}** ({frac:.0%}){warn} · 📦 {U.cargo_volume(c):,.0f}/"
+            f"{U.cargo_capacity(c):,} m³")
+
+
 def _status_line(c) -> str:
     status = (f"**{c.name}** · {c.title} · Lv **{c.level}** · 💰 **{c.gold:,} Cr** · ✨ **{c.ap:,} LP**")
     if c.sp:
@@ -519,6 +534,7 @@ def _space_screen(bot, user, c, note):
         if U.territory_note(c):
             head.append(U.territory_note(c))
     head.append(f"📍 You're at **{at['name']}**." if at else "📍 You're drifting between sites.")
+    head.append(_ship_hp_line(c))
     if at and at["kind"] == "combat" and at.get("level") and U.active_ship(c):
         dot, word = U.fight_odds(c, at["level"])
         head.append(f"⚔️ Enemy ships around **level {at['level']}** · your {U.active_ship(c)['name']} is rated "

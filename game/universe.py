@@ -495,6 +495,21 @@ def ship_level(c, ship: dict | None = None) -> int:
     return min(30, lv + bias)
 
 
+def hull_specs(hull: str) -> dict:
+    """A bare hull's fight numbers, with weapons fitted but no other modules and no License board skills: what
+    catalogs and the shipyard show. (A real ship's numbers come from ship_fight, which adds the fit and skills.)"""
+    h = HULLS[hull]
+    lv = hull_level(hull)
+    look = h.get("faction") or h.get("shape")
+    hp_m, dmg_m, def_m, pct = HULL_PROFILE.get(look, HULL_PROFILE["frigate"])
+    hp = _curve("hp", lv) * hp_m
+    shares = LAYER_PROFILE.get(look, LAYER_PROFILE["frigate"])
+    shield, armor, hull_hp = (round(hp * x) for x in shares)
+    return {"shield": shield, "armor": armor, "hull": hull_hp, "hp": shield + armor + hull_hp,
+            "atk": round(_curve("str", lv) * dmg_m), "def": round(_curve("def", lv) * def_m), "cap": CAP_BASE,
+            "hardpoints": hardpoints(hull)}
+
+
 def _curve(stat: str, level: int) -> float:
     base, per = SHIP_CURVE[stat]
     return base + per * (level - 1)
