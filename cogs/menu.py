@@ -834,6 +834,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 🤺 **Duels**: practice fights against other players. *Station → ⚔️ Missions.*
 
 **🚀 Fight in space** (your ship and its fittings)
+🛠️ **Fit your ship**: weapons that beat shields or armor, tanks, electronic warfare, drones and a fight style. *🛸 Ships → Hangar · 🧑 Pilot → 🚀 Ship combat explains it.*
 ⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more.
 🎯 **Security missions**: ship fights for a faction. *Faction stations.*
 🌀 **Wormhole space**: Sleeper sites, and in the deepest wormholes the Sleeper Citadel Core boss. *Find wormholes with 📡 probes.*
@@ -855,6 +856,8 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 **🏰 Endgame**
 **Structures**: anchor your own Outpost, Citadel or Fortress in wormhole space. Add moon drills, refineries, factories, labs and a Wormhole Generator, and defend it from raids.
 **Capital ships**: marauders and titans, built from rare blueprints and deep-wormhole materials.
+**Role cruisers**: the Mender (logistics), Whisper (ECM) and Hollow Choir (capacitor warfare), for squads.
+**🌀 Tech III**: Sleeper weapons, tanks and charges. Their plans only drop in the deepest fights.
 
 **📈 Grow**: 🧠 Skill board (your character), 🚀 License board (ships), 🛠️ 9 professions, ⚖️ faction standing (all under 🧑 Pilot).
 📖 **Ship catalog** (🛸 Ships): every ship in the game, its specs and how to get it. Plan where you're headed.

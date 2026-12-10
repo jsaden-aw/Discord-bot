@@ -70,7 +70,7 @@ function list() {
   for (const b of D.blueprints.filter(matches)) (groups[b.group] = groups[b.group] || []).push(b);
   $("list").innerHTML = Object.entries(groups).map(([g, bs]) => `<div class="grp">${esc(g)} · ${bs.length}</div>` +
     bs.map(b => `<div class="bp ${sel === b.id ? "on" : ""}" data-bp="${b.id}"><span class="dot" style="background:${rgb(b.color)}"></span>
-      <span class="nm">${esc(b.name)}</span>${b.t2 ? `<span class="t2">T2</span>` : ""}${D.owned.includes(b.id) ? `<span class="own">OWNED</span>` : ""}</div>`).join("")).join("")
+      <span class="nm">${esc(b.name)}</span>${b.t2 ? `<span class="t2">T2</span>` : ""}${b.t3 ? `<span class="t2">T3</span>` : ""}${D.owned.includes(b.id) ? `<span class="own">OWNED</span>` : ""}</div>`).join("")).join("")
     || `<div class="muted" style="padding:20px">Nothing matches.</div>`;
 }
 
@@ -110,6 +110,7 @@ function detail() {
       <div class="fact"><div class="k">You</div><div class="v">${D.owned.includes(b.id) ? "✅ own it" : "—"}</div></div>
     </div>
     ${b.t2 ? `<p class="muted" style="font-size:13px;margin-top:12px">🧪 Tech II: not sold. Invent a Tech II copy from a Tech I copy and Data Cores, then build it with Advanced Industry.</p>` : ""}
+    ${b.t3 ? `<p class="muted" style="font-size:13px;margin-top:12px">🌀 Tech III: not sold and can't be invented. Copies drop only in the deepest fights (enemy level 23+); build with Advanced Industry.</p>` : ""}
     ${b.needs ? `<p class="muted" style="font-size:13px">🔒 Needs an Industry node on the Industry profession board.</p>` : ""}
     <div class="tree"><div class="root" style="--hue:${rgb(b.color)}"><span class="dot" style="background:${rgb(b.color)}"></span>${esc(b.name)}</div>
       <div class="kids">${Object.entries(b.mats).sort((x, y) => y[1] * (D.materials[y[0]]?.price || 0) - x[1] * (D.materials[x[0]]?.price || 0))

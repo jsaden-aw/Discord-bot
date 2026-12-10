@@ -135,12 +135,15 @@ def crafting() -> dict:
         group = GROUP.get(kind, "Other")
         if kind == "goods" and COMMODITIES.get(pid, {}).get("cat") == "structure":
             group = "Structures"
-        elif kind == "part" and PARTS.get(pid, {}).get("slot") == "rig":
+        elif kind == "part" and PARTS.get(pid, {}).get("type") == "rig":
             group = "Rigs"
+        elif kind == "part" and PARTS.get(pid, {}).get("type") == "charge":
+            group = "Charges"
         bps.append({"id": bid, "kind": kind, "makes": pid, "name": made["name"], "desc": made["desc"], "qty": qty,
-                    "color": made["color"], "group": group, "price": b.get("price"), "minutes": b.get("minutes"),
-                    "fee": b.get("fee", 0), "mats": b.get("mats", {}), "t2": bool(b.get("t2") or pid.endswith("_2")),
-                    "needs": b.get("needs")})
+                    "color": made["color"], "group": group,
+                    "price": None if b.get("invented_from") or b.get("drop_only") else b.get("price"),
+                    "minutes": b.get("minutes"), "fee": b.get("fee", 0), "mats": b.get("mats", {}),
+                    "t2": bool(b.get("invented_from")), "t3": bool(b.get("drop_only")), "needs": b.get("needs")})
     mats = {}
     used = {m for b in bps for m in b["mats"]}
     src = sources()
