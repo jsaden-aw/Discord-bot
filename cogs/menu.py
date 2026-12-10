@@ -35,7 +35,8 @@ from game import juno as JR
 from game.story import INTRO, JUNO_CHAPTERS, JUNO_DEBRIEFS, LAST_RUN, PILOT, SHIP, SHIP_AI, pilot_line
 
 HOW_TO_PLAY = (
-    "*You're a cloned mercenary working out of Port Calder, at the edge of Reach space.*\n\n"
+    "*You're a cloned mercenary working out of Port Calder, at the edge of Reach space.*\n"
+    "-# Just want the list of things to do? Press 🗺️ **What can I do?** below.\n\n"
     "**1. Pick a class.** 🛡️ Vanguard (tank), 💉 Medic (healer), 💻 Hacker (debuffs) or 🎯 Gunner (damage).\n"
     "**Three kinds of points:** 🧠 **SP** from missions on foot (merc contracts, guild runs) buys 🧠 skill board "
     "nodes (class skills and combat stats) or levels you up. ✨ **LP** from ship fights (combat sites, anomalies, "
@@ -572,7 +573,8 @@ def _space_screen(bot, user, c, note):
               NavButton("how", label="How to play", emoji="📖", row=3),
               NavButton("hub", label="Refresh", emoji="🔄", row=3),
               NavButton("cargo", label="Cargo", emoji="📦", row=4),
-              NavButton("log", label="Mission log", emoji="📜", row=4)]
+              NavButton("log", label="Mission log", emoji="📜", row=4),
+              NavButton("guide", label="What can I do?", emoji="🗺️", row=4)]
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),
@@ -744,6 +746,53 @@ async def _card(interaction: discord.Interaction, arg: str):
         NavButton("hub", label="Back to station", emoji="⬅️"))))
 
 
+GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
+🚀 **Juno's Last Run**: the 3-chapter story at Port Calder. Start here: it gets you your first ship.
+🪖 **Merc contracts**: quick fights for credits and SP. *Stations with a Merc board.*
+🏛️ **Guild jobs**: 3-5 fights in a row, with squadmates. *Stations with a Guild.*
+🛰️ **Derelicts**: explore wrecks room by room for loot and survivors. *Found in space; listed in the 📜 Mission log.*
+🪐 **Distress calls**: defend a settlement on a planet for its reward. *📜 Mission log.*
+🤺 **Duels**: practice fights against other players. *Station screen.*
+
+**🚀 Fight in space** (your ship and its fittings)
+⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more.
+🎯 **Security missions**: ship fights for a faction. *Faction stations.*
+🌀 **Wormhole space**: Sleeper sites, and in the deepest wormholes the Sleeper Citadel Core boss. *Find wormholes with 📡 probes.*
+🛡️ **Raid defense**: fight Sleepers attacking your structure.
+
+**💰 Make money without fighting**
+⛏️ **Mining**: a mini-game in asteroid belts, or AFK mining. *Refine the ore at stations with a refinery.*
+🔐 **Hacking**: crack relic and data sites for loot and blueprints.
+📈 **Trading**: buy low, sell high between stations. *Market.*
+🏢 **Corp jobs**: courier runs, deliveries and builds. *Station screen.*
+🏭 **Industry**: copy blueprints, research them and build gear and ships, plus invention for Tech II.
+🏪 **Exchange and trading**: sell to other players, or trade directly with a pilot at the same station.
+
+**🧭 Explore**
+🌌 **Travel**: highsec is safe; lowsec, nullsec and wormholes are riskier and richer.
+📡 **Probe scanning**: find wormholes, which move and collapse.
+🧭 **Relic hunts**: track down a hidden signal, then dig out the relic for a collector. *📜 Mission log, while docked.*
+
+**🏰 Endgame**
+**Structures**: anchor your own Outpost, Citadel or Fortress in wormhole space. Add moon drills, refineries, factories, labs and a Wormhole Generator, and defend it from raids.
+**Capital ships**: marauders and titans, built from rare blueprints and deep-wormhole materials.
+
+**📈 Grow**: 🧠 Skill board (your character), 🚀 License board (ships), 🛠️ 9 professions, ⚖️ faction standing.
+
+-# New? Do Juno's story first, then try Merc contracts and Mining. 📖 How to Play has the full rules."""
+
+
+def guide_screen(note: str | None = None) -> dict:
+    view = nav_view(NavButton("how", label="How to play", emoji="📖"), NavButton("log", label="Mission log", emoji="📜"),
+                    NavButton("hub", label="Back", emoji="⬅️"))
+    return embed_screen("🗺️ What can I do?", GUIDE, view, note)
+
+
+@action("guide")
+async def _guide(interaction: discord.Interaction, arg: str):
+    await show(interaction, lambda: guide_screen())
+
+
 @action("how")
 async def _how(interaction: discord.Interaction, arg: str):
     pages = how_pages()
@@ -753,6 +802,7 @@ async def _how(interaction: discord.Interaction, arg: str):
         items.append(NavButton("how", str(page - 1), label="Previous", emoji="◀️"))
     if page < len(pages) - 1:
         items.append(NavButton("how", str(page + 1), label="Next", emoji="▶️", style=discord.ButtonStyle.primary))
+    items.append(NavButton("guide", label="What can I do?", emoji="🗺️"))
     items.append(NavButton("hub", label="Back", emoji="⬅️"))
     await interaction.response.edit_message(content=None, embed=_how_embed(page), attachments=[], view=nav_view(*items))
 
@@ -1016,6 +1066,7 @@ def mission_log_screen(bot, c, note: str | None = None) -> dict:
     if len(text) > 4000:
         text = text[:3990] + "…"
     view = nav_view(NavButton("relics", label="Relic hunts", emoji="🧭", disabled=not c.docked),
+                    NavButton("guide", label="What can I do?", emoji="🗺️"),
                     NavButton("hub", label="Back", emoji="⬅️"))
     return embed_screen("📜 Mission log", text, view, note, discord.Color.from_rgb(230, 200, 120))
 

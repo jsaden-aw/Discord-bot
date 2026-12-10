@@ -2767,3 +2767,9 @@ def test_a_full_row_moves_a_button_instead_of_breaking_the_screen():
     from cogs.common import NavButton, nav_view
     view = nav_view(*[NavButton("hub", str(k), label=f"B{k}", row=4) for k in range(7)])
     assert len(view.children) == 7
+
+
+def test_what_can_i_do_fits_one_screen():
+    import cogs.menu as M
+    s = M.guide_screen()
+    assert len(s["embed"].description) <= 4096 and "Relic hunts" in s["embed"].description
