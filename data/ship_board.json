@@ -1860,6 +1860,126 @@
     91.5,
     49.0
    ]
+  },
+  "lic_ewar": {
+   "name": "Electronic Warfare",
+   "kind": "ability",
+   "cost": 120,
+   "passive": {
+    "part_ewar": 1
+   },
+   "desc": "Fit ECM Jammers, Target Painters and Tracking Disruptors",
+   "region": "modules",
+   "parent": "lic_targeting_uplink",
+   "pos": [
+    69.5,
+    59.5
+   ]
+  },
+  "lic_ewar_t2": {
+   "name": "Electronic Warfare II",
+   "kind": "ability",
+   "cost": 450,
+   "passive": {
+    "part_ewar_t2": 1
+   },
+   "desc": "Fit the Tech II electronic warfare modules",
+   "region": "modules",
+   "parent": "lic_ewar",
+   "pos": [
+    64.0,
+    60.5
+   ]
+  },
+  "lic_capwar": {
+   "name": "Capacitor Warfare",
+   "kind": "ability",
+   "cost": 120,
+   "passive": {
+    "part_capwar": 1
+   },
+   "desc": "Fit Energy Neutralizers, Nosferatus and Stasis Webifiers",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    80.0,
+    44.0
+   ]
+  },
+  "lic_capwar_t2": {
+   "name": "Capacitor Warfare II",
+   "kind": "ability",
+   "cost": 450,
+   "passive": {
+    "part_capwar_t2": 1
+   },
+   "desc": "Fit the Tech II capacitor warfare modules and webs",
+   "region": "modules",
+   "parent": "lic_capwar",
+   "pos": [
+    85.0,
+    39.0
+   ]
+  },
+  "lic_logistics": {
+   "name": "Logistics",
+   "kind": "ability",
+   "cost": 120,
+   "passive": {
+    "part_logistics": 1
+   },
+   "desc": "Fit Remote Shield Boosters and Remote Armor Repairers",
+   "region": "modules",
+   "parent": "lic_shield_booster_t2",
+   "pos": [
+    95.5,
+    61.0
+   ]
+  },
+  "lic_logistics_t2": {
+   "name": "Logistics II",
+   "kind": "ability",
+   "cost": 450,
+   "passive": {
+    "part_logistics_t2": 1
+   },
+   "desc": "Fit the Tech II remote repairers",
+   "region": "modules",
+   "parent": "lic_logistics",
+   "pos": [
+    97.0,
+    67.5
+   ]
+  },
+  "lic_drones": {
+   "name": "Combat Drones",
+   "kind": "ability",
+   "cost": 120,
+   "passive": {
+    "part_drones": 1
+   },
+   "desc": "Fit a Combat Drone Bay: drones hit every turn, no guns needed",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    73.5,
+    47.0
+   ]
+  },
+  "lic_drones_t2": {
+   "name": "Combat Drones II",
+   "kind": "ability",
+   "cost": 450,
+   "passive": {
+    "part_drones_t2": 1
+   },
+   "desc": "Fit the Combat Drone Bay II",
+   "region": "modules",
+   "parent": "lic_drones",
+   "pos": [
+    76.5,
+    40.5
+   ]
   }
  },
  "links": [
@@ -2310,6 +2430,38 @@
   [
    "lic_missile_launcher",
    "lic_missile_launcher_t2"
+  ],
+  [
+   "lic_ewar",
+   "lic_targeting_uplink"
+  ],
+  [
+   "lic_ewar_t2",
+   "lic_ewar"
+  ],
+  [
+   "lic_capwar",
+   "lic_pulse_laser"
+  ],
+  [
+   "lic_capwar_t2",
+   "lic_capwar"
+  ],
+  [
+   "lic_logistics",
+   "lic_shield_booster_t2"
+  ],
+  [
+   "lic_logistics_t2",
+   "lic_logistics"
+  ],
+  [
+   "lic_drones",
+   "lic_pulse_laser"
+  ],
+  [
+   "lic_drones_t2",
+   "lic_drones"
   ]
  ]
 }

@@ -2956,3 +2956,68 @@ def test_ship_insurance_is_paid_once_and_covers_until_destroyed():
     assert lost["insurance"] == payout and c.gold == gold + payout
     c.active_ship = 0
     assert not U.insurance(U.active_ship(c))[0] or U.active_ship(c)["hull"] != "rustwing"  # free hulls can't be insured
+
+
+def test_no_screen_repeats_a_menu_id():
+    import cogs.station as S
+    c = pilot(30, ship=True, gold=10 ** 6)
+    dock_at(c, "aurel_exchange")
+    for f in ("concord", "compact", "covenant"):
+        c.standing[f] = 10.0
+    for screen in (S.industry_screen(c), S.structure_plans_screen(c), S.hangar_screen(c)):
+        ids = [i.item.custom_id for i in screen["view"].children]
+        assert len(ids) == len(set(ids))  # Discord refuses two components with the same ID
+
+
+def test_module_shop_sells_every_t1_module_in_menus_that_fit():
+    import cogs.station as S
+    c = pilot(20, ship=True)
+    dock_at(c, "aurel_exchange")
+    screen = S.modshop_screen(c)
+    menus = [i.item for i in screen["view"].children if hasattr(i.item, "options")]
+    offered = {o.value[5:] for m in menus for o in m.options}
+    assert all(len(m.options) <= 25 for m in menus)
+    assert offered == {k for k, p in PARTS.items() if p.get("price") and not p.get("crafted")}
+
+
+def test_phase2_ewar_capwar_logistics_and_drones():
+    import random
+    from game import combat as C
+    mods = ("ecm_jammer", "energy_neut", "nosferatu", "remote_armor", "drone_bay", "stasis_web")
+    c = licensed(pilot(20, ship=True), *mods)
+    s = U.active_ship(c)
+    s["hull"] = "halberd"
+    s["upgrades"] = ["drone_bay", "remote_armor", "energy_neut", "ecm_jammer"]
+    st, abilities, passives = U.ship_fight(c)
+    assert {"sh_rr_armor", "sh_neut", "sh_ecm"} <= set(abilities) and passives["drones"] > 0
+    assert passives.get("rr") == 0.25 and passives.get("laser_cap") == 0.25  # Concord hull bonuses
+    me = C.Fighter.from_character(c, True)
+    mate = C.Fighter.from_character(c, True)
+    mate.name = "Mate"
+    mate.take(mate.layer_max["s"] + mate.layer_max["a"] * 0.6, {"s": 1, "a": 1, "h": 1})
+    a, t = C._choose_action(me, [me, mate], [mate], random.Random(1))
+    assert a == "sh_rr_armor" and t is mate  # logistics mends the squadmate, not yourself
+    log = []
+    C._use(me, a, t, [me, mate], [], log, random.Random(1))
+    assert mate.layers["a"] > mate.layer_max["a"] * 0.4
+    foe = C.Fighter.from_character(c, True)
+    foe.side = "enemies"
+    foe.stats["res"] = 0
+    before = foe.cap
+    C._use(me, "sh_neut", foe, [me], [foe], log, random.Random(1))
+    assert foe.cap == before - 40 and foe.has("jammed")
+    me.cap = 10
+    C._use(me, "sh_nos", foe, [me], [foe], log, random.Random(1))
+    assert me.cap > 10
+    for seed in range(40):  # ECM: about half the time the target loses its turn
+        foe.effects = []
+        C._use(me, "sh_ecm", foe, [me], [foe], log, random.Random(seed))
+        if foe.has("lock_broken"):
+            break
+    assert foe.has("lock_broken")
+    me.passives["drones"] = 0.3
+    foe.stats.update(str=500, acc=500)
+    C._strike(foe, me, "sh_broadside", random.Random(2), [me], area=True)
+    assert me.drones_lost > 0  # area attacks shoot drones down
+    s["style"] = "aggressive"
+    assert C.Fighter.from_character(c, True).style == "aggressive"

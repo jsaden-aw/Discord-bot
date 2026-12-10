@@ -39,7 +39,10 @@ LAYER_WORD = {"s": "shields", "a": "armor", "h": "hull"}
 LAYER_EMOJI = {"s": "🔵", "a": "🟠", "h": "🔴"}
 LASER_CAP = 10  # capacitor an all-laser fit uses each turn
 LASER_DRY = 0.3
-REPAIR_WHEN = 0.7  # active repairs run when their layer is below this share
+REPAIR_WHEN = 0.7  # active repairs run when their layer is below this share (balanced style)
+STYLE_REPAIR = {"aggressive": 0.45, "balanced": 0.7, "defensive": 0.85, "support": 0.7}
+STYLE_RR = {"aggressive": 0.5, "balanced": 0.65, "defensive": 0.7, "support": 0.85}  # remote reps: squadmate below this
+DRONE_LOSS, DRONE_LOSS_MAX = 0.2, 0.6  # each area hit shoots down this share of a ship's drones (at most this much)
 ENEMY_SHIP_REGEN = 0.03
 ENEMY_LOOKS = {  # enemy ships by family: (shield, armor, hull shares), weapon mix
     "sleeper": ((0.35, 0.35, 0.3), {"laser": 1 / 3, "gun": 1 / 3, "missile": 1 / 3}),
@@ -108,9 +111,12 @@ class Fighter:
     s_regen: float = 0  # shields recharged each turn, as a share of max
     mix: dict = field(default_factory=dict)  # ships: share of damage from lasers, guns, missiles
     vs: dict = field(default_factory=dict)  # ships: damage multiplier against shields, armor, hull
+    style: str = "balanced"  # ships: aggressive, balanced, defensive or support (how the autopilot fights)
 
     def __post_init__(self):
         self.dry = False  # lasers out of capacitor this turn
+        self.drones_lost = 0.0  # share of the drones shot down
+        self.cap = self.cap_max
         if self.layers:
             self.layer_max = {L: int(self.layers.get(L, 0)) for L in LAYERS}
             self.layers = dict(self.layer_max)
@@ -256,6 +262,7 @@ class Fighter:
         return cls(name, "players", stats, abilities, passives, user_id=c.user_id,
                    layers={"s": stats.get("shield", 0), "a": stats.get("armor", 0), "h": stats.get("hull", stats["hp"])},
                    cap_max=stats.get("cap", 0), cap_regen=stats.get("cap_regen", 0), s_regen=SHIELD_REGEN, mix=mix, vs=vs,
+                   style=(ship or {}).get("style", "balanced"),
                    sprite={"shape": h.get("faction") or h.get("shape", "runner"),
                            "color": list(h.get("color", [180, 180, 200])), "ship": True, "size": h.get("size", 1),
                            "label": c.name, "sub": ship["name"] if ship else "pod"})  # picture: pilot over ship
@@ -552,6 +559,8 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
     if actor.passives.get("execute") and target.hp < target.max_hp * 0.3:
         mult *= 1 + actor.passives["execute"]
     mult *= 1 + STATUSES["exposed"]["exposed"] * target.stacks("exposed")
+    if target.has("webbed"):
+        mult *= 1 + STATUSES["webbed"]["exposed"]
     sure_crit = False
     if actor.has("stealth"):
         mult *= 1.5 + actor.passives.get("ambush", 0)
@@ -586,6 +595,9 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
     if notes:
         line += f" · {', '.join(notes)}"
     line += _broke_note(target, broke)
+    if area and target.passives.get("drones") and target.drones_lost < DRONE_LOSS_MAX and target.alive:
+        target.drones_lost = min(DRONE_LOSS_MAX, target.drones_lost + DRONE_LOSS)
+        line += f" · 🛸 drones shot down ({1 - target.drones_lost:.0%} left)"
 
     primed = target.has("charged")  # a bomb already on them goes off from this hit (not one this hit plants)
     if target.alive:
@@ -623,6 +635,13 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
 
 
 def _heal(actor: Fighter, t: Fighter, ab: dict, rng: random.Random) -> str:
+    if ab.get("repair"):  # ships: remote shield booster or remote armor repairer
+        L = ab["repair"]
+        if not t.layers or actor.cap < ab.get("cap", 0):
+            return f"⚡ {actor.name} can't run the {ab['name']}: capacitor too low"
+        actor.cap -= ab.get("cap", 0)
+        amt = t.mend(round(t.layer_max[L] * ab["power"] * (1 + actor.passives.get("rr", 0))), L)
+        return f"{LAYER_EMOJI[L]} {actor.name} uses {ab['name']} on {t.name}: +{amt} {LAYER_WORD[L]}"
     power = ab["power"] * (1 + actor.passives.get("spell_power", 0)) * (1 + actor.passives.get("heal_power", 0))
     amt = min(t.max_hp - t.hp, max(1, round(actor.stat(ab["stat"]) * power * rng.uniform(0.9, 1.1))))
     t.hp += amt
@@ -661,6 +680,8 @@ def _focus(actor: Fighter, pickable: list[Fighter], rng: random.Random) -> Fight
     """Who a plain damaging hit goes at. Marked foes first. Players focus fire: the foe with the least HP left
     (finish it off, then move on), Juno too. Enemies do the same most of the time, but sometimes swing at someone else,
     so they don't always gang up on the weakest player."""
+    if actor.side == "players" and actor.layers:
+        return _ship_focus(actor, pickable)
     pool = [f for f in pickable if f.has("marked")] or pickable
     if actor.side == "enemies" and rng.random() < ENEMY_STRAY:
         return rng.choice(pool)
@@ -673,12 +694,36 @@ def _targets(foes: list[Fighter]) -> list[Fighter]:
     return [f for f in seen if f.taunting] or seen
 
 
+def _rr_target(actor: Fighter, ab: dict, allies: list[Fighter]) -> Fighter | None:
+    """A squadmate whose layer the remote repairer mends (never yourself), if anyone needs it and there's capacitor."""
+    L = ab["repair"]
+    if actor.cap < ab.get("cap", 0):
+        return None
+    line = STYLE_RR.get(actor.style, 0.65)
+    hurt = [f for f in allies if f is not actor and f.alive and f.layers and f.layer_max[L]
+            and f.layers[L] < f.layer_max[L] * line]
+    return min(hurt, key=lambda f: f.layers[f"{L}"] / f.layer_max[L]) if hurt else None
+
+
+def _ship_focus(actor: Fighter, pool: list[Fighter]) -> Fighter:
+    """A ship's autopilot: painted targets first, then (unless aggressive) enemy logistics, then whoever your
+    weapons hurt most on the layer they're down to, finishing off the weakest."""
+    def score(f):
+        layer = next((L for L in LAYERS if f.layers and f.layers[L] > 0), "h") if f.layers else "h"
+        logi = actor.style != "aggressive" and any(ABILITIES[a]["kind"] == "heal" for a in f.abilities)
+        return (f.has("marked"), logi, round((actor.vs or {}).get(layer, 1.0), 2), -f.hp)
+    return max(pool, key=score)
+
+
 def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], pickable: list[Fighter],
             rng: random.Random) -> tuple[bool, Fighter | None]:
     """Would using ability a right now do something, and on whom? Used for the player's own priority order, so
     a heal waits for someone to be hurt and a buff isn't recast while it's still on."""
     ab = ABILITIES[a]
     kind, target = ab["kind"], ab["target"]
+    if kind == "heal" and ab.get("repair"):
+        t = _rr_target(actor, ab, allies)
+        return bool(t), t
     if kind == "heal":
         hurt = [f for f in allies if f.hp < f.max_hp * 0.5]
         locked = [f for f in allies if any(STATUSES[e["id"]].get("cc") for e in f.debuffs)] if ab.get("cleanse") else []
@@ -722,7 +767,12 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
     by_kind = lambda kind: [a for a in ready if ABILITIES[a]["kind"] == kind]  # noqa: E731
     pickable = _targets(foes)
 
-    heals = by_kind("heal")
+    for a in by_kind("heal"):  # ships: remote repairers on a squadmate who needs it
+        if ABILITIES[a].get("repair"):
+            t = _rr_target(actor, ABILITIES[a], allies)
+            if t:
+                return a, t
+    heals = [a for a in by_kind("heal") if not ABILITIES[a].get("repair")]
     hurt = [f for f in allies if f.hp < f.max_hp * 0.5]
     locked = [f for f in allies if any(STATUSES[e["id"]].get("cc") for e in f.debuffs)]
     if heals and (hurt or (locked and any(ABILITIES[a].get("cleanse") for a in heals))):
@@ -736,6 +786,10 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
         a = min(reps, key=lambda a: actor.layers[ABILITIES[a]["repair"]] / actor.layer_max[ABILITIES[a]["repair"]])
         return a, actor
 
+    if actor.layers and actor.side == "players":  # ships: the fight style decides what comes first
+        pick = _ship_choice(actor, by_kind, foes, pickable, rng)
+        if pick:
+            return pick
     best = None
     for a in by_kind("damage"):
         ab = ABILITIES[a]
@@ -781,6 +835,46 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
     return None, None
 
 
+def _ship_choice(actor: Fighter, by_kind, foes: list[Fighter], pickable: list[Fighter],
+                 rng: random.Random) -> tuple[str, Fighter | None] | None:
+    """A player's ship, after repairs: what its fight style does first.
+    aggressive: big hits before electronic warfare. defensive: shut down the hardest hitter first.
+    support and balanced: electronic warfare on the main target (logistics first), then hits."""
+    def debuff_pick(prefer_threat: bool):
+        for a in by_kind("debuff"):
+            ab = ABILITIES[a]
+            if ab.get("neut") or ab.get("nos"):
+                if ab.get("nos") and actor.cap > actor.cap_max * 0.6:
+                    continue
+                return a, (max(pickable, key=lambda f: f.stat("str")) if prefer_threat else _ship_focus(actor, pickable))
+            sid = _main_status(ab)
+            lacking = [f for f in pickable if _wants(f, sid)]
+            if lacking:
+                t = (max(lacking, key=lambda f: f.stat("str")) if prefer_threat
+                     else _ship_focus(actor, lacking))
+                return a, t
+        return None
+
+    def hit_pick():
+        dmg = by_kind("damage")
+        aoe = [a for a in dmg if ABILITIES[a]["target"] == "all"]
+        if aoe and len(foes) >= 2:
+            return max(aoe, key=lambda a: ABILITIES[a]["power"]), None
+        single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
+        if single:
+            t = _ship_focus(actor, pickable)
+            return max(single, key=lambda a: ABILITIES[a]["power"]), t
+        return None
+
+    order = {"aggressive": (hit_pick, lambda: debuff_pick(False)),
+             "defensive": (lambda: debuff_pick(True), hit_pick)}.get(actor.style, (lambda: debuff_pick(False), hit_pick))
+    for step in order:
+        got = step()
+        if got:
+            return got
+    return None
+
+
 # ---------------------------------------------------------------- turns
 def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: random.Random) -> dict:
     """Regen and damage over time, then count down effects. Returns the crowd-control flags for this turn."""
@@ -813,7 +907,7 @@ def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: rand
     gone = [e for e in actor.effects if e["rounds"] <= 0]
     actor.effects = [e for e in actor.effects if e["rounds"] > 0]
     for e in gone:
-        if e["id"] in ("stun", "frozen"):
+        if e["id"] in ("stun", "frozen", "lock_broken"):
             add_status(None, actor, "steady")
         if e["id"] == "charged":
             actor.effects.append(e)  # put it back so _explode can read its power
@@ -832,7 +926,7 @@ def _ship_tick(actor: Fighter, log: list[str]) -> None:
         actor.mend(max(1, round(actor.layer_max["s"] * actor.s_regen)), "s")
     lasers = actor.mix.get("laser", 0)
     if lasers and actor.cap_max:
-        cost = LASER_CAP * lasers
+        cost = LASER_CAP * lasers * (1 - actor.passives.get("laser_cap", 0))
         was = actor.dry
         actor.dry = actor.cap < cost
         if not actor.dry:
@@ -843,7 +937,8 @@ def _ship_tick(actor: Fighter, log: list[str]) -> None:
 
 def _repair_wanted(actor: Fighter, ab: dict) -> bool:
     L = ab.get("repair")
-    return bool(L and actor.layers and actor.layer_max[L] and actor.layers[L] < actor.layer_max[L] * REPAIR_WHEN
+    line = STYLE_REPAIR.get(actor.style, REPAIR_WHEN) if actor.side == "players" else REPAIR_WHEN
+    return bool(L and actor.layers and actor.layer_max[L] and actor.layers[L] < actor.layer_max[L] * line
                 and actor.cap >= ab.get("cap", 0))
 
 
@@ -900,6 +995,7 @@ def _ship_extras(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log
     live = [f for f in foes if f.alive]
     if drones and live:
         t = rng.choice(_targets(live))
+        drones *= (1 + actor.passives.get("drone_power", 0)) * (1 - actor.drones_lost)
         dmg = max(1, round(actor.stat("mag") * drones * rng.uniform(0.9, 1.1) - t.stat("def") * 0.2))  # drones need no guns
         _deal(t, dmg)
         log.append(f"🛸 {actor.name}'s drones hit {t.name} for {dmg}{_down(t)}")
@@ -925,8 +1021,9 @@ def _use(actor: Fighter, ab_id: str, target: Fighter | None, allies: list[Fighte
         for spec in ab.get("apply", []):
             if spec.get("to", "target") != to:
                 continue
+            chance = spec.get("chance", 100) + (actor.passives.get("ewar", 0) if ab.get("ewar") else 0)
             for f in who:
-                note = add_status(actor, f, spec["status"], spec.get("stacks", 1), spec.get("chance", 100),
+                note = add_status(actor, f, spec["status"], spec.get("stacks", 1), chance,
                                   spec.get("rounds"), spec.get("amount"), stat, rng)
                 if note:
                     notes.append(note if len(who) == 1 else f"{f.name}: {note}")
@@ -977,6 +1074,8 @@ def _use(actor: Fighter, ab_id: str, target: Fighter | None, allies: list[Fighte
                     log += _strike(actor, t, ab_id, rng, foes, area=ab["target"] == "all")
         else:
             notes = apply_list(targets, "target")
+            for t in targets:
+                notes += _drain(actor, t, ab)
             log.append(f"📡 {actor.name} uses {ab['name']}"
                        + (f" on {targets[0].name}" if len(targets) == 1 else "")
                        + (f" · {', '.join(notes)}" if notes else " · no effect"))
@@ -986,6 +1085,23 @@ def _use(actor: Fighter, ab_id: str, target: Fighter | None, allies: list[Fighte
     ally_notes = apply_list(allies, "allies")
     if ally_notes:
         log.append(f"✨ {', '.join(ally_notes)}")
+
+
+def _drain(actor: Fighter, t: Fighter, ab: dict) -> list[str]:
+    """Energy neutralizers drain a target's capacitor; a Nosferatu steals it for you (a little from ships
+    that don't use one: their reactor)."""
+    amount = ab.get("neut") or ab.get("nos")
+    if not amount:
+        return []
+    amount = round(amount * (1 + actor.passives.get("capwar", 0)))
+    took = min(t.cap, amount) if t.cap_max else 0
+    if t.cap_max:
+        t.cap -= took
+    if ab.get("nos") and actor.cap_max:
+        got = took or round(amount * 0.6)
+        actor.cap = min(actor.cap_max, actor.cap + got)
+        return [f"⚡ stole {got} capacitor"]
+    return [f"⚡ -{took} capacitor"] if took else []
 
 
 def _status_line(everyone: list[Fighter]) -> str:

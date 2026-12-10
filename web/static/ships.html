@@ -268,6 +268,7 @@ function openDetail(id) {
     <h3>${esc(s.name)}</h3><div class="cls">${esc(s.class)} · ${esc(s.size_name)}</div>
     <div class="big">${shipSvg(s)}</div>
     <div class="desc">${esc(s.desc)}</div>
+    ${s.bonus ? `<div class="desc"><b>Hull bonuses:</b> ${esc(s.bonus)}</div>` : ""}
     <div class="sect">IN A FIGHT</div>
     <div class="stats"><div class="stat"><div class="k">Fight level</div><div class="v">${s.level}</div></div>
       ${Object.entries(s.combat).map(([k, v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("")}</div>

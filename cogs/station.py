@@ -480,11 +480,11 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
 
         def capital(b):
             return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
-        def big(b):  # ship modules and rigs: the second menu (ship plans are on the Ship & structure plans screen)
+        def big(b):  # high and mid slot modules: the second menu (low slot, rigs and ships: Ship & structure plans)
             kind, pid, _ = BLUEPRINTS[b]["makes"]
-            return kind == "part" and PARTS[pid]["type"] != "charge"
+            return kind == "part" and U.part_slot(pid) in ("high", "mid")
         sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")
-                and not structure_plan(b) and BLUEPRINTS[b]["makes"][0] != "hull"]
+                and not structure_plan(b) and BLUEPRINTS[b]["makes"][0] != "hull" and not low_plan(b)]
         shop = [b for b in sold if not big(b)]
         caps = [b for b in sold if big(b)]
         if shop:
@@ -503,7 +503,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
                 emoji=U.SLOT_ICON[U.part_slot(BLUEPRINTS[b]["makes"][1])],
                 description=about(b)[:100]) for b in caps][:25],
-                placeholder="Buy ship module and rig plans…", row=3))
+                placeholder="Buy high and mid slot module plans…", row=3))
         items.append(NavButton("struct_bps", label="Ship & structure plans", emoji="🚀", row=4))
     if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
@@ -591,9 +591,22 @@ def structure_plans_screen(c: Character, note: str | None = None) -> dict:
                              f"{U.job_minutes(c, b) / 60:.1f} h build · fee {BLUEPRINTS[b]['fee']:,} Cr")[:100])
                 for b in ships][:25], placeholder="Buy a ship plan…", row=0))
         items.append(NavSelect("st_buy", options[:25], placeholder="Buy a structure plan…", row=1))
-    items += [NavButton("industry", label="Industry", emoji="🏭", row=2), NavButton("hub", row=2, **BACK)]
+        lows = [b for b in BLUEPRINTS if low_plan(b) and not BLUEPRINTS[b].get("invented_from")]
+        items.append(NavSelect("low_buy", [discord.SelectOption(
+            label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
+            emoji=U.SLOT_ICON[U.part_slot(BLUEPRINTS[b]["makes"][1])],
+            description=(f"{U.part_slot(BLUEPRINTS[b]['makes'][1]).title()} · copies of {U.copy_runs(b)} runs · "
+                         + _mats_text(c, b))[:100]) for b in lows][:25], placeholder="Buy low slot module and rig plans…",
+            row=2))
+    items += [NavButton("industry", label="Industry", emoji="🏭", row=3), NavButton("hub", row=3, **BACK)]
     return embed_screen("🚀 Ship & structure plans", "\n".join(lines), nav_view(*items), note,
                         discord.Color.from_rgb(150, 200, 255))
+
+
+def low_plan(b: str) -> bool:
+    """Low slot module and rig plans: sold on the Ship & structure plans screen."""
+    kind, pid, _ = BLUEPRINTS[b]["makes"]
+    return kind == "part" and U.part_slot(pid) in ("low", "rig")
 
 
 @action("struct_bps")
@@ -608,6 +621,11 @@ async def _st_buy(interaction, arg):
 
 @action("shp_buy")
 async def _shp_buy(interaction, arg):
+    await act(interaction, lambda c: U.buy_blueprint(c, arg), structure_plans_screen)
+
+
+@action("low_buy")
+async def _low_buy(interaction, arg):
     await act(interaction, lambda c: U.buy_blueprint(c, arg), structure_plans_screen)
 
 
@@ -707,6 +725,11 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                     f"{'s' if U.hardpoints(ship['hull']) > 1 else ''} · vs shields ×{vs['s']:.2f}, "
                                     f"armor ×{vs['a']:.2f}, hull ×{vs['h']:.2f}" if fire else "none (no damage in ship fights)"),
                   f"✨ Ship abilities (from what's fitted): {moves}",
+                  f"{U.SHIP_STYLES[ship.get('style', 'balanced')][0]} Fight style: "
+                  f"{U.SHIP_STYLES[ship.get('style', 'balanced')][1]}",
+                  *([f"🏳️ {HULLS[ship['hull']]['faction'].title()} hull: "
+                     f"{U.FACTION_SHIP_BONUS[HULLS[ship['hull']]['faction']]['text']}"]
+                    if HULLS[ship["hull"]].get("faction") in U.FACTION_SHIP_BONUS else []),
                   slot_line("high"), slot_line("mid"), slot_line("low"),
                   f"🔩 Rigs ({len(ship['rigs'])}/{U.slot_count(c, ship, 'rig')}): "
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none"),
@@ -761,16 +784,11 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
             if hulls:
                 items.append(NavSelect("hull_buy", hulls[:25], placeholder="Buy a ship…", row=2))
         if U.has_service(c, "shipyard") or U.has_service(c, "outfit"):
-            # Discord shows 25 options at most: parts you can fit first (weapons and miners top), then locked ones
-            def fits(k):
-                return not PARTS[k].get("license") or bool(U.perk(c, PARTS[k]["license"]))
-            ranked = sorted((k for k, p in PARTS.items() if p.get("price") and not p.get("crafted")),
-                            key=lambda k: (not fits(k), PARTS[k].get("role") is None, str(PARTS[k].get("tier"))))
-            store = [discord.SelectOption(label=f"{PARTS[k]['name']} · {PARTS[k]['price']:,} Cr"[:100], value=f"part.{k}",
-                                          emoji=("⛏️" if PARTS[k].get("role") == "miner" else U.SLOT_ICON[U.part_slot(k)])
-                                          if fits(k) else "🔒",
-                                          description=PARTS[k]["desc"][:100]) for k in ranked]
-            items.append(NavSelect("ship_buy", store[:25], placeholder="Buy a part…", row=3))
+            items.append(NavButton("modshop", label="Buy modules", emoji="🛒", style=discord.ButtonStyle.primary, row=3))
+        if ship:
+            icon, _ = U.SHIP_STYLES[ship.get("style", "balanced")]
+            items.append(NavButton("ship_style", label=f"Fight style: {ship.get('style', 'balanced').title()}",
+                                   emoji=icon, row=3))
     if ship and c.docked and not lock and U.insurance(ship)[0]:
         premium, payout = U.insurance(ship)
         cover = U.insured(ship, time.time())
@@ -804,6 +822,58 @@ async def _repair(interaction, arg):
 @action("ship_insure")
 async def _ship_insure(interaction, arg):
     await act(interaction, lambda c: U.insure_ship(c, time.time()), hangar_screen)
+
+
+def modshop_screen(c: Character, note: str | None = None) -> dict:
+    """Ship modules for sale here, a menu for each kind of slot (Discord menus hold 25 options)."""
+    def fits(k):
+        return not PARTS[k].get("license") or bool(U.perk(c, PARTS[k]["license"]))
+    sold = [k for k, p in PARTS.items() if p.get("price") and not p.get("crafted")]
+    lines = ["Tech I modules. Tech II ones are built by players (🏭 Industry) or bought on the 🏪 Exchange. "
+             "🔒 needs a License board node first.",
+             "🔴 **High:** weapons, miners, neutralizers, Nosferatus, remote repairers, drones",
+             "🔵 **Mid:** shields, capacitor, propulsion, targeting, electronic warfare, webs",
+             "🟠 **Low:** armor, damage and cargo upgrades · 🔧 **Rigs** · 💠 **Charges**",
+             f"\n💰 {c.gold:,} Cr"]
+    groups = (("high", ("high",), "Buy a high slot module…"), ("mid", ("mid",), "Buy a mid slot module…"),
+              ("low", ("low", "rig", "charge"), "Buy a low slot module, rig or charge…"))
+    items: list[discord.ui.Item] = []
+    if not needs_ship(c) and (U.has_service(c, "shipyard") or U.has_service(c, "outfit")):
+        for row, (key, slots, ph) in enumerate(groups):
+            ks = sorted((k for k in sold if U.part_slot(k) in slots), key=lambda k: (not fits(k), PARTS[k]["price"]))
+            if ks:
+                items.append(NavSelect(f"buy_{key}", [discord.SelectOption(
+                    label=f"{PARTS[k]['name']} · {PARTS[k]['price']:,} Cr"[:100], value=f"part.{k}",
+                    emoji=("⛏️" if PARTS[k].get("role") == "miner" else U.SLOT_ICON[U.part_slot(k)]) if fits(k) else "🔒",
+                    description=PARTS[k]["desc"][:100]) for k in ks][:25], placeholder=ph, row=row))
+    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=3), NavButton("hub", row=3, **BACK)]
+    return embed_screen("🛒 Ship modules", "\n".join(lines), nav_view(*items), note, discord.Color.from_rgb(120, 170, 255))
+
+
+@action("modshop")
+async def _modshop(interaction, arg):
+    await with_char(interaction, modshop_screen)
+
+
+async def _buy_module(interaction, arg):
+    await act(interaction, lambda c: U.buy_part(c, arg.split(".", 1)[1]) if arg.startswith("part.") else (False, "?"),
+              modshop_screen)
+
+
+for _k in ("high", "mid", "low"):
+    action(f"buy_{_k}")(_buy_module)
+
+
+@action("ship_style")
+async def _ship_style(interaction, arg):
+    def fn(c):
+        ship = U.active_ship(c)
+        if not ship:
+            return False, "No ship."
+        order = list(U.SHIP_STYLES)
+        ship["style"] = order[(order.index(ship.get("style", "balanced")) + 1) % len(order)]
+        return True, f"{U.SHIP_STYLES[ship['style']][0]} {U.SHIP_STYLES[ship['style']][1]}"
+    await act(interaction, fn, hangar_screen)
 
 
 @action("ship_use")

@@ -78,6 +78,7 @@ def catalog(c) -> dict:
                        "size": h.get("size", 1), "size_name": SIZE.get(h.get("size", 1), "frigate"),
                        "shape": h.get("shape", "frigate"), "color": h.get("color", [180, 180, 200]),
                        "faction": h.get("faction"), "level": U.hull_level(hull),
+                       "bonus": U.FACTION_SHIP_BONUS.get(h.get("faction"), {}).get("text", ""),
                        "combat": {STAT_NAMES.get(k, k): v for k, v in h["combat"].items()},
                        "hp": h["combat"].get("hp", 0), "power": max(h["combat"].get("str", 0), h["combat"].get("mag", 0)),
                        "def": h["combat"].get("def", 0), "cargo": h["cargo"], "mining": h["mining"],

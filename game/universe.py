@@ -445,6 +445,29 @@ MODULE_ABILITY = {  # what a fitted module lets your ship do in a fight
     "afterburner": "sh_afterburn", "afterburner_t2": "sh_afterburn",
     "hull_reinforcer": "sh_damage_control", "hull_reinforcer_t2": "sh_damage_control",
     "sleeper_core_rig": "sh_sleeper_lance",
+    "ecm_jammer": "sh_ecm", "ecm_jammer_t2": "sh_ecm",
+    "target_painter": "sh_painter", "target_painter_t2": "sh_painter",
+    "tracking_disruptor": "sh_disrupt", "tracking_disruptor_t2": "sh_disrupt",
+    "stasis_web": "sh_web", "stasis_web_t2": "sh_web",
+    "energy_neut": "sh_neut", "energy_neut_t2": "sh_neut",
+    "nosferatu": "sh_nos", "nosferatu_t2": "sh_nos",
+    "remote_shield": "sh_rr_shield", "remote_shield_t2": "sh_rr_shield",
+    "remote_armor": "sh_rr_armor", "remote_armor_t2": "sh_rr_armor",
+}
+FACTION_SHIP_BONUS = {  # what each faction's hulls are good at
+    "concord": {"weapon": "laser", "laser_cap": 0.25, "a_rep": 0.25, "rr": 0.25,
+                "text": "🔆 lasers +15% damage and 25% less capacitor · 🟠 armor repairs +25% · 🔧 remote repairs +25%"},
+    "compact": {"weapon": "missile", "s_rep": 0.25, "ewar": 15,
+                "text": "🚀 missiles +15% damage · 🔵 shield boosts +25% · 📡 electronic warfare +15% chance"},
+    "covenant": {"weapon": "gun", "drone_power": 0.5, "capwar": 0.5,
+                 "text": "🟡 guns +15% damage · 🛸 drones +50% damage · ⚡ neutralizers and Nosferatus +50%"},
+}
+FACTION_WEAPON_BONUS = 0.15
+SHIP_STYLES = {
+    "balanced": ("⚖️", "Balanced: repairs below 70%, electronic warfare on the main target, enemy logistics first"),
+    "aggressive": ("🔥", "Aggressive: big hits first, repairs only below 45%, ignores enemy logistics"),
+    "defensive": ("🛡️", "Defensive: repairs below 85%, jams and neuts the hardest hitter first"),
+    "support": ("🔧", "Support: remote-repairs squadmates early (below 85%), then electronic warfare"),
 }
 
 
@@ -483,7 +506,7 @@ SHIELD_REGEN = 0.015  # shields recharge this share of their max at the start of
 LASER_ACC = 8  # an all-laser fit's extra accuracy
 GUN_CRIT, GUN_CRITDMG = 3, 10  # an all-gun fit's extra crit chance and crit damage
 LAYER_STATS = {"shield": "s", "armor": "a", "hull": "h"}  # module bonuses that add HP to one layer
-SHIP_EXTRAS = ("cap", "cap_regen", "shield_rep", "armor_rep")  # module bonuses that aren't plain stats
+SHIP_EXTRAS = ("cap", "cap_regen", "shield_rep", "armor_rep", "ewar", "capwar", "rr")  # module bonuses that aren't plain stats
 
 
 def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
@@ -547,9 +570,19 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if fac and h.get("size", 1) >= 5 and fire:
         abilities.append("sh_doomsday")
     passives = ship_passives(c)
-    for e, pk in (("shield_rep", "s_rep"), ("armor_rep", "a_rep")):
+    for e, pk in (("shield_rep", "s_rep"), ("armor_rep", "a_rep"), ("ewar", "ewar"), ("capwar", "capwar"), ("rr", "rr")):
         if extras[e]:
-            passives[pk] = extras[e]
+            passives[pk] = passives.get(pk, 0) + extras[e]
+    drones = sum(PARTS[p].get("drones", 0) for p in ship["upgrades"] if p in PARTS)
+    if drones:
+        passives["drones"] = passives.get("drones", 0) + drones
+    fb = FACTION_SHIP_BONUS.get(fac)
+    if fb:
+        if fire:
+            stats["str"] = round(stats["str"] * (1 + FACTION_WEAPON_BONUS * mix.get(fb["weapon"], 0)))
+        for k, v in fb.items():
+            if k not in ("weapon", "text"):
+                passives[k] = passives.get(k, 0) + v
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives
