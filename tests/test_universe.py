@@ -2553,3 +2553,185 @@ def test_deep_sites_materials_and_boss():
     assert U.roll_structure_plan(next(s for s in c5["sites"] if s["id"] == "enclave"), rng) is None
     # what the deep materials are for
     assert "neutronium" in BLUEPRINTS["bp_fortress_kit"]["mats"] and "aether_vapor" in BLUEPRINTS["bp_open_sky"]["mats"]
+
+
+# ---------------------------------------------------------------- derelicts, distress calls, relic hunts
+def test_derelicts_two_of_each_size_per_band_and_a_station_in_every_wormhole():
+    from collections import Counter
+    from game import expeditions as X
+    from game import jspace as J
+    ds = X.derelicts(NOW)
+    for b in ("high", "low", "null"):
+        mine = [d for d in ds if d["band"] == b]
+        assert Counter(d["size"] for d in mine) == {"small": 2, "medium": 2, "large": 2}
+        assert all(X.band(d["system"]) == b for d in mine)
+    stations = [d for d in ds if d["station"]]
+    assert sorted(d["system"] for d in stations) == sorted(J.JSYS)
+    # bigger stations are likelier deeper in: over many rotations, class 6 has more large ones than class 1
+    big = Counter()
+    for k in range(200):
+        for d in X.derelicts(NOW + k * X.STATION_HOURS * 3600):
+            if d["station"] and d["size"] == "large":
+                big[d["cls"]] += 1
+    assert big["6"] / 5 > big["1"] / 10 * 3  # 5 class-6 systems vs 10 class-1 ones
+
+
+def _go_aboard(c, d):
+    from game import expeditions as X
+    in_space(c, d["system"], f"der:{d['id']}")
+    site = next(s for s in U.sites(c, NOW) if s["id"] == f"der:{d['id']}")
+    ok, msg = X.start(c, site, NOW)
+    assert ok, msg
+    return site
+
+
+def test_derelict_run_keeps_hp_between_rooms_and_pays_out_on_leaving(monkeypatch):
+    import random as R
+    from game import expeditions as X
+    c = pilot(10, ship=True)
+    d = next(x for x in X.derelicts(NOW) if x["band"] == "low" and x["size"] == "medium")
+    site = _go_aboard(c, d)
+    e = X.run(c)
+    assert e["rooms"] == 6 and e["hp"] == e["max"]
+    # you can't warp off while you're inside, and you can't go back into the same wreck
+    ok, msg = U.warp(c, "station:" + next(iter(SYSTEMS[d["system"]]["stations"]))["id"], NOW)
+    assert not ok and "on foot" in msg
+    # a hazard hurts and the hurt carries over
+    e["doors"] = [{"event": "hazard", "label": "Door 1", "hint": "x"}]
+    X.choose(c, 0, R.Random(1))
+    hurt = X.run(c)["hp"]
+    assert 0 < hurt < e["max"]
+    e["doors"] = [{"event": "loot", "label": "Door 1", "hint": "x"}]
+    X.choose(c, 0, R.Random(2))
+    assert X.run(c)["hp"] == hurt and X.run(c)["cr"] > 0
+    carried = X.run(c)["cr"]
+    gold = c.gold
+    ok, msg = X.leave(c, R.Random(3))
+    assert ok and c.gold == gold + carried and not X.run(c)
+    ok, msg = X.start(c, site, NOW)
+    assert not ok and "already" in msg
+
+
+def test_survivors_can_be_helped_or_robbed(monkeypatch):
+    import random as R
+    from game import expeditions as X
+    c = pilot(10, ship=True)
+    d = next(x for x in X.derelicts(NOW) if x["band"] == "high" and x["size"] == "large")
+    _go_aboard(c, d)
+    e = X.run(c)
+    e["doors"] = [{"event": "survivor", "label": "Door 1", "hint": "x"}]
+    X.choose(c, 0, R.Random(1))
+    assert X.run(c)["survivor"]
+    ok, _ = X.choose(c, 0)
+    assert not ok  # deal with them first
+    X.survivor(c, "help", R.Random(1))
+    assert len(X.run(c)["rescued"]) == 1
+    e["doors"] = [{"event": "survivor", "label": "Door 1", "hint": "x"}]
+    X.choose(c, 0, R.Random(5))
+    monkeypatch.setattr(X, "ROB_FIGHT", 0.0)
+    before = X.run(c)["cr"]
+    X.survivor(c, "rob", R.Random(1))
+    assert X.run(c)["cr"] > before
+    # rescued survivors either pay or just thank you on the way out
+    monkeypatch.setattr(X, "HELP_REWARD", 1.0)
+    gold = c.gold
+    ok, msg = X.leave(c, R.Random(9))
+    assert c.gold > gold and ("insist on paying" in msg or "blueprint" in msg)
+
+
+def test_dying_inside_loses_the_haul(monkeypatch):
+    import random as R
+    from game import expeditions as X
+    c = pilot(1, ship=True)
+    d = next(x for x in X.derelicts(NOW) if x["band"] == "null" and x["size"] == "large")
+    _go_aboard(c, d)
+    e = X.run(c)
+    e["cr"] = 5000
+    e["hp"] = 1
+    e["doors"] = [{"event": "pirates", "label": "Door 1", "hint": "x"}]
+    X.choose(c, 0, R.Random(1))
+    assert X.run(c)["over"] == "dead"
+    gold = c.gold
+    U.die(c, NOW, R.Random(1))
+    assert not X.run(c) and c.gold <= gold
+
+
+def test_distress_call_pays_when_the_settlement_is_safe(monkeypatch):
+    import random as R
+    from game import expeditions as X
+    calls = X.distress_calls(NOW)
+    assert len(calls) == X.DISTRESS_PER_SLOT
+    p = calls[0]
+    c = pilot(10, ship=True)
+    in_space(c, p["system"], f"pd:{p['id']}")
+    site = next(s for s in U.sites(c, NOW) if s["id"] == f"pd:{p['id']}")
+
+    def win(c, e, rng, scale, what):
+        e["fights"] += 1
+        return True, [f"⚔️ {what}: won."]
+    monkeypatch.setattr(X, "_fight", win)
+    assert X.start(c, site, NOW)[0]
+    while not X.run(c).get("over"):
+        doors = X.run(c)["doors"]
+        pick = next((i for i, x in enumerate(doors) if x["event"] == "evac"), 0)
+        X.choose(c, pick, R.Random(1))
+    e = X.run(c)
+    assert e["over"] == "cleared" and e["rooms"] == p["stages"]
+    gold = c.gold
+    ok, msg = X.leave(c, R.Random(1))
+    assert ok and "is safe" in msg and c.gold > gold + 1000
+
+
+def test_relic_hunt_signal_only_the_holder_sees_dig_and_deliver():
+    import random as R
+    from game import jspace as J
+    from game import relichunt as RH
+    c = pilot(10, ship=True)
+    dock_at(c, "port_calder")
+    board = RH.offers("port_calder", NOW)
+    h = next(x for x in board if x["tier"] == 1)
+    ok, msg = RH.accept(c, h["id"], NOW)
+    assert ok, msg
+    U.add_cargo(c, J.PROBE, 20)
+    in_space(c, h["system"])
+    other = pilot(10, ship=True)
+    other.user_id = 2
+    in_space(other, h["system"])
+    scans = 0
+    while RH.find(c, h["id"])["fix"] < 100:
+        U.scan(c, NOW, R.Random(scans))
+        scans += 1
+        assert scans < 20
+    assert scans >= 2  # it takes some probing
+    mine = [s for s in U.sites(c, NOW) if s["kind"] == "relic_hunt"]
+    assert len(mine) == 1 and not [s for s in U.sites(other, NOW) if s["kind"] == "relic_hunt"]
+    ok, _ = U.warp(c, mine[0]["id"], NOW)
+    U.transit_tick(c, NOW + 999)
+    assert ok and c.site == mine[0]["id"]
+    assert RH.start_dig(c, h["id"], R.Random(1))[0]
+    while RH.find(c, h["id"]).get("dig"):
+        d = RH.find(c, h["id"])["dig"]
+        RH.dig(c, h["id"], "brace" if d["reading"] == "quake" or d["integrity"] < 25 else "brush", R.Random(d["progress"]))
+    assert RH.find(c, h["id"])["has"]
+    from game.data import STATIONS
+    in_space(c, STATIONS["port_calder"]["system"], "station:port_calder")
+    gold = c.gold
+    ok, msg = U.dock(c)
+    assert ok and c.gold == gold + h["pay"] and not RH.active(c), msg
+
+
+def test_faint_relic_signals_need_scan_strength_and_die_with_your_ship():
+    import random as R
+    from game import jspace as J
+    from game import relichunt as RH
+    c = pilot(10, ship=True)
+    dock_at(c, "port_calder")
+    h = next(x for x in RH.offers("port_calder", NOW) if x["tier"] == 3)
+    RH.accept(c, h["id"], NOW)
+    U.add_cargo(c, J.PROBE, 5)
+    in_space(c, h["system"])
+    _, msg = U.scan(c, NOW, R.Random(1))
+    assert "need scan strength" in msg and RH.find(c, h["id"])["fix"] == 0
+    RH.find(c, h["id"])["has"] = True
+    lost, _ = U.die(c, NOW, R.Random(1))
+    assert not RH.active(c) and "went down with your ship" in U.death_note(c, lost)

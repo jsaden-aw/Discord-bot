@@ -816,6 +816,9 @@ def die(c, now: float, rng: random.Random | None = None, pos: dict | None = None
     ship, wreck = lose_ship(c, now, rng)
     lost = c.die(pos=pos)
     lost.update(ship, died_in=where)
+    from .relichunt import lose_carried  # relics you were carrying home go down with the ship
+    lost["relics"] = lose_carried(c) if ship.get("ship") else []
+    c.flags.pop("exp", None)
     if active_ship(c) is None:  # wake up and board a ship parked here, or the clone vats issue you a Skiff
         here = [i for i, s in enumerate(c.ships) if c.docked and s.get("at") == c.docked]
         if not here:
@@ -858,6 +861,8 @@ def death_note(c, lost: dict) -> str:
                  f"in {WRECK_MINUTES // 60} hours, and anyone can loot it.")
     if lost.get("insurance"):
         text += f"\n📜 Your insurance paid out **{lost['insurance']:,} Cr** for the lost ship."
+    for line in lost.get("relics", []):
+        text += "\n" + line
     if lost.get("skiff"):
         text += ("\n🚀 None of your ships is parked here, so the clone vats issued you a **Calder Skiff**. Your other "
                  "ships wait where you left them.")
@@ -964,6 +969,8 @@ def busy_reason(c) -> str | None:
     if c.game:
         what = {"hack": "hack", "mine": "mining run"}.get(c.game.get("type"), "mini-game")
         return f"You're in the middle of a {what}: finish it or warp off first."
+    if c.flags.get("exp"):
+        return f"You're on foot in **{c.flags['exp']['name']}**: get out first."
     return None
 
 
@@ -1167,7 +1174,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
             t = by_moon.get(i)
             name = f"Moon {i + 1} · {COMMODITIES[mat]['name']}" + (f" · 🏰 {t['owner_name']}'s tower" if t else "")
             out.append({"id": f"moon:{i}", "kind": "moon", "name": name, "moon": i, "mat": mat, "tower": t})
-        return out + _sig_sites(c, now) + _wreck_sites(wrecks)
+        from .expeditions import sites_here as exp_sites  # abandoned stations
+        return out + exp_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
     out = [{"id": f"station:{st['id']}", "kind": "station", "name": st["name"], "owner": st["owner"],
             "station": st["id"]} for st in s["stations"]]
     out += [{"id": f"gate:{g}", "kind": "gate", "name": f"{SYSTEMS[g]['name']} gate", "to": g} for g in s["gates"]]
@@ -1177,6 +1185,10 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += [dict(site, id=f"site:{site['id']}", kind="combat") for site in s.get("sites", [])]
     from .security import sites_here  # your accepted security missions in this system
     out += sites_here(c)
+    from .expeditions import sites_here as exp_sites  # derelicts and planetary distress calls
+    out += exp_sites(c, now)
+    from .relichunt import sites_here as relic_sites  # your pinned-down relic hunts (only you can see them)
+    out += relic_sites(c)
     return out + _sig_sites(c, now) + _wreck_sites(wrecks)
 
 
@@ -1221,6 +1233,8 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
         return False, TRANSIT_MSG
     if c.docked:
         return False, "Undock first."
+    if c.flags.get("exp"):
+        return False, f"You're on foot in **{c.flags['exp']['name']}**: get back to your ship first (Leave)."
     target = next((x for x in sites(c, now, towers, wrecks) if x["id"] == site_id), None)
     if not target:
         return False, "Nothing there any more."
@@ -1264,7 +1278,9 @@ def dock(c) -> tuple[bool, str]:
     stored_note = (f" 📜 {len(aboard)} blueprint{'s' if len(aboard) != 1 else ''} from your hold "
                    "went into storage here.") if aboard else ""
     who = f"{st['player_name']}'s structure" if st.get("pos_id") else owner_name(st["owner"])
-    return True, f"🛬 Docked at **{st['name']}** ({who}).{stored_note}"
+    from .relichunt import deliver  # relic hunts are handed in where they were posted
+    handed = "".join("\n" + x for x in deliver(c))
+    return True, f"🛬 Docked at **{st['name']}** ({who}).{stored_note}{handed}"
 
 
 def undock(c) -> tuple[bool, str]:
@@ -2346,8 +2362,11 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
     else:
         kept = " You recovered the probe."
     hidden = [w for w in J.at(c.location, now) if w["id"] not in c.bookmarks]
+    from .relichunt import probe as relic_probe  # your relic hunts' signals firm up with each probe
+    relic = "".join("\n" + x for x in relic_probe(c, rng))
     if not hidden:
-        return [], f"📡 No unknown signatures in this system.{kept} ({J.probes(c)} probes left)"
+        return [], (f"📡 No unknown wormhole signatures in this system.{kept} ({J.probes(c)} probes left)"
+                    if not relic else f"📡 Probes out.{kept} ({J.probes(c)} probes left)") + relic
     odds = scan_chance(c)
     found = [w for w in hidden if rng.random() < odds]
     if not found and perk(c, "sig_sure"):  # Signature Analysis: a scan never comes back empty-handed
@@ -2357,10 +2376,10 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
     rest = f" {left} signature{'s' if left != 1 else ''} still unresolved." if left else ""
     if not found:
         return [], f"📡 Probes picked up {len(hidden)} signature{'s' if len(hidden) > 1 else ''} but couldn't resolve " \
-                   f"any.{kept} ({J.probes(c)} probes left)"
+                   f"any.{kept} ({J.probes(c)} probes left)" + relic
     names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
     return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)"
-                   + earn_pp(c, "exploration", SCAN_PP * len(found)))
+                   + earn_pp(c, "exploration", SCAN_PP * len(found)) + relic)
 
 
 def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
