@@ -22,6 +22,7 @@ Defenses (weapons, shields, rigs, gas to power them) and Sleeper raids come in a
 already set. A structure is a plain dict (game/db.py keeps them). Docking stations are registered in
 data.STATIONS as "pos<id>" so every station feature (storage, industry, refining, the station screen) works there.
 """
+import random
 import time
 
 from . import jspace as J
@@ -57,7 +58,15 @@ ADDONS = {
                 "desc": "Industry: -10% materials, -20% build time; titans can be built here"},
     "lab": {"name": "Research Lab", "item": "addon_lab", "emoji": "🔬", "big": True,
             "desc": "Science: -25% copy, research and invention time, +10% invention odds"},
+    "generator": {"name": "Wormhole Generator", "item": "addon_wh_generator", "emoji": "🌀", "big": True,
+                  "desc": "Opens a wormhole to the kind of space you choose (1 h to spin up)"},
 }
+GEN_KINDS = ["hi", "lo", "null", "c1", "c2", "c3"]
+GEN_CHARGE_HOURS = 1  # spinning up
+GEN_OPEN_HOURS = 16  # how long the wormhole stays open
+GEN_GAS, GEN_GAS_COST = "veil_mist", 80  # from the structure hangar, per wormhole
+GEN_FUEL = 60  # fuel blocks from the structure's tank
+GEN_MAX_SIZE = 4  # takes battleships and freighters, wherever it goes (not capitals)
 REFINE_BONUS = 0.15
 FACTORY_MATS, FACTORY_TIME = 0.10, 0.20
 LAB_TIME, LAB_INVENT = 0.25, 0.10
@@ -170,8 +179,12 @@ def station_services_text(pos: dict) -> list[str]:
 
 
 def register(pos: dict) -> None:
-    """Puts a docking structure into data.STATIONS (or takes it out if it can't be docked at)."""
+    """Puts a docking structure into data.STATIONS (or takes it out if it can't be docked at), and its generated
+    wormhole, if any, into the open wormholes."""
     sid = station_id(pos)
+    J.GENERATED.pop(f"pos{pos['id']}", None)
+    if pos.get("gen") and has(pos, "generator"):
+        J.GENERATED[f"pos{pos['id']}"] = pos["gen"]
     if not size(pos)["dock"]:
         STATIONS.pop(sid, None)
         return
@@ -185,6 +198,44 @@ def register(pos: dict) -> None:
 
 def unregister(pos_id: int) -> None:
     STATIONS.pop(f"pos{pos_id}", None)
+    J.GENERATED.pop(f"pos{pos_id}", None)
+
+
+def generated(pos: dict, now: float) -> dict | None:
+    """The structure's generated wormhole, while it's spinning up or open."""
+    g = pos.get("gen")
+    return g if g and has(pos, "generator") and now < g["end"] else None
+
+
+def generate(pos: dict, kind: str, now: float) -> tuple[bool, str]:
+    """Spin up the Wormhole Generator: in an hour, a wormhole opens from here to a random system of that kind."""
+    if not has(pos, "generator"):
+        return False, "This structure has no Wormhole Generator."
+    if kind not in GEN_KINDS:
+        return False, "Pick where it should lead."
+    if not online(pos) or under_siege(pos):
+        return False, "The generator needs the structure online and not under siege."
+    if generated(pos, now):
+        return False, "The generator is already holding a wormhole open. One at a time."
+    if pos["hangar"].get(GEN_GAS, 0) < GEN_GAS_COST:
+        return False, f"It needs {GEN_GAS_COST} {COMMODITIES[GEN_GAS]['name']} in the structure hangar."
+    if pos["fuel"] < GEN_FUEL + fuel_rate(pos):
+        return False, f"It burns {GEN_FUEL} fuel blocks: load more fuel first."
+    n = pos.get("gen_n", 0) + 1
+    rng = random.Random(f"gen:{pos.get('id')}:{n}")
+    dest = rng.choice([d for d in J._pool(kind) if d != pos["system"]])
+    pos["hangar"][GEN_GAS] -= GEN_GAS_COST
+    if not pos["hangar"][GEN_GAS]:
+        del pos["hangar"][GEN_GAS]
+    pos["fuel"] -= GEN_FUEL
+    start = now + GEN_CHARGE_HOURS * 3600
+    pos["gen_n"] = n
+    pos["gen"] = {"id": f"g{pos.get('id')}-{n}", "a": pos["system"], "b": dest, "start": start,
+                  "end": start + GEN_OPEN_HOURS * 3600, "static": False, "generated": True,
+                  "max_size": GEN_MAX_SIZE, "owner": pos["owner"]}
+    return True, (f"🌀 The generator is spinning up. In an hour a wormhole to **{J.label(dest)}** opens here, "
+                  f"<t:{int(start)}:R>, and stays open for {GEN_OPEN_HOURS} hours. It takes ships up to "
+                  f"{J.SIZE_NAMES[GEN_MAX_SIZE]}. Anyone in this system can see it.")
 
 
 def station_online(st: dict, now: float | None = None) -> bool:
@@ -262,6 +313,8 @@ def remove_addon(pos: dict, addon: str) -> tuple[bool, str]:
         return False, "That add-on isn't fitted."
     pos["size"] = pos.get("size", "outpost")
     pos["addons"] = [a for a in addons(pos) if a != addon]
+    if addon == "generator":
+        pos.pop("gen", None)  # its wormhole collapses
     item = ADDONS[addon]["item"]
     pos["hangar"][item] = pos["hangar"].get(item, 0) + 1
     return True, f"Removed the **{ADDONS[addon]['name']}**: it's in the structure hangar."

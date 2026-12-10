@@ -1136,7 +1136,8 @@ def _wreck_sites(wrecks):
 def _sig_sites(c, now: float) -> list[dict]:
     """The wormholes here that you've scanned down (or came through)."""
     return [{"id": f"sig:{w['id']}", "kind": "signature", "sig": w, "eol": J.eol(w, now),
-             "name": f"Wormhole to {J.label(w['to'])}" + (" (end of life)" if J.eol(w, now) else "")}
+             "name": f"Wormhole to {J.label(w['to'])}" + (" (generated)" if w.get("generated") else "")
+                     + (" (end of life)" if J.eol(w, now) else "")}
             for w in J.known(c, now)]
 
 
@@ -2345,7 +2346,7 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
     if c.site != f"sig:{conn_id}":
         return False, "Warp to the wormhole first."
     size = HULLS[active_ship(c)["hull"]].get("size", 1)
-    limit = min(J.max_size(x) for x in (w["a"], w["b"])) + int(perk(c, "wh_mass"))  # Wormhole Navigation
+    limit = w.get("max_size") or min(J.max_size(x) for x in (w["a"], w["b"])) + int(perk(c, "wh_mass"))
     if size > limit:
         return False, (f"Your {HULLS[active_ship(c)['hull']]['class']} is too massive for this wormhole "
                        f"(it takes up to {J.SIZE_NAMES[limit]}).")

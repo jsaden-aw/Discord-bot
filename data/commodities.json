@@ -53,5 +53,6 @@
   "rig_struct_damage": {"name": "Structure Weapon Rig", "cat": "structure", "price": 150000, "vol": 500, "color": [255, 150, 120]},
   "rig_struct_shield": {"name": "Structure Shield Rig", "cat": "structure", "price": 150000, "vol": 500, "color": [120, 200, 255]},
   "rig_struct_cap": {"name": "Structure Capacitor Rig", "cat": "structure", "price": 120000, "vol": 500, "color": [255, 230, 150]},
-  "rig_struct_fuel": {"name": "Structure Fuel Rig", "cat": "structure", "price": 100000, "vol": 500, "color": [255, 190, 80]}
+  "rig_struct_fuel": {"name": "Structure Fuel Rig", "cat": "structure", "price": 100000, "vol": 500, "color": [255, 190, 80]},
+  "addon_wh_generator": {"name": "Wormhole Generator (add-on)", "cat": "structure", "price": 350000, "vol": 2000, "color": [170, 120, 255]}
 }

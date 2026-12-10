@@ -66,6 +66,18 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
     if P.has(t, "gas_siphon"):
         lines.append("🌫️ Gas siphon: " + (", ".join(f"{P.SIPHON_RATE.get(g, 10) / len(P.gases(t)):g} "
                                                     f"{COMMODITIES[g]['name']}/h" for g in P.gases(t)) or "no gas here"))
+    if P.has(t, "generator"):
+        g = P.generated(t, now)
+        if g and now < g["start"]:
+            lines.append(f"🌀 Wormhole Generator: spinning up. A wormhole to **{J.label(g['b'])}** opens "
+                         f"<t:{int(g['start'])}:R>.")
+        elif g:
+            lines.append(f"🌀 Wormhole Generator: holding open a wormhole to **{J.label(g['b'])}** until "
+                         f"<t:{int(g['end'])}:f> (<t:{int(g['end'])}:R>). Warp to it from space.")
+        else:
+            lines.append(f"🌀 Wormhole Generator: ready. Opening a wormhole costs {P.GEN_GAS_COST} "
+                         f"{COMMODITIES[P.GEN_GAS]['name']} from the hangar and {P.GEN_FUEL} fuel blocks; pick where "
+                         "it leads in the add-on menu.")
     lines.append(f"🏬 Structure hangar {P.hangar_volume(t):,.0f}/{P.hangar_m3(t):,} m³: "
                  + (", ".join(f"{n:,} {COMMODITIES[i]['name']}" for i, n in t["hangar"].items()) or "empty"))
     clone = (c.clone.get("pos") or {}).get("id") == t["id"]
@@ -98,10 +110,15 @@ def tower_screen(bot, c, note: str | None = None) -> dict:
         if aboard and len(have) < s["slots"]:
             fit.append(discord.SelectOption(label=f"Fit: {info['name']}", value=f"fit.{a}", emoji=info["emoji"],
                                             description=info["desc"][:100]))
+    if P.has(t, "generator") and not P.generated(t, now) and on:
+        fit += [discord.SelectOption(label=f"Open a wormhole to {J.KIND_LABEL[k]}", value=f"gen.{k}", emoji="🌀",
+                                     description=f"Opens in 1 h for {P.GEN_OPEN_HOURS} h · {P.GEN_GAS_COST} "
+                                                 f"{COMMODITIES[P.GEN_GAS]['name']}, {P.GEN_FUEL} fuel")
+                for k in P.GEN_KINDS]
     fit += [discord.SelectOption(label=f"Remove: {P.ADDONS[a]['name']}", value=f"rm.{a}", emoji="➖",
                                  description="Goes into the structure hangar") for a in have]
     if fit:
-        items.append(NavSelect("pos_addon", fit[:25], placeholder="Fit or remove an add-on…", row=2))
+        items.append(NavSelect("pos_addon", fit[:25], placeholder="Add-ons: fit, remove, open a wormhole…", row=2))
     dfit = defense_options(c, t)
     if dfit:
         items.append(NavSelect("pos_def", dfit[:25], placeholder="Fit or remove a defense or rig…", row=3))
@@ -218,6 +235,8 @@ action("pos_public")(_tower_act(lambda bot, c, t, arg: P.set_public(t, arg == "1
 
 def _addon(bot, c, t, arg):
     kind, _, a = arg.partition(".")
+    if kind == "gen":
+        return P.generate(t, a, time.time())
     return P.fit_addon(c, t, a) if kind == "fit" else P.remove_addon(t, a)
 
 

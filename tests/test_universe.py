@@ -2425,3 +2425,42 @@ def test_raid_screens_draw(tmp_path):
         R.step(t, t["fight"], "fire")
         s = W.raid_screen(bot, c, t)
         assert len(s["embed"].description) <= 4096 and len(s["view"].children) <= 25
+
+
+# ---------------------------------------------------------------- 🌀 the Wormhole Generator
+def test_wormhole_generator(tmp_path):
+    from game import pos as P, jspace as J
+    db, c, t, j = _citadel(tmp_path)
+    assert P.remove_addon(t, "lab")[0]
+    t["hangar"].pop("addon_lab")
+    c.cargo["addon_wh_generator"] = 1
+    assert P.fit_addon(c, t, "generator")[0]
+    now = time.time()
+    assert "Veil Mist" in P.generate(t, "hi", now)[1]  # needs gas in the hangar
+    t["hangar"]["veil_mist"] = 100
+    t["fuel"] = 500
+    ok, msg = P.generate(t, "hi", now)
+    assert ok and t["hangar"]["veil_mist"] == 20 and t["fuel"] == 440
+    assert not P.generate(t, "lo", now)[0]  # one at a time
+    db.save_tower(t)
+    g = t["gen"]
+    assert J.kind_of(g["b"]) == "hi"
+    in_space(c, j, None)
+    assert not any(w.get("generated") for w in J.known(c, now))  # still spinning up
+    later = g["start"] + 60
+    assert any(w["id"] == g["id"] for w in J.known(c, later))  # a beacon: no scanning needed
+    site = next(s for s in U.sites(c, later) if s.get("sig", {}).get("id") == g["id"])
+    assert "generated" in site["name"]
+    c.site = site["id"]
+    c.ships[0]["hull"] = next(h for h, v in HULLS.items() if v.get("size") == 4)  # too big for a Class 1 hole
+    ok, msg = U.enter_wormhole(c, g["id"], later)
+    assert ok and c.location == g["b"], msg
+    db2 = Database(str(tmp_path / "s.db"))  # a restart: the wormhole is still open
+    J.GENERATED.clear()
+    db2.register_towers()
+    assert J.find(g["id"], later)
+    assert J.find(g["id"], g["end"] + 1) is None  # closes on time
+    t = db2.tower(t["id"])
+    assert P.remove_addon(t, "generator")[0]
+    db2.save_tower(t)
+    assert J.find(g["id"], later) is None  # removing the generator collapses it

@@ -119,9 +119,12 @@ def _wanderers(slot: int) -> tuple:
     return tuple(out)
 
 
+GENERATED: dict[str, dict] = {}  # wormholes opened by players' Wormhole Generators (registered from structures)
+
+
 def connections(t: float) -> list[dict]:
     """Every wormhole open at time t."""
-    out = []
+    out = [w for w in GENERATED.values() if w["start"] <= t < w["end"]]
     for j in JSYS:
         phase = (int(j[-2:]) * 7919 % 100) / 100 * STATIC_HOURS * 3600
         out.append(_static(j, int((t + phase) // (STATIC_HOURS * 3600))))
@@ -148,7 +151,8 @@ def eol(w: dict, t: float) -> bool:
 # ---------------------------------------------------------------- what a pilot knows
 def known(c, t: float) -> list[dict]:
     """Wormholes in your system that you have scanned down (or came through)."""
-    return [w for w in at(c.location, t) if w["id"] in c.bookmarks]
+    return [w for w in at(c.location, t) if w["id"] in c.bookmarks
+            or (w.get("generated") and w["a"] == c.location)]  # a generator's end has a beacon: no scan needed
 
 
 def prune(c, t: float) -> None:

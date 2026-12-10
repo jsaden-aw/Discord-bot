@@ -77,5 +77,6 @@
   "bp_rig_struct_damage": {"makes": ["goods", "rig_struct_damage", 1], "price": 220000, "minutes": 420, "fee": 12000, "mats": {"tritan": 12000, "isogen": 2500, "zydrine": 500, "neural_lattice": 25, "sleeper_relics": 4}, "needs": "bp_tier2"},
   "bp_rig_struct_shield": {"makes": ["goods", "rig_struct_shield", 1], "price": 220000, "minutes": 420, "fee": 12000, "mats": {"tritan": 12000, "isogen": 2500, "nocturne": 800, "neural_lattice": 25, "sleeper_relics": 4}, "needs": "bp_tier2"},
   "bp_rig_struct_cap": {"makes": ["goods", "rig_struct_cap", 1], "price": 180000, "minutes": 360, "fee": 9000, "mats": {"tritan": 10000, "isogen": 2000, "fullerene": 250, "neural_lattice": 20, "veil_mist": 60}, "needs": "bp_tier2"},
-  "bp_rig_struct_fuel": {"makes": ["goods", "rig_struct_fuel", 1], "price": 150000, "minutes": 300, "fee": 8000, "mats": {"tritan": 10000, "pyron": 4000, "isogen": 1500, "neural_lattice": 15, "hollow_gas": 150}, "needs": "bp_tier2"}
+  "bp_rig_struct_fuel": {"makes": ["goods", "rig_struct_fuel", 1], "price": 150000, "minutes": 300, "fee": 8000, "mats": {"tritan": 10000, "pyron": 4000, "isogen": 1500, "neural_lattice": 15, "hollow_gas": 150}, "needs": "bp_tier2"},
+  "bp_addon_wh_generator": {"makes": ["goods", "addon_wh_generator", 1], "price": 600000, "minutes": 720, "fee": 30000, "mats": {"tritan": 30000, "mexal": 9000, "isogen": 5000, "zydrine": 1200, "moon_ichor": 150, "veil_mist": 300, "sleeper_relics": 12, "neural_lattice": 40}, "needs": "bp_tier2"}
 }
