@@ -92,7 +92,7 @@ def action(name: str):
     return wrap
 
 
-class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=r"neb:(?P<action>[a-z_]+)(?::(?P<arg>[\w-]+))?"):
+class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=r"neb:(?P<action>[a-z_]+)(?::(?P<arg>[\w.-]+))?"):
     def __init__(self, action_name: str, arg: str = "", *, label: str | None = None, emoji: str | None = None,
                  style: discord.ButtonStyle = discord.ButtonStyle.secondary, row: int | None = None,
                  disabled: bool = False):

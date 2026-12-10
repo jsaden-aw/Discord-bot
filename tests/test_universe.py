@@ -3337,3 +3337,12 @@ def test_trade_page_lists_my_sales(tmp_path):
     x, o = data["listings"][0], data["orders"][0]
     assert x["left"] == 1 and x["price"] == 999_999 and x["sold"] == 0
     assert o["side"] == "sell" and o["total"] == 20 and o["market"] > 0
+
+
+def test_button_ids_with_dots_still_route():
+    import re
+    from cogs.common import NavButton
+    pattern = NavButton.__discord_ui_compiled_template__
+    for cid in ("neb:ship_buy:hull.lancer", "neb:unk_do:u124786-redline-0.ride", "neb:rdig_go:abc123.brush",
+                "neb:hub", "neb:web:ships"):
+        assert pattern.fullmatch(cid), cid
