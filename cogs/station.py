@@ -480,11 +480,11 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
 
         def capital(b):
             return BLUEPRINTS[b]["makes"][0] == "hull" and HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted")
-        def big(b):  # rigs, ships and structures: the second menu
+        def big(b):  # rigs and ships: the second menu
             kind, pid, _ = BLUEPRINTS[b]["makes"]
-            return (kind == "hull" or (kind == "part" and PARTS[pid]["type"] == "rig")
-                    or (kind == "goods" and COMMODITIES[pid]["cat"] == "structure"))
-        sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")]
+            return kind == "hull" or (kind == "part" and PARTS[pid]["type"] == "rig")
+        sold = [b for b in BLUEPRINTS if offered(b) and not BLUEPRINTS[b].get("invented_from")
+                and not structure_plan(b)]
         shop = [b for b in sold if not big(b)]
         caps = [b for b in sold if big(b)]
         if shop:
@@ -500,16 +500,14 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 if kind == "hull":
                     return (f"{HULLS[pid]['class']} · {U.job_minutes(c, b) / 60:.1f} h build · "
                             f"fee {BLUEPRINTS[b]['fee']:,} Cr")
-                if kind == "goods":
-                    return (f"Structure · {U.job_minutes(c, b) / 60:.1f} h build · fee {BLUEPRINTS[b]['fee']:,} Cr · "
-                            "needs wormhole materials")
                 return f"Rig · copies of {U.copy_runs(b)} runs · " + _mats_text(c, b)
             items.append(NavSelect("cap_buy", [discord.SelectOption(
                 label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
                 emoji="👑" if capital(b) else "🚀" if BLUEPRINTS[b]["makes"][0] == "hull"
-                else "🏰" if BLUEPRINTS[b]["makes"][0] == "goods" else "🔩",
+                else "🔩",
                 description=about(b)[:100]) for b in caps][:25],
-                placeholder="Buy rig, ship and structure plans…", row=3))
+                placeholder="Buy rig and ship plans…", row=3))
+        items.append(NavButton("struct_bps", label="Structure plans", emoji="🏰", row=4))
     if c.docked:
         items.append(NavButton("storage", label="Station storage", emoji="📦", row=4))
         items.append(NavButton("exchange", label="Exchange", emoji="🏪", row=4))
@@ -551,6 +549,49 @@ async def _sci_go(interaction, arg):
 @action("cap_buy")
 async def _bp_buy(interaction, arg):
     await act(interaction, lambda c: U.buy_blueprint(c, arg), industry_screen)
+
+
+def structure_plan(b: str) -> bool:
+    kind, pid, _ = BLUEPRINTS[b]["makes"]
+    return kind == "goods" and COMMODITIES[pid]["cat"] == "structure"
+
+
+def structure_plans_screen(c: Character, note: str | None = None) -> dict:
+    """Plans for wormhole structures: kits, add-ons, defenses and structure rigs. Built in Industry like anything
+    else; they need Advanced Industry and wormhole materials."""
+    plans = [b for b in BLUEPRINTS if structure_plan(b)]
+    mine = {b["bp"] for b in c.bps if b["kind"] == "bpo"}
+    lines = ["Plans for your own structures in wormhole space. Each is a **📘 original**: copy it, then build from the "
+             "copy in 🏭 Industry. All need **Advanced Industry** and wormhole materials (gas, moon materials, Sleeper "
+             "salvage).", ""]
+    groups = (("🏰 Kits", "kit"), ("🧩 Add-ons", "addon_"), ("🛡️ Defenses", "def_"), ("🔧 Structure rigs", "rig_struct"))
+    for title, key in groups:
+        got = [b for b in plans if BLUEPRINTS[b]["makes"][1].startswith(key) or
+               (key == "kit" and BLUEPRINTS[b]["makes"][1].endswith("_kit"))]
+        if got:
+            lines.append(f"**{title}:** " + ", ".join(
+                f"{U.product_name(b)}{' ✅' if b in mine else ''}" for b in got))
+    lines.append(f"\n💰 {c.gold:,} Cr")
+    options = [discord.SelectOption(
+        label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="🏰",
+        description=(f"{'You own this · ' if b in mine else ''}{BLUEPRINTS[b]['minutes'] / 60:.1f} h build · "
+                     f"fee {BLUEPRINTS[b]['fee']:,} Cr · " + _mats_text(c, b))[:100]) for b in plans]
+    items = []
+    if not needs_ship(c) and U.has_service(c, "industry"):
+        items.append(NavSelect("st_buy", options[:25], placeholder="Buy a structure plan…", row=0))
+    items += [NavButton("industry", label="Industry", emoji="🏭", row=1), NavButton("hub", row=1, **BACK)]
+    return embed_screen("🏰 Structure plans", "\n".join(lines), nav_view(*items), note,
+                        discord.Color.from_rgb(150, 200, 255))
+
+
+@action("struct_bps")
+async def _struct_bps(interaction, arg):
+    await with_char(interaction, structure_plans_screen)
+
+
+@action("st_buy")
+async def _st_buy(interaction, arg):
+    await act(interaction, lambda c: U.buy_blueprint(c, arg), structure_plans_screen)
 
 
 # ================================================================ station storage
@@ -831,12 +872,12 @@ def ship_node_screen(c: Character, node_id: str, note: str | None = None) -> dic
 
 @action("ship_board")
 async def _ship_board(interaction, arg):
-    await with_char(interaction, lambda c: ship_board_screen(c, full=arg == "full"))
+    await with_char(interaction, lambda c, n: ship_board_screen(c, n, full=arg == "full"))
 
 
 @action("ship_node")
 async def _ship_node(interaction, arg):
-    await with_char(interaction, lambda c: ship_node_screen(c, arg))
+    await with_char(interaction, lambda c, n: ship_node_screen(c, arg, n))
 
 
 @action("ship_unlock")

@@ -2095,6 +2095,9 @@ def test_industry_menus_fit_discord():
             vals = [o.value for o in i.item.options]
             assert len(vals) == len(set(vals)) <= 25, i.item.placeholder
     every = {o.value for i in screen["view"].children if hasattr(i.item, "options") for o in i.item.options}
+    plans = S.structure_plans_screen(c)
+    every |= {o.value for i in plans["view"].children if hasattr(i.item, "options") for o in i.item.options}
+    assert all(len(i.item.options) <= 25 for i in plans["view"].children if hasattr(i.item, "options"))
     assert {b for b in BLUEPRINTS if not BLUEPRINTS[b].get("invented_from")} <= every  # every plan is on sale
     assert any(v.startswith("iv.") for v in every)
 
@@ -2272,3 +2275,27 @@ def test_structure_screens_draw(tmp_path):
                 rows[i.item.row] = rows.get(i.item.row, 0) + 1
             assert all(n <= 5 for n in rows.values()), rows
         assert "Manage structure" in str([getattr(i.item, "label", "") for i in M.hub_screen(bot, User())["view"].children]) or not docked
+
+
+def test_license_board_buttons_draw(tmp_path, monkeypatch):
+    """The License board once failed to draw (its handler took the wrong arguments)."""
+    import asyncio
+    import cogs.station as S
+    from cogs.common import ACTIONS
+    db = Database(str(tmp_path / "s.db"))
+    c = pilot(5, ship=True)
+    c.user_id = 41
+    db.save(c)
+    drawn = []
+
+    async def fake_show(interaction, build, **k):
+        drawn.append(build())
+    monkeypatch.setattr(S, "show", fake_show)
+
+    class IA:
+        client = type("B", (), {"db": db})()
+        user = type("U", (), {"id": 41, "guild": None})()
+    node = next(iter(S.SHIP_TREE.nodes))
+    for name, arg in (("ship_board", ""), ("ship_board", "full"), ("ship_node", node)):
+        asyncio.run(ACTIONS[name](IA(), arg))
+    assert len(drawn) == 3 and all(d.get("view") for d in drawn)
