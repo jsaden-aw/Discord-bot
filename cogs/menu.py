@@ -466,6 +466,7 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
                NavButton("statguide", label="On-foot combat stats", emoji="📘"),
                NavButton("shipguide", label="Ship combat", emoji="🚀")]
     help_g = [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
+              NavButton("earn", label="How to earn", emoji="💰"),
               NavButton("how", label="How to play", emoji="📖"),
               NavButton("prof_howto", "", label="Profession guides", emoji="📘")]
     out = {"missions": missions, "trade": trade, "industry": industry, "ships": ships, "pilot": pilot_g,
@@ -976,8 +977,50 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 -# New? Do Juno's story first, then try Merc contracts and Mining. 📖 How to Play has the full rules."""
 
 
+EARN = [
+    ("💰 Credits (Cr): buy ships, modules, gear and everything else",
+     "• **Ship fights** (combat sites, anomalies, security missions, ambushes): the biggest bounties, growing fast "
+     "with the enemy level\n"
+     "• **Mining** and **gas**: sell ore or refine it into minerals (📈 Market)\n"
+     "• **Hacking** relic and data sites, **derelicts**, **distress calls**, **❔ unknown signatures**: loot to sell\n"
+     "• **Corp jobs**, **🧭 relic hunts**, **🦠 Xeno invasion** bounties\n"
+     "• **Trading** between stations, **industry** (build and sell, or list on the 🏪 Exchange)\n"
+     "• **Merc contracts** pay a little; their real reward is SP"),
+    ("🧠 SP: your character on foot (🧠 Skill board, levels, classes)",
+     "• **Merc contracts** and **guild jobs** (Station → ⚔️ Missions)\n"
+     "• **Derelicts**, **planetary distress calls** and **🦠 Xeno invasions**: every fight on foot\n"
+     "• **Juno's Last Run** (the story)\n"
+     "-# Spend it: unspent SP is lost when you die (unless you're insured)."),
+    ("✨ LP: your ships (🚀 License board: hulls, modules, rigs, piloting)",
+     "• **Ship fights only**: combat sites, anomalies, security missions, ambushes, Sleeper sites, raid defense\n"
+     "• More LP for tougher fights and in squads\n"
+     "-# Mining, hauling and exploration hulls cost far less LP than warships."),
+    ("🛠️ PP: your professions (one board each)",
+     "PP only comes from **jobs** someone hires you for, never just from playing:\n"
+     "• ⛏️ Mining · 🏭 Industry · 🔬 Research · 📈 Trade · 🧭 Navigation · 🔐 Hacking · ♻️ Salvaging: "
+     "**📋 Corp jobs** (Station → ⚔️ Missions)\n"
+     "• 🔭 Exploration: **🧭 relic hunts**, paid when you deliver\n"
+     "• 🤝 Diplomacy: **guild jobs**, **security missions** and **distress calls**\n"
+     "-# 📘 Profession guides say exactly which job pays which board."),
+]
+
+
+def earn_screen(note: str | None = None) -> dict:
+    view = nav_view(NavButton("guide", label="What can I do?", emoji="🗺️"),
+                    NavButton("prof_howto", "", label="Profession guides", emoji="📘"),
+                    NavButton("hub", label="Back", emoji="⬅️"))
+    return embed_screen("💰 How to earn Cr, SP, LP and PP", "Four currencies, each for a different part of you.", view,
+                        note, fields=EARN)
+
+
+@action("earn")
+async def _earn(interaction: discord.Interaction, arg: str):
+    await show(interaction, lambda: earn_screen())
+
+
 def guide_screen(note: str | None = None) -> dict:
-    view = nav_view(NavButton("how", label="How to play", emoji="📖"), NavButton("mlog", label="Mission log", emoji="📜"),
+    view = nav_view(NavButton("earn", label="How to earn Cr, SP, LP, PP", emoji="💰", style=discord.ButtonStyle.primary),
+                    NavButton("how", label="How to play", emoji="📖"), NavButton("mlog", label="Mission log", emoji="📜"),
                     NavButton("hub", label="Back", emoji="⬅️"))
     return embed_screen("🗺️ What can I do?", GUIDE, view, note)
 

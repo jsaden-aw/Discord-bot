@@ -3305,3 +3305,11 @@ def test_news_ticker_cycles_through_alerts():
     if items:
         assert all(line.startswith("📰 ") for line in lines)
         assert len(set(lines)) == len(items)  # every alert comes round
+
+
+def test_how_to_earn_fits_discord():
+    import cogs.menu as M
+    e = M.earn_screen()["embed"]
+    assert len(e.fields) == 4 and all(len(v) <= 1024 and len(n) <= 256 for n, v in M.EARN)
+    assert len(e) <= 6000
+    assert any(getattr(i, "custom_id", "") == "neb:earn" for i in M.guide_screen()["view"].children)
