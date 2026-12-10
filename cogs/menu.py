@@ -5,6 +5,7 @@
 - Every screen is one picture with buttons under it, and pressing a button redraws that same message.
 """
 import asyncio
+import itertools
 import logging
 import random
 import time
@@ -193,6 +194,32 @@ def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
 
 
 XENO = discord.Color.from_rgb(120, 230, 90)
+_TICK = itertools.count()  # the alert ticker moves on one item every time a station or space screen is drawn
+
+
+def alerts(now: float) -> list[str]:
+    """What's happening in the Reach right now: invasions first, then market news."""
+    from game import market as MK
+    out = []
+    inv = INV.state(now)
+    if inv.get("station"):
+        sid = inv["station"]
+        out.append(f"🦠 **Xeno alert:** {STATIONS[sid]['name']} in {SYSTEMS[STATIONS[sid]['system']]['name']} is overrun "
+                   f"({INV.stage(inv)[1]}). Dock there to fight.")
+    elif inv.get("news"):
+        out.append(inv["news"][0]["text"])
+    for e in sorted(MK.events(now), key=lambda e: -e["start"])[:4]:
+        out.append(("📈 " if e["kind"] == "shortage" else "📉 ") + e["headline"])
+    return out
+
+
+def ticker_line(now: float | None = None) -> str | None:
+    """One alert, a different one each time a screen is drawn: '📰 1/3 · ...'."""
+    items = alerts(time.time() if now is None else now)
+    if not items:
+        return None
+    i = next(_TICK) % len(items)
+    return f"📰 {i + 1}/{len(items)} · {items[i]}"
 
 
 def invasion_screen(c, note: str | None = None) -> dict:
@@ -532,6 +559,9 @@ def _docked_screen(bot, user, c, note):
                           "of the game." if st["id"] == "port_calder" else "Juno's at **Port Calder** in Teshra."))
     if st.get("blurb"):
         head.append(f"> {st['blurb']}")
+    tick = ticker_line()
+    if tick:
+        head.append(tick)
     head.append("")
     head += [line for svc_id, line in SERVICE_LINES if svc_id in svc]
     corps = MS.corps_at(st["id"])
@@ -611,6 +641,9 @@ def _space_screen(bot, user, c, note):
     for m in SEC.active(c):
         if m["system"] == c.location:
             head.append(f"🎯 Your mission **{m['name']}** is here: warp to **🎯 {m['name']}** and engage.")
+    tick = ticker_line()
+    if tick:
+        head.append(tick)
     head.append("")
     for kind, label in SITE_GROUPS:
         group = [x for x in sites if x["kind"] == kind]

@@ -3296,3 +3296,12 @@ def test_queen_fight_needs_a_squad():
     assert len(solo) == 1 and len(trio) == 2 and trio[0].max_hp > solo[0].max_hp
     merc = C.pick_enemies(20, 1, _r.Random(1))
     assert not any("Xeno" in f.name and "Stalker" not in f.name for f in merc)  # Xeno only turn up in invasions
+
+
+def test_news_ticker_cycles_through_alerts():
+    import cogs.menu as M
+    items = M.alerts(NOW)
+    lines = [M.ticker_line(NOW) for _ in range(len(items) * 2)]
+    if items:
+        assert all(line.startswith("📰 ") for line in lines)
+        assert len(set(lines)) == len(items)  # every alert comes round
