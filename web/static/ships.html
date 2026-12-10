@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Ship Catalog</title>
+<style>
+  :root {
+    --panel: rgba(12, 16, 32, 0.82);
+    --edge: rgba(110, 125, 190, 0.35);
+    --text: #eef2ff;
+    --muted: #96a0bf;
+    --accent: #7c8cff;
+    --good: #6ee7b7;
+    --lock: #fbbf24;
+    --font: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #05060f; color: var(--text); font-family: var(--font); }
+  #bg { position: fixed; inset: 0; z-index: -1; }
+  main { max-width: 1320px; margin: 0 auto; padding: 84px 20px 90px; }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; backdrop-filter: blur(6px);
+           box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+
+  /* header */
+  #head { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; padding: 22px 26px; }
+  #head h1 { margin: 0; font-size: 34px; letter-spacing: .5px; }
+  #head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; max-width: 640px; line-height: 1.5; }
+  .chip { padding: 5px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; border: 1px solid; white-space: nowrap;
+          color: #c4f1ff; border-color: #78dcff; background: rgba(120,220,255,.1); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; align-items: center; }
+  .pill { font-family: var(--font); font-weight: 700; font-size: 13px; border-radius: 99px; padding: 7px 14px; cursor: pointer;
+          border: 1px solid var(--edge); background: rgba(12,16,32,.7); color: var(--muted); transition: all .2s; }
+  .pill:hover { color: var(--text); border-color: var(--accent); }
+  .pill.on { background: var(--accent); color: #0a0c18; border-color: var(--accent); }
+  .bar .gap { flex: 1; }
+
+  /* lines */
+  .line { margin-top: 18px; padding: 16px 18px 18px; }
+  .line h2 { margin: 0; font-size: 18px; display: flex; gap: 10px; align-items: baseline; }
+  .line h2 span { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .track { display: flex; align-items: stretch; gap: 0; margin-top: 14px; overflow-x: auto; padding-bottom: 6px; }
+  .arrow { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; color: rgba(124,140,255,.55); font-size: 22px; }
+  .card { flex: 0 0 220px; border-radius: 14px; padding: 12px 14px 14px; cursor: pointer; position: relative;
+          background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.07);
+          transition: transform .2s, border-color .2s, box-shadow .2s; }
+  .card:hover { transform: translateY(-3px); border-color: var(--hue); box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 1px var(--hue) inset; }
+  .card.sel { border-color: var(--hue); box-shadow: 0 0 0 2px var(--hue) inset, 0 0 28px var(--glow); }
+  .card.dim { opacity: .28; }
+  .card .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .card .name { font-weight: 800; font-size: 17px; }
+  .card .cls { color: var(--muted); font-size: 12px; margin-top: 1px; min-height: 15px; }
+  .badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+  .badge.lv { background: rgba(124,140,255,.18); color: #c7d2ff; }
+  .tags { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; min-height: 20px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid; }
+  .tag.ok { color: var(--good); border-color: rgba(110,231,183,.5); }
+  .tag.lock { color: var(--lock); border-color: rgba(251,191,36,.5); }
+  .tag.own { color: #f9a8d4; border-color: rgba(249,168,212,.55); }
+  .art { height: 86px; margin: 4px -6px; }
+  .art svg { width: 100%; height: 100%; overflow: visible; }
+  .card:hover .flame, .card.sel .flame { animation: flick .18s infinite alternate; }
+  @keyframes flick { from { opacity: .55; } to { opacity: 1; } }
+  .mini { display: grid; grid-template-columns: 54px 1fr; gap: 3px 8px; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+  .mini .t { height: 6px; border-radius: 99px; background: rgba(255,255,255,.07); align-self: center; overflow: hidden; }
+  .mini .t div { height: 100%; border-radius: 99px; background: var(--hue); }
+
+  /* detail drawer */
+  #detail { position: fixed; top: 74px; right: 18px; bottom: 18px; width: 420px; z-index: 15; padding: 20px 22px; overflow-y: auto;
+            transform: translateX(470px); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  #detail.open { transform: none; }
+  #detail .x { position: absolute; top: 12px; right: 14px; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
+  #detail h3 { margin: 0; font-size: 28px; }
+  #detail .cls { color: var(--hue); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; font-size: 12px; margin-top: 3px; }
+  #detail .big { height: 150px; margin: 10px -10px 4px; }
+  #detail .big svg { width: 100%; height: 100%; overflow: visible; }
+  #detail .desc { color: #cfd6f5; font-style: italic; font-size: 14px; line-height: 1.5; }
+  .sect { font-size: 12px; letter-spacing: 2px; color: var(--muted); font-weight: 800; margin: 18px 0 8px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 10px; }
+  .stat .k { font-size: 10px; letter-spacing: 1.3px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+  .stat .v { font-size: 19px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .get { margin: 0; padding: 0; list-style: none; }
+  .get li { background: rgba(255,255,255,.035); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 13.5px; line-height: 1.45; }
+  .lic { padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; }
+  .lic.ok { background: rgba(110,231,183,.1); color: var(--good); }
+  .lic.lock { background: rgba(251,191,36,.1); color: var(--lock); }
+  .btn { font-family: var(--font); font-weight: 800; font-size: 14px; border-radius: 10px; padding: 10px 14px; cursor: pointer; width: 100%;
+         margin-top: 16px; border: 1px solid var(--hue); background: transparent; color: var(--text); }
+  .btn:hover { background: var(--hue); color: #0a0c18; }
+
+  /* compare tray */
+  #compare { margin-top: 18px; padding: 16px 18px; display: none; }
+  #compare.show { display: block; }
+  #compare h2 { margin: 0 0 10px; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.06); font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
+  td.best { color: var(--good); font-weight: 800; }
+  td .rm { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; }
+  .err { text-align: center; color: var(--muted); padding: 120px 20px; font-size: 18px; line-height: 1.6; }
+  @media (min-width: 1100px) { body.drawer main { margin-right: 450px; } }
+  main { transition: margin .35s cubic-bezier(.2,.8,.2,1); }
+  @media (max-width: 900px) {
+    #detail { top: auto; left: 10px; right: 10px; bottom: 70px; width: auto; max-height: 72vh; transform: translateY(110%); }
+    .card { flex-basis: 190px; }
+    #head h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main id="main"><div class="err">Loading the catalog…</div></main>
+<aside id="detail" class="panel"></aside>
+<script src="/static/nav.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const fmt = n => typeof n === "number" ? (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 })) : n;
+let D = null, filter = "all", only = "all", selected = null, compare = [];
+
+// drifting starfield
+const bg = $("bg"), bx = bg.getContext("2d");
+let stars = [];
+function size() {
+  const d = devicePixelRatio || 1; bg.width = innerWidth * d; bg.height = innerHeight * d; bx.setTransform(d, 0, 0, d, 0, 0);
+  stars = Array.from({ length: Math.round(innerWidth * innerHeight / 1600) }, () => ({ x: Math.random() * innerWidth,
+    y: Math.random() * innerHeight, r: Math.random() < .9 ? .7 : 1.5, a: .2 + Math.random() * .8, v: .03 + Math.random() * .15, p: Math.random() * 6.28 }));
+}
+function sky(t) {
+  const W = innerWidth, H = innerHeight, g = bx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#070917"); g.addColorStop(1, "#0d1226"); bx.fillStyle = g; bx.fillRect(0, 0, W, H);
+  const glow = selected ? D.ships[selected].color : [124, 140, 255];
+  const rg = bx.createRadialGradient(W * .75, H * .3, 0, W * .75, H * .3, W * .6);
+  rg.addColorStop(0, rgb(glow, .12)); rg.addColorStop(1, rgb(glow, 0)); bx.fillStyle = rg; bx.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    s.x -= s.v; if (s.x < 0) s.x += W;
+    bx.fillStyle = `rgba(220,225,255,${s.a * (.6 + .4 * Math.sin(t / 900 + s.p))})`; bx.fillRect(s.x, s.y, s.r, s.r);
+  }
+  requestAnimationFrame(sky);
+}
+size(); addEventListener("resize", size); requestAnimationFrame(sky);
+
+// ---- ship drawings: one silhouette per hull shape, scaled by size, tinted by the hull's colour
+let uid = 0;
+function shipSvg(s) {
+  const id = "g" + (uid++), c = rgb(s.color), d = rgb(s.color.map(v => v * .5)), l = rgb(s.color.map(v => Math.min(255, v + 70)));
+  const k = { 1: .62, 2: .74, 3: .86, 4: .95, 5: 1.05 }[s.size] || .7;
+  const defs = `<defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${l}"/>
+    <stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>
+    <radialGradient id="${id}f"><stop offset="0" stop-color="#e0f2fe"/><stop offset=".4" stop-color="${c}"/><stop offset="1" stop-color="${rgb(s.color, 0)}"/></radialGradient></defs>`;
+  const flame = (x, y, r) => `<ellipse class="flame" cx="${x}" cy="${y}" rx="${r * 2.2}" ry="${r}" fill="url(#${id}f)"/>`;
+  const st = `stroke="rgba(255,255,255,.35)" stroke-width="1"`;
+  let body = "";
+  switch (s.shape) {
+    case "runner":
+      body = flame(48, 50, 6) + `<path d="M56 50 L92 36 L170 46 L196 50 L170 54 L92 64 Z" fill="url(#${id})" ${st}/>
+        <path d="M100 38 L118 26 L126 40 Z M100 62 L118 74 L126 60 Z" fill="${d}"/><circle cx="168" cy="50" r="3" fill="#e0f2fe"/>`;
+      break;
+    case "hauler":
+      body = flame(38, 42, 7) + flame(38, 58, 7) + `<rect x="46" y="30" width="34" height="40" rx="6" fill="${d}" ${st}/>
+        ${[0, 1, 2].map(i => `<rect x="${84 + i * 30}" y="28" width="27" height="44" rx="3" fill="url(#${id})" ${st}/>`).join("")}
+        <path d="M174 32 L198 44 L198 56 L174 68 Z" fill="${c}" ${st}/><circle cx="188" cy="50" r="3" fill="#e0f2fe"/>`;
+      break;
+    case "barge":
+      body = flame(40, 50, 8) + `<path d="M48 36 L150 30 L186 50 L150 70 L48 64 Z" fill="url(#${id})" ${st}/>
+        <path d="M90 32 L110 10 L124 12 L118 31 Z M90 68 L110 90 L124 88 L118 69 Z" fill="${d}" ${st}/>
+        <circle cx="117" cy="11" r="4" fill="#fde68a"/><circle cx="117" cy="89" r="4" fill="#fde68a"/>
+        <rect x="70" y="44" width="60" height="12" rx="4" fill="${d}"/><circle cx="170" cy="50" r="3.5" fill="#e0f2fe"/>`;
+      break;
+    case "explorer":
+      body = flame(46, 50, 6) + `<path d="M54 50 L96 40 L176 46 L196 50 L176 54 L96 60 Z" fill="url(#${id})" ${st}/>
+        <path d="M120 42 L132 14 L138 14 L134 42 Z" fill="${d}"/><ellipse cx="136" cy="12" rx="12" ry="4" fill="none" stroke="${l}" stroke-width="2"/>
+        <path d="M84 56 L70 76 L92 58 Z" fill="${d}"/><circle cx="186" cy="50" r="2.5" fill="#e0f2fe"/>
+        <circle cx="136" cy="12" r="2" fill="#a5f3fc"/>`;
+      break;
+    default: { // frigate line: warships grow wings, decks and engines with size
+      const big = s.size || 1;
+      const engines = Math.min(4, big);
+      body = Array.from({ length: engines }, (_, i) => flame(30, 50 + (i - (engines - 1) / 2) * 12, 6)).join("") +
+        `<path d="M38 50 L70 ${34 - big * 2} L150 ${38 - big} L198 50 L150 ${62 + big} L70 ${66 + big * 2} Z" fill="url(#${id})" ${st}/>
+         <path d="M96 ${38 - big} L${126 + big * 4} ${18 - big * 3} L${140 + big * 3} ${38 - big} Z M96 ${62 + big} L${126 + big * 4} ${82 + big * 3} L${140 + big * 3} ${62 + big} Z" fill="${d}" ${st}/>` +
+        (big >= 3 ? `<rect x="80" y="44" width="70" height="12" rx="4" fill="${d}"/>` : "") +
+        (big >= 4 ? `<path d="M60 50 L80 40 L80 60 Z" fill="${l}" opacity=".5"/><circle cx="120" cy="50" r="5" fill="${l}" opacity=".8"/>` : "") +
+        (big >= 5 ? `<ellipse cx="118" cy="50" rx="70" ry="${30 + big}" fill="none" stroke="${l}" stroke-width="1.5" opacity=".35"/>` : "") +
+        `<circle cx="178" cy="50" r="3.5" fill="#e0f2fe"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 220 100">${defs}<g transform="translate(110 50) scale(${k}) translate(-118 -50)">${body}</g></svg>`;
+}
+
+const MAX = {};
+function maxes() {
+  for (const key of ["hp", "power", "def", "cargo", "mining", "scan"])
+    MAX[key] = Math.max(...Object.values(D.ships).map(s => s[key]));
+}
+const bar = (s, key) => `<div class="t"><div style="width:${Math.round(100 * Math.sqrt(s[key] / MAX[key] || 0))}%"></div></div>`;
+
+function shown(s) {
+  if (filter === "fly") return s.licensed;
+  if (filter === "own") return s.owned > 0;
+  if (filter === "lock") return !s.licensed;
+  return true;
+}
+
+function card(s) {
+  const tags = (s.owned ? `<span class="tag own">🛸 You own ${s.owned > 1 ? s.owned : "one"}</span>` : "") +
+    (s.licensed ? `<span class="tag ok">✅ Licensed</span>` : `<span class="tag lock">🔒 Locked</span>`);
+  return `<div class="card ${selected === s.id ? "sel" : ""} ${shown(s) ? "" : "dim"}" data-id="${s.id}"
+      style="--hue:${rgb(s.color)};--glow:${rgb(s.color, .35)}">
+    <div class="top"><div class="name">${esc(s.name)}</div><span class="badge lv">LV ${s.level}</span></div>
+    <div class="cls">${esc(s.class)}</div>
+    <div class="art">${shipSvg(s)}</div>
+    <div class="mini"><span>HP</span>${bar(s, "hp")}<span>Attack</span>${bar(s, "power")}<span>Cargo</span>${bar(s, "cargo")}
+      <span>Mining</span>${bar(s, "mining")}<span>Scan</span>${bar(s, "scan")}</div>
+    <div class="tags">${tags}</div></div>`;
+}
+
+function render() {
+  const lines = D.lines.filter(l => only === "all" || l.id === only);
+  $("main").innerHTML = `
+    <section id="head" class="panel">
+      <div><h1>📖 Ship catalog</h1>
+        <p>Every ship in the game, in the lines you can grow along. Click a ship for its full specs and how to get one;
+        add ships to compare them side by side. 🔒 ships need their node on the 🚀 License board first.</p></div>
+      <span class="chip">🚀 ${fmt(D.lp)} LP to spend</span>
+    </section>
+    <div class="bar">
+      <button class="pill ${only === "all" ? "on" : ""}" data-line="all">All lines</button>
+      ${D.lines.map(l => `<button class="pill ${only === l.id ? "on" : ""}" data-line="${l.id}">${l.emoji} ${esc(l.title)}</button>`).join("")}
+    </div>
+    <div class="bar">
+      ${[["all", "Show all"], ["fly", "✅ I can fly"], ["lock", "🔒 Still locked"], ["own", "🛸 I own"]].map(([k, t]) =>
+        `<button class="pill ${filter === k ? "on" : ""}" data-filter="${k}">${t}</button>`).join("")}
+      <span class="gap"></span>
+    </div>
+    <section id="compare" class="panel ${compare.length ? "show" : ""}"></section>
+    ${lines.map(l => `<section class="line panel"><h2>${l.emoji} ${esc(l.title)} <span>${esc(l.blurb)}</span></h2>
+      <div class="track">${l.ships.map((id, i) => (i ? `<div class="arrow">➜</div>` : "") + card(D.ships[id])).join("")}</div></section>`).join("")}`;
+  renderCompare();
+}
+
+function renderCompare() {
+  const el = $("compare");
+  if (!el) return;
+  el.classList.toggle("show", compare.length > 0);
+  if (!compare.length) { el.innerHTML = ""; return; }
+  const ships = compare.map(id => D.ships[id]);
+  const rows = [["Fight level", s => s.level], ["HP", s => s.hp], ["Attack", s => s.power], ["Defense", s => s.def],
+    ["Cargo m³", s => s.cargo], ["Mining", s => s.mining], ["Scan", s => s.scan],
+    ["Upgrade slots", s => s.slots.upgrade], ["Rig slots", s => s.slots.rig]];
+  el.innerHTML = `<h2>⚖️ Compare <button class="pill" id="clear">Clear</button></h2><div style="overflow-x:auto"><table>
+    <tr><th></th>${ships.map(s => `<th style="color:${rgb(s.color)}">${esc(s.name)} <button class="rm" data-rm="${s.id}" title="Remove">✕</button></th>`).join("")}</tr>
+    ${rows.map(([name, f]) => { const vals = ships.map(f), best = Math.max(...vals);
+      return `<tr><th>${name}</th>${vals.map(v => `<td class="${ships.length > 1 && v === best && v > 0 ? "best" : ""}">${fmt(v)}</td>`).join("")}</tr>`; }).join("")}
+    <tr><th>License</th>${ships.map(s => `<td>${s.licensed ? "✅" : "🔒 " + esc(s.license.replace("🔒 License board: ", ""))}</td>`).join("")}</tr>
+    </table></div>`;
+}
+
+function openDetail(id) {
+  selected = id;
+  const s = D.ships[id], el = $("detail");
+  el.style.setProperty("--hue", rgb(s.color));
+  el.innerHTML = `<button class="x" title="Close">✕</button>
+    <h3>${esc(s.name)}</h3><div class="cls">${esc(s.class)} · ${esc(s.size_name)}</div>
+    <div class="big">${shipSvg(s)}</div>
+    <div class="desc">${esc(s.desc)}</div>
+    <div class="sect">IN A FIGHT</div>
+    <div class="stats"><div class="stat"><div class="k">Fight level</div><div class="v">${s.level}</div></div>
+      ${Object.entries(s.combat).map(([k, v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${fmt(v)}</div></div>`).join("")}</div>
+    <div class="sect">FOR WORK</div>
+    <div class="stats"><div class="stat"><div class="k">Cargo</div><div class="v">${fmt(s.cargo)} m³</div></div>
+      <div class="stat"><div class="k">Mining</div><div class="v">${fmt(s.mining)}</div></div>
+      <div class="stat"><div class="k">Scan</div><div class="v">${fmt(s.scan)}</div></div>
+      <div class="stat"><div class="k">Upgrade slots</div><div class="v">${s.slots.upgrade}</div></div>
+      <div class="stat"><div class="k">Rig slots</div><div class="v">${s.slots.rig}</div></div>
+      <div class="stat"><div class="k">You own</div><div class="v">${s.owned}</div></div></div>
+    <div class="sect">LICENSE</div>
+    <div class="lic ${s.licensed ? "ok" : "lock"}">${esc(s.license)}</div>
+    <div class="sect">HOW TO GET ONE</div>
+    <ul class="get">${s.get.map(g => `<li>${esc(g)}</li>`).join("")}</ul>
+    <button class="btn" id="cmp">${compare.includes(id) ? "✓ In the comparison" : "⚖️ Add to comparison"}</button>`;
+  el.classList.add("open");
+  document.body.classList.add("drawer");
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("sel", c.dataset.id === id));
+}
+
+function closeDetail() {
+  selected = null;
+  $("detail").classList.remove("open");
+  document.body.classList.remove("drawer");
+  document.querySelectorAll(".card.sel").forEach(c => c.classList.remove("sel"));
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-id],[data-line],[data-filter],[data-rm],#clear,#cmp,.x");
+  if (!t) return;
+  if (t.dataset.id) openDetail(t.dataset.id);
+  else if (t.dataset.line) { only = t.dataset.line; render(); }
+  else if (t.dataset.filter) { filter = t.dataset.filter; render(); }
+  else if (t.dataset.rm) { compare = compare.filter(x => x !== t.dataset.rm); renderCompare(); if (selected) openDetail(selected); }
+  else if (t.id === "clear") { compare = []; renderCompare(); if (selected) openDetail(selected); }
+  else if (t.id === "cmp" && selected && !compare.includes(selected)) {
+    compare = [...compare, selected].slice(-4); renderCompare(); openDetail(selected);
+    $("compare").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  else if (t.classList.contains("x")) closeDetail();
+});
+addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+
+fetch("/api/ships").then(r => r.json().then(j => [r.status, j])).then(([status, j]) => {
+  if (status !== 200) {
+    $("main").innerHTML = `<div class="err">${j.error === "login" ? "Your login expired. Open a fresh link from Discord (📖 Ship catalog → 🌐 Open in browser)."
+      : "No character found. Press /play in Discord first."}</div>`;
+    return;
+  }
+  D = j; maxes(); render();
+}).catch(() => { $("main").innerHTML = `<div class="err">Couldn't reach the bot. Try again in a moment.</div>`; });
+</script>
+</body>
+</html>

@@ -3,65 +3,8 @@ import discord
 
 from cogs.common import NavButton, NavSelect, action, class_color, embed_screen, nav_view, show
 from game import universe as U
-from game.data import BLUEPRINTS, FACTIONS, HULLS
-from game.professions import SHIP_TREE, perk
-
-LINES = {  # key: (title, emoji, what the line is for, hulls from small to big)
-    "starter": ("Starter ships", "🚀", "Free or cheap all-rounders to get you going.",
-                ["skiff", "rustwing", "lancer", "wayfinder"]),
-    "mining": ("Mining", "⛏️", "Bigger holds and stronger lasers for asteroid belts.", ["prospector", "bedrock", "maw"]),
-    "haul": ("Hauling", "📦", "Move goods between stations: from a van to a freighter.", ["mule", "packhorse", "atlas"]),
-    "gas": ("Gas harvesting", "☁️", "Skim gas clouds in wormhole space for fuel and structure parts.",
-            ["siphon", "mistcaller", "vortex"]),
-    "concord": ("Halcyon Concord warships", "🔷", "Concord combat line: frigate up to titan.", []),
-    "compact": ("Vashti Free Compact warships", "🌹", "Compact combat line: frigate up to titan.", []),
-    "covenant": ("Ashen Covenant warships", "🔥", "Covenant combat line: frigate up to titan.", []),
-}
-for _fac in ("concord", "compact", "covenant"):
-    LINES[_fac][3].extend(sorted((k for k, h in HULLS.items() if h.get("faction") == _fac), key=lambda k: HULLS[k]["size"]))
-SIZE = {1: "frigate", 2: "cruiser-size", 3: "battleship-size", 4: "capital", 5: "supercapital"}
-
-
-def _license(c, hull: str) -> tuple[bool, str]:
-    """(you hold it, its License board node and cost)"""
-    h = HULLS[hull]
-    if not h.get("license"):
-        return True, "no license needed"
-    node = next((k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get(h["license"])), None)
-    have = bool(perk(c, h["license"]))
-    cost = SHIP_TREE.cost(node) if node else 0
-    return have, ("✅ licensed" if have else f"🔒 License board: **{SHIP_TREE.nodes[node]['name']}** ({cost:,} LP)"
-                  if node else "🔒 license")
-
-
-def _blueprint(hull: str) -> dict | None:
-    return next((dict(b, id=k) for k, b in BLUEPRINTS.items() if isinstance(b, dict)
-                 and b.get("makes", [None, None])[:2] == ["hull", hull]), None)
-
-
-def how_to_get(hull: str) -> str:
-    h = HULLS[hull]
-    bits = []
-    if h.get("shipyard") and not h.get("crafted") and h.get("price") is not None:
-        if h.get("faction"):
-            f = FACTIONS[h["faction"]]
-            bits.append(f"🛒 **{h['price']:,} Cr** at {f['name']} shipyards (friends only: +{U.GOOD_STANDING} standing)")
-        else:
-            bits.append(f"🛒 **{h['price']:,} Cr** at any shipyard")
-    elif hull == "skiff":
-        bits.append("🧬 free: the clone vats issue one when you have no ship")
-    elif hull == "rustwing":
-        bits.append("🚀 from Juno's story (finish **Juno's Last Run**)")
-    bp = _blueprint(hull)
-    if bp:
-        where = "at an industry office" + (f" ({FACTIONS[h['faction']]['name']} friends only)" if h.get("faction") else "")
-        bits.append(f"🏭 build it: blueprint **{bp['price']:,} Cr** {where}, or found in fights and hacking sites")
-    if h.get("crafted"):
-        bits.append("🏪 or buy one from another pilot on the Exchange")
-    if h.get("size", 1) >= 5:
-        bits.append("🏰 titans are only built at a Citadel or Fortress with a Manufacturing Array")
-    return "\n".join(bits) or "Not sold anywhere."
-
+from game.data import HULLS
+from game.shipcatalog import LINES, SIZE, STAT_NAMES, _license, how_to_get
 
 def catalog_screen(c, note: str | None = None) -> dict:
     lines = ["Every ship in the game, in the lines you can grow along. Pick a line to compare its ships, then a ship "
@@ -73,6 +16,7 @@ def catalog_screen(c, note: str | None = None) -> dict:
                                                              description=blurb[:100])
                                       for key, (title, emoji, blurb, _) in LINES.items()],
                        placeholder="Pick a line…", row=0),
+             NavButton("web", "ships", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
              NavButton("ship_board", label="License board", emoji="🚀", row=1),
              NavButton("hub", label="Back", emoji="⬅️", row=1)]
     return embed_screen("📖 Ship catalog", "\n".join(lines), nav_view(*items), note, class_color(c.class_info))
@@ -97,10 +41,6 @@ def line_screen(c, key: str, note: str | None = None) -> dict:
              NavButton("ships", label="All lines", emoji="📖", row=1),
              NavButton("hub", label="Back", emoji="⬅️", row=1)]
     return embed_screen(f"{emoji} {title}", "\n".join(lines), nav_view(*items), note, class_color(c.class_info))
-
-
-STAT_NAMES = {"hp": "HP", "str": "Strength", "mag": "Magic", "def": "Defense", "res": "Resistance", "acc": "Accuracy",
-              "crit": "Crit", "spd": "Speed", "eva": "Evasion"}
 
 
 def ship_screen(c, hull: str, note: str | None = None) -> dict:

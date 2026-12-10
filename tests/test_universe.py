@@ -2798,3 +2798,30 @@ def test_station_mission_log_lives_in_the_missions_group(tmp_path):
     groups = M._station_groups(c, st, set(st["services"]), True)
     labels = {k: [b.item.label for b in v] for k, v in groups.items()}
     assert "Mission log" in labels["missions"] and "Ship catalog" in labels["ships"] and "Market" in labels["trade"]
+
+
+def test_ship_catalog_web_api(tmp_path):
+    import asyncio
+    from aiohttp.test_utils import TestClient, TestServer
+    from game.db import Database
+    from web.server import WebServer
+    db = Database(str(tmp_path / "w.db"))
+    c = pilot(5, ship=True)
+    db.save(c)
+    srv = WebServer(db, public_url="http://test")
+
+    async def go():
+        client = TestClient(TestServer(srv.app()))
+        await client.start_server()
+        try:
+            assert (await client.get("/api/ships")).status == 401
+            link = srv.login_link(c.user_id, "ships")
+            r = await client.get(link.replace("http://test", ""), allow_redirects=False)
+            assert r.headers["Location"] == "/ships"
+            client.session.cookie_jar.update_cookies(r.cookies)
+            data = await (await client.get("/api/ships")).json()
+            assert set(data["ships"]) == set(HULLS) and data["ships"]["rustwing"]["owned"] == 1
+            assert (await client.get("/ships")).status == 200
+        finally:
+            await client.close()
+    asyncio.run(go())

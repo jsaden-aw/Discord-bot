@@ -49,7 +49,8 @@ def grid_screen(bot, c: Character, note: str | None = None, back: bool = True, f
 
 
 WEB_PAGES = {"skill": ("🧠", "Skill board"), "licenses": ("🚀", "License board"), "map": ("🌌", "Star map"),
-             "profile": ("🪪", "Pilot profile"), "professions": ("🛠️", "Profession boards")}
+             "profile": ("🪪", "Pilot profile"), "professions": ("🛠️", "Profession boards"),
+             "ships": ("📖", "Ship catalog")}
 
 
 async def send_browser_link(bot, interaction: discord.Interaction, page: str = "skill"):
@@ -59,7 +60,7 @@ async def send_browser_link(bot, interaction: discord.Interaction, page: str = "
     emoji, label = WEB_PAGES.get(base, WEB_PAGES["skill"])
     url = bot.web.login_link(interaction.user.id, page if base in WEB_PAGES else "skill")
     text = (f"🌐 **Your {label.lower()} in the browser.** The tabs at the top switch between the Skill board, "
-            "License board, Profession boards, Star map and your profile. This link is just for you: it works once and expires in "
+            "License board, Profession boards, Star map, your profile and the Ship catalog. This link is just for you: it works once and expires in "
             "10 minutes. Don't share it.")
     view = discord.ui.View()
     view.add_item(discord.ui.Button(label=f"Open {label.lower()}", emoji=emoji, url=url))
