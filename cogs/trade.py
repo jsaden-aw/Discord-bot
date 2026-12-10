@@ -287,7 +287,17 @@ async def _collect(interaction, arg):
 def news_screen(c, note: str | None = None) -> dict:
     now = time.time()
     active = sorted(M.events(now), key=lambda e: -e["start"])
+    from game import invasion as INV
+    inv = INV.state(now)
     lines = []
+    if inv.get("station"):
+        lines.append(f"🦠 **XENO ALERT: {STATIONS[inv['station']]['name']} is overrun** · "
+                     f"{SYSTEMS[STATIONS[inv['station']]['system']]['name']} · {INV.stage(inv)[1]}\n-# Dock there and "
+                     "fight them out on foot, as a squad. Bounties for every pilot.")
+    for line in INV.headlines(now)[:4]:
+        lines.append(f"-# {line}")
+    if lines:
+        lines.append("")
     for e in active:
         mark = "📈" if e["kind"] == "shortage" else "📉"
         here = " 📍" if e["system"] == c.location else ""

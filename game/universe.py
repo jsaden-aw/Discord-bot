@@ -63,7 +63,8 @@ def has_service(c, service: str) -> bool:
     if st and st.get("pos_id"):  # a player structure: its add-ons only work while it has fuel
         from .pos import station_online
         return service in st["services"] and station_online(st)
-    return bool(st) and service in st["services"]
+    from .invasion import overrun  # an overrun station has no services until it's retaken
+    return bool(st) and service in st["services"] and not overrun(st["id"])
 
 
 def owner_name(owner: str | None) -> str:

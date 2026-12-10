@@ -3242,3 +3242,57 @@ def test_unknown_signature_screens_draw(tmp_path):
     assert any(getattr(i, "custom_id", "") == f"neb:unk:{sig['id']}" for i in screen["view"].children)
     ev = CU.event_screen(c, sig["id"])
     assert ev["embed"].title == UK.EVENTS[sig["event"]][0] and len(ev["view"].children) >= 2
+
+
+def test_xeno_invasion_lifecycle(tmp_path):
+    import cogs.menu as M
+    from game import invasion as INV
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    import time as _t
+    t0 = _t.time() - INV.FIRST_DELAY_HOURS * 3600 - 60
+    st = INV.state(t0)
+    assert st["station"] is None  # the first one waits a little
+    st = INV.state(t0 + INV.FIRST_DELAY_HOURS * 3600 + 1)
+    sid = st["station"]
+    assert sid and STATIONS[sid]["system"] not in INV.SAFE_SYSTEMS
+    assert Bot.db.world("invasion")["station"] == sid  # shared, saved
+    c = pilot(level=15, ship=True)
+    dock_at(c, sid)
+    assert INV.overrun(c.docked)
+    assert not any(U.has_service(c, s) for s in STATIONS[sid]["services"])
+    Bot.db.save(c)
+    screen = M.hub_screen(Bot(), User())
+    assert "OVERRUN" in screen["embed"].title
+    assert any(getattr(i, "custom_id", "") == "neb:inv_fight" for i in screen["view"].children)
+    now = _t.time()
+    site = INV.site(INV.state(now))
+    assert site["foot"] and site["invasion"] == "corridors" and site["bounty"] > 0
+    news = []
+    for key, _, need in INV.STAGES:
+        for _ in range(need):
+            news.append(INV.record_win(key, ["Ada"], now))
+    assert "free" in news[-1] and not INV.overrun(sid, now)
+    assert U.has_service(c, STATIONS[sid]["services"][0])
+    assert any("free" in h for h in INV.headlines(now))
+    later = INV.state(INV.state(now)["next"] + 1)
+    assert later["station"]
+    faded = INV.state(later["fade"] + 1)
+    assert faded["station"] is None and "navy" in faded["news"][0]["text"]
+    INV._STATE, INV.DB = None, None  # don't leave an invasion behind for other tests
+
+
+def test_queen_fight_needs_a_squad():
+    import random as _r
+    from game import combat as C, invasion as INV
+    solo = C.boss_group(INV.QUEEN, INV.POOLS["reactor"], [18], _r.Random(1), 20, INV.QUEEN_TOUGHNESS)
+    trio = C.boss_group(INV.QUEEN, INV.POOLS["reactor"], [18, 18, 18], _r.Random(1), 20, INV.QUEEN_TOUGHNESS)
+    assert len(solo) == 1 and len(trio) == 2 and trio[0].max_hp > solo[0].max_hp
+    merc = C.pick_enemies(20, 1, _r.Random(1))
+    assert not any("Xeno" in f.name and "Stalker" not in f.name for f in merc)  # Xeno only turn up in invasions

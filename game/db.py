@@ -121,12 +121,29 @@ class Database:
                 PRIMARY KEY (system, ore)
             )"""
         )
+        self.conn.execute(
+            """CREATE TABLE IF NOT EXISTS world (
+                key  TEXT PRIMARY KEY,
+                data TEXT NOT NULL
+            )"""
+        )
         self.conn.commit()
         self.refresh_control()
         from . import universe as U  # imported here: universe is a heavy module
         U.BELTS = self  # every player mines the same belts
+        from . import invasion as INV
+        INV.attach(self)  # one world: the Xeno invasion everyone sees
 
     # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
+    def world(self, key: str) -> dict | None:
+        """Shared world state (events everyone sees), as saved by set_world."""
+        row = self.conn.execute("SELECT data FROM world WHERE key = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def set_world(self, key: str, data: dict) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO world (key, data) VALUES (?, ?)", (key, json.dumps(data)))
+        self.conn.commit()
+
     def mined(self, system: str, ore: str, day: int) -> int:
         row = self.conn.execute("SELECT day, units FROM belt_mined WHERE system = ? AND ore = ?", (system, ore)).fetchone()
         return row[1] if row and row[0] == day else 0

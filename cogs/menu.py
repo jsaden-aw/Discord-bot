@@ -34,6 +34,7 @@ from game import missions as MS
 from game import pos as P
 from game import security as SEC
 from game import juno as JR
+from game import invasion as INV
 from game.story import INTRO, JUNO_CHAPTERS, JUNO_DEBRIEFS, LAST_RUN, PILOT, SHIP, SHIP_AI, pilot_line
 
 HOW_TO_PLAY = (
@@ -84,7 +85,7 @@ HOW_TO_PLAY = (
     "commodities between station markets, ⛏️ mine and refine ore, 🏭 build gear, ship parts and ships from "
     "blueprints, 🛸 buy ships and fit upgrades and rigs, and 📡 scan down wormholes into 45 systems of J-space (gas, moons, Sleepers; bring probes, they shift and collapse) and 🏰 anchor your own structures there. "
     "🛠️ Professions (Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging, Research, Diplomacy) each have their own board, paid in PP from jobs. Ship hulls, modules and rigs are on the 🚀 License board (LP from ship fights). 🛡️ Hull damage from fights and gas pockets stays until you repair at a station's 🛸 Hangar.\n\n"
-    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). If none of your ships is parked where you wake up, the clone vats issue you a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. When they jump you, press 💨 **Warp off** on the fight for a chance to escape: small hulls align fastest, and an afterburner, a warp accelerator and Navigation training help. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies, and each player is paid more: ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad of four.\n**📦 Cargo and storage:** each ship has its own hold, and everything else stays at the station where you left, bought or built it: parked ships, spare parts, crafted gear, blueprints and goods. 📦 **Station storage** (Hangar or Industry) shows what's where; 📦 **Cargo** moves goods between your hold and the station; in space you can jettison.\n**🏭 Industry:** a 📘 blueprint original can't build anything. Copy it into a 📄 copy with a few runs, then build from the copy at the same station. Tech II parts can't be bought anywhere: 🧪 invent a Tech II copy from a Tech I copy and Data Cores (it can fail), then build it with Advanced Industry. Products go into that station's storage, even if you've flown off. 🤝 **Trade with a pilot** (from 📦 Station storage) to hand something straight to another pilot docked at the same station, at a price you type or as a gift. Blueprints drop from ship fights (about 1 in 12) and hacking sites (more often if you crack the core); harder space drops better ones. A drop rides in your ship until you dock, and it's lost if your ship is destroyed first.\n**🏪 Exchange:** the player market (from 📈 Market, 🏭 Industry or 📦 Station storage). List parts, gear, supplies, blueprints and parked ships from a station's storage at your price; pilots anywhere in the same region (Concord Core, Vashti Expanse, Ashen Marches, the Frontier) can buy them, and what they buy waits in their storage at that station. NPC buyers slowly take what's priced near its crafted value. Advanced gear, rigs and capital ships aren't sold in shops: build them or buy them here.\n**🏰 Structures (wormhole space):** anchor one at any free moon, as many as you like. An **Outpost** (the Control Tower Kit) has a hangar and 1 add-on; a **Citadel** (3 add-ons) or **Fortress** (6) is a real station: dock, keep storage, refine and build there, public (anyone docks) or private (only you). Add-ons are built in 🏭 Industry from wormhole materials: Moon Drill, Gas Siphon, Hangar Bay, Clone Bay, Refinery Array (+15% yield), Manufacturing Array (cheaper, faster jobs; titans are only built at a Citadel or Fortress with one), Research Lab and **🌀 Wormhole Generator**: pick known space or wormhole space (the system is random), and an hour later a wormhole opens at your structure for 16 hours, big enough for freighters (it burns Veil Mist and fuel). Structures burn fuel blocks; out of fuel, add-ons stop.\n**🌌 Deep wormhole space (Classes 4-6):** reached only through Class 3 and deeper wormholes (or a Wormhole Generator). Sleeper Strongholds, and in Classes 5 and 6 the **Sleeper Citadel Core**, a boss for a squad that drops Sleeper Cores and structure plans (each once a day). Its moons and gas hold Voidglass, Neutronium, Dusk Plasma and Aether Vapor, needed for Fortresses, Wormhole Generators and titans.\n**🛡️ Sleeper raids:** every few days Sleepers raid each structure, harder in higher classes and against bigger structures. You get a message a day ahead. Fly there and press **Defend** to fight it yourself: fire, overload, boost shields, harden and recharge, managing capacitor and gas (Ember Haze for weapons, Hollow Gas for shields). Left alone, a structure only holds with every defense and rig slot filled (plans: 🏭 Industry → 🏰 Structure plans). Lose and it's reinforced (offline) for a day: win the fight in that time or it's destroyed, leaving a wreck.\n**🛰️ Derelicts:** there are always 2 small, 2 medium and 2 large derelict ships drifting in highsec, lowsec and nullsec, and an abandoned station in every wormhole system (bigger ones deeper in). Warp to one and go aboard on foot: pick a door each room (what you see behind it is usually right) and find loot, gas explosions, pirates stripping the place, or survivors you can help out (they may pay you when you escape, or only thank you) or rob. Your HP carries over; 🧪 supplies heal between rooms. Leave any time with what you found; die and you lose it.\n**🪐 Distress calls:** settlements on planets call for help (📜 Mission log lists them). Fly there, warp to the planet and go down: 3-5 stages where you hold the line, flank through the ruins or evacuate civilians (each group saved raises the pay).\n**🧭 Relic hunts:** collectors post hunts at every station (📜 Mission log → Relic hunts). The relic's signal is only visible to you: in its system, each 📡 probe firms up the fix, faster with better scan strength, and fainter signals need a minimum strength. Then dig it out: brush, chisel or brace against tremors. Nobody can hurt you there, but a collapse crushes the relic. Bring it back to the station that posted the hunt; it's lost if your ship is destroyed.\n**❔ Unknown signatures:** most systems hide 0-2 one-off events, new every 4 hours: solar flares, supply crates, escape pods, smuggler stashes, data vaults, drone nests, black-market traders, ancient gate fragments and more. 📡 Probe them down (weak and ghost signals need scan strength 1.2+ and 2.0+), warp to one and pick what to do: some pay out, some hurt your hull, some start a fight. Each pilot gets one go at each.\n**♻️ Reset board:** on the 🧠 Skill board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the 🧠 Skill board.\n"
+    "**⚖️ Factions:** the Halcyon Concord 🔷, the Vashti Free Compact 🌹 and the Ashen Covenant 🔥 are locked in a triangle: each is at war with the next. Jobs for one raise your standing with it and drop it with its enemy, and shift who holds the system. Good standing unlocks perks and better jobs; bad standing gets you refused at the docks.\n**💀 Death:** your ship always goes down with you, with its cargo (some may float in the wreck for 2 hours). You wake up in your clone wherever you last moved it, and lose any SP you hadn't spent (unless insured). If none of your ships is parked where you wake up, the clone vats issue you a free Calder Skiff.\n**🏴‍☠️ Pirates:** the lower the security, the likelier a gate camp when you jump in, and the faster pirates notice you mining or hacking. When they jump you, press 💨 **Warp off** on the fight for a chance to escape: small hulls align fastest, and an afterburner, a warp accelerator and Navigation training help. **⛏️ Mining** and **🔐 hacking** are mini-games: follow ore veins, or work your virus toward a relic cache's core.\n**🎖️ Class combos:** hold 2 or 3 class licenses and you go by a combo title (Medic + Warden = Sanctifier).\n**👥 Squads:** bigger squads face more and tougher enemies, and each player is paid more: ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad of four.\n**📦 Cargo and storage:** each ship has its own hold, and everything else stays at the station where you left, bought or built it: parked ships, spare parts, crafted gear, blueprints and goods. 📦 **Station storage** (Hangar or Industry) shows what's where; 📦 **Cargo** moves goods between your hold and the station; in space you can jettison.\n**🏭 Industry:** a 📘 blueprint original can't build anything. Copy it into a 📄 copy with a few runs, then build from the copy at the same station. Tech II parts can't be bought anywhere: 🧪 invent a Tech II copy from a Tech I copy and Data Cores (it can fail), then build it with Advanced Industry. Products go into that station's storage, even if you've flown off. 🤝 **Trade with a pilot** (from 📦 Station storage) to hand something straight to another pilot docked at the same station, at a price you type or as a gift. Blueprints drop from ship fights (about 1 in 12) and hacking sites (more often if you crack the core); harder space drops better ones. A drop rides in your ship until you dock, and it's lost if your ship is destroyed first.\n**🏪 Exchange:** the player market (from 📈 Market, 🏭 Industry or 📦 Station storage). List parts, gear, supplies, blueprints and parked ships from a station's storage at your price; pilots anywhere in the same region (Concord Core, Vashti Expanse, Ashen Marches, the Frontier) can buy them, and what they buy waits in their storage at that station. NPC buyers slowly take what's priced near its crafted value. Advanced gear, rigs and capital ships aren't sold in shops: build them or buy them here.\n**🏰 Structures (wormhole space):** anchor one at any free moon, as many as you like. An **Outpost** (the Control Tower Kit) has a hangar and 1 add-on; a **Citadel** (3 add-ons) or **Fortress** (6) is a real station: dock, keep storage, refine and build there, public (anyone docks) or private (only you). Add-ons are built in 🏭 Industry from wormhole materials: Moon Drill, Gas Siphon, Hangar Bay, Clone Bay, Refinery Array (+15% yield), Manufacturing Array (cheaper, faster jobs; titans are only built at a Citadel or Fortress with one), Research Lab and **🌀 Wormhole Generator**: pick known space or wormhole space (the system is random), and an hour later a wormhole opens at your structure for 16 hours, big enough for freighters (it burns Veil Mist and fuel). Structures burn fuel blocks; out of fuel, add-ons stop.\n**🌌 Deep wormhole space (Classes 4-6):** reached only through Class 3 and deeper wormholes (or a Wormhole Generator). Sleeper Strongholds, and in Classes 5 and 6 the **Sleeper Citadel Core**, a boss for a squad that drops Sleeper Cores and structure plans (each once a day). Its moons and gas hold Voidglass, Neutronium, Dusk Plasma and Aether Vapor, needed for Fortresses, Wormhole Generators and titans.\n**🛡️ Sleeper raids:** every few days Sleepers raid each structure, harder in higher classes and against bigger structures. You get a message a day ahead. Fly there and press **Defend** to fight it yourself: fire, overload, boost shields, harden and recharge, managing capacitor and gas (Ember Haze for weapons, Hollow Gas for shields). Left alone, a structure only holds with every defense and rig slot filled (plans: 🏭 Industry → 🏰 Structure plans). Lose and it's reinforced (offline) for a day: win the fight in that time or it's destroyed, leaving a wreck.\n**🛰️ Derelicts:** there are always 2 small, 2 medium and 2 large derelict ships drifting in highsec, lowsec and nullsec, and an abandoned station in every wormhole system (bigger ones deeper in). Warp to one and go aboard on foot: pick a door each room (what you see behind it is usually right) and find loot, gas explosions, pirates stripping the place, or survivors you can help out (they may pay you when you escape, or only thank you) or rob. Your HP carries over; 🧪 supplies heal between rooms. Leave any time with what you found; die and you lose it.\n**🪐 Distress calls:** settlements on planets call for help (📜 Mission log lists them). Fly there, warp to the planet and go down: 3-5 stages where you hold the line, flank through the ruins or evacuate civilians (each group saved raises the pay).\n**🦠 Xeno invasions:** every day or two the Xeno overrun a station somewhere outside Teshra (📰 Newswire says where). Its services are down until pilots dock there and fight them out on foot as a squad: the Corridors, the Hangar, then the Brood Queen in the Reactor. Progress is shared by everyone, every win pays a bounty and Xeno Tissue, and the queen's killers gain standing with the station's faction. Left alone for three days, the navy retakes it and pays nobody.\n**🧭 Relic hunts:** collectors post hunts at every station (📜 Mission log → Relic hunts). The relic's signal is only visible to you: in its system, each 📡 probe firms up the fix, faster with better scan strength, and fainter signals need a minimum strength. Then dig it out: brush, chisel or brace against tremors. Nobody can hurt you there, but a collapse crushes the relic. Bring it back to the station that posted the hunt; it's lost if your ship is destroyed.\n**❔ Unknown signatures:** most systems hide 0-2 one-off events, new every 4 hours: solar flares, supply crates, escape pods, smuggler stashes, data vaults, drone nests, black-market traders, ancient gate fragments and more. 📡 Probe them down (weak and ghost signals need scan strength 1.2+ and 2.0+), warp to one and pick what to do: some pay out, some hurt your hull, some start a fight. Each pilot gets one go at each.\n**♻️ Reset board:** on the 🧠 Skill board you can pay to refund all your SP and pick a new starting class.\n**Stats, status effects and combos:** 📘 **Stats & statuses** on the 🧠 Skill board.\n"
     "**🔔 Mission alerts:** get an @ping whenever someone launches a mission here."
 )
 
@@ -185,8 +186,56 @@ def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
     if c.transit:
         return transit_screen(c, note)
     if c.docked:
+        if INV.overrun(c.docked):
+            return invasion_screen(c, note)
         return _docked_screen(bot, user, c, note)
     return _space_screen(bot, user, c, note)
+
+
+XENO = discord.Color.from_rgb(120, 230, 90)
+
+
+def invasion_screen(c, note: str | None = None) -> dict:
+    """An overrun station: no services, just the fight to take it back."""
+    st = INV.state()
+    sid = st["station"]
+    key, name, need = INV.stage(st)
+    site = INV.site(st)
+    s = SYSTEMS[STATIONS[sid]["system"]]
+    lines = [f"🦠 **The Xeno hold {STATIONS[sid]['name']}.** Alarms, emergency lights, something moving in the vents. "
+             "Every service is down until the station is retaken.", "",
+             *INV.describe(st), "",
+             f"⚔️ **Next: {name}** · enemies around **level {site['level']}** · pays **{site['bounty']:,} Cr** each, "
+             f"SP and Xeno Tissue" + (" · the Brood Queen, with escorts for bigger squads" if key == "reactor" else ""),
+             f"-# On foot, as a squad (pilots docked here can join). Every win moves the liberation on for everyone. "
+             f"Killing the queen frees the station and raises your standing with its faction. If nobody does it by "
+             f"<t:{int(st['fade'])}:f>, the navy will (and pays nobody). A wipe counts as death.",
+             f"-# {s['name']} system · security {U.sec_label(s['sec'])}"]
+    items = [NavButton("inv_fight", label=f"Fight: {name.split(' ', 1)[1]}"[:80], emoji="⚔️",
+                       style=discord.ButtonStyle.danger, row=0)]
+    if c.flags.get("rustwing") and U.active_ship(c):
+        items.append(NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=0))
+    items += [NavButton("mlog", label="Mission log", emoji="📜", row=1),
+              NavButton("grp", "pilot", label="Pilot", emoji="🧑", row=1),
+              NavButton("news", label="Newswire", emoji="📰", row=1),
+              NavButton("hub", label="Refresh", emoji="🔄", row=1)]
+    return embed_screen(f"🦠 {STATIONS[sid]['name']}: OVERRUN", "\n".join(lines), nav_view(*items), note, XENO)
+
+
+@action("inv_fight")
+async def _inv_fight(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    if not c.docked or not INV.overrun(c.docked):
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ This station isn't overrun."))
+    site = INV.site(INV.state())
+    ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
+                                                         menu=True, site=site)
+    note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Pilots docked here can join."
+            if ok else f"❌ {msg}")
+    await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 
 
 log = logging.getLogger(__name__)
@@ -572,6 +621,8 @@ def _space_screen(bot, user, c, note):
             name = x["name"]
             if kind == "station":
                 name += f" ({FACTIONS[x['owner']]['emoji'] if x['owner'] else 'indep.'})"
+                if INV.overrun(x.get("station")):
+                    name += " 🦠 **overrun**"
             if x.get("anomaly") and U.site_done(c, x["anomaly"], now):
                 name += " ~~cleared~~"
             if x.get("level") and kind == "combat":
@@ -877,6 +928,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 🌌 **Travel**: highsec is safe; lowsec, nullsec and wormholes are riskier and richer.
 📡 **Probe scanning**: find wormholes, which move and collapse.
 🧭 **Relic hunts**: track down a hidden signal, then dig out the relic for a collector. *Station → ⚔️ Missions.*
+🦠 **Xeno invasions**: retake an overrun station on foot with your squad. *📰 Newswire says which one.*
 ❔ **Unknown signatures**: probe down a random event (flares, wrecks, smugglers, traders, Sleeper probes) and choose what to do. *In space → 📡 Launch probe.*
 
 **🏰 Endgame**
@@ -1159,6 +1211,14 @@ def mission_log_screen(bot, c, note: str | None = None) -> dict:
     if story_ready(c):
         lines += ["**📡 Story**",
                   f"🚀 **Juno's Last Run**: chapter {JR.done(c) + 1} of 3. Talk to Juno at **Port Calder**.", ""]
+    inv = INV.state(now)
+    if inv.get("station"):
+        isys = STATIONS[inv["station"]]["system"]
+        path = U.route(c.location, isys) if c.location in SYSTEMS else None
+        far = ("in this system" if isys == c.location else
+               f"{len(path)} jump{'s' if len(path) != 1 else ''} away" if path else "no gate route from here")
+        lines += ["**🦠 Xeno invasion**", f"**{STATIONS[inv['station']]['name']}** in {SYSTEMS[isys]['name']} "
+                  f"({far}) · {INV.stage(inv)[1]}: dock there to fight.", ""]
     secm = SEC.active(c)
     lines.append(f"**🎯 Security missions** ({len(secm)})")
     if secm:

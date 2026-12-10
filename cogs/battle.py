@@ -10,9 +10,10 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import invasion as INV
 from game import security as SEC
 from game import universe as U
-from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter, fx_snapshot
+from game.combat import boss_group, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter, fx_snapshot
 from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
 from game.story import RADIO_CONTACT, RADIO_LOSS, RADIO_WIN, radio
@@ -78,7 +79,8 @@ class LobbyView(discord.ui.View):
         self.members: list[int] = [leader.id]
         lc = cog.bot.db.get(leader.id)
         self.location = lc.location if lc else U.HOME  # squadmates must be in the same system...
-        self.station = lc.docked if lc and not site else None  # ...and, for fights on foot, docked at the same station
+        foot = not site or site.get("foot")  # an invasion is a site fought on foot
+        self.station = lc.docked if lc and foot else None  # ...and, for fights on foot, docked at the same station
         self.where = U.system(lc)["name"] if lc else "Teshra"
         self.spot = ground_spot(lc) if lc and not contract and not site else None  # where a merc job happens
         self.started = False
@@ -117,6 +119,11 @@ class LobbyView(discord.ui.View):
             what = (f"🚨 **{self.site['name']}!** {self.leader.display_name} got jumped in {self.where}. "
                     f"Pirates around level {self.site['level']}. Squadmates in the system can jump in to help. "
                     "Losing means losing your ship.\n" + run)
+        elif self.site and self.site.get("foot"):
+            what = (f"🦠 **{self.site['name']}** · {STATIONS[self.site['station']]['name']} · on foot · enemies around "
+                    f"**level {self.site['level']}** · pays **{self.site['bounty']:,} Cr each**, SP and Xeno Tissue.\n"
+                    "-# Every squad that wins moves the station's liberation on, for everyone. A wipe counts as "
+                    "death: unspent SP is lost.\n")
         elif self.site:
             lv = f" · enemy ships around **level {self.site['level']}**" if self.site.get("level") else ""
             what = (f"🚀 **{self.site['name']}** · {self.where}{lv} · pays **×{self.site.get('pay', 1):g} "
@@ -145,7 +152,7 @@ class LobbyView(discord.ui.View):
             return busy
         if c.location != self.location:
             return f"This squad is in **{self.where}**. You're in **{U.system(c)['name']}**: fly there first."
-        if self.site:  # a ship fight: in your ship, out in space
+        if self.site and not self.site.get("foot"):  # a ship fight: in your ship, out in space
             if c.docked:
                 return f"This is a ship fight out in space in **{self.where}**: undock to join."
             if not U.active_ship(c):
@@ -390,7 +397,7 @@ class BattleCog(commands.Cog):
             busy = U.busy_reason(leader)
             if busy:
                 return False, busy
-            if not site and not leader.docked:
+            if (not site or site.get("foot")) and not leader.docked:
                 return False, "Fights on foot start from a station: dock first."
         if user.id in self.busy:
             return False, "You're already in a battle."
@@ -504,7 +511,7 @@ class BattleCog(commands.Cog):
         if not chars:
             await message.edit(content="The squad disbanded.", embed=None, attachments=[], view=None)
             return {}
-        in_ship = site is not None  # combat sites, anomalies and ambushes are ship fights; merc jobs are on foot
+        in_ship = site is not None and not site.get("foot")  # sites are ship fights; merc jobs and invasions on foot
         players = [Fighter.from_character(c, in_ship) for c in chars]
         if in_ship:  # a damaged hull goes into the fight damaged
             for f, c in zip(players, chars):
@@ -520,9 +527,13 @@ class BattleCog(commands.Cog):
         avg_level = sum(levels) / len(levels)
         rng = random.Random()
         pool = U.ship_enemy_pool(here, site, avg_level) if in_ship else (site or {}).get("enemies") or here.get("enemies")
-        enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
-                               squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
-                               budget_scale=U.ship_squad_budget(len(chars)) if in_ship else 1.0)
+        if site and site.get("boss"):
+            enemies = boss_group(site["boss"], pool, levels, rng, site.get("level", 0), site.get("toughness", 1.0))
+        else:
+            enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
+                                   squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
+                                   budget_scale=(U.ship_squad_budget(len(chars)) if in_ship
+                                                 else (site or {}).get("budget", 1.0)))
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Work out the whole fight first, then replay it round by round.
@@ -579,11 +590,22 @@ class BattleCog(commands.Cog):
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
+                if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
+                    c.gold += site["bounty"]
+                    mission = f"🦠 Invasion bounty: **+{site['bounty']:,} Cr**."
+                    owner = STATIONS[site["station"]]["owner"]
+                    if site.get("boss") and owner:
+                        mission += " " + " · ".join(U.work_for(c, owner, INV.QUEEN_STANDING))
                 hull = hull_after(c)
                 self.bot.db.save(c)
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
                                      f"({spend})." + hull + (f"\n{loot}" if loot else "")
                                      + (f"\n{mission}" if mission else ""))
+            if site and site.get("invasion"):
+                news = INV.record_win(site["invasion"], [c.name for c in chars])
+                if news:
+                    lines.append(news)
+                    report = {uid: f"{r}\n{news}" for uid, r in report.items()}
             lines.append(radio(RADIO_WIN, wren=wren))
             color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":
