@@ -2860,3 +2860,20 @@ def test_every_web_page_and_api_answers(tmp_path):
         finally:
             await client.close()
     asyncio.run(go())
+
+
+def test_market_sells_from_station_storage():
+    from game.market import MemoryBook
+    c = pilot(5, ship=True)
+    dock_at(c, "aurel_exchange")
+    c.cargo.clear()
+    c.stash[c.docked] = {"isogen": 30}
+    c.cargo["isogen"] = 10
+    gold = c.gold
+    ok, msg = U.sell_goods(c, "isogen", 25, NOW, MemoryBook())
+    assert ok and c.gold > gold
+    assert c.stash[c.docked]["isogen"] == 5 and c.cargo.get("isogen") == 10  # storage first, hold untouched
+    c.gold = 10 ** 6
+    ok, msg = U.place_order(c, "sell", "isogen", 0, 15, NOW)
+    assert ok
+    assert U.mats_on_hand(c, "isogen") == 0

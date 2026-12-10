@@ -1404,13 +1404,13 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
         return False, "There's no market here."
     if not M.traded(item):
         return False, "Nobody here will buy that."
-    qty = min(qty, c.cargo.get(item, 0))
+    qty = min(qty, mats_on_hand(c, item))  # your hold and this station's storage both count
     if qty <= 0:
-        return False, "You don't have any of that."
+        return False, "You don't have any of that here."
     unit = sell_price(c, c.location, item, now, book.get(c.location, item, now))
     avg, delta = _bulk(unit, qty, -1, item)
     total = int(avg * qty)
-    take_cargo(c, item, qty)
+    _use_mats(c, {item: qty})
     c.gold += total
     book.add(c.location, item, delta, now)
     tax = round(sales_tax(c) * 100, 1)
@@ -1426,7 +1426,7 @@ def order_fee(c) -> float:
 
 
 def place_order(c, side: str, item: str, code: int, qty: int, now: float) -> tuple[bool, str]:
-    """A buy order (credits held in escrow) or a sell order (goods taken from your hold) at this station."""
+    """A buy order (credits held in escrow) or a sell order (goods taken from your hold and storage here)."""
     if not has_service(c, "market"):
         return False, "There's no market here."
     if not M.traded(item) or side not in ("buy", "sell") or code not in (0, 1, 2, 3):
@@ -1443,14 +1443,14 @@ def place_order(c, side: str, item: str, code: int, qty: int, now: float) -> tup
         fee = math.ceil(escrow * fee_rate)
         c.gold -= escrow + fee
     else:
-        qty = min(qty, c.cargo.get(item, 0))
+        qty = min(qty, mats_on_hand(c, item))  # your hold and this station's storage both count
         if qty <= 0:
-            return False, "You don't have any of that in your hold."
+            return False, "You don't have any of that here."
         fee = math.ceil(price * qty * fee_rate)
         if c.gold < fee:
             return False, f"The broker fee is {fee:,} Cr."
         c.gold -= fee
-        take_cargo(c, item, qty)
+        _use_mats(c, {item: qty})
     oid = max([o["id"] for o in c.orders] + [0]) + 1
     c.orders.append({"id": oid, "side": side, "item": item, "qty": qty, "total": qty, "price": price,
                      "station": c.docked, "system": c.location, "placed": now, "checked": now, "frac": 0.0})

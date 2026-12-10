@@ -55,7 +55,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
         if not M.traded(item):
             continue
         p = book.get(here, item, now)
-        have = c.cargo.get(item, 0)
+        have = U.mats_on_hand(c, item)
         buy = U.fmt_price(U.buy_price(c, here, item, now, p)) if U.can_buy(item) else "order"
         line = f"**{info['name']}** {buy} / {U.fmt_price(U.sell_price(c, here, item, now, p))}"
         if item in news_here:
@@ -63,7 +63,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
         if scan:
             line += " " + _arrow(M.trend(here, item, now))
         if have:
-            line += f" · **{have:,}** aboard"
+            line += f" · **{have:,}** yours"
         rows[info["cat"]].append(line)
     hangar = c.stash.get(c.docked, {})
     mine = [o for o in c.orders if o["station"] == c.docked]
@@ -115,12 +115,12 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
             lines.append(f"📝 Your {o['side']} order: {o['qty']:,}/{o['total']:,} left at {U.fmt_price(o['price'])}")
         fields.append((f"{CAT_ICON[info['cat']]} {info['name']}", "\n".join(lines)))
     opts = [discord.SelectOption(label=COMMODITIES[i]["name"], value=i, emoji=CAT_ICON[COMMODITIES[i]["cat"]],
-                                 description=(f"You have {c.cargo.get(i, 0):,}" if c.cargo.get(i) else
+                                 description=(f"You have {U.mats_on_hand(c, i):,} here" if U.mats_on_hand(c, i) else
                                               COMMODITIES[i]["cat"].title())[:100], default=i == sel)
             for i in COMMODITIES if M.traded(i)][:25]
     items: list[discord.ui.Item] = [NavSelect("mkt_pick", opts, placeholder="Pick a commodity…", row=0)]
     if sel in COMMODITIES and M.traded(sel) and not lock:
-        have = c.cargo.get(sel, 0)
+        have = U.mats_on_hand(c, sel)
         for q in ("10", "100", "max"):
             items.append(NavButton("mkt_buy", f"{sel}-{q}", label=f"Buy {q}", emoji="🛒", row=1,
                                    style=discord.ButtonStyle.success, disabled=not U.can_buy(sel)))
@@ -195,8 +195,9 @@ def order_screen(bot, c, side: str, item: str, code: int, note: str | None = Non
     if side == "buy":
         lines.append(f"Credits are held in escrow; goods land in this station's hangar. Broker fee {fee * 100:.1f}% up front.")
     else:
-        lines.append(f"Goods leave your hold now; credits arrive as it fills (minus {U.order_tax(c) * 100:g}% tax). "
-                     f"Broker fee {fee * 100:.1f}% up front. You have **{c.cargo.get(item, 0):,}** aboard.")
+        lines.append(f"Goods leave your hold and storage here now; credits arrive as it fills (minus {U.order_tax(c) * 100:g}% "
+                     f"tax). Broker fee {fee * 100:.1f}% up front. You have **{U.mats_on_hand(c, item):,}** here "
+                     f"({c.cargo.get(item, 0):,} aboard).")
     lines.append("-# Prices keep moving after you place it: if the market drifts toward your price, it fills faster; "
                  "if it drifts away, it stalls. Cancel any time (the fee isn't refunded).")
     s = "b" if side == "buy" else "s"
