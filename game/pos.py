@@ -31,8 +31,8 @@ from .data import COMMODITIES, STATIONS
 
 KIT = "tower_kit"  # the Outpost kit (the old Control Tower Kit)
 FUEL = "fuel_blocks"
-MOON_RATE = {"lunar_silicates": 10, "cobaltine": 6, "moon_ichor": 4}  # units an hour, online
-SIPHON_RATE = {"hollow_gas": 30, "ember_haze": 20, "veil_mist": 12}  # units an hour, split across the system's gases
+MOON_RATE = {"lunar_silicates": 10, "cobaltine": 6, "moon_ichor": 4, "voidglass": 3, "neutronium": 2}  # units an hour, online
+SIPHON_RATE = {"hollow_gas": 30, "ember_haze": 20, "veil_mist": 12, "dusk_plasma": 8, "aether_vapor": 5}  # units an hour, split across the system's gases
 
 SIZES = {
     "outpost": {"name": "Outpost", "kit": "tower_kit", "slots": 1, "defense": 2, "rigs": 1, "dock": False,

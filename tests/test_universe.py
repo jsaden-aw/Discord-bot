@@ -442,9 +442,10 @@ def _kspace_hole(start=NOW):
     raise AssertionError("no k-space wormhole in a week")
 
 
-def test_jspace_has_30_systems_and_shared_connections():
+def test_jspace_has_45_systems_and_shared_connections():
     from game import jspace as J
-    assert len(J.JSYS) == 30 and sorted(s["cls"] for s in J.JSYS.values()).count("3") == 10
+    classes = sorted(s["cls"] for s in J.JSYS.values())
+    assert len(J.JSYS) == 45 and classes.count("3") == 10 and classes.count("6") == 5
     assert all(s["moons"] and s["gases"] for s in J.JSYS.values())
     assert J.connections(NOW) == J.connections(NOW)  # the same for everyone
     for j in J.JSYS:  # every J-system always has its static
@@ -1584,7 +1585,7 @@ def test_space_fights_are_ship_against_ship():
         assert set(pool) <= ships
         assert all(f.enemy_id in ships for f in pick_enemies(5, 1, random.Random(1), pool_ids=pool))
     assert all(f.enemy_id not in ships for f in pick_enemies(20, 4, random.Random(1)))
-    assert set(U.ship_enemy_pool({"id": "wh-abc"})) == {"sleeper_sentry", "sleeper_watchman", "sleeper_guardian",
+    assert set(U.ship_enemy_pool({"id": "wh-abc"})) >= {"sleeper_sentry", "sleeper_watchman", "sleeper_guardian",
                                                          "sleeper_preserver"}
     drones = U.ship_enemy_pool({"sec": 0.7}, {"enemies": ["scrap_drone", "rogue_ai"]})
     assert all("drone" in x or x == "scav_raider" for x in drones)
@@ -2393,12 +2394,13 @@ def test_raid_minigame_fight(tmp_path):
     R.step(t, f, "fire")
     assert "Ember Haze" in " ".join(f["log"]) and f["enemy_hp"] == f["enemy_max"]  # no gas, no guns
     t["hangar"]["ember_haze"] = 5000
-    hp = f["enemy_hp"]
+    f["enemy_hp"] = f["enemy_max"] = hp = 10 ** 4  # a tough wave, so one volley doesn't end it
     R.step(t, f, "overload")
     assert f["enemy_hp"] == hp - 2 * R.stats(t)["dmg"] and f["heat"]
     cap = f["cap"]
     R.step(t, f, "overload")  # still hot: a normal volley
     assert "overheated" in " ".join(f["log"])
+    f = R.new_fight(t, R.raid_plan(t), "test2")
     while not f["over"]:
         R.step(t, f, R.autopilot(t, f))
     assert f["over"] == "won"
@@ -2511,3 +2513,43 @@ def test_mission_log(tmp_path):
         for i in screen["view"].children:
             rows[i.item.row] = rows.get(i.item.row, 0) + 1
         assert max(rows.values()) <= 5
+
+
+# ---------------------------------------------------------------- 🌌 deep wormhole space: Classes 4-6
+def test_deep_wormholes_never_touch_known_space():
+    from game import jspace as J
+    deep = {j for j, s in J.JSYS.items() if int(s["cls"]) >= 4}
+    assert len(deep) == 15
+    for t in (NOW, NOW + 7 * 3600, NOW + 50 * 3600):
+        for w in J.connections(t):
+            ends = {w["a"], w["b"]}
+            if ends & deep and not w.get("generated"):
+                assert all(J.is_j(x) for x in ends), w  # no natural wormhole from known space into deep space
+                assert all(int(J.JSYS[x]["cls"]) >= 3 for x in ends), w  # only from Class 3 and deeper
+    reach = {w["a"] if w["b"] in deep else w["b"] for t in range(int(NOW), int(NOW) + 3 * 86400, 4 * 3600)
+             for w in J.connections(t) if (w["a"] in deep) != (w["b"] in deep)}
+    assert reach and all(J.JSYS[x]["cls"] == "3" for x in reach)  # Class 3 is the way in
+
+
+def test_deep_sites_materials_and_boss():
+    from game import jspace as J
+    c5 = next(s for s in J.JSYS.values() if s["cls"] == "5")
+    names = {s["name"] for s in c5["sites"]}
+    assert {"Sleeper Stronghold", "Sleeper Citadel Core"} <= names
+    assert "dusk_plasma" in c5["gases"] and set(c5["moons"]) <= {"voidglass", "neutronium"}
+    shallow = {m for s in J.JSYS.values() if int(s["cls"]) <= 3 for m in s["moons"] + s["gases"]}
+    assert not shallow & {"voidglass", "neutronium", "dusk_plasma", "aether_vapor"}  # deep space only
+    c = pilot(30, ship=True)
+    in_space(c, c5["id"], None)
+    core = next(s for s in U.sites(c, NOW) if s.get("boss"))
+    assert core["anomaly"] and core["level"] == c5["level"] + 6  # once a day, and hard
+    assert U.ship_enemy_pool(U.system(c), core) == J.BOSS_POOL
+    rng = random.Random(1)
+    loot = U.site_loot(core, rng)
+    assert loot["sleeper_core"] >= 1
+    plans = [U.roll_structure_plan(core, random.Random(n)) for n in range(200)]
+    got = [p for p in plans if p]
+    assert 40 < len(got) < 100 and all(BLUEPRINTS[p[0]]["makes"][0] == "goods" for p in got)
+    assert U.roll_structure_plan(next(s for s in c5["sites"] if s["id"] == "enclave"), rng) is None
+    # what the deep materials are for
+    assert "neutronium" in BLUEPRINTS["bp_fortress_kit"]["mats"] and "aether_vapor" in BLUEPRINTS["bp_open_sky"]["mats"]

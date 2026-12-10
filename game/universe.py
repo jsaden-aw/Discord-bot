@@ -456,7 +456,8 @@ SHIP_POOLS = {  # enemy ships in space, by where you are (and whether the site i
     "low_drone": ["rogue_drone_pack", "drone_hive", "reaver_logi", "drone_mothership"],
     "null": ["reaver_cruiser", "reaver_logi", "reaver_bc", "reaver_bs", "drone_mothership", "reaver_dread"],
     "null_drone": ["drone_hive", "reaver_logi", "drone_mothership", "reaver_bs"],
-    "wormhole": ["sleeper_sentry", "sleeper_watchman", "sleeper_guardian", "sleeper_preserver"],
+    "wormhole": ["sleeper_sentry", "sleeper_watchman", "sleeper_guardian", "sleeper_preserver", "sleeper_awakened",
+                 "sleeper_hierophant"],
 }
 SHIP_SQUAD = 0.0  # enemy ships don't get tougher per squadmate (foot fights do: crews there heal and combo)
 SHIP_SQUAD_ENEMIES = 0.6  # ...and each squadmate after the first brings only this share of a solo pilot's enemies
@@ -471,6 +472,8 @@ DRONE_THEMED = {"scrap_drone", "rogue_ai", "drone_swarm", "sentinel_drone"}
 def ship_enemy_pool(s: dict, site: dict | None = None, level: float = 0) -> list[str]:
     """Which enemy ships turn up in this system (Sleepers in wormholes; rogue drones at drone sites). A ship far
     too big for the local pirates draws heavier ones from deeper space instead of swarms of pumped-up frigates."""
+    if (site or {}).get("ship_pool"):  # a boss site brings its own
+        return site["ship_pool"]
     if s.get("id", "").startswith("wh-") or s.get("wormhole"):
         return SHIP_POOLS["wormhole"]
     sec = s.get("sec", 0.0)
@@ -1150,7 +1153,7 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
             return []
         out = [{"id": f"belt:{g}", "kind": "belt", "name": J.gas_name(g), "ore": g} for g in j["gases"]]
         for site in j["sites"]:
-            if site["kind"] == "relic":
+            if site["kind"] == "relic" or site.get("daily"):  # once a day per pilot
                 out.append(dict(site, id=f"anom:{site['id']}", anomaly=f"{j['id']}-{site['id']}"))
             else:
                 out.append(dict(site, id=f"site:{site['id']}"))
@@ -1952,6 +1955,30 @@ def roll_blueprint(level: float, rng: random.Random, chance: float) -> tuple[str
     if rng.random() < BPO_SHARE and not BLUEPRINTS[bp_id].get("invented_from"):  # no Tech II originals exist
         return bp_id, "bpo", None
     return bp_id, "bpc", rng.randint(max(1, copy_runs(bp_id) // 2), copy_runs(bp_id))
+
+
+def site_loot(site: dict | None, rng: random.Random) -> dict:
+    """The extra haul a deep site guarantees (or may give): {item: n}."""
+    out = {}
+    for item, chance, lo, hi in (site or {}).get("loot", []):
+        if rng.random() < chance:
+            out[item] = out.get(item, 0) + rng.randint(lo, hi)
+    return out
+
+
+STRUCTURE_PLAN_BPO = 0.1  # share of boss plan drops that are originals
+
+
+def roll_structure_plan(site: dict | None, rng: random.Random) -> tuple[str, str, int | None] | None:
+    """A Sleeper Citadel Core may drop a structure plan (kits, add-ons, defenses, structure rigs)."""
+    if not (site or {}).get("plans") or rng.random() >= site["plans"]:
+        return None
+    plans = sorted(b for b, v in BLUEPRINTS.items() if v["makes"][0] == "goods"
+                   and COMMODITIES[v["makes"][1]]["cat"] == "structure")
+    bp_id = rng.choice(plans)
+    if rng.random() < STRUCTURE_PLAN_BPO:
+        return bp_id, "bpo", None
+    return bp_id, "bpc", rng.randint(1, max(1, copy_runs(bp_id)))
 
 
 def grant_blueprint(c, drop: tuple[str, str, int | None]) -> str:

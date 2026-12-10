@@ -54,5 +54,10 @@
   "rig_struct_shield": {"name": "Structure Shield Rig", "cat": "structure", "price": 150000, "vol": 500, "color": [120, 200, 255]},
   "rig_struct_cap": {"name": "Structure Capacitor Rig", "cat": "structure", "price": 120000, "vol": 500, "color": [255, 230, 150]},
   "rig_struct_fuel": {"name": "Structure Fuel Rig", "cat": "structure", "price": 100000, "vol": 500, "color": [255, 190, 80]},
-  "addon_wh_generator": {"name": "Wormhole Generator (add-on)", "cat": "structure", "price": 350000, "vol": 2000, "color": [170, 120, 255]}
+  "addon_wh_generator": {"name": "Wormhole Generator (add-on)", "cat": "structure", "price": 350000, "vol": 2000, "color": [170, 120, 255]},
+  "dusk_plasma": {"name": "Dusk Plasma", "cat": "ore", "price": 260, "vol": 1, "color": [255, 110, 200], "refine": {"fullerene": 6, "zydrine": 4}, "unlock": "gas_harvest"},
+  "aether_vapor": {"name": "Aether Vapor", "cat": "ore", "price": 420, "vol": 1, "color": [180, 250, 255], "refine": {"zydrine": 8, "nocturne": 5}, "unlock": "gas_harvest"},
+  "voidglass": {"name": "Voidglass", "cat": "moon", "price": 260, "vol": 1, "color": [120, 90, 200]},
+  "neutronium": {"name": "Neutronium", "cat": "moon", "price": 520, "vol": 1, "color": [240, 240, 255]},
+  "sleeper_core": {"name": "Sleeper Core", "cat": "salvage", "price": 6000, "vol": 5, "color": [60, 230, 200]}
 }

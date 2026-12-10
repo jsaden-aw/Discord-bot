@@ -39,12 +39,12 @@ RIGS = {
     "fuel": {"name": "Fuel Rig", "item": "rig_struct_fuel", "emoji": "⛽", "desc": "-25% fuel use"},
 }
 HULL_HP = {"outpost": 2000, "citadel": 6000, "fortress": 15000}
-BASE_CAP, BASE_REGEN = 100, 20
+BASE_CAP, BASE_REGEN = 100, 30
 BATTERY_DMG, SHIELD_HP, SHIELD_BOOST = 60, 1500, 500
-CAP_PER_ARRAY, REGEN_PER_ARRAY = 100, 20
+CAP_PER_ARRAY, REGEN_PER_ARRAY = 100, 25
 AMMO, AMMO_GAS = 2, "ember_haze"  # Ember Haze per battery per volley
 BOOST_GAS_PER_GEN, BOOST_GAS = 3, "hollow_gas"
-CAP_FIRE, CAP_OVERLOAD, CAP_BOOST, CAP_HARDEN = 8, 20, 10, 25  # capacitor per battery / per generator / flat
+CAP_FIRE, CAP_OVERLOAD, CAP_BOOST, CAP_HARDEN = 5, 15, 10, 25  # capacitor per battery / per generator / flat
 
 
 def defenses(t: dict) -> list[str]:
@@ -124,12 +124,13 @@ RAID_GAP_DAYS = (2.0, 5.0)  # a new raid is announced this long after the last o
 WARNING_HOURS = 24
 REINFORCE_HOURS = 24
 FIRST_RAID_DAYS = 3.0  # grace period after anchoring
-CLASS_WAVES = {"1": 3, "2": 4, "3": 4}
-CLASS_MULT = {"1": 1.0, "2": 1.2, "3": 1.4}  # harder wormholes send harder raids
-RAID_HP = 200  # Sleeper HP per wave, before class and size
-RAID_DMG = 110  # Sleeper damage per volley, before class and size
-SIZE_HP = {"outpost": 1.0, "citadel": 2.6, "fortress": 4.4}  # bigger structures draw bigger raids
-SIZE_DMG = {"outpost": 1.0, "citadel": 2.2, "fortress": 4.0}
+CLASS_WAVES = {"1": 3, "2": 3, "3": 3, "4": 3, "5": 3, "6": 3}
+CLASS_HP = {"1": 1.0, "2": 1.1, "3": 1.2, "4": 1.25, "5": 1.3, "6": 1.35}  # Sleeper toughness by class
+CLASS_DMG = {"1": 1.0, "2": 1.3, "3": 1.6, "4": 2.0, "5": 2.4, "6": 2.8}  # and how hard they hit
+RAID_HP = 150  # Sleeper HP per wave, before class and size
+RAID_DMG = 100  # Sleeper damage per volley, before class and size
+SIZE_HP = {"outpost": 1.0, "citadel": 2.6, "fortress": 4.0}  # bigger structures draw bigger raids
+SIZE_DMG = {"outpost": 1.15, "citadel": 2.2, "fortress": 3.4}
 
 
 def _rng(*key) -> random.Random:
@@ -140,9 +141,8 @@ def raid_plan(t: dict) -> dict:
     """How strong the coming raid is: waves of Sleepers scaled by wormhole class and structure size."""
     j = J.JSYS[t["system"]]
     size = t.get("size", "outpost")
-    cm = CLASS_MULT.get(j["cls"], 1.0)
-    return {"waves": CLASS_WAVES.get(j["cls"], 3), "hp": round(RAID_HP * cm * SIZE_HP[size]),
-            "dmg": round(RAID_DMG * cm * SIZE_DMG[size]), "level": j["level"], "cls": j["cls"]}
+    return {"waves": CLASS_WAVES.get(j["cls"], 3), "hp": round(RAID_HP * CLASS_HP.get(j["cls"], 1) * SIZE_HP[size]),
+            "dmg": round(RAID_DMG * CLASS_DMG.get(j["cls"], 1) * SIZE_DMG[size]), "level": j["level"], "cls": j["cls"]}
 
 
 def schedule(t: dict, now: float) -> list[str]:
@@ -196,7 +196,7 @@ ACTIONS = {
 INTENTS = ("volley", "volley", "salvo", "neut")  # what the Sleepers do next; shown a turn ahead
 INTENT_TEXT = {"volley": "Sleepers lining up a volley", "salvo": "⚠️ Sleepers charging a HEAVY SALVO (×2.5)",
                "neut": "Sleepers spinning up energy neutralizers (drains capacitor)"}
-MAX_TURNS = 50
+MAX_TURNS = 30
 
 
 def new_fight(t: dict, plan: dict, seed) -> dict:

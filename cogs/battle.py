@@ -519,6 +519,8 @@ class BattleCog(commands.Cog):
                     c.gain_sp(pts)
                     spend = f"🧠 {c.sp:,} SP to spend on the 🧠 Skill board"
                 drops = U.roll_loot([f.enemy_id for f in enemies] * (2 if site else 1), rng)  # sites drop more
+                for item, n in U.site_loot(site, rng).items():  # deep wormhole sites: Sleeper cores, relics
+                    drops[item] = drops.get(item, 0) + n
                 extra = U.perk(c, "sleeper_loot") if U.in_wormhole(c) else 0
                 if extra:
                     drops = {k: max(1, round(n * (1 + extra))) for k, n in drops.items()}
@@ -530,6 +532,9 @@ class BattleCog(commands.Cog):
                     found = U.roll_blueprint(avg_level, rng, U.BP_DROP_FIGHT)
                     if found:
                         loot = "\n".join(x for x in (loot, U.grant_blueprint(c, found)) if x)
+                    plan = U.roll_structure_plan(site, rng)
+                    if plan:
+                        loot = "\n".join(x for x in (loot, U.grant_blueprint(c, plan)) if x)
                 if site and site.get("anomaly"):
                     U.mark_done(c, site["anomaly"], time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
