@@ -28,6 +28,35 @@ def market_systems() -> list[str]:
     return sorted({st["system"] for st in STATIONS.values() if "market" in st.get("services", []) and st["system"] in SYSTEMS})
 
 
+def my_sales(db, c, now: float | None = None) -> dict:
+    """Your 🏪 Exchange listings and market orders, and how each is doing."""
+    from . import exchange as X
+    now = now or time.time()
+    for region in {x["region"] for x in db.listings_of(c.user_id)}:
+        X.settle_region(db, region, now)  # let NPC buyers catch up first
+    listings = []
+    for x in db.listings_of(c.user_id):
+        val = X.value(x["kind"], x["item"], x["data"]) or 0
+        sold = x.get("sold", 0)
+        listings.append({"name": X.thing_name(x["kind"], x["item"], x["data"]), "kind": x["kind"],
+                         "station": STATIONS[x["station"]]["name"] if x["station"] in STATIONS else x["station"],
+                         "region": X.region_name(x["region"]), "left": x["qty"], "sold": sold,
+                         "npc": x.get("npc", 0), "price": x["price"], "value": val,
+                         "ratio": round(x["price"] / val, 2) if val else None,
+                         "waiting": x.get("earned", 0), "eta": X.eta_text(x), "expires": x["expires"]})
+    orders = []
+    for o in c.orders:
+        hours = M.eta_hours(o["side"], o["price"], o["system"], o["item"], o["qty"], now) if o["qty"] else 0
+        orders.append({"side": o["side"], "name": COMMODITIES[o["item"]]["name"], "left": o["qty"],
+                       "done": o["total"] - o["qty"], "total": o["total"], "price": o["price"],
+                       "station": STATIONS[o["station"]]["name"] if o["station"] in STATIONS else o["station"],
+                       "market": round((M.ask if o["side"] == "sell" else M.bid)(  # the price you'd be matching
+                           o["system"], o["item"], now, db.book.get(o["system"], o["item"], now)), 1),
+                       "eta_h": round(hours, 1) if hours != float("inf") else None,
+                       "expires": o["placed"] + M.ORDER_MAX_DAYS * 86400})
+    return {"listings": listings, "orders": orders, "tax": X.SALES_TAX}
+
+
 def trade_routes(db, now: float | None = None) -> dict:
     """Every market's buy and sell price for every traded good, and the best runs between them."""
     now = now or time.time()

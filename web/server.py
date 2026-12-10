@@ -285,8 +285,9 @@ class WebServer:
         c, err = self._char(request)
         if err:
             return err
-        from game.webdata import trade_routes
+        from game.webdata import my_sales, trade_routes
         data = trade_routes(self.db)
+        data["mine"] = my_sales(self.db, c)
         ship = U.active_ship(c)
         data["me"] = {"location": c.location if c.location in SYSTEMS else None,
                       "cargo": U.cargo_capacity(c) if ship else 0,

@@ -3313,3 +3313,27 @@ def test_how_to_earn_fits_discord():
     assert len(e.fields) == 4 and all(len(v) <= 1024 and len(n) <= 256 for n, v in M.EARN)
     assert len(e) <= 6000
     assert any(getattr(i, "custom_id", "") == "neb:earn" for i in M.guide_screen()["view"].children)
+
+
+def test_trade_page_lists_my_sales(tmp_path):
+    import json as _json
+    import time as _t
+    from game import exchange as X
+    from game.data import PARTS
+    from game.db import Database
+    from game.webdata import my_sales
+    db = Database(str(tmp_path / "t.db"))
+    c = pilot(level=12, ship=True, gold=100_000)
+    dock_at(c, "aurel_exchange")
+    part = next(iter(PARTS))
+    c.store.setdefault(c.docked, {})[part] = 2
+    c.cargo["scordane"] = 50
+    ok, msg = X.create(db, c, f"s-{part}", 1, 999_999, _t.time())
+    assert ok, msg
+    ok, msg = U.place_order(c, "sell", "scordane", 3, 20, _t.time())
+    assert ok, msg
+    data = my_sales(db, c)
+    _json.dumps(data, allow_nan=False)  # the browser can read it
+    x, o = data["listings"][0], data["orders"][0]
+    assert x["left"] == 1 and x["price"] == 999_999 and x["sold"] == 0
+    assert o["side"] == "sell" and o["total"] == 20 and o["market"] > 0

@@ -49,13 +49,13 @@ function render() {
       Prices move as players trade and as news breaks, so check before you fly.</p></div>
       <span class="chip">💰 ${fmt(D.me.credits)} Cr${D.me.cargo ? ` · 📦 ${fmt(D.me.cargo)} m³ hold` : ""}</span></section>
     <div class="bar">
-      ${[["routes", "🚀 Best runs"], ["matrix", "📊 All prices"], ["news", "📰 Newswire"]].map(([k, t]) =>
+      ${[["routes", "🚀 Best runs"], ["matrix", "📊 All prices"], ["mine", `🏷️ My sales (${D.mine.listings.length + D.mine.orders.length})`], ["news", "📰 Newswire"]].map(([k, t]) =>
         `<button class="pill ${view === k ? "on" : ""}" data-view="${k}">${t}</button>`).join("")}
     </div>
-    <div class="bar">
+    ${view === "mine" || view === "news" ? "" : `<div class="bar">
       <button class="pill ${cat === "all" ? "on" : ""}" data-cat="all">Everything</button>
       ${cats.map(c => `<button class="pill ${cat === c ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}
-    </div>
+    </div>`}
     <div id="body"></div>`;
   body();
 }
@@ -102,6 +102,32 @@ function body() {
             const ar = p.trend > .01 ? `<span class="arrow good">▲</span>` : p.trend < -.01 ? `<span class="arrow bad">▼</span>` : "";
             return `<td class="cell ${p.sell === lo ? "lo" : p.sell === hi ? "hi" : ""}">${fmt(p.sell, 1)}${ar}</td>`; }).join("")}</tr>`; }).join("")}
       </table></div></section>`;
+  } else if (view === "mine") {
+    const L = D.mine.listings, O = D.mine.orders;
+    const verdict = r => r == null ? ["players only", "muted"] : r <= 1.0 ? ["priced to move", "good"] : r <= 1.3 ? ["NPCs buy it slowly", ""] : ["too dear for NPCs: players only", "bad"];
+    const waiting = L.reduce((a, x) => a + x.waiting, 0);
+    el.innerHTML = `<section class="sect panel"><h2>🏪 Exchange listings <span>${L.length ? `Paid when you next open the 🏪 Exchange in Discord.${waiting ? ` <b class="good">${fmt(waiting)} Cr waiting.</b>` : ""}` : "Nothing listed. List things from 🏪 Exchange while docked."}</span></h2>
+      ${L.map(x => { const [v, cls] = x.left ? verdict(x.ratio) : ["✅ all sold", "good"]; const total = x.left + x.sold;
+        return `<div class="route" style="--hue:#7dd3fc">
+        <div class="item">${esc(x.name)}<small>${esc(x.station)} · ${esc(x.region)}</small></div>
+        <div class="path"><div style="background:#ffffff14;border-radius:6px;height:8px;width:160px;overflow:hidden"><div style="height:8px;width:${total ? 100 * x.sold / total : 0}%;background:#6ee7b7"></div></div>
+          <span class="muted" style="font-size:12px">${fmt(x.sold)} of ${fmt(total)} sold${x.npc ? ` (${fmt(x.npc)} to NPCs)` : ""}</span></div>
+        <div><div class="k">Price</div><div class="v">${fmt(x.price)}</div></div>
+        <div><div class="k">Value</div><div class="v">${x.value ? fmt(x.value) : "-"}</div>${x.ratio ? `<div class="muted" style="font-size:11px">price ×${x.ratio > 10 ? "10+" : x.ratio}</div>` : ""}</div>
+        <div><div class="k">Outlook</div><div class="v ${cls}" style="font-size:13px">${v}</div><div class="muted" style="font-size:11px">${!x.left ? "sold out" : x.ratio > 1.3 ? "under ×1.3 of value and NPCs start buying" : esc(x.eta)}</div></div>
+        <div><div class="k">Waiting</div><div class="v ${x.waiting ? "good" : ""}">${x.waiting ? "+" + fmt(x.waiting) : "-"}</div><div class="muted" style="font-size:11px">ends in ${until(x.expires)}</div></div></div>`; }).join("")}
+      </section>
+      <section class="sect panel"><h2>📝 Market orders <span>${O.length ? "Fill over time while the price holds. Sell orders pay as they fill." : "No buy or sell orders. Place them from 📈 Market while docked."}</span></h2>
+      ${O.map(o => { const near = o.side === "sell" ? o.price <= o.market * 1.02 : o.price >= o.market * 0.98;
+        return `<div class="route" style="--hue:${o.side === "sell" ? "#fbbf24" : "#a78bfa"}">
+        <div class="item">${o.side === "sell" ? "📤 Sell" : "📥 Buy"} ${esc(o.name)}<small>${esc(o.station)}</small></div>
+        <div class="path"><div style="background:#ffffff14;border-radius:6px;height:8px;width:160px;overflow:hidden"><div style="height:8px;width:${100 * o.done / o.total}%;background:#6ee7b7"></div></div>
+          <span class="muted" style="font-size:12px">${fmt(o.done)} of ${fmt(o.total)} filled</span></div>
+        <div><div class="k">Your price</div><div class="v">${fmt(o.price, 1)}</div></div>
+        <div><div class="k">Market now</div><div class="v ${near ? "good" : "bad"}">${fmt(o.market, 1)}</div></div>
+        <div><div class="k">Fills in</div><div class="v" style="font-size:13px">${o.eta_h == null ? "not at this price" : o.eta_h < 1 ? "under 1 h" : o.eta_h < 72 ? `~${Math.round(o.eta_h)} h` : "a long time"}</div></div>
+        <div><div class="k">Ends</div><div class="v" style="font-size:13px">${until(o.expires)}</div></div></div>`; }).join("")}
+      </section>`;
   } else {
     el.innerHTML = `<section class="sect panel"><h2>📰 Newswire <span>Shortages push prices up, gluts push them down, for a day or two.</span></h2>
       ${D.news.length ? D.news.map(n => `<div class="news"><span style="font-size:20px">${n.kind === "shortage" ? "📈" : "📉"}</span>
