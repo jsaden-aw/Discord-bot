@@ -144,9 +144,27 @@ class NavSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:sel:(?
 
 
 def nav_view(*items: discord.ui.Item) -> discord.ui.View:
+    """A view of these items. If a row is already full, an item moves to another row with room instead of the whole
+    screen failing to draw; if no row has room it's left out (and logged)."""
     view = discord.ui.View(timeout=900)
     for item in items:
-        view.add_item(item)
+        try:
+            view.add_item(item)
+            continue
+        except ValueError:
+            pass
+        inner = getattr(item, "item", item)
+        wanted = inner.row
+        for row in [r for r in range(5) if r != wanted]:
+            inner.row = row
+            try:
+                view.add_item(item)
+                log.warning("Moved %r from full row %s to row %s", getattr(inner, "label", inner), wanted, row)
+                break
+            except ValueError:
+                continue
+        else:
+            log.error("No room on screen for %r: left it out", getattr(inner, "label", inner))
     return view
 
 

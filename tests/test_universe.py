@@ -2735,3 +2735,35 @@ def test_faint_relic_signals_need_scan_strength_and_die_with_your_ship():
     RH.find(c, h["id"])["has"] = True
     lost, _ = U.die(c, NOW, R.Random(1))
     assert not RH.active(c) and "went down with your ship" in U.death_note(c, lost)
+
+
+def test_station_screen_draws_everywhere_when_opened_in_a_server(tmp_path):
+    """A server user gets an Alerts button; with an Outfitter and a Security office the bottom row overflowed."""
+    import cogs.menu as M
+    from game.data import STATIONS
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+    guild = type("G", (), {"id": 5})()
+    user = type("U", (), {"id": 1, "guild": guild, "name": "T", "display_name": "T", "mention": "@T"})()
+    for sid, st in STATIONS.items():
+        if st.get("pos_id"):
+            continue
+        c = pilot(20, ship=True)
+        c.flags["rustwing"] = True
+        dock_at(c, sid)
+        Bot.db.save(c)
+        screen = M.hub_screen(Bot(), user)
+        rows = {}
+        for i in screen["view"].children:
+            rows[i.item.row] = rows.get(i.item.row, 0) + 1
+        assert all(n <= 5 for n in rows.values()), (sid, rows)
+        labels = [getattr(i.item, "label", "") for i in screen["view"].children]
+        assert "Mission log" in labels and any(x.startswith("Alerts") for x in labels), sid
+
+
+def test_a_full_row_moves_a_button_instead_of_breaking_the_screen():
+    from cogs.common import NavButton, nav_view
+    view = nav_view(*[NavButton("hub", str(k), label=f"B{k}", row=4) for k in range(7)])
+    assert len(view.children) == 7

@@ -397,7 +397,8 @@ def _docked_screen(bot, user, c, note):
     if c.docked and SEC.office(c.docked):
         items.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger, row=4))
     items.append(NavButton("log", label="Mission log", emoji="📜", row=4))
-    items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
+    if len([i for i in items if i.item.row == 4]) < 5:  # Refresh only if the row has room (/play does the same)
+        items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
     if st["id"] == "port_calder":
         png = render_spaceport(c, xp_to_next(c.level))
     else:
