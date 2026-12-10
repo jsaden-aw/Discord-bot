@@ -1802,11 +1802,12 @@ def test_skill_board_pace():
 
 def test_license_sections_and_profession_boards_are_long_term():
     import collections
-    from game.professions import LICENSE_SECTION_LP, LICENSE_BASIC_LP, SHIP_TREE
+    from game.professions import LICENSE_SECTION_LP, LICENSE_SECTION_OVERRIDE, LICENSE_BASIC_LP, SHIP_TREE
     totals = collections.Counter()
     for n, node in SHIP_TREE.nodes.items():
         totals[node.get("region")] += SHIP_TREE.cost(n)
-    assert all(abs(t - LICENSE_SECTION_LP) < 1000 for t in totals.values())  # about two weeks each
+    for region, total in totals.items():  # about two weeks each; industrial and exploration hulls much less
+        assert abs(total - LICENSE_SECTION_OVERRIDE.get(region, LICENSE_SECTION_LP)) < 1000, region
     assert SHIP_TREE.cost("lic_pulse_laser") <= LICENSE_BASIC_LP if "lic_pulse_laser" in SHIP_TREE.nodes else True
     assert all(sum(t.cost(n) for n in t.nodes) >= 90 for t in PROF_TREES.values())
 

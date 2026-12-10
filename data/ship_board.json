@@ -2074,7 +2074,7 @@
   "lic_mender": {
    "name": "Mender",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 1250,
    "passive": {
     "hull_mender": 1
    },
@@ -2089,7 +2089,7 @@
   "lic_whisper": {
    "name": "Whisper",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 1250,
    "passive": {
     "hull_whisper": 1
    },
@@ -2104,7 +2104,7 @@
   "lic_hollow_choir": {
    "name": "Hollow Choir",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 1250,
    "passive": {
     "hull_hollow_choir": 1
    },

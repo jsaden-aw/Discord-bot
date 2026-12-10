@@ -18,6 +18,9 @@ PROF_COST_DEFAULT = 8
 # License board: each section (a faction's hulls, modules, rigs, piloting, industry, exploration) costs about
 # two weeks of ship fights (~1,400 LP an hour mid-game). Basic nodes (150 LP or less) stay cheap for new pilots.
 LICENSE_SECTION_LP = 28_000
+# Industrial and exploration hulls are for pilots who mostly mine, haul and scan, and LP only comes from ship
+# fights: those two sections cost far less, so a miner isn't sent off to fight for weeks for a barge.
+LICENSE_SECTION_OVERRIDE = {"industry": 9_000, "explore": 9_000}
 LICENSE_BASIC_LP = 150
 
 
@@ -37,20 +40,21 @@ for _nid, _node in SHIP_TREE.nodes.items():
     _cost = SHIP_TREE.cost(_nid)
     _s = _sections.setdefault(_node.get("region"), [0, 0])
     _s[_cost > LICENSE_BASIC_LP] += _cost
-_factors = {r: max(1.0, (LICENSE_SECTION_LP - basic) / rest) if rest else 1.0 for r, (basic, rest) in _sections.items()}
+_factors = {r: max(1.0, (LICENSE_SECTION_OVERRIDE.get(r, LICENSE_SECTION_LP) - basic) / rest) if rest else 1.0
+            for r, (basic, rest) in _sections.items()}
 _scale_tree(SHIP_TREE, lambda nid, base: base if base <= LICENSE_BASIC_LP
             else int(round(base * _factors[SHIP_TREE.nodes[nid].get("region")] / 50) * 50))
 SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "start")}
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
 JOBS = {  # where each profession's PP comes from: chores somebody hires you for, never the work itself
-    "mining": "PP from ⛏️ Ferrocline jobs (deliver ore or minerals), +1 to +3 each",
+    "mining": "PP from ⛏️ Ferrocline jobs (deliver ore or minerals), +2 to +4 each",
     "industry": "PP from 🏭 Halvorsen-Teague build orders, +2 to +4 each (Tech II orders pay most)",
-    "trade": "PP from 📦 Lantern Line procurement jobs (buy goods, deliver them), +1 to +2 each",
+    "trade": "PP from 📦 Lantern Line procurement jobs (buy goods, deliver them), +2 to +3 each",
     "navigation": "PP from 📦 Lantern Line courier runs (sealed crates, against a deadline), +1 to +3 each",
     "hacking": "PP from 🔐 Quietus jobs for data cores, neural lattice and Sleeper relics, +1 to +3 each",
     "exploration": "PP from 🧭 relic hunts, paid when you deliver the relic: +2 / +4 / +6 by signal",
-    "salvaging": "PP from 🔐 Quietus jobs for salvaged parts and reaver tags, +1 to +2 each",
+    "salvaging": "PP from 🔐 Quietus jobs for salvaged parts and reaver tags, +2 to +3 each",
     "research": "PP from 🏭 Halvorsen-Teague research commissions (a researched blueprint copy), +2 to +4 each",
     "diplomacy": "PP from standing you gain (🏛️ guild jobs, 🎯 security missions) and 🪐 distress calls",
 }

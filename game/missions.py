@@ -91,7 +91,7 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
         qty = _round(value / COMMODITIES[item]["price"], 10 if COMMODITIES[item]["price"] >= 1 else 50)
         value = qty * COMMODITIES[item]["price"]
         job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.35, 1.6) + 100),
-                   pp=1 + (value > 3000) + (COMMODITIES[item]["price"] >= 30),
+                   pp=2 + (value > 3000) + (COMMODITIES[item]["price"] >= 30),
                    title=f"Deliver {qty:,} {COMMODITIES[item]['name']}")
     elif corp["prof"] == "industry" and rng.random() < RESEARCH_SHARE:  # research commission
         bp = rng.choice(T1_PLANS)
@@ -132,14 +132,14 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
             qty = _round(rng.uniform(1500, 5000) / COMMODITIES[item]["price"], 5)
             value = qty * COMMODITIES[item]["price"]
             job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.25, 1.45) + 100),
-                       pp=1 + (value > 3500), title=f"Procure {qty:,} {COMMODITIES[item]['name']}")
+                       pp=2 + (value > 3500), title=f"Procure {qty:,} {COMMODITIES[item]['name']}")
     else:  # hacking: salvage, data cores and relics
         item = rng.choice(["salvaged_parts", "reaver_tags", "data_cores", "data_cores", "neural_lattice", "sleeper_relics"])
         qty = max(1, _round(rng.uniform(600, 2200) / COMMODITIES[item]["price"], 1))
         value = qty * COMMODITIES[item]["price"]
         job.update(kind="deliver", item=item, qty=qty, reward=_round(value * rng.uniform(1.5, 1.8) + 120),
                    prof="salvaging" if item in SALVAGE_ITEMS else "hacking",
-                   pp=1 + (item in ("neural_lattice", "sleeper_relics")) + (value > 1500),
+                   pp=1 + (item in ("neural_lattice", "sleeper_relics") + SALVAGE_ITEMS) + (value > 1500),
                    title=f"Recover {qty:,} {COMMODITIES[item]['name']}")
     return job
 
