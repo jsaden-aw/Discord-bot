@@ -12,7 +12,7 @@ import random
 import zlib
 from collections import deque
 
-from .data import (BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, INVENT_BASE, INVENT_CORES, INVENT_FEE, INVENT_PER_LEVEL, ITEMS,
+from .data import (WEAPON_VS, BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, INVENT_BASE, INVENT_CORES, INVENT_FEE, INVENT_PER_LEVEL, ITEMS,
                    PARTS, STATIONS, SYSTEMS, WORMHOLE, invent_runs)
 from . import jspace as J
 from . import market as M
@@ -179,7 +179,7 @@ WEAPON_BASE = 20  # damage per hull size for hulls with no combat damage of thei
 def new_ship(hull: str, name: str | None = None, fitted: bool = False) -> dict:
     """A bare hull, like every ship you buy or build. fitted: the starter fit (Juno's ship, the clone-issue one)."""
     return {"hull": hull, "name": name or HULLS[hull]["name"], "upgrades": list(STARTER_FIT) if fitted else [],
-            "rigs": []}
+            "rigs": [], "charges": []}
 
 
 def hardpoints(hull: str) -> int:
@@ -190,17 +190,80 @@ def hardpoints(hull: str) -> int:
     return h.get("size", 1) + 1 if h.get("shape") == "frigate" else 1
 
 
+# ---------------------------------------------------------------- slots: high, mid, low, rig (and charges)
+# High slots: weapons and miners. Mid: shields, capacitor, propulsion, targeting, scanners. Low: armor, damage,
+# cargo, warp speed. Warships get one high slot per hardpoint; the faction decides how the rest lean.
+SLOT_KINDS = ("high", "mid", "low")
+SLOT_ICON = {"high": "🔫", "mid": "🔵", "low": "🟠", "rig": "🔩", "charge": "💠"}
+SLOT_LEAN = {"concord": 0.4, "compact": 0.6, "covenant": 0.45}  # share of a warship's other slots that are mids
+NONCOMBAT_SLOTS = {  # (high, mid, low)
+    "skiff": (2, 1, 1), "rustwing": (2, 1, 1), "mule": (1, 1, 2), "prospector": (2, 1, 1), "lancer": (2, 2, 1),
+    "wayfinder": (1, 2, 1), "bedrock": (2, 1, 2), "maw": (3, 1, 2), "packhorse": (1, 2, 2), "atlas": (1, 1, 1),
+    "siphon": (1, 2, 1), "mistcaller": (1, 2, 2), "vortex": (2, 2, 2)}
+
+
+def hull_slots(hull: str) -> dict[str, int]:
+    h = HULLS[hull]
+    if hull in NONCOMBAT_SLOTS or not h.get("faction"):
+        hi, mid, low = NONCOMBAT_SLOTS.get(hull, (1, 1, 1))
+    else:
+        other = 2 + h.get("size", 1)
+        mid = int(other * SLOT_LEAN.get(h["faction"], 0.5) + 0.5)
+        hi, low = hardpoints(hull), other - mid
+    return {"high": hi, "mid": mid, "low": low}
+
+
+for _h in HULLS:
+    HULLS[_h]["slots"].update(hull_slots(_h))
+    HULLS[_h]["slots"]["upgrade"] = sum(HULLS[_h]["slots"][k] for k in SLOT_KINDS)
+
+
+def part_slot(pid: str) -> str:
+    p = PARTS[pid]
+    return p.get("slot") or ("rig" if p["type"] == "rig" else "low")
+
+
+def fit_key(pid: str) -> str:
+    """Which list on the ship a part sits in."""
+    return {"rig": "rigs", "charge": "charges"}.get(PARTS[pid]["type"], "upgrades")
+
+
+def slots_used(ship: dict) -> dict[str, int]:
+    used = {k: 0 for k in SLOT_KINDS}
+    for p in ship["upgrades"]:
+        if p in PARTS:
+            used[part_slot(p)] += 1
+    return used
+
+
 def _role_power(ship: dict, role: str) -> list[float]:
     return sorted((PARTS[p].get("power", 0) for p in ship["upgrades"] if PARTS[p].get("role") == role), reverse=True)
 
 
-def firepower(ship: dict | None) -> float:
-    """Share of the hull's damage your weapons deliver: each hardpoint's weapon power over the hull's hardpoints
-    (best weapons first; extras past the hardpoints do nothing). 0 with no weapon fitted."""
+def weapon_mix(ship: dict | None) -> tuple[float, dict, dict]:
+    """(firepower, mix, vs) of a ship's weapons. firepower: share of the hull's damage they deliver (each hardpoint's
+    weapon power, boosted by its family's charge, over the hull's hardpoints; best weapons first, extras do nothing).
+    mix: each family's share of the damage. vs: the damage multiplier against shields (s), armor (a) and hull (h)."""
     if not ship:
-        return 0.0
+        return 0.0, {}, {}
     n = hardpoints(ship["hull"])
-    return sum(_role_power(ship, "weapon")[:n]) / n
+    guns = sorted(((PARTS[p].get("power", 0), PARTS[p].get("weapon", "laser")) for p in ship["upgrades"]
+                   if p in PARTS and PARTS[p].get("role") == "weapon"), reverse=True)[:n]
+    charges = {PARTS[p]["charge"]["weapon"]: PARTS[p]["charge"] for p in ship.get("charges", []) if p in PARTS}
+    eff: dict[str, float] = {}
+    for power, fam in guns:
+        eff[fam] = eff.get(fam, 0) + power * (1 + charges.get(fam, {}).get("dmg", 0))
+    total = sum(eff.values())
+    if not total:
+        return 0.0, {}, {}
+    mix = {f: v / total for f, v in eff.items()}
+    vs = {L: round(sum(m * (WEAPON_VS[f][L] + charges.get(f, {}).get("vs", {}).get(L, 0)) for f, m in mix.items()), 3)
+          for L in "sah"}
+    return total / n, mix, vs
+
+
+def firepower(ship: dict | None) -> float:
+    return weapon_mix(ship)[0]
 
 
 def miner_power(ship: dict | None) -> float:
@@ -237,8 +300,49 @@ def active_ship(c) -> dict | None:
 
 
 def slot_count(c, ship: dict, kind: str) -> int:
-    extra = perk(c, "extra_upgrade" if kind == "upgrade" else "extra_rig")
-    return HULLS[ship["hull"]]["slots"][kind] + int(extra)
+    """Slots of a kind on this ship. "upgrade" is all high, mid and low slots together. The License board's extra
+    slots are flexible: each takes a mid or a low module."""
+    if kind == "charge":
+        return len(WEAPON_VS)
+    if kind == "rig":
+        return HULLS[ship["hull"]]["slots"]["rig"] + int(perk(c, "extra_rig"))
+    if kind == "upgrade":
+        return HULLS[ship["hull"]]["slots"]["upgrade"] + int(perk(c, "extra_upgrade"))
+    return HULLS[ship["hull"]]["slots"][kind]
+
+
+def slot_free(c, ship: dict, slot: str) -> bool:
+    if slot == "charge":
+        return True
+    if slot == "rig":
+        return len(ship["rigs"]) < slot_count(c, ship, "rig")
+    used, base = slots_used(ship), HULLS[ship["hull"]]["slots"]
+    if slot == "high":
+        return used["high"] < base["high"]
+    over = sum(max(0, used[k] - base[k]) for k in ("mid", "low"))
+    return used[slot] < base[slot] or over < int(perk(c, "extra_upgrade"))
+
+
+def migrate_slots(c) -> None:
+    """Once per old save (Character.load_state): ships got high, mid and low slots. Anything that no longer fits
+    goes into storage at the station where the ship is (nothing is lost)."""
+    for ship in c.ships:
+        ship.setdefault("charges", [])
+        if ship.get("hull") not in HULLS:
+            continue
+        keep: list[str] = []
+        spare: list[str] = []
+        trial = dict(ship, upgrades=keep)
+        for p in sorted(ship["upgrades"], key=lambda p: PARTS.get(p, {}).get("role") != "weapon"):
+            if p in PARTS and slot_free(c, trial, part_slot(p)):
+                keep.append(p)
+            else:
+                spare.append(p)
+        ship["upgrades"] = keep
+        where = ship.get("at") or c.docked or home_station(c)
+        for p in spare:
+            if p in PARTS:
+                store_add(c, where, p)
 
 
 def ship_bonus(ship: dict) -> dict:
@@ -326,17 +430,19 @@ HULL_PROFILE = {  # (HP, damage, DEF multipliers, % stats added)
     "barge": (1.25, 0.5, 1.2, {"spd": -1}),
     "explorer": (0.85, 0.65, 0.8, {"eva": 8, "spd": 2}),
     "frigate": (1.0, 1.05, 1.0, {"crit": 3}),
-    "concord": (1.15, 1.0, 1.2, {"res": 5}),
-    "compact": (0.95, 1.0, 0.9, {"eva": 8, "spd": 2}),
+    "concord": (1.15, 1.1, 1.2, {"res": 5}),
+    "compact": (0.95, 1.0, 0.9, {"eva": 4, "spd": 2}),
     "covenant": (1.0, 1.15, 0.95, {"crit": 5}),
 }
 MODULE_ABILITY = {  # what a fitted module lets your ship do in a fight
     "civilian_laser": "sh_overheat", "pulse_laser": "sh_overheat", "pulse_laser_t2": "sh_overheat",
+    "autocannon": "sh_volley", "autocannon_t2": "sh_volley",
+    "missile_launcher": "sh_torpedo", "missile_launcher_t2": "sh_torpedo",
     "weapon_battery": "sh_alpha", "weapon_battery_t2": "sh_alpha",
     "targeting_uplink": "sh_painter", "targeting_uplink_t2": "sh_painter",
     "shield_booster": "sh_shield_boost", "shield_booster_t2": "sh_shield_boost",
+    "armor_repairer": "sh_armor_rep", "armor_repairer_t2": "sh_armor_rep",
     "afterburner": "sh_afterburn", "afterburner_t2": "sh_afterburn",
-    "armor_plates": "sh_brace", "armor_plates_t2": "sh_brace",
     "hull_reinforcer": "sh_damage_control", "hull_reinforcer_t2": "sh_damage_control",
     "sleeper_core_rig": "sh_sleeper_lance",
 }
@@ -369,15 +475,29 @@ def _curve(stat: str, level: int) -> float:
     return base + per * (level - 1)
 
 
+LAYER_PROFILE = {  # share of a hull's HP in shields, armor and hull
+    "runner": (0.4, 0.3, 0.3), "hauler": (0.25, 0.25, 0.5), "barge": (0.35, 0.25, 0.4), "explorer": (0.5, 0.2, 0.3),
+    "frigate": (0.4, 0.3, 0.3), "concord": (0.3, 0.45, 0.25), "compact": (0.45, 0.2, 0.35), "covenant": (0.3, 0.4, 0.3)}
+CAP_BASE, CAP_REGEN = 100, 12  # capacitor, and what it recharges each turn
+SHIELD_REGEN = 0.015  # shields recharge this share of their max at the start of each of your turns
+LASER_ACC = 8  # an all-laser fit's extra accuracy
+GUN_CRIT, GUN_CRITDMG = 3, 10  # an all-gun fit's extra crit chance and crit damage
+LAYER_STATS = {"shield": "s", "armor": "a", "hull": "h"}  # module bonuses that add HP to one layer
+SHIP_EXTRAS = ("cap", "cap_regen", "shield_rep", "armor_rep")  # module bonuses that aren't plain stats
+
+
 def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     """(stats, abilities, passives) of your ship as a fighter. ATK is what its guns deliver (0 with no weapon);
-    TECH is its systems power: shields, drones and electronic warfare work without guns."""
+    TECH is its systems power: drones and electronic warfare work without guns. Its HP is split into shields, armor
+    and hull (stats shield, armor, hull); it also has a capacitor (cap, cap_regen). _mix and _vs describe its weapons
+    for the fight engine (ship_combat leaves them out)."""
     ship = ship or active_ship(c)
     if not ship:
         return {}, [], {}
     h = HULLS[ship["hull"]]
     lv = hull_level(ship["hull"])
-    hp_m, dmg_m, def_m, pct = HULL_PROFILE.get(h.get("faction") or h.get("shape"), HULL_PROFILE["frigate"])
+    look = h.get("faction") or h.get("shape")
+    hp_m, dmg_m, def_m, pct = HULL_PROFILE.get(look, HULL_PROFILE["frigate"])
     k = _curve("hp", lv) / _curve("hp", FLAT_REF_LEVEL)  # flat module and skill numbers grow with the hull
     s = {"hp": _curve("hp", lv) * hp_m, "str": _curve("str", lv) * dmg_m, "def": _curve("def", lv) * def_m}
     s.update(SHIP_PCT)
@@ -389,21 +509,37 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
         v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
         for st in stats:
             flat[st] = flat.get(st, 0) + v
+    layer_add = {L: 0.0 for L in "sah"}
+    extras = {e: 0.0 for e in SHIP_EXTRAS}
     for st, v in flat.items():
         if not v:
             continue
-        if st in ("hp", "def", "str"):
+        if st in LAYER_STATS:
+            layer_add[LAYER_STATS[st]] += v * k
+        elif st in extras:
+            extras[st] += v
+        elif st in ("hp", "def", "str"):
             s[st] += v * k
         elif st != "mag":  # parts list a damage bonus as both ATK and TECH: it counts once, as ATK
             s[st] = s.get(st, 0) + v
     mult = 1 + perk(c, "ship_combat")
     systems = s["str"] * mult
-    fire = firepower(ship)
+    fire, mix, vs = weapon_mix(ship)
     stats = {st: round(v * mult) if st in ("hp", "def") else round(v) for st, v in s.items()}
+    shares = LAYER_PROFILE.get(look, LAYER_PROFILE["frigate"])
+    layers = {L: max(1 if L == "h" else 0, round((s["hp"] * share + layer_add[L]) * mult))
+              for L, share in zip("sah", shares)}
+    stats.update(shield=layers["s"], armor=layers["a"], hull=layers["h"], hp=sum(layers.values()))
+    stats["cap"] = round(CAP_BASE + extras["cap"])
+    stats["cap_regen"] = round(CAP_REGEN + extras["cap_regen"])
     stats["str"] = round(systems * (GUN_FLOOR + (1 - GUN_FLOOR) * fire)) if fire else 0
     stats["mag"] = round(systems)
+    stats["acc"] = round(stats.get("acc", 0) + LASER_ACC * mix.get("laser", 0))
+    stats["crit"] = round(stats.get("crit", 0) + GUN_CRIT * mix.get("gun", 0))
+    stats["critdmg"] = round(stats.get("critdmg", 150) + GUN_CRITDMG * mix.get("gun", 0))
     stats["hp"] = max(1, stats["hp"])
     stats["spd"] = max(1, stats["spd"])
+    stats["_mix"], stats["_vs"] = mix, vs
     abilities = sorted({MODULE_ABILITY[p] for p in ship["upgrades"] + ship["rigs"] if p in MODULE_ABILITY
                         and (fire or PARTS[p].get("role") != "weapon")})
     if fac and h.get("size", 1) >= 3 and fire:
@@ -411,6 +547,9 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if fac and h.get("size", 1) >= 5 and fire:
         abilities.append("sh_doomsday")
     passives = ship_passives(c)
+    for e, pk in (("shield_rep", "s_rep"), ("armor_rep", "a_rep")):
+        if extras[e]:
+            passives[pk] = extras[e]
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives
@@ -440,9 +579,9 @@ def fight_odds(c, level: int) -> tuple[str, str]:
     return "🔴", "deadly"
 
 
-def ship_combat(c) -> dict[str, int]:
+def ship_combat(c, ship: dict | None = None) -> dict[str, int]:
     """Your active ship's fight stats (what the Hangar and the web pages show)."""
-    return ship_fight(c)[0]
+    return {k: v for k, v in ship_fight(c, ship)[0].items() if not k.startswith("_")}
 
 
 def ship_abilities(c) -> list[str]:
@@ -588,13 +727,23 @@ def fit_part(c, part: str) -> tuple[bool, str]:
     kind = PARTS[part]["type"]
     if PARTS[part].get("license") and not perk(c, PARTS[part]["license"]):
         return False, f"Fitting the {PARTS[part]['name']} needs its node on the 🚀 License board (LP)."
-    fitted = ship[kind + "s"]
-    if len(fitted) >= slot_count(c, ship, kind):
-        return False, f"All {kind} slots on the {ship['name']} are full."
+    slot = part_slot(part)
+    fitted = ship.setdefault(fit_key(part), [])
+    swapped = ""
+    if slot == "charge":  # one charge per weapon family: loading a new one unloads the old
+        fam = PARTS[part]["charge"]["weapon"]
+        old = next((p for p in fitted if PARTS[p]["charge"]["weapon"] == fam), None)
+        if old:
+            fitted.remove(old)
+            store_add(c, c.docked, old)
+            swapped = f" The {PARTS[old]['name']} went back into storage."
+    elif not slot_free(c, ship, slot):
+        return False, (f"All {slot} slots on the {ship['name']} are full "
+                       f"({HULLS[ship['hull']]['slots'].get(slot, 0)}). Remove a {slot}-slot module first.")
     store_take(c, c.docked, part)
     fitted.append(part)
     warn = " Rigs are permanent: pulling it out destroys it." if kind == "rig" else ""
-    return True, f"Fitted the **{PARTS[part]['name']}** to the {ship['name']}.{warn}"
+    return True, f"Fitted the **{PARTS[part]['name']}** to the {ship['name']}.{warn}{swapped}"
 
 
 def unfit_part(c, part: str) -> tuple[bool, str]:
@@ -604,11 +753,11 @@ def unfit_part(c, part: str) -> tuple[bool, str]:
     if not c.docked:
         return False, "You can only refit while docked at a station."
     kind = PARTS.get(part, {}).get("type")
-    if not kind or part not in ship[kind + "s"]:
+    if not kind or part not in ship.get(fit_key(part), []):
         return False, "That isn't fitted."
-    ship[kind + "s"].remove(part)
+    ship[fit_key(part)].remove(part)
     if cargo_volume(c) > cargo_capacity(c):
-        ship[kind + "s"].append(part)
+        ship[fit_key(part)].append(part)
         return False, "Your cargo wouldn't fit without that part. Sell or move some cargo first."
     if kind == "rig":
         return True, f"Pulled the **{PARTS[part]['name']}**. Rigs don't survive removal: it's scrap now."
@@ -744,35 +893,47 @@ def grant_rustwing(c) -> bool:
     return True
 
 
-INSURE_PREMIUM = 0.10  # of the hull's value, for...
-INSURE_DAYS = 14
-INSURE_PAYOUT = 0.50  # ...and this much of its value back if it's destroyed while covered
+INSURE_PREMIUM = 0.15  # of the hull's value, paid once...
+INSURE_PAYOUT = 0.60  # ...and this much of its value back when it's destroyed. One payout; then insure the next ship.
+
+
+def hull_worth(ship: dict) -> int:
+    h = HULLS[ship["hull"]]
+    if h.get("price"):
+        return h["price"]
+    from .exchange import value  # crafted hulls (marauders, titans): what one is worth to build
+    worth = value("ship", ship["hull"])
+    return worth if worth >= 100 else 0
 
 
 def insurance(ship: dict) -> tuple[int, int]:
     """(premium, payout) to insure this ship. Hulls with no value (Rustwing, Skiff) can't be insured."""
-    value = HULLS[ship["hull"]].get("price") or 0
+    value = hull_worth(ship)
     return round(value * INSURE_PREMIUM), round(value * INSURE_PAYOUT)
 
 
-def insured(ship: dict, now: float) -> bool:
-    return ship.get("insured_until", 0) > now
+def insured(ship: dict, now: float = 0) -> bool:
+    """Covered until it's destroyed: no expiry, no renewals. (Old 14-day policies still running count too.)"""
+    return bool(ship.get("insured")) or ship.get("insured_until", 0) > now
 
 
 def insure_ship(c, now: float) -> tuple[bool, str]:
-    """Insure (or renew) the ship you're flying, at a station."""
+    """Insure the ship you're flying, at a station: paid once, covers it until it's destroyed."""
     ship = active_ship(c)
     if not c.docked or not ship:
         return False, "Dock at a station in the ship you want to insure."
     premium, payout = insurance(ship)
     if not premium:
         return False, "Nobody insures that hull: it's worth nothing on the market."
+    if insured(ship, now):
+        return False, f"**{ship['name']}** is already insured until it's destroyed."
     if c.gold < premium:
         return False, f"Insurance costs **{premium:,} Cr**; you have {c.gold:,}."
     c.gold -= premium
-    ship["insured_until"] = max(now, ship.get("insured_until", 0)) + INSURE_DAYS * 86400
-    return True, (f"📜 **{ship['name']}** insured for {INSURE_DAYS} more days (until <t:{int(ship['insured_until'])}:D>) "
-                  f"for {premium:,} Cr. If it's destroyed you get **{payout:,} Cr**.")
+    ship["insured"] = True
+    ship.pop("insured_until", None)
+    return True, (f"📜 **{ship['name']}** is insured for {premium:,} Cr, paid once. It's covered until it's destroyed: "
+                  f"then you get **{payout:,} Cr** back.")
 
 
 def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
@@ -1835,7 +1996,7 @@ def migrate_storage(c) -> None:
 # ---------------------------------------------------------------- blueprints: originals and copies
 # An original (BPO) can't build anything: copy it (a timed job) into copies (BPCs) with a few runs each, and build
 # from those. Research levels an original up; copies made from it carry its level. Each build uses one run.
-COPY_RUNS = {"goods": 10, "supply": 10, "gear": 4, "upgrade": 5, "rig": 3, "hull": 2, "capital": 1}
+COPY_RUNS = {"goods": 10, "supply": 10, "gear": 4, "upgrade": 5, "rig": 3, "charge": 5, "hull": 2, "capital": 1}
 COPY_TIME = 0.4  # a copy takes this share of one build's time, per run
 COPY_FEE = 0.04  # and costs this share of the original's price, per run
 

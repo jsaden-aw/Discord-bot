@@ -250,7 +250,8 @@ function renderCompare() {
   const ships = compare.map(id => D.ships[id]);
   const rows = [["Fight level", s => s.level], ["HP", s => s.hp], ["Attack", s => s.power], ["Defense", s => s.def],
     ["Cargo m³", s => s.cargo], ["Mining", s => s.mining], ["Scan", s => s.scan],
-    ["Upgrade slots", s => s.slots.upgrade], ["Rig slots", s => s.slots.rig]];
+    ["High slots", s => s.slots.high], ["Mid slots", s => s.slots.mid], ["Low slots", s => s.slots.low],
+    ["Rig slots", s => s.slots.rig]];
   el.innerHTML = `<h2>⚖️ Compare <button class="pill" id="clear">Clear</button></h2><div style="overflow-x:auto"><table>
     <tr><th></th>${ships.map(s => `<th style="color:${rgb(s.color)}">${esc(s.name)} <button class="rm" data-rm="${s.id}" title="Remove">✕</button></th>`).join("")}</tr>
     ${rows.map(([name, f]) => { const vals = ships.map(f), best = Math.max(...vals);
@@ -274,7 +275,7 @@ function openDetail(id) {
     <div class="stats"><div class="stat"><div class="k">Cargo</div><div class="v">${fmt(s.cargo)} m³</div></div>
       <div class="stat"><div class="k">Mining</div><div class="v">${fmt(s.mining)}</div></div>
       <div class="stat"><div class="k">Scan</div><div class="v">${fmt(s.scan)}</div></div>
-      <div class="stat"><div class="k">Upgrade slots</div><div class="v">${s.slots.upgrade}</div></div>
+      <div class="stat"><div class="k">High / mid / low</div><div class="v">${s.slots.high} / ${s.slots.mid} / ${s.slots.low}</div></div>
       <div class="stat"><div class="k">Rig slots</div><div class="v">${s.slots.rig}</div></div>
       <div class="stat"><div class="k">You own</div><div class="v">${s.owned}</div></div></div>
     <div class="sect">LICENSE</div>

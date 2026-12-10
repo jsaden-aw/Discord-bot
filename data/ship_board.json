@@ -962,7 +962,7 @@
    "passive": {
     "part_pulse_laser": 1
    },
-   "desc": "Fit the Pulse Laser I: Weapon: full damage from one of your hull's hardpoints",
+   "desc": "Fit the Pulse Laser I: lasers, strong against shields, use capacitor. Opens guns and missiles",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
@@ -1016,13 +1016,13 @@
    ]
   },
   "lic_targeting_uplink": {
-   "name": "Targeting Uplink",
+   "name": "Targeting & Capacitor",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_targeting_uplink": 1
    },
-   "desc": "Fit the Targeting Uplink: In fights: +5% ACC, +2% CRIT",
+   "desc": "Fit the Targeting Uplink and Capacitor Battery I",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
@@ -1031,13 +1031,13 @@
    ]
   },
   "lic_targeting_uplink_t2": {
-   "name": "Targeting Uplink II",
+   "name": "Targeting & Capacitor II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_targeting_uplink_t2": 1
    },
-   "desc": "Fit the Targeting Uplink II: In fights: +8% ACC, +3% CRIT",
+   "desc": "Fit the Targeting Uplink and Capacitor Battery II",
    "region": "modules",
    "parent": "lic_targeting_uplink",
    "pos": [
@@ -1046,13 +1046,13 @@
    ]
   },
   "lic_shield_booster": {
-   "name": "Shield Booster",
+   "name": "Shield Modules",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_shield_booster": 1
    },
-   "desc": "Fit the Shield Booster: In fights: +200 HP",
+   "desc": "Fit the Shield Booster and Shield Extender I",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
@@ -1061,13 +1061,13 @@
    ]
   },
   "lic_shield_booster_t2": {
-   "name": "Shield Booster II",
+   "name": "Shield Modules II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_shield_booster_t2": 1
    },
-   "desc": "Fit the Shield Booster II: In fights: +320 HP",
+   "desc": "Fit the Shield Booster and Shield Extender II",
    "region": "modules",
    "parent": "lic_shield_booster",
    "pos": [
@@ -1076,13 +1076,13 @@
    ]
   },
   "lic_armor_plates": {
-   "name": "Armor Plates",
+   "name": "Armor Modules",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_armor_plates": 1
    },
-   "desc": "Fit the Armor Plates: In fights: +25 DEF · -5% cargo space",
+   "desc": "Fit the Armor Plates and Armor Repairer I",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
@@ -1091,13 +1091,13 @@
    ]
   },
   "lic_armor_plates_t2": {
-   "name": "Armor Plates II",
+   "name": "Armor Modules II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_armor_plates_t2": 1
    },
-   "desc": "Fit the Armor Plates II: In fights: +40 DEF · -5% cargo space",
+   "desc": "Fit the Armor Plates and Armor Repairer II",
    "region": "modules",
    "parent": "lic_armor_plates",
    "pos": [
@@ -1800,6 +1800,66 @@
     18.7,
     43.37
    ]
+  },
+  "lic_autocannon": {
+   "name": "Autocannon",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_autocannon": 1
+   },
+   "desc": "Fit the Autocannon I: guns, strong against armor, no capacitor",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    84.5,
+    47.5
+   ]
+  },
+  "lic_autocannon_t2": {
+   "name": "Autocannon II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_autocannon_t2": 1
+   },
+   "desc": "Fit the Autocannon II: 130% gun damage",
+   "region": "modules",
+   "parent": "lic_autocannon",
+   "pos": [
+    91.5,
+    43.5
+   ]
+  },
+  "lic_missile_launcher": {
+   "name": "Missile Launcher",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_missile_launcher": 1
+   },
+   "desc": "Fit the Missile Launcher I: missiles can't be dodged",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    86.0,
+    52.0
+   ]
+  },
+  "lic_missile_launcher_t2": {
+   "name": "Missile Launcher II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_missile_launcher_t2": 1
+   },
+   "desc": "Fit the Missile Launcher II: 130% missile damage",
+   "region": "modules",
+   "parent": "lic_missile_launcher",
+   "pos": [
+    91.5,
+    49.0
+   ]
   }
  },
  "links": [
@@ -2234,6 +2294,22 @@
   [
    "sk_shield1",
    "sk_shield2"
+  ],
+  [
+   "lic_autocannon",
+   "lic_pulse_laser"
+  ],
+  [
+   "lic_autocannon",
+   "lic_autocannon_t2"
+  ],
+  [
+   "lic_missile_launcher",
+   "lic_pulse_laser"
+  ],
+  [
+   "lic_missile_launcher",
+   "lic_missile_launcher_t2"
   ]
  ]
 }

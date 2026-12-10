@@ -192,7 +192,7 @@ def relic_board_screen(c, note: str | None = None) -> dict:
         items.append(NavSelect("relic_drop", [discord.SelectOption(
             label=f"Drop: {h['relic']}"[:100], value=h["id"], emoji="🗑️") for h in mine][:25],
             placeholder="Drop a hunt…", row=1))
-    items.append(NavButton("log", label="Mission log", emoji="📜", row=2))
+    items.append(NavButton("mlog", label="Mission log", emoji="📜", row=2))
     items.append(NavButton("hub", label="Back", emoji="⬅️", row=2))
     return embed_screen("🧭 Relic hunts", "\n".join(lines), nav_view(*items), "\n".join(filter(None, [note, *gone])) or None,
                         TEAL)

@@ -12,7 +12,7 @@ from discord.ext import commands
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
 from game import security as SEC
 from game import universe as U
-from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter
+from game.combat import merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter, fx_snapshot
 from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
 from game.story import RADIO_CONTACT, RADIO_LOSS, RADIO_WIN, radio
@@ -391,7 +391,7 @@ class BattleCog(commands.Cog):
         stage: e.g. "STAGE 2/4", shown with the round number. Returns (result, rounds, live).
         """
         start_hp = [f.hp for f in players + enemies]
-        start_fx = [[dict(e) for e in f.effects] for f in players + enemies]
+        start_fx = [fx_snapshot(f) for f in players + enemies]
         result = run_battle(players, enemies)
         rounds = split_rounds(result.log)
 
@@ -466,7 +466,7 @@ class BattleCog(commands.Cog):
         players = [Fighter.from_character(c, in_ship) for c in chars]
         if in_ship:  # a damaged hull goes into the fight damaged
             for f, c in zip(players, chars):
-                f.hp = max(1, round(f.max_hp * U.hull_integrity(U.active_ship(c))))
+                f.set_integrity(U.hull_integrity(U.active_ship(c)))
         here = U.system(chars[0])
         floor = max(U.danger_floor(here), (site or {}).get("level", 0))  # low/null-sec, wormholes and sites: at least this tough
         # In space the danger is the site's own level (missions, anomalies, sites, ambushes), never your character's
@@ -486,8 +486,8 @@ class BattleCog(commands.Cog):
         # Work out the whole fight first, then replay it round by round.
         result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren)
 
-        end_hp = {f.user_id: hp / max(1, f.max_hp) for f, hp in zip(result.fighters, result.hp_after_round[-1])
-                  if f.user_id}
+        end_hp = {f.user_id: (f.integrity() if in_ship else hp / max(1, f.max_hp))
+                  for f, hp in zip(result.fighters, result.hp_after_round[-1]) if f.user_id}
 
         def hull_after(c) -> str:  # ship fights leave their mark on the hull
             if not in_ship or c.user_id not in end_hp:

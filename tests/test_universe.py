@@ -255,13 +255,16 @@ def test_in_space_the_ship_is_the_fighter_and_parts_fit():
     c.level = 40
     assert c.stats(True) == ship  # your level doesn't touch your ship
     dock_at(c, "aurel_exchange")
-    ok, _ = U.buy_part(c, "shield_booster")
+    ok, _ = U.buy_part(c, "shield_extender")
     assert ok
-    ok, _ = U.fit_part(c, "shield_booster")
-    assert ok and c.stats(True)["hp"] > ship["hp"] and "sh_shield_boost" in U.ship_abilities(c)
-    U.fit_part(c, "shield_booster")  # none left in storage
-    ok, msg = U.unfit_part(c, "shield_booster")
-    assert ok and U.stored(c, c.docked, "shield_booster") == 1  # back in this station's storage
+    ok, _ = U.fit_part(c, "shield_extender")  # passive: more shields
+    assert ok and c.stats(True)["hp"] > ship["hp"] and c.stats(True)["shield"] > ship["shield"]
+    U.fit_part(c, "shield_extender")  # none left in storage
+    ok, msg = U.unfit_part(c, "shield_extender")
+    assert ok and U.stored(c, c.docked, "shield_extender") == 1  # back in this station's storage
+    U.buy_part(c, "shield_booster")
+    ok, _ = U.fit_part(c, "shield_booster")  # active: a repair in the fight
+    assert ok and "sh_shield_boost" in U.ship_abilities(c)
 
 
 def test_rigs_are_destroyed_when_removed():
@@ -274,11 +277,19 @@ def test_rigs_are_destroyed_when_removed():
 
 
 def test_slots_fill_up():
-    c = licensed(pilot(12, ship=True), "afterburner")
+    c = licensed(pilot(12, ship=True), "afterburner", "armor_plates", "pulse_laser")
     U.active_ship(c)["upgrades"] = []  # take the starter fit off
-    U.store_add(c, c.docked, "afterburner", 4)
-    results = [U.fit_part(c, "afterburner")[0] for _ in range(4)]
-    assert results == [True, True, True, False]
+    assert [HULLS["rustwing"]["slots"][k] for k in ("high", "mid", "low")] == [2, 1, 1]
+    U.store_add(c, c.docked, "afterburner", 3)
+    U.store_add(c, c.docked, "armor_plates", 3)
+    U.store_add(c, c.docked, "pulse_laser", 3)
+    assert [U.fit_part(c, "afterburner")[0] for _ in range(2)] == [True, False]  # one mid slot
+    assert [U.fit_part(c, "armor_plates")[0] for _ in range(2)] == [True, False]  # one low slot
+    assert [U.fit_part(c, "pulse_laser")[0] for _ in range(3)] == [True, True, False]  # two high slots
+    from game.professions import grant_ship_node
+    grant_ship_node(c, "sk_fitting_mastery")  # the License board's extra slot takes a mid or a low module
+    assert U.perk(c, "extra_upgrade") == 1
+    assert U.fit_part(c, "armor_plates")[0] and not U.fit_part(c, "afterburner")[0]
 
 
 def test_buy_a_ship_at_a_shipyard_only():
@@ -1005,10 +1016,11 @@ def test_every_hull_license_is_on_the_ship_board():
         assert mine == {"Frigate", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f
     licenses = ([h["license"] for h in HULLS.values() if h.get("license")]
                 + [p["license"] for p in PARTS.values() if p.get("license")])
-    assert len(licenses) == len(set(licenses))  # a node of its own for every ship and every part
+    hull_lic = [h["license"] for h in HULLS.values() if h.get("license")]
+    assert len(hull_lic) == len(set(hull_lic))  # a node of its own for every ship (modules of a kind share one)
     assert all(h.get("license") for h in HULLS.values() if h.get("price"))
-    for pid, p in PARTS.items():  # every T1 module and rig has a T2
-        assert p["tier"] != 1 or f"{pid}_t2" in PARTS, pid
+    for pid, p in PARTS.items():  # every T1 module and rig has a T2 (charges have their own T2 kinds)
+        assert p["tier"] != 1 or p["type"] == "charge" or f"{pid}_t2" in PARTS, pid
 
 
 def test_t1_hulls_are_free_and_everything_else_costs_lp():
@@ -2877,3 +2889,70 @@ def test_market_sells_from_station_storage():
     ok, msg = U.place_order(c, "sell", "isogen", 0, 15, NOW)
     assert ok
     assert U.mats_on_hand(c, "isogen") == 0
+
+
+def test_ship_layers_weapons_and_charges():
+    from game import combat as C
+    c = licensed(pilot(20, ship=True), "pulse_laser", "autocannon", "missile_launcher", "shield_extender",
+                 "armor_plates")
+    s = U.active_ship(c)
+    s["upgrades"] = ["pulse_laser", "pulse_laser"]
+    st = U.ship_combat(c)
+    assert st["hp"] == st["shield"] + st["armor"] + st["hull"] and st["cap"] > 0
+    lasers = U.weapon_mix(s)
+    s["upgrades"] = ["autocannon", "autocannon"]
+    guns = U.weapon_mix(s)
+    assert lasers[2]["s"] > lasers[2]["a"] and guns[2]["a"] > guns[2]["s"]  # rock-paper-scissors
+    before = U.weapon_mix(s)[0]
+    U.store_add(c, c.docked, "rounds_std")
+    U.store_add(c, c.docked, "rounds_ap")
+    assert U.fit_part(c, "rounds_std")[0] and U.weapon_mix(s)[0] > before  # a charge adds damage
+    assert U.fit_part(c, "rounds_ap")[0] and s["charges"] == ["rounds_ap"]  # one charge per weapon kind
+    assert U.stored(c, c.docked, "rounds_std") == 1
+    # damage goes shield, then armor, then hull
+    f = C.Fighter.from_character(c, True)
+    shield = f.layers["s"]
+    f.take(shield + 10, {"s": 1, "a": 1, "h": 1})
+    assert f.layers["s"] == 0 and f.layers["a"] < f.layer_max["a"] and f.alive
+    f.take(10 ** 7, {"s": 1, "a": 1, "h": 1})
+    assert not f.alive
+
+
+def test_old_fits_move_to_the_new_slots():
+    c = pilot(12, ship=True)
+    s = U.active_ship(c)
+    s["upgrades"] = ["pulse_laser", "pulse_laser", "pulse_laser", "afterburner", "afterburner", "armor_plates"]
+    c.slots_v = 0
+    U.migrate_slots(c)
+    sl = HULLS[s["hull"]]["slots"]
+    assert sum(1 for p in s["upgrades"] if U.part_slot(p) == "high") <= sl["high"]
+    assert sum(1 for p in s["upgrades"] if U.part_slot(p) == "mid") <= sl["mid"] + U.perk(c, "extra_upgrade")
+    assert U.stored(c, c.docked, "pulse_laser") + U.stored(c, c.docked, "afterburner") >= 2  # nothing is lost
+
+
+def test_every_button_action_is_registered_once():
+    import re, pathlib
+    from collections import Counter
+    names = Counter()
+    for f in pathlib.Path("cogs").glob("*.py"):
+        names.update(re.findall(r'^@action\("([a-z_]+)"\)', f.read_text(encoding="utf-8"), re.M))
+    assert [n for n, k in names.items() if k > 1] == []  # a second @action("x") silently replaces the first
+
+
+def test_ship_insurance_is_paid_once_and_covers_until_destroyed():
+    import random
+    c = pilot(12, ship=True, gold=50_000)
+    c.ships.append(U.new_ship("lancer"))
+    c.active_ship = len(c.ships) - 1
+    U.active_ship(c)["at"] = c.docked
+    premium, payout = U.insurance(U.active_ship(c))
+    assert premium and payout > premium
+    gold = c.gold
+    assert U.insure_ship(c, NOW)[0] and c.gold == gold - premium
+    assert not U.insure_ship(c, NOW + 10 ** 8)[0]  # never expires, nothing to renew
+    assert U.insured(U.active_ship(c), NOW + 10 ** 8)
+    gold = c.gold
+    lost, _ = U.lose_ship(c, NOW + 10 ** 8, random.Random(1))
+    assert lost["insurance"] == payout and c.gold == gold + payout
+    c.active_ship = 0
+    assert not U.insurance(U.active_ship(c))[0] or U.active_ship(c)["hull"] != "rustwing"  # free hulls can't be insured

@@ -224,7 +224,21 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
     d.text((nx, by), name, font=name_font, anchor="ls",
            fill=(120, 124, 140) if dead else gold if active else WHITE, stroke_width=3, stroke_fill=(5, 6, 14))
     frac = hp / f.max_hp if f.max_hp else 0
-    bar(d, [bx, by + 8, bx + bw, by + 26], frac, hp_color(frac))
+    lay = next((e for e in effects if e.get("id") == "_layers"), None)
+    effects = [e for e in effects if e.get("id") != "_layers"]
+    if lay and not dead:  # ships: shields, armor and hull as three segments, plus a thin capacitor line
+        x0, total = bx, sum(lay[L + "_max"] for L in "sah") or 1
+        for L, col in (("s", (90, 170, 255)), ("a", (255, 170, 70)), ("h", (235, 80, 80))):
+            w = bw * lay[L + "_max"] / total
+            if w >= 2:
+                bar(d, [x0, by + 8, x0 + w - 2, by + 26], lay[L] / max(1, lay[L + "_max"]), col)
+            x0 += w
+        if lay.get("cap_max"):
+            d.rectangle([bx, by + 29, bx + bw, by + 32], fill=(30, 34, 52))
+            d.rectangle([bx, by + 29, bx + bw * max(0.0, min(1.0, lay["cap"] / lay["cap_max"])), by + 32],
+                        fill=(250, 230, 120))
+    else:
+        bar(d, [bx, by + 8, bx + bw, by + 26], frac, hp_color(frac))
     hp_text = "DOWN" if dead else f"{hp}/{f.max_hp}"
     d.text((bx + bw, by + 46), hp_text, font=hp_font, anchor="rm",
            fill=(255, 110, 110) if dead else (205, 212, 235), stroke_width=2, stroke_fill=(5, 6, 14))

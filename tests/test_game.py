@@ -232,7 +232,7 @@ def test_abilities_and_statuses_are_valid():
     for ab_id, ab in ABILITIES.items():
         assert ab["kind"] in ("damage", "heal", "buff", "debuff"), ab_id
         if ab["kind"] in ("buff", "debuff"):
-            assert ab.get("apply"), ab_id
+            assert ab.get("apply") or ab.get("repair") in ("s", "a", "h"), ab_id
         for spec in ab.get("apply", []):
             assert spec["status"] in STATUSES, (ab_id, spec)
         for sid in ab.get("vs", {}):

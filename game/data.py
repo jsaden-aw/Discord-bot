@@ -32,7 +32,12 @@ CLASS_COMBOS: dict = _strip(_load("class_combos.json"))  # "a+b(+c)" -> title fo
 COMMODITIES: dict = _strip(_load("commodities.json"))  # ores, minerals, trade goods, salvage (ship cargo)
 _SHIPS = _load("ships.json")
 HULLS: dict = _SHIPS["hulls"]
-PARTS: dict = _SHIPS["parts"]  # ship upgrades and rigs
+PARTS: dict = _SHIPS["parts"]  # ship modules (high, mid and low slots), rigs and charges
+
+# Ship fights: each ship has shields, then armor, then hull. Each weapon family hits each layer this hard.
+WEAPON_VS = {"laser": {"s": 1.3, "a": 0.8, "h": 1.0},     # lasers burn shields, glance off armor
+             "gun": {"s": 0.8, "a": 1.3, "h": 1.0},       # guns punch armor, splash off shields
+             "missile": {"s": 0.9, "a": 0.9, "h": 1.05}}  # missiles: even and a bit lighter, but can't be dodged
 BLUEPRINTS: dict = _strip(_load("blueprints.json"))
 PROFESSIONS_RAW: dict = _load("professions.json")  # made by tools/gen_professions.py
 SHIP_BOARD_RAW: dict = _load("ship_board.json")  # made by tools/gen_shipboard.py
@@ -58,7 +63,7 @@ INVENT_CORES = 3
 INVENT_BASE = 0.45  # chance of success, +INVENT_PER_LEVEL per research level of the Tech I copy
 INVENT_PER_LEVEL = 0.02
 INVENT_FEE = 0.05  # of the Tech II blueprint's price
-INVENT_RUNS = {"upgrade": 2, "rig": 1}  # runs on an invented copy, by what it makes (anything else: 1)
+INVENT_RUNS = {"upgrade": 2, "rig": 1, "charge": 2}  # runs on an invented copy, by what it makes (anything else: 1)
 
 
 def invent_runs(bp_id: str) -> int:

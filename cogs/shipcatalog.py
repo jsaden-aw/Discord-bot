@@ -28,7 +28,7 @@ def _row(c, hull: str) -> str:
     cb = h["combat"]
     return (f"**{h['name']}** · {h['class']}{' · 🛸 you own one' if owned else ''}\n"
             f"  ⚔️ fight level {U.hull_level(hull)} · ❤️ {cb.get('hp', 0):,} HP · 📦 {h['cargo']:,} m³ · "
-            f"⛏️ {h['mining']:g} · 📡 scan {h['scan']:g} · 🔧 {h['slots']['upgrade']}+{h['slots']['rig']} slots\n"
+            f"⛏️ {h['mining']:g} · 📡 scan {h['scan']:g} · 🔧 {h['slots']['high']}/{h['slots']['mid']}/{h['slots']['low']}+{h['slots']['rig']} slots\n"
             f"  {_license(c, hull)[1]}")
 
 
@@ -53,7 +53,8 @@ def ship_screen(c, hull: str, note: str | None = None) -> dict:
              f"**⚔️ Fight level:** {U.hull_level(hull)} (space fights are at least this tough)",
              f"**Combat:** {stats}",
              f"**📦 Cargo:** {h['cargo']:,} m³ · **⛏️ Mining:** {h['mining']:g} · **📡 Scan strength:** {h['scan']:g}",
-             f"**🔧 Slots:** {h['slots']['upgrade']} upgrade, {h['slots']['rig']} rig",
+             f"**🔧 Slots:** 🔴 {h['slots']['high']} high · 🔵 {h['slots']['mid']} mid · 🟠 {h['slots']['low']} low · "
+             f"🔧 {h['slots']['rig']} rig",
              f"**🚀 License:** {_license(c, hull)[1]}",
              "", "**How to get one**", how_to_get(hull)]
     if any(s["hull"] == hull for s in c.ships):

@@ -37,7 +37,7 @@ def grid_screen(bot, c: Character, note: str | None = None, back: bool = True, f
     items = [UnlockSelect(back, c),
              NavButton("grid", "" if full else "full", label="Zoom in" if full else "Whole board",
                        emoji="🔍" if full else "🗺️", row=1),
-             NavButton("guide", label="Stats & statuses", emoji="📘", row=1),
+             NavButton("statguide", label="Stats & statuses", emoji="📘", row=1),
              NavButton("web", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
              NavButton("prio", label="My abilities", emoji="⚔️", row=2),
              NavButton("respec", label="Reset board", emoji="♻️", row=2),

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from .character import BASE_PCT, Character
-from .data import ABILITIES, CONTRACTS, ENEMIES, ITEMS, STATUSES
+from .data import ABILITIES, CONTRACTS, ENEMIES, ITEMS, STATUSES, WEAPON_VS
 
 MAX_ROUNDS = 30
 BASE_HIT = 90  # % chance to hit before ACC and EVA
@@ -32,6 +32,49 @@ SQUAD_BONUS = 0.15  # and 15% tougher for each crew member after the first
 DETONATE_AT = 1.5  # the AI fires a combo finisher once it would deal at least this multiple
 PCT = set(BASE_PCT)
 SCALED = ("hp", "str", "mag", "def")  # enemy stats that grow with difficulty
+# Ship fights: HP is shields, then armor, then hull (Fighter.layers). Lasers burn capacitor every turn; when it runs
+# dry they fire at LASER_DRY strength. Missiles can't be dodged. Only hull damage stays after the fight.
+LAYERS = ("s", "a", "h")
+LAYER_WORD = {"s": "shields", "a": "armor", "h": "hull"}
+LAYER_EMOJI = {"s": "🔵", "a": "🟠", "h": "🔴"}
+LASER_CAP = 10  # capacitor an all-laser fit uses each turn
+LASER_DRY = 0.3
+REPAIR_WHEN = 0.7  # active repairs run when their layer is below this share
+ENEMY_SHIP_REGEN = 0.03
+ENEMY_LOOKS = {  # enemy ships by family: (shield, armor, hull shares), weapon mix
+    "sleeper": ((0.35, 0.35, 0.3), {"laser": 1 / 3, "gun": 1 / 3, "missile": 1 / 3}),
+    "drone": ((0.55, 0.2, 0.25), {"laser": 1.0}),
+    "scav": ((0.2, 0.3, 0.5), {"gun": 1.0}),
+    "reaver": ((0.2, 0.5, 0.3), {"gun": 0.6, "missile": 0.4}),
+}
+SHIELD_REAVERS = {"reaver_scout", "reaver_frigate", "reaver_destroyer", "reaver_logi", "reaver_bc"}  # light hulls: shield-tanked
+SHIELD_REAVER_LOOK = ((0.5, 0.25, 0.25), {"gun": 0.5, "missile": 0.5})
+
+
+def enemy_look(e: dict) -> tuple[tuple, dict]:
+    if e.get("layers") or e.get("weapons"):
+        return tuple(e.get("layers", (0.34, 0.33, 0.33))), dict(e.get("weapons", {}))
+    eid = e["id"]
+    if eid in SHIELD_REAVERS:
+        return SHIELD_REAVER_LOOK
+    for key, look in ENEMY_LOOKS.items():
+        if key in eid:
+            return look
+    return (0.34, 0.33, 0.33), {}
+
+
+def fx_snapshot(f: "Fighter") -> list[dict]:
+    """A fighter's effects for the replay; ships add their shields, armor, hull and capacitor (id "_layers")."""
+    out = [dict(e) for e in f.effects]
+    if f.layers:
+        out.append({"id": "_layers", **{L: f.layers[L] for L in LAYERS},
+                    **{L + "_max": f.layer_max[L] for L in LAYERS},
+                    "cap": round(f.cap), "cap_max": round(f.cap_max)})
+    return out
+
+
+def mix_vs(mix: dict) -> dict:
+    return {L: sum(m * WEAPON_VS[f][L] for f, m in mix.items()) for L in LAYERS} if mix else {}
 
 # How each body type does a basic Attack, for the battle log ("Scrap Drone rams Kai for 60").
 ATTACK_VERBS = {
@@ -51,7 +94,6 @@ class Fighter:
     stats: dict
     abilities: list[str]
     passives: dict = field(default_factory=dict)
-    hp: int = 0
     cooldowns: dict = field(default_factory=dict)
     effects: list = field(default_factory=list)
     user_id: int | None = None
@@ -60,14 +102,92 @@ class Fighter:
     attack_stat: str = "str"  # which stat the basic Attack uses
     scale: float = 1.0  # enemy difficulty multiplier (also scales its rewards)
     priority: list = field(default_factory=list)  # the player's ability order; [] = the smart auto choice
+    layers: dict | None = None  # ships: max shields (s), armor (a) and hull (h); hp is then their sum
+    cap_max: float = 0  # ships: capacitor (0: doesn't use one)
+    cap_regen: float = 0
+    s_regen: float = 0  # shields recharged each turn, as a share of max
+    mix: dict = field(default_factory=dict)  # ships: share of damage from lasers, guns, missiles
+    vs: dict = field(default_factory=dict)  # ships: damage multiplier against shields, armor, hull
 
     def __post_init__(self):
-        self.max_hp = self.stats["hp"]
-        self.hp = self.max_hp
+        self.dry = False  # lasers out of capacitor this turn
+        if self.layers:
+            self.layer_max = {L: int(self.layers.get(L, 0)) for L in LAYERS}
+            self.layers = dict(self.layer_max)
+            self.cap = self.cap_max
+            self.max_hp = sum(self.layer_max.values())
+        else:
+            self.max_hp = self.stats["hp"]
+        self._hp = self.max_hp
+
+    @property
+    def hp(self) -> int:
+        return sum(self.layers.values()) if self.layers else self._hp
+
+    @hp.setter
+    def hp(self, value) -> None:
+        """Setting HP on a ship takes damage from the top (shields first) or repairs (armor, then shields)."""
+        if not self.layers:
+            self._hp = value
+            return
+        diff = int(round(value)) - self.hp
+        if diff < 0:
+            self.take(-diff)
+        elif diff > 0:
+            self.mend(diff)
+
+    def take(self, raw: float, vs: dict | None = None) -> tuple[int, list[str]]:
+        """Ships: damage goes through shields, then armor, then hull, each hit harder or softer by the weapons (vs).
+        Returns (damage dealt, layers it broke through)."""
+        dealt, broke = 0, []
+        for L in LAYERS:
+            if raw <= 1e-9:
+                break
+            cur = self.layers[L]
+            if cur <= 0:
+                continue
+            m = max(0.05, (vs or {}).get(L, 1.0))
+            if raw * m < cur:
+                n = max(1, round(raw * m))
+                self.layers[L] = cur - n
+                dealt += n
+                raw = 0
+            else:
+                self.layers[L] = 0
+                dealt += cur
+                raw -= cur / m
+                if L != "h" and cur >= 0.2 * self.layer_max[L]:
+                    broke.append(L)
+        return dealt, broke
+
+    def mend(self, amount: int, layer: str | None = None) -> int:
+        """Ships: repairs one layer, or armor then shields (hull can't be fixed mid-fight). Returns how much."""
+        done = 0
+        for L in ([layer] if layer else ["a", "s"]):
+            room = self.layer_max[L] - self.layers[L]
+            n = max(0, min(room, amount - done))
+            self.layers[L] += n
+            done += n
+        return done
+
+    def set_integrity(self, frac: float) -> None:
+        """Ships: start a fight with earlier hull damage (armor and hull at frac, shields full)."""
+        if self.layers:
+            for L in ("a", "h"):
+                self.layers[L] = max(1 if L == "h" else 0, round(self.layer_max[L] * frac))
+        else:
+            self._hp = max(1, round(self.max_hp * frac))
+
+    def integrity(self) -> float:
+        """Ships: how much armor and hull is left after a fight (shields come back on their own)."""
+        if not self.layers:
+            return self.hp / max(1, self.max_hp)
+        top = self.layer_max["a"] + self.layer_max["h"]
+        return (self.layers["a"] + self.layers["h"]) / max(1, top) if self.layers["h"] > 0 else 0.0
 
     @property
     def alive(self) -> bool:
-        return self.hp > 0
+        return (self.layers["h"] > 0) if self.layers else self._hp > 0
 
     def stat(self, name: str) -> float:
         """A stat with buffs and debuffs applied. % stats add points, the others scale by a fraction."""
@@ -127,10 +247,15 @@ class Fighter:
         ship = active_ship(c)
         stats, abilities, passives = ship_fight(c)
         if not ship:  # no ship (shouldn't happen in space): an escape pod
-            stats, abilities, passives = {"hp": 300, "str": 0, "mag": 0, "def": 5}, [], {"unarmed": 1}
+            stats, abilities, passives = {"hp": 300, "str": 0, "mag": 0, "def": 5, "hull": 300}, [], {"unarmed": 1}
+        stats = dict(stats)
+        mix, vs = stats.pop("_mix", {}), stats.pop("_vs", {})
+        from .universe import SHIELD_REGEN
         h = HULLS[ship["hull"]] if ship else {}
         name = f"{c.name}'s {ship['name']}" if ship else f"{c.name}'s pod"
         return cls(name, "players", stats, abilities, passives, user_id=c.user_id,
+                   layers={"s": stats.get("shield", 0), "a": stats.get("armor", 0), "h": stats.get("hull", stats["hp"])},
+                   cap_max=stats.get("cap", 0), cap_regen=stats.get("cap_regen", 0), s_regen=SHIELD_REGEN, mix=mix, vs=vs,
                    sprite={"shape": h.get("faction") or h.get("shape", "runner"),
                            "color": list(h.get("color", [180, 180, 200])), "ship": True, "size": h.get("size", 1),
                            "label": c.name, "sub": ship["name"] if ship else "pod"})  # picture: pilot over ship
@@ -140,8 +265,15 @@ class Fighter:
         stats = {k: (round(v * scale) if k in SCALED else v) for k, v in e["stats"].items()}
         stats.setdefault("spd", 5)
         sprite = dict(e.get("sprite", {}), ship=True) if e.get("ship") else dict(e.get("sprite", {}))
+        ship = {}
+        if e.get("ship"):  # enemy ships get shields, armor and hull, and weapons of their family
+            shares, mix = enemy_look(e)
+            hp = stats["hp"]
+            layers = {L: round(hp * sh) for L, sh in zip(LAYERS, shares)}
+            layers["h"] = max(1, hp - layers["s"] - layers["a"])
+            ship = {"layers": layers, "mix": mix, "vs": mix_vs(mix), "s_regen": ENEMY_SHIP_REGEN}
         return cls(label or e["name"], "enemies", stats, list(e["abilities"]), enemy_id=e["id"],
-                   sprite=sprite, scale=scale, attack_stat=e.get("attack_stat", "str"))
+                   sprite=sprite, scale=scale, attack_stat=e.get("attack_stat", "str"), **ship)
 
     @property
     def attack_verb(self) -> str:
@@ -294,7 +426,19 @@ def _cleanse(target: Fighter, n: int) -> list[str]:
 def _hit_chance(actor: Fighter, target: Fighter) -> float:
     if target.flag("skip"):  # stunned or frozen: can't dodge
         return 100
-    return min(MAX_HIT, max(MIN_HIT, BASE_HIT + actor.stat("acc") - target.stat("eva")))
+    chance = min(MAX_HIT, max(MIN_HIT, BASE_HIT + actor.stat("acc") - target.stat("eva")))
+    missiles = actor.mix.get("missile", 0)  # missiles can't be dodged
+    return chance + missiles * (100 - chance)
+
+
+def _vs_now(actor: Fighter) -> dict | None:
+    """The attacker's damage against shields, armor and hull right now (lasers weaken when the capacitor is dry)."""
+    if not actor.vs:
+        return None
+    if not actor.dry:
+        return actor.vs
+    k = 1 - (1 - LASER_DRY) * actor.mix.get("laser", 0)
+    return {L: v * k for L, v in actor.vs.items()}
 
 
 def _vs_mult(ab: dict, target: Fighter) -> float:
@@ -310,8 +454,9 @@ def _vs_mult(ab: dict, target: Fighter) -> float:
     return mult
 
 
-def _deal(target: Fighter, dmg: int) -> int:
-    """Take dmg, shields first. Returns how much the shield soaked up."""
+def _apply(target: Fighter, dmg: int, vs: dict | None = None) -> tuple[int, int, list[str]]:
+    """Take dmg: a shield effect (bubble) soaks first, then ships take it layer by layer.
+    Returns (soaked by the bubble, damage dealt after it, ship layers broken)."""
     shield = target.effect("shield")
     soaked = 0
     if shield:
@@ -319,8 +464,22 @@ def _deal(target: Fighter, dmg: int) -> int:
         shield["shield"] = shield.get("shield", 0) - soaked
         if shield["shield"] <= 0:
             target.remove("shield")
-    target.hp = max(0, target.hp - (dmg - soaked))
-    return soaked
+    rest = dmg - soaked
+    if target.layers:
+        dealt, broke = target.take(rest, vs)
+        return soaked, dealt, broke
+    target.hp = max(0, target.hp - rest)
+    return soaked, rest, []
+
+
+def _deal(target: Fighter, dmg: int, vs: dict | None = None) -> int:
+    """Take dmg, shields first. Returns how much the shield bubble soaked up."""
+    return _apply(target, dmg, vs)[0]
+
+
+def _broke_note(target: Fighter, broke: list[str]) -> str:
+    return "".join(f" · {LAYER_EMOJI[L]} {target.name}'s {LAYER_WORD[L]} {'are' if L == 's' else 'is'} down"
+                   for L in broke)
 
 
 def _down(f: Fighter) -> str:
@@ -404,13 +563,15 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
         target.remove("marked")
     guard = target.passives.get("guard", 0) + sum(f.passives.get("aura_guard", 0) for f in target_side if f.alive)
     mult *= 1 - min(0.6, guard)
-    crit = sure_crit or rng.random() * 100 < actor.stat("crit")
+    crit = sure_crit or rng.random() * 100 < actor.stat("crit") + ab.get("crit_bonus", 0)
     if crit:
         mult *= max(100, actor.stat("critdmg")) / 100
 
     dmg = max(1, round(raw * mult))
     before = target.hp
-    soaked = _deal(target, dmg)
+    soaked, dealt, broke = _apply(target, dmg, _vs_now(actor))
+    if target.layers:
+        dmg = dealt
     if area:
         what = f"{ab['name']} hits {target.name}"
     elif basic:
@@ -424,6 +585,7 @@ def _strike(actor: Fighter, target: Fighter, ab_id: str, rng: random.Random, tar
         line += f" (🔰 {soaked} absorbed)"
     if notes:
         line += f" · {', '.join(notes)}"
+    line += _broke_note(target, broke)
 
     primed = target.has("charged")  # a bomb already on them goes off from this hit (not one this hit plants)
     if target.alive:
@@ -523,6 +685,8 @@ def _useful(a: str, actor: Fighter, allies: list[Fighter], foes: list[Fighter], 
         who = hurt or locked
         return bool(who), (min(who, key=lambda f: f.hp / f.max_hp) if who else None)
     if kind == "buff":
+        if ab.get("repair"):
+            return _repair_wanted(actor, ab), actor
         sid = _main_status(ab)
         if target == "self":
             return not actor.has(sid), actor
@@ -567,6 +731,11 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
         a = max(heals, key=lambda a: ABILITIES[a]["power"])
         return a, min(hurt or locked, key=lambda f: f.hp / f.max_hp)
 
+    reps = [a for a in by_kind("buff") if _repair_wanted(actor, ABILITIES[a])]
+    if reps:  # ships: run the repairer for whichever layer is lower
+        a = min(reps, key=lambda a: actor.layers[ABILITIES[a]["repair"]] / actor.layer_max[ABILITIES[a]["repair"]])
+        return a, actor
+
     best = None
     for a in by_kind("damage"):
         ab = ABILITIES[a]
@@ -580,7 +749,7 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
 
     for a in by_kind("buff"):
         ab = ABILITIES[a]
-        if ab["target"] == "self" and not actor.has(_main_status(ab)):
+        if ab["target"] == "self" and not ab.get("repair") and not actor.has(_main_status(ab)):
             return a, actor
     for a in by_kind("debuff"):
         ab = ABILITIES[a]
@@ -615,6 +784,8 @@ def _choose_action(actor: Fighter, allies: list[Fighter], foes: list[Fighter], r
 # ---------------------------------------------------------------- turns
 def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: random.Random) -> dict:
     """Regen and damage over time, then count down effects. Returns the crowd-control flags for this turn."""
+    if actor.layers and actor.alive:
+        _ship_tick(actor, log)
     regen = actor.passives.get("regen")
     if regen and actor.alive and actor.hp < actor.max_hp:
         amt = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * regen)))
@@ -651,6 +822,29 @@ def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: rand
     if worn:
         log.append(f"⌛ {', '.join(worn)} wore off {actor.name}")
     return flags
+
+
+def _ship_tick(actor: Fighter, log: list[str]) -> None:
+    """A ship's turn starts: capacitor recharges, shields recharge a little, lasers draw their capacitor."""
+    if actor.cap_max:
+        actor.cap = min(actor.cap_max, actor.cap + actor.cap_regen)
+    if actor.s_regen and actor.layers["s"] < actor.layer_max["s"]:
+        actor.mend(max(1, round(actor.layer_max["s"] * actor.s_regen)), "s")
+    lasers = actor.mix.get("laser", 0)
+    if lasers and actor.cap_max:
+        cost = LASER_CAP * lasers
+        was = actor.dry
+        actor.dry = actor.cap < cost
+        if not actor.dry:
+            actor.cap -= cost
+        elif not was:
+            log.append(f"⚡ {actor.name}'s capacitor is empty: lasers fire at {LASER_DRY:.0%}")
+
+
+def _repair_wanted(actor: Fighter, ab: dict) -> bool:
+    L = ab.get("repair")
+    return bool(L and actor.layers and actor.layer_max[L] and actor.layers[L] < actor.layer_max[L] * REPAIR_WHEN
+                and actor.cap >= ab.get("cap", 0))
 
 
 def _act(actor: Fighter, allies: list[Fighter], foes: list[Fighter], log: list[str],
@@ -742,6 +936,18 @@ def _use(actor: Fighter, ab_id: str, target: Fighter | None, allies: list[Fighte
         targets = allies if ab["target"] == "all" else [target or min(allies, key=lambda f: f.hp / f.max_hp)]
         for t in targets:
             log.append(_heal(actor, t, ab, rng))
+    elif kind == "buff" and ab.get("repair"):  # ships: shield booster, armor repairer
+        L = ab["repair"]
+        if not actor.layers:
+            return
+        if actor.cap < ab.get("cap", 0):
+            log.append(f"⚡ {actor.name} can't run the {ab['name']}: capacitor too low")
+            return
+        actor.cap -= ab.get("cap", 0)
+        boost = 1 + actor.passives.get(f"{L}_rep", 0)
+        amt = actor.mend(round(actor.layer_max[L] * ab["power"] * boost), L)
+        log.append(f"{LAYER_EMOJI[L]} {actor.name} runs {ab['name']}: +{amt} {LAYER_WORD[L]} "
+                   f"(⚡ {round(actor.cap)}/{round(actor.cap_max)})")
     elif kind == "buff":
         if ab["target"] == "self":
             targets, where = [actor], ""
@@ -806,7 +1012,7 @@ def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None 
 
     def snapshot():
         hp_snaps.append([f.hp for f in everyone])
-        fx_snaps.append([[dict(e) for e in f.effects] for f in everyone])
+        fx_snaps.append([fx_snapshot(f) for f in everyone])
 
     for f in everyone:  # Shade keystone: open every fight in stealth
         if f.alive and f.passives.get("stealth_start"):
@@ -829,7 +1035,7 @@ def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None 
                 _act(actor, side_alive(actor.side), foes, log, rng, flags)
             if len(log) > mark:  # one snapshot per turn, so the battle can be replayed turn by turn
                 turns.append(Turn(rnd, everyone.index(actor), log[mark:],
-                                  [f.hp for f in everyone], [[dict(e) for e in f.effects] for f in everyone]))
+                                  [f.hp for f in everyone], [fx_snapshot(f) for f in everyone]))
 
         log.append(_status_line(everyone))
         if turns and turns[-1].round == rnd:

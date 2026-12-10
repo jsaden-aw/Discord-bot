@@ -60,9 +60,14 @@ HOW_TO_PLAY = (
     "takes LP: a node for every hull (faction frigates up to titans, bigger mining, hauling and gas ships), every "
     "module and rig (T1, then T2), and piloting skills (damage, accuracy, speed, tanking). Each faction flies its "
     "own way: Concord tanks with drones, Covenant hits hardest, Compact is fast and repairs the squad. "
-    "**Ships are sold as bare hulls**: fit 🔫 weapons (they use the hull's hardpoints) to do damage in ship fights "
-    "and ⛏️ mining lasers to mine, in the 🛸 Hangar. Juno's Rustwing and the clone-issue Skiff come with a "
-    "civilian laser and miner. "
+    "**Ships are sold as bare hulls**: fit modules in the 🛸 Hangar. 🔴 **High slots** take weapons and miners, "
+    "🔵 **mid slots** shields, capacitor and propulsion, 🟠 **low slots** armor and damage upgrades, plus 🔧 rigs. "
+    "A ship has three layers: 🛡️ **shield** (recharges slowly), 🟧 **armor**, then 🟥 **hull**; lose the hull and "
+    "the ship is gone. **Weapons:** 🔆 lasers burn shields but glance off armor and drain ⚡ capacitor; 🟡 guns punch "
+    "armor and splash off shields; 🚀 missiles can't be dodged and hit every layer evenly, a bit lighter. Fit one "
+    "kind or mix them. 💎 **Charges** (one per weapon kind) add damage for good; T2 charges hit one layer harder. "
+    "Shield Boosters and Armor Repairers repair in the fight and cost capacitor. Fights are automatic: the fit is "
+    "your plan. Juno's Rustwing and the clone-issue Skiff come with a civilian laser and miner. "
     "🪪 Profile → ⚔️ **Combat priority** sets the order you use your abilities in (abilities have cooldowns of "
     "2-5 of your turns).\n"
     "**6. Outfitter** 🛒: weapons, armor and supplies.\n"
@@ -327,7 +332,7 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
         missions.append(NavButton("jobs", label="Corp jobs", emoji="📋", style=discord.ButtonStyle.primary))
     missions += [NavButton("relics", label="Relic hunts", emoji="🧭", style=discord.ButtonStyle.primary),
-                 NavButton("log", label="Mission log", emoji="📜"),
+                 NavButton("mlog", label="Mission log", emoji="📜"),
                  NavButton("duel", label="Duel", emoji="🤺"),
                  NavButton("pilot", label=pilot[0], emoji=pilot[1])]
     trade = []
@@ -342,7 +347,7 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     if has_ship:
         industry += [NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary),
                      NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️")]
-    industry.append(NavButton("struct_bps", label="Structure plans", emoji="🏰"))
+    industry.append(NavButton("struct_bps", label="Ship & structure plans", emoji="🚀"))
     industry += [NavButton("web", "crafting", label="Crafting tree (browser)", emoji="🌐"),
                  NavButton("web", "structures", label="My structures (browser)", emoji="🌐")]
     ships = []
@@ -359,7 +364,9 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
                NavButton("prof", label="Professions", emoji="🛠️"),
                NavButton("standings", label="Factions", emoji="⚖️"),
                NavButton("card", label="Profile", emoji="🪪"),
-               NavButton("web", "leaders", label="Leaderboards (browser)", emoji="🏆")]
+               NavButton("web", "leaders", label="Leaderboards (browser)", emoji="🏆"),
+               NavButton("statguide", label="On-foot combat stats", emoji="📘"),
+               NavButton("shipguide", label="Ship combat", emoji="🚀")]
     help_g = [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
               NavButton("how", label="How to play", emoji="📖")]
     out = {"missions": missions, "trade": trade, "industry": industry, "ships": ships, "pilot": pilot_g,
@@ -639,7 +646,7 @@ def _space_screen(bot, user, c, note):
               NavButton("grp", "ships", label="Ships", emoji="🛸", row=3),
               NavButton("scan_here", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
                         style=discord.ButtonStyle.primary, row=3, disabled=not J.probes(c)),
-              NavButton("log", label="Mission log", emoji="📜", row=3),
+              NavButton("mlog", label="Mission log", emoji="📜", row=3),
               NavButton("grp", "pilot", label="Pilot", emoji="🧑", row=4),
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
               NavButton("hub", label="Refresh", emoji="🔄", row=4)]
@@ -852,7 +859,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 
 
 def guide_screen(note: str | None = None) -> dict:
-    view = nav_view(NavButton("how", label="How to play", emoji="📖"), NavButton("log", label="Mission log", emoji="📜"),
+    view = nav_view(NavButton("how", label="How to play", emoji="📖"), NavButton("mlog", label="Mission log", emoji="📜"),
                     NavButton("hub", label="Back", emoji="⬅️"))
     return embed_screen("🗺️ What can I do?", GUIDE, view, note)
 
@@ -996,10 +1003,43 @@ async def _grid(interaction: discord.Interaction, arg: str):
     await show(interaction, lambda: grid_screen(bot, c, full=arg == "full"))
 
 
-@action("guide")
-async def _guide(interaction: discord.Interaction, arg: str):
-    back = nav_view(NavButton("grid", label="Skill board", emoji="🧠"), NavButton("hub", label="Back to station", emoji="⬅️"))
+@action("statguide")
+async def _statguide(interaction: discord.Interaction, arg: str):
+    back = nav_view(NavButton("grid", label="Skill board", emoji="🧠"), NavButton("shipguide", label="Ship combat",
+                    emoji="🚀"), NavButton("hub", label="Back", emoji="⬅️"))
     await interaction.response.edit_message(content=None, embeds=guide_embeds(), attachments=[], view=back)
+
+
+SHIP_GUIDE = (
+    "Ship fights are automatic: **your fit is your plan**. Your level, class and gear don't count in space.\n\n"
+    "**🛡️ Three layers.** Damage hits 🔵 **shield** first (it slowly recharges), then 🟠 **armor**, then 🟥 **hull**. "
+    "Lose the hull and the ship is gone.\n"
+    "**⚡ Capacitor** powers lasers and repairers, and refills a little each turn. Cap Batteries hold more and refill "
+    "faster. An empty capacitor means weaker lasers and no repairs.\n\n"
+    "**🔴 High slots: weapons and miners**\n"
+    "🔆 **Lasers**: ×1.3 vs shields, ×0.8 vs armor, extra accuracy, use capacitor.\n"
+    "🟡 **Guns**: ×0.8 vs shields, ×1.3 vs armor, extra crits, no capacitor.\n"
+    "🚀 **Missiles**: ×0.9 vs shields and armor, ×1.05 vs hull, **can't miss**, no capacitor.\n"
+    "Mix kinds and the bonuses average out. Pick the weapon for what you're fighting.\n\n"
+    "**🔵 Mid slots:** Shield Extender (more shield), Shield Booster (repairs shield, costs capacitor), Cap Battery, "
+    "Afterburner (dodge), Targeting Uplink (accuracy, crit), scanners.\n"
+    "**🟠 Low slots:** Armor Plates (more armor, less cargo), Armor Repairer (repairs armor, costs capacitor), Weapon "
+    "Battery (damage), cargo and warp upgrades.\n"
+    "**🔧 Rigs:** permanent upgrades, destroyed if you take them off.\n"
+    "**💎 Charges:** one per weapon kind, never used up. T1 adds 8% damage; T2 adds 12% and hits one layer harder "
+    "(Scorch crystals vs shields, AP rounds vs armor, Rage warheads vs hull).\n\n"
+    "**🏳️ Factions:** 🔷 Concord hulls are armor-heavy, 🌹 Compact hulls are shield-heavy and quick, 🔥 Covenant "
+    "hulls hit hardest. Reavers mostly armor-tank (bring guns); rogue drones shield-tank (bring lasers); Sleepers "
+    "use everything (missiles never miss).\n\n"
+    "-# Fit modules in 🛸 Ships → Hangar. Compare hulls in 🛸 Ships → Ship catalog.")
+
+
+@action("shipguide")
+async def _shipguide(interaction: discord.Interaction, arg: str):
+    view = nav_view(NavButton("hangar", label="Hangar", emoji="🛸"), NavButton("ships", label="Ship catalog", emoji="📖"),
+                    NavButton("statguide", label="On-foot stats", emoji="📘"), NavButton("hub", label="Back", emoji="⬅️"))
+    await show(interaction, lambda: embed_screen("🚀 Ship combat", SHIP_GUIDE, view, None,
+                                                 discord.Color.from_rgb(120, 170, 255)))
 
 
 HOW_PAGE = 3500  # Discord allows 4,096 characters in an embed's text: How to Play is split into pages
@@ -1140,7 +1180,7 @@ def mission_log_screen(bot, c, note: str | None = None) -> dict:
     return embed_screen("📜 Mission log", text, view, note, discord.Color.from_rgb(230, 200, 120))
 
 
-@action("log")
+@action("mlog")
 async def _log(interaction, arg):
     bot = interaction.client
     c = bot.db.get(interaction.user.id)
