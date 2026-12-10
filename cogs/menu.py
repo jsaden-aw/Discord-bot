@@ -27,6 +27,7 @@ import cogs.trade  # noqa: F401  (registers the market and corp job screens)
 import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress calls, self-destruct)
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 import cogs.expeditions  # noqa: F401  (registers derelicts and planetary distress calls)
+import cogs.shipcatalog  # noqa: F401  (registers the ship catalog)
 from game import jspace as J
 from game import missions as MS
 from game import pos as P
@@ -82,7 +83,7 @@ SERVICE_LINES = [  # (service, line) shown on the station screen when the statio
     ("clone", "🧬 **Cloning bay**: insure your unspent SP and choose where you wake up when you die"),
     ("outfit", "🛒 **Outfitter**: weapons, armor and field supplies"),
     ("market", "📈 **Market**: trade commodities, place orders, read the 📰 Newswire, and the 🏪 Exchange for player goods"),
-    ("refinery", "🔥 **Refinery**: turn ore into minerals (press ⛏️ **Mining & Refinery**)"),
+    ("refinery", "🔥 **Refinery**: turn ore into minerals (🏭 Industry → ⛏️ Mining & Refinery)"),
     ("industry", "🏭 **Industry**: copy blueprint originals, research them, and build from the copies"),
     ("shipyard", "🚀 **Shipyard**: new hulls and parts (in 🛸 Hangar)"),
 ]
@@ -303,6 +304,128 @@ def _alerts_button(bot, user, row: int):
                      style=discord.ButtonStyle.success if on else discord.ButtonStyle.secondary, row=row)
 
 
+GROUPS = {  # the station screen's group buttons: (label, emoji, what the group screen says)
+    "missions": ("Missions", "⚔️", "Fights and jobs at this station, and everything you've signed up for."),
+    "trade": ("Trade", "📈", "Buy, sell and swap: with the station, the player market, or a pilot right here."),
+    "industry": ("Industry", "🏭", "Build, research and refine."),
+    "ships": ("Ships", "🛸", "Your ships, what's in their holds and in storage here, every ship in the game, and your clone."),
+    "pilot": ("Pilot", "🧑", "Your character and how far you've come."),
+    "help": ("Help", "🗺️", "What there is to do, and the full rules."),
+}
+
+
+def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
+    """The buttons inside each station group, only what this station offers."""
+    pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
+    missions = []
+    if "merc" in svc:
+        missions.append(NavButton("deploy", label="Merc contract", emoji="⚔️", style=discord.ButtonStyle.danger))
+    if "guild" in svc:
+        missions.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger))
+    if c.docked and SEC.office(c.docked):
+        missions.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger))
+    if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
+        missions.append(NavButton("jobs", label="Corp jobs", emoji="📋", style=discord.ButtonStyle.primary))
+    missions += [NavButton("relics", label="Relic hunts", emoji="🧭", style=discord.ButtonStyle.primary),
+                 NavButton("log", label="Mission log", emoji="📜"),
+                 NavButton("duel", label="Duel", emoji="🤺"),
+                 NavButton("pilot", label=pilot[0], emoji=pilot[1])]
+    trade = []
+    if has_ship and "market" in svc:
+        trade.append(NavButton("market", label="Market", emoji="📈", style=discord.ButtonStyle.primary))
+    trade.append(NavButton("exchange", label="Exchange", emoji="🏪"))
+    if "outfit" in svc:
+        trade.append(NavButton("shop", label="Outfitter", emoji="🛒"))
+    trade.append(NavButton("ptrade", label="Trade with a pilot", emoji="🤝"))
+    industry = []
+    if has_ship:
+        industry += [NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary),
+                     NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️")]
+    industry.append(NavButton("struct_bps", label="Structure plans", emoji="🏰"))
+    ships = []
+    if has_ship:
+        ships += [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
+                  NavButton("cargo", label="Cargo", emoji="📦")]
+    ships += [NavButton("storage", label="Station storage", emoji="📦"),
+              NavButton("ships", label="Ship catalog", emoji="📖")]
+    if "clone" in svc:
+        ships.append(NavButton("clone", label="Cloning bay", emoji="🧬"))
+    pilot_g = [NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary),
+               NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
+               NavButton("gear", label="My gear", emoji="🎒"),
+               NavButton("prof", label="Professions", emoji="🛠️"),
+               NavButton("standings", label="Factions", emoji="⚖️"),
+               NavButton("card", label="Profile", emoji="🪪")]
+    help_g = [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
+              NavButton("how", label="How to play", emoji="📖")]
+    out = {"missions": missions, "trade": trade, "industry": industry, "ships": ships, "pilot": pilot_g,
+           "help": help_g}
+    return {k: v for k, v in out.items() if v}
+
+
+def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
+    """The station screen's own buttons: the story when it's waiting, Undock, the map, and the groups."""
+    items = []
+    if pending:
+        items.append(NavButton("story", f"{pending}0", label="Read the story", emoji="📜",
+                               style=discord.ButtonStyle.success, row=0))
+    elif story_ready(c) and st["id"] == "port_calder":
+        items.append(NavButton("pilot", label=f"Juno · chapter {JR.done(c) + 1}/3", emoji="🚀",
+                               style=discord.ButtonStyle.success, row=0))
+    if has_ship:
+        items += [NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=0),
+                  NavButton("map", label="Star map", emoji="🌌", row=0)]
+    if st.get("player") == c.user_id:  # your own Citadel or Fortress
+        items.append(NavButton("pos", label="Manage structure", emoji="🏰", style=discord.ButtonStyle.success, row=0))
+    ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
+    hot = {"industry": bool(ore and "refinery" in svc), "trade": bool(offers)}
+    for key in _station_groups(c, st, svc, has_ship):
+        label, emoji, _ = GROUPS[key]
+        if key == "trade" and offers:
+            label = f"Trade ({len(offers)} offer{'s' if len(offers) != 1 else ''})"
+        if key == "help":
+            continue
+        items.append(NavButton("grp", key, label=label, emoji=emoji, row=1,
+                               style=discord.ButtonStyle.success if hot.get(key) else discord.ButtonStyle.primary))
+    items.append(NavButton("grp", "help", label="Help", emoji="🗺️", row=2))
+    alerts = _alerts_button(bot, user, 2)
+    if alerts:
+        items.append(alerts)
+    items.append(NavButton("hub", label="Refresh", emoji="🔄", row=2))
+    return items
+
+
+def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
+    has_ship = bool(c.flags.get("rustwing") and U.active_ship(c))
+    if c.docked:
+        st = U.station(c)
+        groups = _station_groups(c, st, set(st["services"]), has_ship)
+        where = st["name"]
+    else:  # in space: your ships, your pilot, help
+        groups = {"ships": [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
+                            NavButton("cargo", label="Cargo", emoji="📦"),
+                            NavButton("ships", label="Ship catalog", emoji="📖")]}
+        groups.update({k: v for k, v in _station_groups(c, {"id": ""}, set(), False).items() if k in ("pilot", "help")})
+        where = U.system(c)["name"]
+    label, emoji, blurb = GROUPS.get(key, GROUPS["help"])
+    buttons = groups.get(key, [])
+    for i, b in enumerate(buttons):
+        b.item.row = i // 4
+    buttons.append(NavButton("hub", label="Back", emoji="⬅️", row=4))
+    text = f"**{where}**\n{blurb}"
+    return embed_screen(f"{emoji} {label}", text, nav_view(*buttons), note, class_color(c.class_info))
+
+
+@action("grp")
+async def _grp(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    from cogs.station import load  # imported here to avoid a circular import
+    c, note = load(bot, interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, note))
+    await show(interaction, lambda: group_screen(bot, interaction.user, c, arg, note))
+
+
 def _docked_screen(bot, user, c, note):
     st = U.station(c)
     s = U.system(c)
@@ -338,68 +461,15 @@ def _docked_screen(bot, user, c, note):
         head.append("🚀 **Undock** to fly out: other stations, gates, belts, anomalies and combat sites are in space")
     ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
     if ore and "refinery" in svc:
-        head.append(f"🔥 You have **{ore:,} ore** in your hold: refine it into minerals with ⛏️ **Mining & Refinery**.")
+        head.append(f"🔥 You have **{ore:,} ore** in your hold: refine it into minerals: 🏭 **Industry** → ⛏️ **Mining & Refinery**.")
     offers = [t for t in bot.db.trades_of(c.user_id) if t["to_id"] == c.user_id and t["station"] == st["id"]]
     if offers:
         head.append(f"🤝 **{len(offers)} trade offer{'s' if len(offers) != 1 else ''}** waiting for you here, from "
                     + ", ".join(sorted({t['from_name'] for t in offers}))
-                    + ": open 🛸 Hangar or 🏭 Industry → 📦 Station storage → 🤝 Trade with a pilot.")
+                    + ": open 📈 **Trade** → 🤝 Trade with a pilot.")
     text = "\n".join(head) + "\n\n" + _status_line(c)
 
-    pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
-    items = []
-    if pending:
-        items.append(NavButton("story", f"{pending}0", label="Read the story", emoji="📜",
-                               style=discord.ButtonStyle.success, row=0))
-    elif story_ready(c) and st["id"] == "port_calder":
-        items.append(NavButton("pilot", label=f"Juno · chapter {JR.done(c) + 1}/3", emoji="🚀",
-                               style=discord.ButtonStyle.success, row=0))
-    if "merc" in svc:
-        items.append(NavButton("deploy", label="Merc contract", emoji="⚔️", style=discord.ButtonStyle.danger, row=0))
-    if "guild" in svc:
-        items.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger, row=0))
-    if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
-        items.append(NavButton("jobs", label="Corp jobs", emoji="📋", style=discord.ButtonStyle.primary, row=0))
-    if st.get("player") == c.user_id:  # your own Citadel or Fortress
-        items.append(NavButton("pos", label="Manage structure", emoji="🏰", style=discord.ButtonStyle.success, row=0))
-    if not (story_ready(c) and st["id"] == "port_calder") or pending:
-        items.append(NavButton("pilot", label=pilot[0], emoji=pilot[1], row=0))
-    if has_ship:
-        items.append(NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=1))
-    if "clone" in svc:
-        items.append(NavButton("clone", label="Cloning bay", emoji="🧬", style=discord.ButtonStyle.primary, row=1))
-    items += [NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary, row=1),
-              NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary, row=1),
-              NavButton("gear", label="My gear", emoji="🎒", row=1)]
-    if has_ship:
-        items += [NavButton("hangar", label="Hangar", emoji="🛸", row=2),
-                  NavButton("map", label="Star map", emoji="🌌", row=2)]
-        if "market" in svc:
-            items.append(NavButton("market", label="Market", emoji="📈", row=2))
-        items += [NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️", row=2,
-                            style=discord.ButtonStyle.success if ore and "refinery" in svc else discord.ButtonStyle.secondary),
-                  NavButton("industry", label="Industry", emoji="🏭", row=2),
-                  NavButton("prof", label="Professions", emoji="🛠️", row=3)]
-    if "outfit" in svc:
-        items.append(NavButton("shop", label="Outfitter", emoji="🛒", row=3))
-    items += [NavButton("card", label="Profile", emoji="🪪", row=3),
-              NavButton("duel", label="Duel", emoji="🤺", row=3),
-              NavButton("standings", label="Factions", emoji="⚖️", row=3),
-              NavButton("how", label="How to play", emoji="📖", row=3)]
-    alerts = _alerts_button(bot, user, 3)
-    if alerts:
-        items.append(alerts)
-    row3 = [i for i in items if i.item.row == 3]
-    if len(row3) > 5:  # keep every row at 5 buttons
-        for i in row3[5:]:
-            i.item.row = 4
-    if has_ship:
-        items.append(NavButton("cargo", label="Cargo", emoji="📦", row=4))
-    if c.docked and SEC.office(c.docked):
-        items.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger, row=4))
-    items.append(NavButton("log", label="Mission log", emoji="📜", row=4))
-    if len([i for i in items if i.item.row == 4]) < 5:  # Refresh only if the row has room (/play does the same)
-        items.append(NavButton("hub", label="Refresh", emoji="🔄", row=4))
+    items = _station_main(bot, user, c, st, svc, has_ship, pending, offers)
     if st["id"] == "port_calder":
         png = render_spaceport(c, xp_to_next(c.level))
     else:
@@ -561,20 +631,14 @@ def _space_screen(bot, user, c, note):
                   NavButton("sd", label="Self-destruct", emoji="💥", style=discord.ButtonStyle.danger, row=1)]
     elif inside and others and (J.known(c, now) or J.probes(c) > 1):
         items.append(NavButton("share", label="Share bookmarks & probes", emoji="🤝", row=1))
-    items += [NavButton("map", label="Star map", emoji="🌌", row=2),
-              NavButton("hangar", label="Hangar", emoji="🛸", row=2)]
-    items.append(NavButton("scan_here", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
-                           style=discord.ButtonStyle.primary, row=2, disabled=not J.probes(c)))
-    items += [NavButton("prof", label="Professions", emoji="🛠️", row=2),
-              NavButton("standings", label="Factions", emoji="⚖️", row=2),
-              NavButton("grid", label="Skill board", emoji="🧠", row=3),
-              NavButton("gear", label="My gear", emoji="🎒", row=3),
-              NavButton("card", label="Profile", emoji="🪪", row=3),
-              NavButton("how", label="How to play", emoji="📖", row=3),
-              NavButton("hub", label="Refresh", emoji="🔄", row=3),
-              NavButton("cargo", label="Cargo", emoji="📦", row=4),
-              NavButton("log", label="Mission log", emoji="📜", row=4),
-              NavButton("guide", label="What can I do?", emoji="🗺️", row=4)]
+    items += [NavButton("map", label="Star map", emoji="🌌", row=3),
+              NavButton("grp", "ships", label="Ships", emoji="🛸", row=3),
+              NavButton("scan_here", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
+                        style=discord.ButtonStyle.primary, row=3, disabled=not J.probes(c)),
+              NavButton("log", label="Mission log", emoji="📜", row=3),
+              NavButton("grp", "pilot", label="Pilot", emoji="🧑", row=4),
+              NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
+              NavButton("hub", label="Refresh", emoji="🔄", row=4)]
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),
@@ -752,7 +816,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 🏛️ **Guild jobs**: 3-5 fights in a row, with squadmates. *Stations with a Guild.*
 🛰️ **Derelicts**: explore wrecks room by room for loot and survivors. *Found in space; listed in the 📜 Mission log.*
 🪐 **Distress calls**: defend a settlement on a planet for its reward. *📜 Mission log.*
-🤺 **Duels**: practice fights against other players. *Station screen.*
+🤺 **Duels**: practice fights against other players. *Station → ⚔️ Missions.*
 
 **🚀 Fight in space** (your ship and its fittings)
 ⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more.
@@ -763,21 +827,22 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 **💰 Make money without fighting**
 ⛏️ **Mining**: a mini-game in asteroid belts, or AFK mining. *Refine the ore at stations with a refinery.*
 🔐 **Hacking**: crack relic and data sites for loot and blueprints.
-📈 **Trading**: buy low, sell high between stations. *Market.*
-🏢 **Corp jobs**: courier runs, deliveries and builds. *Station screen.*
+📈 **Trading**: buy low, sell high between stations. *Station → 📈 Trade.*
+🏢 **Corp jobs**: courier runs, deliveries and builds. *Station → ⚔️ Missions.*
 🏭 **Industry**: copy blueprints, research them and build gear and ships, plus invention for Tech II.
 🏪 **Exchange and trading**: sell to other players, or trade directly with a pilot at the same station.
 
 **🧭 Explore**
 🌌 **Travel**: highsec is safe; lowsec, nullsec and wormholes are riskier and richer.
 📡 **Probe scanning**: find wormholes, which move and collapse.
-🧭 **Relic hunts**: track down a hidden signal, then dig out the relic for a collector. *📜 Mission log, while docked.*
+🧭 **Relic hunts**: track down a hidden signal, then dig out the relic for a collector. *Station → ⚔️ Missions.*
 
 **🏰 Endgame**
 **Structures**: anchor your own Outpost, Citadel or Fortress in wormhole space. Add moon drills, refineries, factories, labs and a Wormhole Generator, and defend it from raids.
 **Capital ships**: marauders and titans, built from rare blueprints and deep-wormhole materials.
 
-**📈 Grow**: 🧠 Skill board (your character), 🚀 License board (ships), 🛠️ 9 professions, ⚖️ faction standing.
+**📈 Grow**: 🧠 Skill board (your character), 🚀 License board (ships), 🛠️ 9 professions, ⚖️ faction standing (all under 🧑 Pilot).
+📖 **Ship catalog** (🛸 Ships): every ship in the game, its specs and how to get it. Plan where you're headed.
 
 -# New? Do Juno's story first, then try Merc contracts and Mining. 📖 How to Play has the full rules."""
 

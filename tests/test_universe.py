@@ -2508,7 +2508,7 @@ def test_mission_log(tmp_path):
             db.save(c)
         screen = M.hub_screen(bot, User())
         labels = [getattr(i.item, "label", None) for i in screen["view"].children]
-        assert "Mission log" in labels
+        assert ("Mission log" in labels) if not where else ("Missions" in labels)  # docked: inside ⚔️ Missions
         rows = {}
         for i in screen["view"].children:
             rows[i.item.row] = rows.get(i.item.row, 0) + 1
@@ -2760,7 +2760,10 @@ def test_station_screen_draws_everywhere_when_opened_in_a_server(tmp_path):
             rows[i.item.row] = rows.get(i.item.row, 0) + 1
         assert all(n <= 5 for n in rows.values()), (sid, rows)
         labels = [getattr(i.item, "label", "") for i in screen["view"].children]
-        assert "Mission log" in labels and any(x.startswith("Alerts") for x in labels), sid
+        assert any(x.startswith("Alerts") for x in labels), sid
+        for key in M._station_groups(c, st, set(st["services"]), True):
+            g = M.group_screen(Bot(), user, c, key)
+            assert len(g["view"].children) <= 25, (sid, key)
 
 
 def test_a_full_row_moves_a_button_instead_of_breaking_the_screen():
@@ -2773,3 +2776,25 @@ def test_what_can_i_do_fits_one_screen():
     import cogs.menu as M
     s = M.guide_screen()
     assert len(s["embed"].description) <= 4096 and "Relic hunts" in s["embed"].description
+
+
+def test_ship_catalog_lists_every_hull_and_draws():
+    import cogs.shipcatalog as S
+    c = pilot(10, ship=True)
+    assert sorted(x for v in S.LINES.values() for x in v[3]) == sorted(HULLS)
+    assert len(S.catalog_screen(c)["embed"].description) <= 4096
+    for key in S.LINES:
+        assert len(S.line_screen(c, key)["embed"].description) <= 4096
+    for hull in HULLS:
+        assert "How to get one" in S.ship_screen(c, hull)["embed"].description
+
+
+def test_station_mission_log_lives_in_the_missions_group(tmp_path):
+    import cogs.menu as M
+    from game.data import STATIONS
+    c = pilot(10, ship=True)
+    dock_at(c, "port_calder")
+    st = STATIONS["port_calder"]
+    groups = M._station_groups(c, st, set(st["services"]), True)
+    labels = {k: [b.item.label for b in v] for k, v in groups.items()}
+    assert "Mission log" in labels["missions"] and "Ship catalog" in labels["ships"] and "Market" in labels["trade"]
