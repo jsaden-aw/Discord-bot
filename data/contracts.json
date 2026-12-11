@@ -470,5 +470,378 @@
    70
   ],
   "description": "The Covenant's war fleet moves on a Concord stronghold. Only the faithful are invited."
+ },
+ "academy_breach": {
+  "name": "Training Ground Breach",
+  "system": "halcyon",
+  "min_level": 2,
+  "ap": 2,
+  "stages": [
+   "Simulator Bay",
+   "Cadet Barracks",
+   "Control Tower"
+  ],
+  "enemies": [
+   "scrap_drone",
+   "void_mite",
+   "space_pirate"
+  ],
+  "boss": "rogue_ai",
+  "color": [
+   120,
+   180,
+   255
+  ],
+  "description": "A training AI has locked the cadets out of their own simulator and is running live ammunition. Shut it down.",
+  "station": "halcyon_academy"
+ },
+ "bastion_riot": {
+  "name": "Bastion Armory Riot",
+  "system": "halcyon",
+  "min_level": 6,
+  "ap": 3,
+  "stages": [
+   "Mess Hall",
+   "Brig",
+   "Lower Armory",
+   "Armory Vault"
+  ],
+  "enemies": [
+   "space_pirate",
+   "rogue_ai",
+   "war_mech"
+  ],
+  "boss": "war_mech",
+  "color": [
+   90,
+   150,
+   240
+  ],
+  "description": "Prisoners broke out of the Bastion brig and got into the armory, mechs and all. Concord wants it back before word spreads.",
+  "station": "halcyon_bastion"
+ },
+ "archive_purge": {
+  "name": "Archive Purge",
+  "system": "verity",
+  "min_level": 8,
+  "ap": 3,
+  "stages": [
+   "Reading Rooms",
+   "Cold Stacks",
+   "Server Crypt",
+   "The Sealed Wing"
+  ],
+  "enemies": [
+   "rogue_ai",
+   "acid_crawler",
+   "void_wraith"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   150,
+   170,
+   230
+  ],
+  "description": "Something woke up in the archive's sealed wing and it's eating the records. Clear the stacks.",
+  "station": "verity_archive"
+ },
+ "vault_response": {
+  "name": "Vault Heist Response",
+  "system": "vashti_prime",
+  "min_level": 3,
+  "ap": 2,
+  "stages": [
+   "Trading Floor",
+   "Counting House",
+   "Vault Door"
+  ],
+  "enemies": [
+   "space_pirate",
+   "xeno_stalker",
+   "scrap_drone"
+  ],
+  "boss": "rogue_ai",
+  "color": [
+   235,
+   120,
+   170
+  ],
+  "description": "Robbers hit the Free Exchange vault mid-session. The Compact pays well to make an example of them.",
+  "station": "vashti_exchange"
+ },
+ "masquerade": {
+  "name": "Masquerade Assassins",
+  "system": "vashti_prime",
+  "min_level": 9,
+  "ap": 4,
+  "stages": [
+   "Ballroom",
+   "Hall of Mirrors",
+   "Servants' Passage",
+   "The Duchess's Balcony"
+  ],
+  "enemies": [
+   "space_pirate",
+   "void_wraith",
+   "war_mech"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   220,
+   90,
+   140
+  ],
+  "description": "Assassins came to the Rose Court ball in costume. Find them before they find the duchess.",
+  "station": "rose_court"
+ },
+ "garden_blight": {
+  "name": "Garden Blight",
+  "system": "rosemark",
+  "min_level": 5,
+  "ap": 3,
+  "stages": [
+   "Orchard Domes",
+   "Irrigation Tunnels",
+   "Seed Vault",
+   "Root Cellar"
+  ],
+  "enemies": [
+   "acid_crawler",
+   "void_mite",
+   "xeno_stalker"
+  ],
+  "boss": "acid_crawler",
+  "color": [
+   140,
+   210,
+   120
+  ],
+  "description": "Crawlers are breeding in the irrigation tunnels and the harvest is rotting. Burn them out.",
+  "station": "rosemark_gardens"
+ },
+ "feral_cull": {
+  "name": "Feral Drone Cull",
+  "system": "freeholm",
+  "min_level": 7,
+  "ap": 3,
+  "stages": [
+   "Loading Dock",
+   "Ore Conveyors",
+   "Drone Hangar",
+   "Control Hub"
+  ],
+  "enemies": [
+   "scrap_drone",
+   "rogue_ai",
+   "war_mech"
+  ],
+  "boss": "war_mech",
+  "color": [
+   200,
+   170,
+   110
+  ],
+  "description": "Freeholm's mining drones stopped answering and started guarding the hangar. Somebody has to pull the plug.",
+  "station": "freeholm_hall"
+ },
+ "foundry_meltdown": {
+  "name": "Foundry Meltdown",
+  "system": "cinderhold",
+  "min_level": 7,
+  "ap": 3,
+  "stages": [
+   "Casting Floor",
+   "Slag Pits",
+   "Coolant Pumps",
+   "Crucible Core"
+  ],
+  "enemies": [
+   "war_mech",
+   "acid_crawler",
+   "rogue_ai"
+  ],
+  "boss": "war_mech",
+  "color": [
+   255,
+   130,
+   60
+  ],
+  "description": "The foundry's forge mechs went rogue as the coolant failed. Get to the crucible before it blows.",
+  "station": "cinder_foundry"
+ },
+ "sanctum_vigil": {
+  "name": "Sanctum Vigil",
+  "system": "ashfall",
+  "min_level": 4,
+  "ap": 2,
+  "stages": [
+   "Pilgrim Gate",
+   "Ash Gardens",
+   "Reliquary"
+  ],
+  "enemies": [
+   "xeno_stalker",
+   "void_mite",
+   "space_pirate"
+  ],
+  "boss": "acid_crawler",
+  "color": [
+   230,
+   120,
+   80
+  ],
+  "description": "Grave robbers and worse are after the sanctum's reliquary. The Covenant asks the faithful to stand watch.",
+  "station": "ashfall_sanctum"
+ },
+ "heretic_purge": {
+  "name": "Heretic Purge",
+  "system": "vigil",
+  "min_level": 9,
+  "ap": 4,
+  "stages": [
+   "Outer Wall",
+   "Signal Room",
+   "Heretics' Chapel",
+   "Tower Crown"
+  ],
+  "enemies": [
+   "space_pirate",
+   "void_wraith",
+   "war_mech"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   255,
+   100,
+   70
+  ],
+  "description": "Heretics have seized the watchtower's signal room. The Covenant wants the tower, and the heretics, dealt with.",
+  "station": "vigil_tower"
+ },
+ "dockside_hijack": {
+  "name": "Dockside Hijack",
+  "system": "lantern",
+  "min_level": 10,
+  "ap": 4,
+  "stages": [
+   "Cargo Lifts",
+   "Container Maze",
+   "Crew Quarters",
+   "Convoy Bridge"
+  ],
+  "enemies": [
+   "space_pirate",
+   "crimson_reaver",
+   "war_mech"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   200,
+   200,
+   120
+  ],
+  "description": "Reavers boarded a convoy still docked at the yard. The haulers will pay to get their ship back in one piece.",
+  "station": "convoy_yard"
+ },
+ "brightwater_raiders": {
+  "name": "Brightwater Raiders",
+  "system": "brightwater",
+  "min_level": 12,
+  "ap": 5,
+  "stages": [
+   "Landing Pads",
+   "Water Plant",
+   "Market Row",
+   "Raider Camp"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "drone_swarm",
+   "war_mech"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   110,
+   190,
+   230
+  ],
+  "description": "Raiders hold Brightwater's water plant hostage. Nobody's coming to help a lowsec post, so it's up to you.",
+  "station": "brightwater_post"
+ },
+ "broken_truce": {
+  "name": "Broken Truce",
+  "system": "saltmarch",
+  "min_level": 13,
+  "ap": 5,
+  "stages": [
+   "Neutral Ground",
+   "Envoy Wing",
+   "Hive Breach",
+   "Treaty Hall"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "hive_warden",
+   "void_wraith"
+  ],
+  "boss": "hive_warden",
+  "color": [
+   210,
+   200,
+   180
+  ],
+  "description": "Someone cut through the station floor into a hive and let it loose during the peace talks. Save the envoys.",
+  "station": "saltmarch_truce"
+ },
+ "redline_breakout": {
+  "name": "Redline Breakout",
+  "system": "redline",
+  "min_level": 15,
+  "ap": 6,
+  "stages": [
+   "Perimeter",
+   "Drone Pens",
+   "Sentry Grid",
+   "Warden's Office"
+  ],
+  "enemies": [
+   "drone_swarm",
+   "sentinel_drone",
+   "crimson_reaver"
+  ],
+  "boss": "sentinel_drone",
+  "color": [
+   230,
+   70,
+   70
+  ],
+  "description": "The outpost's security drones turned on the people they were guarding. Get through the sentry grid.",
+  "station": "redline_outpost"
+ },
+ "glass_bloodsport": {
+  "name": "Glass Den Bloodsport",
+  "system": "obsidian_gulf",
+  "min_level": 18,
+  "ap": 7,
+  "stages": [
+   "Betting Floor",
+   "Holding Cells",
+   "The Pit",
+   "Champion's Gate",
+   "Owner's Box"
+  ],
+  "enemies": [
+   "sentinel_drone",
+   "null_specter",
+   "crimson_reaver"
+  ],
+  "boss": "null_specter",
+  "color": [
+   160,
+   120,
+   220
+  ],
+  "description": "The Glass Den's fighting pits want a new champion. Win every bout and the house pays out, if you survive it.",
+  "station": "obsidian_den"
  }
 }

@@ -3379,3 +3379,15 @@ def test_high_sec_always_has_a_beginner_patrol():
     c = pilot(3, ship=True)
     in_space(c, "kessra")
     assert not any(x["id"] == "site:patrol" for x in U.sites(c, NOW + 1)) or SYSTEMS["kessra"]["sec"] >= 0.5
+
+
+def test_every_guild_office_posts_jobs():
+    from game.data import CONTRACTS, ENEMIES, STATIONS
+    ids = {e["id"] for e in ENEMIES}
+    for sid, st in STATIONS.items():
+        if "guild" in st["services"]:
+            jobs = [k for k, con in CONTRACTS.items() if con.get("station") == sid and not con.get("story")]
+            assert jobs, f"{sid} has a guild office but no jobs"
+    for k, con in CONTRACTS.items():
+        assert set(con["enemies"]) | {con["boss"]} <= ids, k
+        assert con["system"] == STATIONS[con["station"]]["system"], k
