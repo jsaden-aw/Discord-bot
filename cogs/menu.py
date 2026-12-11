@@ -521,7 +521,11 @@ def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
         groups.update({k: v for k, v in _station_groups(c, {"id": ""}, set(), False).items() if k in ("pilot", "help")})
         where = U.system(c)["name"]
     label, emoji, blurb = GROUPS.get(key, GROUPS["help"])
-    buttons = groups.get(key, [])
+    buttons = list(groups.get(key, []))
+    if key == "help":  # 🔔 mission alerts can be switched from here, docked or in space
+        alerts = _alerts_button(bot, user, 0)
+        if alerts:
+            buttons.append(alerts)
     for i, b in enumerate(buttons):
         b.item.row = i // 4
     buttons.append(NavButton("hub", label="Back", emoji="⬅️", row=4))
@@ -869,6 +873,10 @@ async def _alerts(interaction: discord.Interaction, arg: str):
     db.set_alerts(interaction.user.id, interaction.guild_id, on)
     note = ("🔔 **Mission alerts on.** You'll be @pinged when someone launches a mission here." if on else
             "🔕 **Mission alerts off.** No more pings for new missions here.")
+    from cogs.station import load  # imported here to avoid a circular import
+    c, _ = load(interaction.client, interaction.user.id)
+    if c and not c.docked:  # pressed from the Help group in space: stay there
+        return await show(interaction, lambda: group_screen(interaction.client, interaction.user, c, "help", note))
     await show(interaction, lambda: hub_screen(interaction.client, interaction.user, note))
 
 
