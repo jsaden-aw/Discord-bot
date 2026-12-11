@@ -15,8 +15,8 @@ import random
 from . import universe as U
 from .data import FACTIONS, STATIONS, SYSTEMS
 
-BOARD_HOURS = 8
-OFFERS = 3
+BOARD_HOURS = 4
+OFFERS = 5
 MAX_ACTIVE = 2
 DEADLINE_HOURS = 48
 ENEMY_LEVEL = {1: 3, 2: 9, 3: 15, 4: 21}  # enemy ship level for each mission level
@@ -40,7 +40,7 @@ def office(station_id: str) -> str | None:
 
 def levels_at(station_id: str) -> list[int]:
     sec = SYSTEMS[STATIONS[station_id]["system"]]["sec"]
-    return [1, 2, 3] if sec >= 0.5 else [3, 4]
+    return [1, 1, 2, 2, 3] if sec >= 0.5 else [3, 3, 4, 4, 4]
 
 
 def board_slot(now: float) -> int:

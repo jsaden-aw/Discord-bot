@@ -1689,7 +1689,7 @@ def test_security_missions_levels_pay_and_standing():
     now = NOW
     assert SEC.office("port_calder") is None and SEC.offers("port_calder", now) == []
     high = SEC.offers("teshra_customs", now)
-    assert [m["level"] for m in high] == [1, 2, 3] and all(m["faction"] == "concord" for m in high)
+    assert [m["level"] for m in high] == [1, 1, 2, 2, 3] and all(m["faction"] == "concord" for m in high)
     assert {m["level"] for m in SEC.offers("vashti_port", now)} <= {3, 4}
     c = pilot(12, ship=True)
     dock_at(c, "teshra_customs")
@@ -3365,3 +3365,17 @@ def test_market_has_module_ship_and_gear_tabs():
         assert any("shipyard" in i for i in got) and any("modshop" in i for i in got), got
     assert any(i.startswith("neb:sel:hull_buy") for i in ids(S.shipyard_screen(c)))
     assert len(S.shipyard_screen(c)["embed"].description) <= 4096
+
+
+def test_high_sec_always_has_a_beginner_patrol():
+    from game.data import SYSTEMS
+    for sid, s in SYSTEMS.items():
+        c = pilot(3, ship=True)
+        if s.get("sec", 0) < 0.5 or not s.get("stations"):
+            continue
+        in_space(c, sid)
+        patrol = next((x for x in U.sites(c, NOW) if x["id"] == "site:patrol"), None)
+        assert patrol and 1 <= patrol["level"] <= 4 and not patrol.get("anomaly"), sid  # no daily lockout
+    c = pilot(3, ship=True)
+    in_space(c, "kessra")
+    assert not any(x["id"] == "site:patrol" for x in U.sites(c, NOW + 1)) or SYSTEMS["kessra"]["sec"] >= 0.5

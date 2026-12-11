@@ -1353,6 +1353,15 @@ def anomaly_levels(sec: float) -> tuple[int, int]:
     return (9, 16) if sec > 0.1 else (14, 28)  # deep null: fortified sites for marauders and titans
 
 
+PATROL_PAY = 0.8  # always-on high-sec pirate patrols pay a little less than an anomaly, but never run out
+
+
+def patrol_level(sec: float) -> int:
+    """Enemy level of the pirate patrol every high-sec system always has: 1 in a 1.0 system up to 4 at 0.5,
+    so a starter ship has something to shoot for LP at any time."""
+    return max(1, round((1 - max(0.5, min(1.0, sec))) * 8))
+
+
 def space_danger(sec: float) -> int:
     """Enemy level of pirates who jump you here (anomalies: +2). High-sec stays starter-friendly: a Rustwing can
     take a 1.0 system's pirates; low-sec and null-sec need warships."""
@@ -1476,6 +1485,9 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += [{"id": f"belt:{o}", "kind": "belt", "name": f"{COMMODITIES[o]['name']} belt", "ore": o} for o in s["belts"]]
     for a in anomalies(c.location, day_of(now)):
         out.append(dict(a, id=f"anom:{a['id']}", anomaly=a["id"]))
+    if s.get("sec", 0) >= 0.5:  # beginner LP: a small pirate patrol that's always there and never runs out
+        out.append({"id": "site:patrol", "kind": "combat", "name": "Pirate patrol", "enemies": s.get("enemies"),
+                    "level": patrol_level(s["sec"]), "pay": PATROL_PAY, "patrol": True})
     out += [dict(site, id=f"site:{site['id']}", kind="combat") for site in s.get("sites", [])]
     from .security import sites_here  # your accepted security missions in this system
     out += sites_here(c)

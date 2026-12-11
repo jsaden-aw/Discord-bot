@@ -947,7 +947,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 
 **🚀 Fight in space** (your ship and its fittings)
 🛠️ **Fit your ship**: weapons that beat shields or armor, tanks, electronic warfare, drones and a fight style. *🛸 Ships → Hangar · 🧑 Pilot → 🚀 Ship combat explains it.*
-⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more.
+⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more. New pilot? Every highsec system has a 🏴‍☠️ **Pirate patrol** (level 1 to 4) that never runs out: farm it for your first LP.
 🎯 **Security missions**: ship fights for a faction. *Faction stations.*
 🌀 **Wormhole space**: Sleeper sites, and in the deepest wormholes the Sleeper Citadel Core boss. *Find wormholes with 📡 probes.*
 🛡️ **Raid defense**: fight Sleepers attacking your structure.
@@ -995,6 +995,7 @@ EARN = [
      "-# Spend it: unspent SP is lost when you die (unless you're insured)."),
     ("✨ LP: your ships (🚀 License board: hulls, modules, rigs, piloting)",
      "• **Ship fights only**: combat sites, anomalies, security missions, ambushes, Sleeper sites, raid defense\n"
+     "• **New pilots:** the 🏴‍☠️ Pirate patrol in every highsec system (level 1 to 4, always there, as often as you like)\n"
      "• More LP for tougher fights and in squads\n"
      "-# Mining, hauling and exploration hulls cost far less LP than warships."),
     ("🛠️ PP: your professions (one board each)",
