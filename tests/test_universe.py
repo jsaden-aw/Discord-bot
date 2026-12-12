@@ -3641,3 +3641,86 @@ def test_blockade_runners_slip_gate_camps_and_scramblers():
     assert any(U.warp_off(c, camp, random.Random(i))[0] for i in range(10))
     hp = lambda ch: sum(U.ship_fight(ch)[0].get(k, 0) for k in ("shield", "armor", "hull")) or U.ship_fight(ch)[0]["hp"]
     assert hp(c) > 1.5 * hp(pilot(30, ship=True))  # far tankier than a starter
+
+
+def test_piracy_contacts_appear_and_play_once():
+    import random as _r
+    import time as _t
+    from game import piracy as PIR
+    from game.data import SYSTEMS
+    now = _t.time()
+    assert not any(PIR.in_system(sid, now) for sid in SYSTEMS if SYSTEMS[sid]["sec"] >= 1.0)
+    sid, x = next((sid, x) for sid in SYSTEMS for x in PIR.in_system(sid, now))
+    c = pilot(level=25, ship=True, gold=0)
+    in_space(c, sid)
+    assert any(s["id"] == f"pir:{x['id']}" for s in U.sites(c, now))
+    assert not PIR.play(c, x["id"], "ignore", now)[0]  # not there yet
+    c.site = f"pir:{x['id']}"
+    ok, lines = PIR.play(c, x["id"], "ignore", now, _r.Random(1))
+    assert ok and c.site is None
+    assert not any(s["id"] == f"pir:{x['id']}" for s in U.sites(c, now)), "dealt-with contacts leave the list"
+    ok, _ = PIR.play(c, x["id"], "help", now, _r.Random(1))
+    assert not ok
+
+
+def test_piracy_robbing_in_highsec_costs_standing_but_not_in_lowsec():
+    import random as _r
+    from game import piracy as PIR
+    c = pilot(level=25, ship=True)
+    hi = {"id": "p0-teshra-0", "kind": "hauler", "name": "Hauler", "system": "teshra", "band": "high", "tier": 1}
+    holder = U.control_of("teshra")
+    before = U.standing(c, holder)
+    jumped = 0
+    for i in range(40):
+        c.ambush = None
+        PIR._rob(c, hi, 2000, _r.Random(i))
+        jumped += bool(c.ambush)
+    assert U.standing(c, holder) < before
+    assert jumped > 0, "police or the victim should fight back sometimes"
+    lo = dict(hi, system="redline", band="low")
+    c2 = pilot(level=25, ship=True)
+    old = dict(c2.standing)
+    for i in range(20):
+        c2.ambush = None
+        PIR._rob(c2, lo, 2000, _r.Random(i))
+    assert c2.standing == old
+
+
+def test_piracy_helping_pays_and_raises_standing():
+    import random as _r
+    from game import piracy as PIR
+    c = pilot(level=25, ship=True, gold=0)
+    x = {"id": "p0-redline-0", "kind": "miner", "name": "Miner", "system": "redline", "band": "low", "tier": 1}
+    holder = U.control_of("redline")
+    PIR._help(c, x, 2000, _r.Random(3))
+    assert c.gold > 0
+    if holder:
+        assert U.standing(c, holder) > 0
+
+
+def test_piracy_contact_screen_draws(tmp_path):
+    import time as _t
+    import cogs.menu as M
+    import cogs.piracy as CP
+    from game import piracy as PIR
+    from game.data import SYSTEMS
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    now = _t.time()
+    sid, x = next((sid, x) for sid in SYSTEMS for x in PIR.in_system(sid, now))
+    bot = Bot()
+    c = pilot(level=25, ship=True)
+    in_space(c, sid)
+    c.site = f"pir:{x['id']}"
+    bot.db.save(c)
+    screen = M.hub_screen(bot, User())
+    assert "Haulers and miners" in screen["content"]
+    assert any(getattr(i, "custom_id", "") == f"neb:pir:{x['id']}" for i in screen["view"].children)
+    s = CP.contact_screen(c, x["id"])
+    assert len(s["view"].children) == 5

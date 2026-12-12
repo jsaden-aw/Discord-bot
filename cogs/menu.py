@@ -30,6 +30,7 @@ import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress ca
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 import cogs.expeditions  # noqa: F401  (registers derelicts and planetary distress calls)
 import cogs.unknown  # noqa: F401  (registers ❔ unknown signatures)
+import cogs.piracy  # noqa: F401  (registers 🏴‍☠️ piracy contacts)
 import cogs.shipcatalog  # noqa: F401  (registers the ship catalog)
 from game import jspace as J
 from game import missions as MS
@@ -125,10 +126,10 @@ def story_pending(c) -> str | None:
 
 SITE_ICON = {"station": "🛰️", "gate": "🌀", "belt": "🪨", "ore": "💎", "combat": "⚔️", "relic": "🔐", "wreck": "⚙️",
              "signature": "🕳️", "moon": "🌕",
-             "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔"}
+             "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔", "contact": "🏴‍☠️"}
 SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("belt", "Asteroid belts"), ("ore", "Ore anomalies"),
                ("combat", "Combat sites"), ("relic", "Relic sites"), ("signature", "Wormhole signatures"),
-               ("moon", "Moons"), ("wreck", "Wrecks"), ("unknown", "Unknown signatures"), ("derelict", "Derelicts"), ("planet", "Distress calls"),
+               ("moon", "Moons"), ("wreck", "Wrecks"), ("contact", "Haulers and miners"), ("unknown", "Unknown signatures"), ("derelict", "Derelicts"), ("planet", "Distress calls"),
                ("relic_hunt", "Your relic hunts")]
 
 
@@ -708,6 +709,7 @@ def _space_screen(bot, user, c, note):
                                                            f"{EXP.enemy_level(c, x['derelict'])}: loot, survivors, danger")
                                               if x["kind"] == "derelict" else "",
                                               "unknown": "Something's out here. Go and see",
+                                              "contact": "Help them, shake them down, or rob them",
                                               "planet": "A settlement needs help on the ground",
                                               "relic_hunt": "Only you know it's here: dig it out"}[x["kind"]])
             for x in sites if not at or x["id"] != at["id"]][:25]
@@ -734,7 +736,7 @@ def _space_screen(bot, user, c, note):
                     items.append(NavButton("afk_go", label="Auto-mine (slow)", emoji="🤖", row=1))
         elif k == "combat":
             items.append(NavButton("engage", label=("Cleared today" if at.get("anomaly") else "Cleared: pirates regroup soon")
-                                   if done else "Engage (squad lobby)", emoji="⚔️",
+                                   if done else "Engage", emoji="⚔️",
                                    style=discord.ButtonStyle.danger, row=1, disabled=done))
         elif k == "relic":
             playing = bool(c.game) and c.game["site"] == at["id"]
@@ -742,6 +744,9 @@ def _space_screen(bot, user, c, note):
                                    emoji="🔐", style=discord.ButtonStyle.primary, row=1, disabled=done and not playing))
         elif k == "wreck":
             items.append(NavButton("loot", label="Loot the wreck", emoji="⚙️", style=discord.ButtonStyle.success, row=1))
+        elif k == "contact":
+            items.append(NavButton("pir", at["contact"]["id"], label="Hail them", emoji="📻",
+                                   style=discord.ButtonStyle.primary, row=1))
         elif k == "unknown":
             items.append(NavButton("unk", at["unk"]["id"], label="Investigate", emoji="❔",
                                    style=discord.ButtonStyle.primary, row=1))
@@ -1005,6 +1010,8 @@ EARN = [
      "with the enemy level\n"
      "• **Mining** and **gas**: sell ore or refine it into minerals (📈 Market)\n"
      "• **Hacking** relic and data sites, **derelicts**, **distress calls**, **❔ unknown signatures**: loot to sell\n"
+     "• **🏴‍☠️ Haulers and miners** in space below 1.0 security: protect them for a fee, or shake them down or rob "
+     "them (a crime in high-sec: standing loss and police)\n"
      "• **Corp jobs**, **🧭 relic hunts**, **🦠 Xeno invasion** bounties\n"
      "• **Trading** between stations, **industry** (build and sell, or list on the 🏪 Exchange)\n"
      "• **Merc contracts** pay a little; their real reward is SP"),

@@ -1589,7 +1589,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     from .relichunt import sites_here as relic_sites  # your pinned-down relic hunts (only you can see them)
     out += relic_sites(c)
     from .unknown import sites_here as unknown_sites  # ❔ unknown signatures you've locked
-    return out + unknown_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
+    from .piracy import sites_here as contact_sites  # 🏴‍☠️ haulers and miners to help or rob
+    return out + contact_sites(c, now) + unknown_sites(c, now) + _sig_sites(c, now) + _wreck_sites(wrecks)
 
 
 def here(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | None = None) -> dict | None:

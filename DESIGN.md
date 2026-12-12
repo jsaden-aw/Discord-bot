@@ -238,3 +238,13 @@ that runs before the next round. Overheat: the Overheated status (+30% ATK/TECH,
 module wear (`ship["heat"]`, max `MAX_HEAT` = 3, cleared by a station repair). Warp out: blocked while living
 tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (`stab` bonus), otherwise
 `escape_chance`. Fled pilots keep their ship and cargo and get no pay; if all flee the fight ends as "fled".
+
+## Piracy contacts (`game/piracy.py`, `cogs/piracy.py`)
+- Known-space systems below 1.0 security hold 0-2 NPC **haulers or mining crews** every 4 hours. They're in the warp
+  list for everyone (no probing), and each pilot deals with each one once.
+- **Offer protection:** a fee and a little standing with the system's holder. 35% of the time pirates turn up to
+  threaten them: fight them off for more pay and double the standing.
+- **Shake down** (Diplomacy): a toll if they believe you; a fight if they don't.
+- **Rob:** they dump their hold, run, or fight. In low/null a friend of theirs may come to protect them.
+- **High-sec is policed:** a robbery costs 0.25 standing with the system's holder and police jump you 60% of the time
+  (a shakedown: half of both). Police fly at your level +3 and hit 30% harder.
