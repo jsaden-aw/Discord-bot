@@ -501,6 +501,8 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
         items.append(NavButton("grp", key, label=label, emoji=emoji, row=1,
                                style=discord.ButtonStyle.success if hot.get(key) else discord.ButtonStyle.primary))
     items.append(NavButton("grp", "help", label="Help", emoji="🗺️", row=2))
+    items.append(NavButton("clone", label="Cloning bay", emoji="🧬", row=2) if "clone" in svc
+                 else NavButton("clone_near", label="Find a cloning bay", emoji="🧬", row=2))
     alerts = _alerts_button(bot, user, 2)
     if alerts:
         items.append(alerts)
@@ -663,6 +665,8 @@ def _space_screen(bot, user, c, note):
             name = x["name"]
             if kind == "station":
                 name += f" ({FACTIONS[x['owner']]['emoji'] if x['owner'] else 'indep.'})"
+                if "clone" in (STATIONS.get(x.get("station")) or {}).get("services", []):
+                    name += " 🧬"
                 if INV.overrun(x.get("station")):
                     name += " 🦠 **overrun**"
             if U.cleared(c, x, now):  # only the site you're sitting at is still listed once cleared

@@ -192,6 +192,9 @@ def clone_screen(c: Character, note: str | None = None) -> dict:
     if not here:
         body += ("\n\n❌ No cloning bay here." + (" The Covenant considers cloning an abomination."
                                                  if (U.station(c) or {}).get("owner") == "covenant" else ""))
+        near = U.nearest_clone(c)
+        if near:
+            body += f"\n🧬 Nearest one: **{near[0]['name']}** in {SYSTEMS[near[0]['system']]['name']} ({_jumps(near[1])})."
     options = [discord.SelectOption(
         label=f"Insure {cover:,} SP · {insurance_price(c, cost):,} Cr"[:100], value=str(i), emoji="🛡️",
         description=("Your current policy" if cover == c.insured else "Smaller than your policy" if cover < c.insured
@@ -200,6 +203,9 @@ def clone_screen(c: Character, note: str | None = None) -> dict:
     items = []
     if here:
         items.append(NavSelect("insure", options, placeholder="Buy clone insurance…", row=0))
+    if not here:
+        items.append(NavButton("clone_near", label="Find a cloning bay", emoji="🧭", style=discord.ButtonStyle.success,
+                               row=0))
     items += [NavButton("clone_up", label="Move clone here (free)", emoji="🧬", style=discord.ButtonStyle.primary,
                         disabled=not here or (cl.get("station") == c.docked and not cl.get("pos")), row=1),
               NavButton("grid", label="Skill board", emoji="🧠", row=1),
@@ -210,6 +216,55 @@ def clone_screen(c: Character, note: str | None = None) -> dict:
 @action("clone")
 async def _clone(interaction, arg):
     await with_char(interaction, clone_screen)
+
+
+def _jumps(path: list[str]) -> str:
+    return "this system" if not path else f"{len(path)} jump{'s' if len(path) != 1 else ''}"
+
+
+def clone_finder_screen(c: Character, note: str | None = None) -> dict:
+    """Every cloning bay, nearest first, with a button to set course for the closest."""
+    cl = c.clone
+    where = (f"your tower's clone bay ({cl['pos']['system']})" if cl.get("pos") else
+             (STATIONS.get(cl.get("station")) or STATIONS["port_calder"])["name"])
+    lines = [f"🧬 Your clone waits at **{where}**. Move it (free) at any cloning bay to wake up there when you die.",
+             "-# Cloning bays are marked 🧬 on the 🌌 Star map and in station lists. The Ashen Covenant has none.", ""]
+    items: list[discord.ui.Item] = []
+    if U.in_wormhole(c):
+        lines.append("🌀 There are no cloning bays in wormhole space, except a **Clone Bay** add-on on your own "
+                     "structure. Find a way back to known space first.")
+    else:
+        bays = []
+        for st in U.clone_bays():
+            path = [] if st["system"] == c.location else U.route(c.location, st["system"])
+            if path is not None:
+                bays.append((len(path), st, path))
+        bays.sort(key=lambda b: (b[0], b[1]["name"]))
+        for n, st, path in bays[:10]:
+            sec = SYSTEMS[st["system"]]["sec"]
+            mark = "🟢" if sec >= 0.5 else "🟠" if sec > 0 else "🔴"
+            lines.append(f"{mark} **{st['name']}** · {SYSTEMS[st['system']]['name']} · {_jumps(path)}"
+                         + (f" · {U.fmt_duration(U.route_seconds(c, path))}" if path else "")
+                         + (" · 🧬 **your clone**" if st["id"] == cl.get("station") and not cl.get("pos") else ""))
+        if len(bays) > 10:
+            lines.append(f"-# …and {len(bays) - 10} more further out.")
+        if bays:
+            n, st, path = bays[0]
+            if c.docked == st["id"]:
+                items.append(NavButton("clone", label="Open the cloning bay here", emoji="🧬",
+                                       style=discord.ButtonStyle.success, row=0))
+            elif path and not needs_ship(c):
+                items.append(NavButton("travel", st["system"], label=f"Set course: {st['name']}"[:80], emoji="🚀",
+                                       style=discord.ButtonStyle.success, row=0))
+            elif not path:
+                lines.append(f"\n📍 **{st['name']}** is in this system: warp to it and dock.")
+    items += [NavButton("map", label="Star map", emoji="🌌", row=1), NavButton("hub", row=1, **BACK)]
+    return embed_screen("🧬 Find a cloning bay", "\n".join(lines), nav_view(*items), note, VIOLET)
+
+
+@action("clone_near")
+async def _clone_near(interaction, arg):
+    await with_char(interaction, clone_finder_screen)
 
 
 @action("insure")
@@ -255,13 +310,16 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
                        f"{U.fmt_duration(U.route_seconds(c, r))} · {U.jump_cost(c) * len(r)} Cr"),
                 value=sid, description=(f"sec {s['sec']:.1f} · {U.owner_name(control[sid]).split(' ', 1)[-1]} space · "
                                         + {"home": "🏠 friendly · ", "hostile": "⚠️ hostile · "}.get(U.territory(c, sid), "")
-                                        + ", ".join(st['name'] for st in s['stations']))[:100],
+                                        + ", ".join(st['name'] + (" 🧬" if "clone" in st.get("services", []) else "")
+                                                    for st in s['stations']))[:100],
                 emoji="🟢" if s["sec"] >= 0.5 else "🟠" if s["sec"] > 0 else "🔴"))
         opts.sort(key=lambda o: len(U.route(here, o.value) or []))  # nearest first; Discord shows at most 25
         items.append(NavSelect("travel", opts[:25], placeholder="Set destination and jump…", row=0))
     if not lock:
         items.append(NavButton("scan", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
                                style=discord.ButtonStyle.primary, row=2, disabled=not J.probes(c) or bool(c.docked)))
+    if not inside:
+        items.append(NavButton("clone_near", label="Cloning bays", emoji="🧬", row=2))
     items.append(NavButton("web", "map", label="Open in browser", emoji="🌐", row=2))
     items.append(NavButton("hub", row=2, **BACK))
     s = U.system(c)
@@ -282,8 +340,8 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
         text = (f"📍 **{s['name']}** · sec {s['sec']:.1f} · controlled by {U.owner_name(ctl)}\n"
                 f"-# Autopilot drops you at the destination's gate, in space. Jumps cost **{U.jump_cost(c)} Cr** fuel "
                 f"each and take 20s to 3 minutes depending on your hull and the gates "
-                f"(🚀 warp modules and rigs speed them up{f'; yours: -{U.warp_bonus(c):.0%}' if U.warp_bonus(c) else ''}). 🟢 highsec is safe-ish; 🟠 lowsec and 🔴 nullsec pay more, hit harder and have gate camps. Dying "
-                "always costs your ship. ◌ systems have wormholes into the 30 systems of J-space: launch probes "
+                f"(🚀 warp modules and rigs speed them up{f'; yours: -{U.warp_bonus(c):.0%}' if U.warp_bonus(c) else ''}). 🟢 highsec is safe-ish; 🟠 lowsec and 🔴 nullsec pay more, hit harder and have gate camps. Losing "
+                "a ship fight costs your ship. 🧬 marks stations with a cloning bay. ◌ systems have wormholes into the 30 systems of J-space: launch probes "
                 "(scanner probes, sold at markets) in space, then warp to what you find.")
         if exits:
             text += f"\n**Wormholes you've found here:**\n{exits}"

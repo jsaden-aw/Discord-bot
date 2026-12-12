@@ -3426,3 +3426,16 @@ def test_cleared_sites_leave_the_list_until_they_respawn():
     if patrol:  # the beginner patrol never runs out
         U.mark_cleared(c, patrol, NOW)
         assert not U.cleared(c, patrol, NOW + 60)
+
+
+def test_nearest_clone_bay_and_finder_screen():
+    from cogs.station import clone_finder_screen
+    c = pilot(level=5, ship=True)
+    dock_at(c, "port_calder")
+    st, path = U.nearest_clone(c)
+    assert st["id"] == "port_calder" and path == []  # it has one itself
+    in_space(c, "kessra")
+    st, path = U.nearest_clone(c)
+    assert "clone" in st["services"]
+    text = clone_finder_screen(c)["embed"].description
+    assert st["name"] in text

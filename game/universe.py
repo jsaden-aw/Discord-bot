@@ -1138,6 +1138,25 @@ def death_note(c, lost: dict) -> str:
     return text
 
 
+def clone_bays() -> list[dict]:
+    """Every station with a cloning bay."""
+    return [st for st in STATIONS.values() if "clone" in st.get("services", []) and st.get("system") in SYSTEMS]
+
+
+def nearest_clone(c) -> tuple[dict, list[str]] | None:
+    """(the closest station with a cloning bay, the gate route there). None in wormhole space or with no way there."""
+    if in_wormhole(c):
+        return None
+    best = None
+    for st in clone_bays():
+        path = [] if st["system"] == c.location else route(c.location, st["system"])
+        if path is None:
+            continue
+        if best is None or len(path) < len(best[1]) or (len(path) == len(best[1]) and st["id"] == c.docked):
+            best = (st, path)
+    return best
+
+
 # ---------------------------------------------------------------- travel
 def route(start: str, dest: str) -> list[str] | None:
     """Shortest gate route, not counting the start. None if there's no way there."""
