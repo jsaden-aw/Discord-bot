@@ -10,7 +10,7 @@ hints are usually right). Behind a door: loot, a hazard (gas explosions, arcing 
 pirates already stripping the place (a fight on foot), survivors (help them out and they may reward you when you
 escape, or only thank you; or rob them), or nothing. Your HP carries over from room to room; 🧪 supplies heal
 between rooms. Leave whenever you like and keep what you found. The last room is the vault: a hard fight and the
-best haul. If you die you wake in your clone and lose what you were carrying out (and your ship, as with any death).
+best haul. If you die you wake in your clone and lose what you were carrying out. Your ship is flown back to your clone.
 Each pilot can explore each wreck once.
 
 Planetary distress calls: settlements on planets across known space send out calls for help that last

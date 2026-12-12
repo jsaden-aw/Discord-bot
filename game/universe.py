@@ -1068,13 +1068,19 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
     return out, wreck
 
 
-def die(c, now: float, rng: random.Random | None = None, pos: dict | None = None) -> tuple[dict, dict | None]:
-    """Your squad was wiped: your ship is gone, and you wake up in your clone. Returns (lost, wreck).
+def die(c, now: float, rng: random.Random | None = None, pos: dict | None = None,
+        on_foot: bool = False) -> tuple[dict, dict | None]:
+    """Your squad was wiped: you wake up in your clone. Returns (lost, wreck).
 
-    pos: your clone's control tower, if it's online (then you wake up there, in wormhole space)."""
+    In a ship fight your ship is destroyed. On foot it isn't: it's flown back to wherever your clone wakes up,
+    hold and all. pos: your clone's control tower, if it's online (then you wake up there, in wormhole space)."""
     rng = rng or random.Random()
     where = system(c)["name"]
-    ship, wreck = lose_ship(c, now, rng)
+    kept = active_ship(c) if on_foot else None
+    if kept:  # the ship you fly goes where you go, so it simply comes along to the clone
+        ship, wreck = {"ship": None, "cargo": {}, "floating": {}, "skiff": False, "towed": kept["name"]}, None
+    else:
+        ship, wreck = lose_ship(c, now, rng)
     lost = c.die(pos=pos)
     lost.update(ship, died_in=where)
     from .relichunt import lose_carried  # relics you were carrying home go down with the ship
@@ -1124,6 +1130,8 @@ def death_note(c, lost: dict) -> str:
         text += f"\n📜 Your insurance paid out **{lost['insurance']:,} Cr** for the lost ship."
     for line in lost.get("relics", []):
         text += "\n" + line
+    if lost.get("towed"):
+        text += f"\n🚀 You died on foot, so your ship (**{lost['towed']}**) was flown to your clone, hold and all."
     if lost.get("skiff"):
         text += ("\n🚀 None of your ships is parked here, so the clone vats issued you a **Calder Skiff**. Your other "
                  "ships wait where you left them.")

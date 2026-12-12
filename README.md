@@ -71,8 +71,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      Each system posts its own jobs (`data/contracts.json`).
    - 🧬 **Cloning bay**: buy **insurance** that keeps up to 2,500 SP (150 Cr) or 10,000 SP (300 Cr) unspent through one death, and
      move your clone (free) to where you want to wake up. When your squad is wiped you die: unspent SP is lost
-     (beyond your insurance), but your level and board nodes never are. Your ship is always destroyed with its
-     cargo; each cargo stack has a 50% chance to survive in part in a **wreck** that floats for 2 hours and that
+     (beyond your insurance), but your level and board nodes never are. In a ship fight your ship is destroyed with its
+     cargo (die on foot and the ship is flown back to your clone instead); each cargo stack has a 50% chance to survive in part in a **wreck** that floats for 2 hours and that
      anyone can loot. Lose your last ship and the clone vats issue a free **Calder Skiff**.
    - 🛒 **Outfitter** and 🎒 **My Gear**: buy weapons, armor and supplies with credits (`data/items.json`).
    - **Juno's Last Run.** From level 1, talk to 🚀 **Juno** at Port Calder (scaled to your level): three story fights on foot with Juno

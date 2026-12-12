@@ -383,7 +383,7 @@ class ContractRun:
                 c = self.bot.db.get(uid)
                 if not c:
                     continue
-                lost, wreck = U.die(c, time.time(), pos=self.bot.db.clone_tower(c, time.time()))
+                lost, wreck = U.die(c, time.time(), pos=self.bot.db.clone_tower(c, time.time()), on_foot=True)
                 if wreck:
                     self.bot.db.add_wreck(wreck)
                 self.bot.db.save(c)

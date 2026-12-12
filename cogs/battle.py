@@ -609,13 +609,15 @@ class BattleCog(commands.Cog):
             lines.append(radio(RADIO_WIN, wren=wren))
             color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":
-            lines = ["💀 **Squad lost.** Everyone wakes up in their clone. Unspent SP is gone.",
+            lines = ["💀 **Squad lost.** Everyone wakes up in their clone. Unspent SP is gone."
+                     + ("" if in_ship else " Your ships are flown back to you."),
                      radio(RADIO_LOSS, wren=wren)]
             color, banner, sub = discord.Color.red(), "SQUAD LOST", "Clones activated"
             report = {}
             for c in chars:
                 c = self.bot.db.get(c.user_id) or c
-                lost, wreck = U.die(c, time.time(), rng, pos=self.bot.db.clone_tower(c, time.time()))
+                lost, wreck = U.die(c, time.time(), rng, pos=self.bot.db.clone_tower(c, time.time()),
+                                    on_foot=not in_ship)
                 if wreck:
                     self.bot.db.add_wreck(wreck)
                 self.bot.db.save(c)

@@ -66,7 +66,7 @@ def exp_screen(c, note: str | None = None) -> dict:
         items.append(NavButton("exp_leave", label="Leave with what you have" if not planet else "Fly away (no pay)",
                                emoji="🚪", row=2))
     lines.append("\n-# Your HP carries over. If you go down you wake in your clone, and lose what you're carrying "
-                 "and your ship, as with any death. Leave any time to keep what you have.")
+                 "(your ship is flown back to your clone). Leave any time to keep what you have.")
     title = ("🪐 " if planet else "🔦 ") + e["name"]
     return embed_screen(title[:256], "\n".join(lines)[:4000], nav_view(*items), note, GREEN if planet else RUST)
 
@@ -84,7 +84,7 @@ async def _after(interaction, c, ok: bool, msg: str):
         now = time.time()
         rng = random.Random()
         X.died(c)
-        lost, wreck = U.die(c, now, rng, pos=bot.db.clone_tower(c, now))
+        lost, wreck = U.die(c, now, rng, pos=bot.db.clone_tower(c, now), on_foot=True)
         if wreck:
             bot.db.add_wreck(wreck)
         bot.db.save(c)

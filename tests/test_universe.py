@@ -711,6 +711,17 @@ def test_death_loses_ship_and_drops_a_wreck():
     assert "Rustwing" in U.death_note(c, lost)
 
 
+def test_dying_on_foot_keeps_your_ship_and_flies_it_to_the_clone():
+    c = pilot(level=12, ship=True)
+    dock_at(c, "kessra_complex")
+    U.add_cargo(c, "veldite", 100)
+    lost, wreck = U.die(c, NOW, random.Random(1), on_foot=True)
+    assert wreck is None and lost["ship"] is None and lost["towed"] == "Rustwing"
+    assert U.active_ship(c)["name"] == "Rustwing" and c.cargo == {"veldite": 100}  # hold and all
+    assert c.docked == "port_calder" and len(c.ships) == 1  # no free Skiff: you still have your ship
+    assert "flown to your clone" in U.death_note(c, lost)
+
+
 def test_last_ship_lost_gets_a_skiff_and_wrecks_can_be_looted(tmp_path):
     c = pilot(level=12, ship=True)
     in_space(c, "kessra")
