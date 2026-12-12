@@ -3813,3 +3813,49 @@ def test_exotic_plans_only_come_from_xeno_bosses():
     c = pilot(level=30, ship=True)
     dock_at(c, "port_calder")
     assert not U.buy_blueprint(c, "bp_xeno_carapace")[0]
+
+
+def test_xeno_colony_runs_ship_fight_then_ground_assault(tmp_path):
+    import time as _t
+    import cogs.menu as M
+    from game import colony as COL
+    from game.data import SYSTEMS
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    now = _t.time()
+    null = next(s for s in SYSTEMS if SYSTEMS[s]["sec"] <= 0)
+    c = pilot(level=40, ship=True)
+    in_space(c, "teshra")
+    c.cargo[COL.ITEM] = 1
+    ok, msg = COL.use(c, now)
+    assert not ok and "low-sec" in msg
+    in_space(c, null)
+    ok, _ = COL.use(c, now)
+    assert ok and not c.cargo.get(COL.ITEM)
+    orbit = U.here(c, now)
+    assert orbit["colony_stage"] == "orbit" and not orbit.get("foot") and orbit["ship_pool"]
+    assert "orbit is clear" in COL.advance(orbit["colony"], now)
+    ground = U.here(c, now)
+    assert ground["colony_stage"] == "ground" and ground["foot"] and ground["landing"] and ground["boss"]
+    Bot.db.save(c)
+    screen = M.hub_screen(Bot(), User())
+    labels = [getattr(getattr(i, "item", i), "label", "") for i in screen["view"].children]
+    assert "Land and fight (on foot)" in labels
+    assert "burns" in COL.advance(ground["colony"], now)
+    assert U.here(c, now) is None and not COL.sites_here(null, now)
+
+
+def test_landing_party_members_join_from_space_not_a_station():
+    from game import party as PARTY
+    lead, mate = pilot(level=40, ship=True), pilot(level=40, ship=True)
+    mate.user_id = 2
+    in_space(lead, "redline")
+    in_space(mate, "redline")
+    lead.site = "colony:x"
+    assert PARTY.catch_up(mate, lead, foot=False) is None and mate.site == "colony:x" and not mate.docked

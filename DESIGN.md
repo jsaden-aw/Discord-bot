@@ -267,3 +267,12 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
   else a 45% blueprint at level 60. The kill puts the beacon out for everyone.
 - Xeno exotic plans (tier 7: `bp_xeno_spore_launcher`, `bp_xeno_carapace`, `bp_xeno_nerve_link`) are drop-only
   copies and never come from ordinary `roll_blueprint` drops. Their modules need no license.
+
+## Xeno colonies (`game/colony.py`)
+- `hive_coordinates` (built from `bp_hive_coordinates`) opens a colony site in low/null-sec space for 3 hours,
+  shared by everyone in the system (world key `colonies`, one per system). Level: 34 or the danger floor + 4.
+- Stage 1, orbit: a ship fight against Xeno warships (toughness 1.4). Winning advances the colony.
+- Stage 2, ground: `foot` + `landing`: an on-foot fight straight from space (no docking needed; party members
+  catch up at the site, not a station) against the invasion's Xeno and the Brood Queen (toughness 1.2).
+  Dying there is a death on foot: the ship is flown to the clone.
+- The queen's killers: 25,000 Cr, then 45% a Xeno exotic plan, else 50% a blueprint at level +10.

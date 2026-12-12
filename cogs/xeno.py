@@ -23,3 +23,16 @@ async def _beacon_light(interaction, arg):
     if ok:
         bot.db.save(c)
     await show(interaction, lambda: _hub(bot, interaction.user, ("" if ok else "❌ ") + msg))
+
+
+@action("colony_use")
+async def _colony_use(interaction, arg):
+    from game import colony as COL
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await show(interaction, lambda: _hub(bot, interaction.user, None))
+    ok, msg = COL.use(c, time.time())
+    if ok:
+        bot.db.save(c)
+    await show(interaction, lambda: _hub(bot, interaction.user, ("" if ok else "❌ ") + msg))

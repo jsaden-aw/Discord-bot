@@ -11,6 +11,7 @@ from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
 from game import beacon as BC
+from game import colony as COL
 from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
@@ -82,7 +83,8 @@ class LobbyView(discord.ui.View):
         self.members: list[int] = [leader.id]
         lc = cog.bot.db.get(leader.id)
         self.location = lc.location if lc else U.HOME  # squadmates must be in the same system...
-        foot = not site or site.get("foot")  # an invasion is a site fought on foot
+        foot = (not site or site.get("foot")) and not (site or {}).get("landing")  # an invasion is fought on foot,
+        # from its station; a landing (a Xeno colony's ground assault) is on foot too, but straight from your ship
         self.station = lc.docked if lc and foot else None  # ...and, for fights on foot, docked at the same station
         self.where = U.system(lc)["name"] if lc else "Teshra"
         self.spot = ground_spot(lc) if lc and not contract and not site else None  # where a merc job happens
@@ -124,6 +126,11 @@ class LobbyView(discord.ui.View):
             what = (f"🚨 **{self.site['name']}!** {self.leader.display_name} got jumped in {self.where}. "
                     f"Pirates around level {self.site['level']}. Squadmates in the system can jump in to help. "
                     "Losing means losing your ship.\n" + run)
+        elif self.site and self.site.get("landing"):
+            what = (f"🪺 **{self.site['name']}** · {self.where} · on foot, down on the colony · enemies around "
+                    f"**level {self.site['level']}** and the Brood Queen · pays **{self.site['bounty']:,} Cr each**, "
+                    "SP, Xeno Tissue and a good chance of a Xeno exotic plan.\n-# Your HP, gear and skill board, not "
+                    "your ship. A wipe counts as death on foot: unspent SP is lost, your ship is flown to your clone.\n")
         elif self.site and self.site.get("foot"):
             what = (f"🦠 **{self.site['name']}** · {STATIONS[self.site['station']]['name']} · on foot · enemies around "
                     f"**level {self.site['level']}** · pays **{self.site['bounty']:,} Cr each**, SP and Xeno Tissue.\n"
@@ -157,7 +164,7 @@ class LobbyView(discord.ui.View):
             return busy
         if c.location != self.location:
             return f"This squad is in **{self.where}**. You're in **{U.system(c)['name']}**: fly there first."
-        if self.site and not self.site.get("foot"):  # a ship fight: in your ship, out in space
+        if self.site and (not self.site.get("foot") or self.site.get("landing")):  # in space, from your ship
             if c.docked:
                 return f"This is a ship fight out in space in **{self.where}**: undock to join."
             if not U.active_ship(c):
@@ -403,7 +410,7 @@ class BattleCog(commands.Cog):
             busy = U.busy_reason(leader)
             if busy:
                 return False, busy
-            if (not site or site.get("foot")) and not leader.docked:
+            if (not site or site.get("foot")) and not (site or {}).get("landing") and not leader.docked:
                 return False, "Fights on foot start from a station: dock first."
         if user.id in self.busy:
             return False, "You're already in a battle."
@@ -489,7 +496,7 @@ class BattleCog(commands.Cog):
         from game import party as PARTY  # imported here: party is small, but keep battle's imports lean
         now = time.time()
         came, missed = [], []
-        foot = not view.site or view.site.get("foot")
+        foot = (not view.site or view.site.get("foot")) and not (view.site or {}).get("landing")
         for uid in PARTY.followers(leader.user_id, now)[:MAX_PARTY - 1]:
             m = self.bot.db.get(uid)
             if not m:
@@ -741,6 +748,13 @@ class BattleCog(commands.Cog):
                             or U.roll_blueprint(BC.BP_LEVEL, rng, BC.BP_CHANCE))
                     if plan:
                         mission += "\n" + U.grant_blueprint(c, plan)
+                if site and site.get("colony_stage") == "ground":  # a Xeno colony's queen: bounty and exotic plans
+                    c.gold += site["bounty"]
+                    mission = f"🪺 Colony bounty: **+{site['bounty']:,} Cr**."
+                    plan = (U.roll_exotic(rng, COL.EXOTIC_CHANCE)
+                            or U.roll_blueprint(site["level"] + 10, rng, COL.BP_CHANCE))
+                    if plan:
+                        mission += "\n" + U.grant_blueprint(c, plan)
                 if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
                     c.gold += site["bounty"]
                     mission = f"🦠 Invasion bounty: **+{site['bounty']:,} Cr**."
@@ -752,6 +766,11 @@ class BattleCog(commands.Cog):
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
                                      f"({spend})." + hull + (f"\n{loot}" if loot else "")
                                      + (f"\n{mission}" if mission else ""))
+            if site and site.get("colony"):
+                news = COL.advance(site["colony"])
+                if news:
+                    lines.append(news)
+                    report = {uid: f"{r}\n{news}" for uid, r in report.items()}
             if site and site.get("beacon"):
                 BC.killed(site["beacon"])
                 lines.append(f"🛸 **The Xeno Leviathan is dead!** Its beacon gutters out. "
