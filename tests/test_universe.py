@@ -3152,7 +3152,7 @@ def test_enemy_fits_and_site_intel():
 def test_tech3_and_role_hulls():
     import random
     from game.data import BLUEPRINTS
-    t3 = [b for b in BLUEPRINTS if BLUEPRINTS[b].get("drop_only")]
+    t3 = [b for b in BLUEPRINTS if BLUEPRINTS[b].get("drop_only") and b not in U.EXOTIC_BPS]
     assert len(t3) == 9 and all(U.bp_tier(b) == 6 for b in t3)
     c = pilot(30, ship=True, gold=10 ** 7)
     dock_at(c, "aurel_exchange")
@@ -3772,3 +3772,44 @@ def test_incursion_needs_a_party(tmp_path):
     user = SimpleNamespace(id=c.user_id, mention="@p", display_name="P")
     ok, msg = asyncio.run(cog.open_lobby(SimpleNamespace(), user, site=site))
     assert not ok and "party" in msg and c.user_id not in cog.busy
+
+
+def test_xeno_beacon_lights_only_in_nullsec_and_calls_a_leviathan(tmp_path):
+    import time as _t
+    from game import beacon as BC
+    from game.data import SYSTEMS
+    from game.db import Database
+    db = Database(str(tmp_path / "t.db"))  # noqa: F841  (attaches the beacon state)
+    now = _t.time()
+    null = next(s for s in SYSTEMS if SYSTEMS[s]["sec"] <= 0)
+    low = next(s for s in SYSTEMS if 0 < SYSTEMS[s]["sec"] < 0.5)
+    c = pilot(level=50, ship=True)
+    in_space(c, low)
+    assert not BC.light(c, now)[0]  # no beacon in the hold
+    c.cargo[BC.ITEM] = 1
+    ok, msg = BC.light(c, now)
+    assert not ok and "null-sec" in msg and c.cargo[BC.ITEM] == 1
+    in_space(c, null)
+    ok, msg = BC.light(c, now)
+    assert ok and not c.cargo.get(BC.ITEM)
+    site = next(x for x in U.sites(c, now) if x.get("beacon"))
+    assert site["boss"] == BC.BOSS and site["min_party"] == BC.MIN_PARTY
+    other = pilot(level=50, ship=True)
+    in_space(other, null)
+    assert any(x.get("beacon") for x in U.sites(other, now)), "everyone in the system sees the Leviathan"
+    BC.killed(site["beacon"], now)
+    assert not any(x.get("beacon") for x in U.sites(c, now))
+    c.cargo[BC.ITEM] = 1
+    BC.light(c, now)
+    assert not BC.sites_here(null, now + BC.LIFE_HOURS * 3600 + 1), "unkilled Leviathans leave after a while"
+
+
+def test_exotic_plans_only_come_from_xeno_bosses():
+    import random as _r
+    hits = {U.roll_blueprint(70, _r.Random(i), 1.0)[0] for i in range(400)}
+    assert not hits & set(U.EXOTIC_BPS)
+    bp = U.roll_exotic(_r.Random(1), 1.0)
+    assert bp[0] in U.EXOTIC_BPS and bp[1] == "bpc"
+    c = pilot(level=30, ship=True)
+    dock_at(c, "port_calder")
+    assert not U.buy_blueprint(c, "bp_xeno_carapace")[0]

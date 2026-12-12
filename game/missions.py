@@ -35,12 +35,13 @@ T2_SHARE = 0.12  # share of their build orders that want a Tech II module (inven
 
 
 def _plans(t2: bool) -> list[str]:
-    """Plans a build order can ask for: Tech I plans the industry offices sell (no structures, hulls or Tech III),
+    """Plans a build order can ask for: Tech I plans the industry offices sell (no structures, hulls, Xeno items or Tech III),
     or Tech II plans, which come only from invention."""
     out = []
     for b, bp in BLUEPRINTS.items():
         kind, pid, _ = bp["makes"]
-        if kind == "hull" or bp.get("drop_only") or (kind == "goods" and COMMODITIES[pid]["cat"] == "structure"):
+        if (kind == "hull" or bp.get("drop_only") or (kind == "goods" and COMMODITIES[pid]["cat"] == "structure")
+                or pid.startswith(("xeno_", "hive_"))):  # nor Xeno beacons and coordinates: they're endgame
             continue
         if bool(bp.get("invented_from")) == t2:
             out.append(b)

@@ -139,6 +139,8 @@ class Database:
         PARTY.attach(self)  # parties outlive a restart
         from . import incursion as INC
         INC.attach(self)  # one world: the roaming Xeno incursions
+        from . import beacon as BC
+        BC.attach(self)  # lit Xeno beacons, visible to everyone in their system
 
     # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
     def world(self, key: str) -> dict | None:

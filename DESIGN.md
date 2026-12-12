@@ -257,3 +257,13 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
   (Swarmer, Ravager, Spore Carrier; toughness 2.5 high / 1.6 low), then the Xeno Broodship boss. Levels start at
   28 high / 36 low. Every win pays a per-pilot bounty (2,500 / 5,000 Cr; the Broodship ×4); the Broodship kill also
   raises standing with the system's holder and reopens the ports for the rest of the day.
+
+## Xeno Lure Beacons (`game/beacon.py`, `cogs/xeno.py`)
+- `xeno_beacon` is a cargo item built from `bp_xeno_beacon` (advanced industry). Lit in null-sec space only
+  (`usable_here`), it adds a shared site for LIFE_HOURS (world key `beacons`, at most 2 per system).
+- The site is a boss fight: the Xeno Leviathan (level 55, toughness 0.7) with Ravager/Spore Carrier/Broodship
+  escorts, `min_party` 3. Tuned so 3-4 titans win about 60% of the time; marauders can't.
+- Each killer: 60,000 Cr bounty, standing with the system's holder, then a 25% Xeno exotic plan (`roll_exotic`),
+  else a 45% blueprint at level 60. The kill puts the beacon out for everyone.
+- Xeno exotic plans (tier 7: `bp_xeno_spore_launcher`, `bp_xeno_carapace`, `bp_xeno_nerve_link`) are drop-only
+  copies and never come from ordinary `roll_blueprint` drops. Their modules need no license.

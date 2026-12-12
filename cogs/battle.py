@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import beacon as BC
 from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
@@ -730,6 +731,16 @@ class BattleCog(commands.Cog):
                     holder = U.control_of(c.location)
                     if site.get("boss") and holder:
                         mission += " " + " · ".join(U.work_for(c, holder, INC.STANDING))
+                if site and site.get("beacon"):  # a beacon's Xeno Leviathan: a huge bounty and a shot at a plan
+                    c.gold += site["bounty"]
+                    mission = f"🛸 Leviathan bounty: **+{site['bounty']:,} Cr**."
+                    holder = U.control_of(c.location)
+                    if holder:
+                        mission += " " + " · ".join(U.work_for(c, holder, BC.STANDING))
+                    plan = (U.roll_exotic(rng, BC.EXOTIC_CHANCE)
+                            or U.roll_blueprint(BC.BP_LEVEL, rng, BC.BP_CHANCE))
+                    if plan:
+                        mission += "\n" + U.grant_blueprint(c, plan)
                 if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
                     c.gold += site["bounty"]
                     mission = f"🦠 Invasion bounty: **+{site['bounty']:,} Cr**."
@@ -741,6 +752,10 @@ class BattleCog(commands.Cog):
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
                                      f"({spend})." + hull + (f"\n{loot}" if loot else "")
                                      + (f"\n{mission}" if mission else ""))
+            if site and site.get("beacon"):
+                BC.killed(site["beacon"])
+                lines.append(f"🛸 **The Xeno Leviathan is dead!** Its beacon gutters out. "
+                             f"Killed by {', '.join(c.name for c in chars)}.")
             if site and site.get("incursion"):
                 news = INC.record_win(site["incursion"], [c.name for c in chars])
                 if news:

@@ -1581,6 +1581,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
         out.append(dict(a, id=f"anom:{a['id']}", anomaly=a["id"]))
     from .incursion import sites_here as incursion_sites  # 🦠 a Xeno incursion holding this system
     out += incursion_sites(c.location, now)
+    from .beacon import sites_here as beacon_sites  # 🛸 Xeno Leviathans called by a beacon (null-sec)
+    out += beacon_sites(c.location, now)
     if s.get("sec", 0) >= 0.5:  # beginner LP: a small pirate patrol that's always there and never runs out
         out.append({"id": "site:patrol", "kind": "combat", "name": "Pirate patrol", "enemies": s.get("enemies"),
                     "level": patrol_level(s["sec"]), "pay": PATROL_PAY, "patrol": True})
@@ -2370,7 +2372,17 @@ BP_TIER_ODDS = [  # (up to this enemy level, {tier: weight})
     (22, {2: 25, 3: 60, 4: 15}),
     (999, {3: 45, 4: 40, 5: 5, 6: 10}),
 ]
-TIER_NAMES = {1: "basic", 2: "standard", 3: "advanced", 4: "marauder", 5: "titan", 6: "Sleeper tech (Tech III)"}
+TIER_NAMES = {1: "basic", 2: "standard", 3: "advanced", 4: "marauder", 5: "titan", 6: "Sleeper tech (Tech III)",
+              7: "Xeno exotic"}
+EXOTIC_BPS = ("bp_xeno_spore_launcher", "bp_xeno_carapace", "bp_xeno_nerve_link")  # only Xeno colonies and Leviathans
+
+
+def roll_exotic(rng: random.Random, chance: float) -> tuple[str, str, int] | None:
+    """A Xeno exotic plan (always a copy) or None."""
+    if rng.random() >= chance:
+        return None
+    bp_id = rng.choice(EXOTIC_BPS)
+    return bp_id, "bpc", rng.randint(1, max(1, copy_runs(bp_id) // 2))
 
 
 def bp_tier(bp_id: str) -> int:
