@@ -9,6 +9,8 @@ LINES = {  # key: (title, emoji, what the line is for, hulls from small to big)
                 ["skiff", "rustwing", "lancer", "wayfinder"]),
     "mining": ("Mining", "⛏️", "Bigger holds and stronger lasers for asteroid belts.", ["prospector", "bedrock", "maw"]),
     "haul": ("Hauling", "📦", "Move goods between stations: from a van to a freighter.", ["mule", "packhorse", "atlas"]),
+    "runner": ("Blockade runners", "🕶️", "Haul through low and null-sec: dodge gate camps, shrug off scramblers.",
+               ["ghostline", "bulwark_courier"]),
     "gas": ("Gas harvesting", "☁️", "Skim gas clouds in wormhole space for fuel and structure parts.",
             ["siphon", "mistcaller", "vortex"]),
     "concord": ("Halcyon Concord warships", "🔷", "Concord combat line: frigate up to titan.", []),

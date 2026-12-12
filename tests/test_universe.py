@@ -3616,3 +3616,28 @@ def test_pilots_overheat_and_warp_out_mid_fight():
     dock_at(c, "teshra_customs")
     c.gold = 10 ** 6
     assert U.needs_repair(U.active_ship(c)) and U.repair_ships(c)[0] and not U.heat(U.active_ship(c))
+
+
+def test_blockade_runners_slip_gate_camps_and_scramblers():
+    import random
+
+    def camps(hull):
+        hits = 0
+        for i in range(300):
+            c = pilot(30, ship=True, gold=10 ** 6)
+            ship = U.new_ship(hull)
+            c.ships, c.active_ship = [ship], 0
+            in_space(c, "teshra")
+            U.travel(c, "obsidian_gulf", NOW, random.Random(i))
+            hits += bool(c.transit and c.transit.get("camp"))
+        return hits
+    assert camps("ghostline") < camps("packhorse") * 0.5
+    c = pilot(30, ship=True)
+    c.ships, c.active_ship = [U.new_ship("ghostline")], 0
+    in_space(c, "redline")
+    camp = dict(U.ambush_site(c, "camp"), name="Pirate gate camp")
+    assert U.site_scram(c, camp) == 2 and U.warp_stability(U.active_ship(c)) == 2  # two points: still free
+    assert U.escape_chance(c, camp) > 0.6
+    assert any(U.warp_off(c, camp, random.Random(i))[0] for i in range(10))
+    hp = lambda ch: sum(U.ship_fight(ch)[0].get(k, 0) for k in ("shield", "armor", "hull")) or U.ship_fight(ch)[0]["hp"]
+    assert hp(c) > 1.5 * hp(pilot(30, ship=True))  # far tankier than a starter

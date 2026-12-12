@@ -2265,6 +2265,36 @@
     63.5,
     86.0
    ]
+  },
+  "lic_ghostline": {
+   "name": "Ghostline",
+   "kind": "ability",
+   "cost": 900,
+   "passive": {
+    "hull_ghostline": 1
+   },
+   "desc": "Fly the Ghostline (Blockade Runner): dodges gate camps, shrugs off 2 scram points.",
+   "region": "industry",
+   "parent": "lic_packhorse",
+   "pos": [
+    19,
+    56
+   ]
+  },
+  "lic_bulwark_courier": {
+   "name": "Bulwark Courier",
+   "kind": "ability",
+   "cost": 1800,
+   "passive": {
+    "hull_bulwark_courier": 1
+   },
+   "desc": "Fly the Bulwark Courier (Armored Blockade Runner): a tank with a big hold that punches through blockades.",
+   "region": "industry",
+   "parent": "lic_ghostline",
+   "pos": [
+    15,
+    53
+   ]
   }
  },
  "links": [
@@ -2823,6 +2853,14 @@
   [
    "lic_warp_stabilizer",
    "lic_warp_stabilizer_t2"
+  ],
+  [
+   "lic_packhorse",
+   "lic_ghostline"
+  ],
+  [
+   "lic_ghostline",
+   "lic_bulwark_courier"
   ]
  ]
 }

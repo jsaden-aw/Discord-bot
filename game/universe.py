@@ -423,7 +423,8 @@ def scan_strength(c) -> float:
 # Your character's level, class, gear and Skill board only count on foot. In space the fighter is the ship: its
 # hull, what's fitted, and the 🚀 License board.
 HULL_LEVEL = {"skiff": 2, "rustwing": 2, "mule": 1, "prospector": 2, "wayfinder": 3, "siphon": 3, "lancer": 5,
-              "bedrock": 6, "packhorse": 6, "mistcaller": 6, "maw": 10, "atlas": 10, "vortex": 10}
+              "bedrock": 6, "packhorse": 6, "mistcaller": 6, "maw": 10, "atlas": 10, "vortex": 10,
+              "ghostline": 9, "bulwark_courier": 14}
 FACTION_HULL_LEVEL = {1: 7, 2: 12, 3: 17, 4: 21, 5: 27}  # Concord / Compact / Covenant combat hulls, by size
 SHIP_CURVE = {"hp": (1150, 150), "str": (115, 18), "def": (40, 7)}  # a hull of level L: base + per level x (L - 1)
 SHIP_PCT = {"spd": 5, "crit": 5, "critdmg": 150, "acc": 0, "eva": 0, "res": 10}
