@@ -33,7 +33,7 @@
   #stats .k { color: var(--muted); font-weight: 600; }
   #stats .v { font-weight: 700; font-size: 16px; }
 
-  #side { top: 70px; right: 16px; width: 280px; max-height: calc(100% - 170px); display: flex; flex-direction: column; }
+  #side { top: 70px; right: 16px; width: 280px; max-height: calc(100% - 270px); display: flex; flex-direction: column; }
   #side h3 { margin: 0; padding: 12px 16px 8px; font-size: 13px; letter-spacing: 2px; color: var(--muted); }
   #avail { overflow-y: auto; padding: 0 8px 10px; }
   .item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; cursor: pointer; }
@@ -184,10 +184,71 @@ function regionColor(rid) { return state.tree.regions[rid].color; }
 function toScreen(wx, wy) { return [wx * cam.s + cam.x, wy * cam.s + cam.y]; }
 function toWorld(sx, sy) { return [(sx - cam.x) / cam.s, (sy - cam.y) / cam.s]; }
 
+let LABELS = {};  // region id -> [world x, world y]: just outside that region's outermost nodes
+function labelFont(scale) { return Math.max(11, Math.min(40, 44 * scale)); }
+// a label's half size in world units at this zoom (labels don't shrink below 11px, so on a phone they take more room)
+function labelHalf(rid, scale) {
+  const px = labelFont(scale);
+  return [state.tree.regions[rid].name.length * px * 0.36 / scale, px * 0.7 / scale];
+}
+function placeLabels(scale) {
+  LABELS = {};
+  const c = WORLD / 2, byRegion = {};
+  for (const id of Object.keys(state.tree.nodes)) (byRegion[state.tree.nodes[id].region] ||= []).push(worldPos(id));
+  for (const [rid, pts] of Object.entries(byRegion)) {
+    if (!state.tree.regions[rid] || !state.tree.regions[rid].label_pos) continue;
+    let mx = 0, my = 0;
+    for (const [x, y] of pts) { mx += x; my += y; }
+    mx /= pts.length; my /= pts.length;
+    let dx = mx - c, dy = my - c;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) { LABELS[rid] = [c, c - 120]; continue; }  // the centre region: label above it
+    dx /= len; dy /= len;
+    // the farthest any of the region's nodes reaches in that direction, then a little beyond
+    const reach = Math.max(...pts.map(([x, y]) => (x - c) * dx + (y - c) * dy));
+    // push it further out until it clears every node (other regions' nodes stray into this side too)
+    const [hw, hh] = labelHalf(rid, scale), all = Object.keys(state.tree.nodes).map(worldPos);
+    let d = reach + 40 + hh;
+    const clear = (lx, ly) => all.every(([x, y]) => Math.abs(x - lx) > hw + 34 || Math.abs(y - ly) > hh + 34);
+    for (let i = 0; i < 20 && !clear(c + dx * d, c + dy * d); i++) d += 30;
+    LABELS[rid] = [c + dx * d, c + dy * d];
+  }
+}
+
+
+function contentBox(scale) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+  for (const id of Object.keys(state.tree.nodes)) add(...worldPos(id), 50);
+  for (const [rid, [x, y]] of Object.entries(LABELS)) {
+    const [hw, hh] = labelHalf(rid, scale);
+    x0 = Math.min(x0, x - hw); x1 = Math.max(x1, x + hw); y0 = Math.min(y0, y - hh); y1 = Math.max(y1, y + hh);
+  }
+  return [x0, y0, x1, y1];
+}
+
 function fit(animate = true) {
-  const pad = W < 800 ? 10 : 40;
-  const s = Math.min((W - pad * 2) / WORLD, (H - pad * 2) / WORLD);
-  const target = { s, x: (W - WORLD * s) / 2, y: (H - WORLD * s) / 2 };
+  // fit the board into the space the panels leave free (on a phone: the whole screen)
+  const pad = W < 800 ? 10 : 24;
+  let left = 0, right = W, top = 60, bottom = H - (W <= 1100 ? 90 : 60);
+  if (W > 1100) {
+    const hud = $("hud").getBoundingClientRect(), side = $("side").getBoundingClientRect();
+    if (hud.width) left = hud.right;
+    if (side.width) right = side.left;
+  } else if (W <= 800) { top = $("hud").getBoundingClientRect().bottom || 60; }
+  const fw = right - left - pad * 2, fh = bottom - top - pad * 2;
+  let x0 = 0, y0 = 0, x1 = WORLD, y1 = WORLD, s = Math.min(fw / WORLD, fh / WORLD);
+  if (state) {  // labels take room that depends on the zoom: settle the two together
+    LABELS = {};
+    for (let i = 0; i < 3; i++) {
+      [x0, y0, x1, y1] = contentBox(s);
+      s = Math.min(fw / (x1 - x0), fh / (y1 - y0));
+      placeLabels(s);
+    }
+    [x0, y0, x1, y1] = contentBox(s);
+    s = Math.min(fw / (x1 - x0), fh / (y1 - y0));
+  }
+  const target = { s, x: left + pad + (fw - (x1 - x0) * s) / 2 - x0 * s, y: top + pad + (fh - (y1 - y0) * s) / 2 - y0 * s };
   animate ? tweenCam(target) : (cam = target);
 }
 let tween = null;
@@ -245,14 +306,15 @@ function draw(t) {
   for (const [rid, r] of Object.entries(state.tree.regions)) {
     if (!r.label_pos) continue;
     const span = WORLD - 2 * MARGIN;
-    const [sx, sy] = toScreen(MARGIN + r.label_pos[0] / 100 * span, MARGIN + r.label_pos[1] / 100 * span);
+    const [sx, sy] = LABELS[rid] ? toScreen(...LABELS[rid])
+      : toScreen(MARGIN + r.label_pos[0] / 100 * span, MARGIN + r.label_pos[1] / 100 * span);
     const [cx, cy] = toScreen(WORLD / 2, WORLD / 2);
     const gx = cx + (sx - cx) * .6, gy = cy + (sy - cy) * .6;
     const rad = 520 * S;
     const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
     rg.addColorStop(0, rgb(r.color, .18)); rg.addColorStop(1, rgb(r.color, 0));
     ctx.fillStyle = rg; ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
-    ctx.font = `700 ${Math.max(12, 54 * S)}px Bahnschrift, Segoe UI, sans-serif`;
+    ctx.font = `700 ${labelFont(S)}px Bahnschrift, Segoe UI, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = rgb(r.color, .45);
     ctx.fillText(r.name.toUpperCase(), sx, sy);

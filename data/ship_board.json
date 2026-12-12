@@ -192,7 +192,7 @@
    "region": "piloting",
    "parent": "sk_gunnery1",
    "pos": [
-    28.87,
+    28.8,
     39.5
    ]
   },
@@ -286,8 +286,8 @@
    "region": "piloting",
    "parent": "sk_motion",
    "pos": [
-    30.92,
-    36.1
+    30.4,
+    36.7
    ]
   },
   "sk_navigation": {
@@ -318,8 +318,8 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    32.6,
-    34.06
+    32.4,
+    34.1
    ]
   },
   "sk_evasive2": {
@@ -350,8 +350,8 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    34.49,
-    32.21
+    34.5,
+    32.1
    ]
   },
   "sk_shield1": {
@@ -382,8 +382,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    36.58,
-    30.58
+    36.8,
+    30.3
    ]
   },
   "sk_hull_upgrades": {
@@ -398,8 +398,8 @@
    "region": "piloting",
    "parent": "sk_shield2",
    "pos": [
-    33.0,
-    25.4
+    32.9,
+    25.5
    ]
   },
   "sk_armor": {
@@ -414,8 +414,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    38.84,
-    29.2
+    39.3,
+    28.9
    ]
   },
   "sk_resist": {
@@ -429,8 +429,8 @@
    "region": "piloting",
    "parent": "sk_armor",
    "pos": [
-    35.86,
-    23.65
+    36.0,
+    23.6
    ]
   },
   "lic_halberd": {
@@ -811,8 +811,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    73.57,
-    37.35
+    73.5,
+    37.3
    ]
   },
   "lic_liberator": {
@@ -872,8 +872,8 @@
    "region": "compact",
    "parent": "lic_free_admiral",
    "pos": [
-    82.15,
-    37.15
+    82.0,
+    37.1
    ]
   },
   "cmp_evasive": {
@@ -888,8 +888,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    78.83,
-    42.08
+    79.1,
+    41.6
    ]
   },
   "cmp_ab": {
@@ -904,8 +904,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    76.43,
-    45.85
+    76.5,
+    45.8
    ]
   },
   "cmp_rr1": {
@@ -1146,8 +1146,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    68.68,
-    69.15
+    68.9,
+    68.9
    ]
   },
   "sk_ind_mods": {
@@ -1177,8 +1177,8 @@
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    66.42,
-    71.12
+    66.2,
+    71.3
    ]
   },
   "lic_miner_t2": {
@@ -1553,8 +1553,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    28.43,
-    65.82
+    28.6,
+    66.1
    ]
   },
   "lic_maw": {
@@ -1584,8 +1584,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    26.79,
-    63.3
+    26.8,
+    63.5
    ]
   },
   "sk_mining2": {
@@ -1629,8 +1629,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    25.45,
-    60.62
+    25.3,
+    60.5
    ]
   },
   "lic_atlas": {
@@ -1660,8 +1660,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    24.41,
-    57.8
+    24.3,
+    57.4
    ]
   },
   "sk_cargo2": {
@@ -1902,8 +1902,8 @@
    "region": "modules",
    "parent": "lic_pulse_laser",
    "pos": [
-    80.0,
-    44.0
+    80.5,
+    44.9
    ]
   },
   "lic_capwar_t2": {
@@ -1917,8 +1917,8 @@
    "region": "modules",
    "parent": "lic_capwar",
    "pos": [
-    85.0,
-    39.0
+    85.1,
+    39.1
    ]
   },
   "lic_logistics": {
@@ -1962,7 +1962,7 @@
    "region": "modules",
    "parent": "lic_pulse_laser",
    "pos": [
-    73.5,
+    73.4,
     47.0
    ]
   },
@@ -1977,8 +1977,8 @@
    "region": "modules",
    "parent": "lic_drones",
    "pos": [
-    76.5,
-    40.5
+    75.7,
+    40.2
    ]
   },
   "lic_pulse_laser_t3": {
