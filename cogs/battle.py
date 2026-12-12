@@ -13,7 +13,8 @@ from cogs.common import NavButton, action, for_send, image_screen, nav_view, sho
 from game import invasion as INV
 from game import security as SEC
 from game import universe as U
-from game.combat import boss_group, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards, squad_share, Fighter, fx_snapshot
+from game.combat import (add_status, battle_steps, boss_group, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
+                         squad_share, Fighter, fx_snapshot)
 from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
 from game.story import RADIO_CONTACT, RADIO_LOSS, RADIO_WIN, radio
@@ -369,6 +370,7 @@ class BattleCog(commands.Cog):
         self.bot = bot
         self.busy: set[int] = set()  # players currently in a lobby or battle
         self.logs: dict[int, list[str]] = {}  # battle message id -> full log, for the "Full log" button
+        self.orders: dict[int, dict[int, set[str]]] = {}  # battle message id -> pilot -> orders for the next round
 
     @app_commands.command(name="fight", description="Start a battle. Other players can join your squad!")
     async def fight(self, interaction: discord.Interaction):
@@ -426,6 +428,53 @@ class BattleCog(commands.Cog):
             view.timer = asyncio.create_task(view.begin())
         return True, ""
 
+    def pilot_orders(self, message_id: int, chars: list, site: dict):
+        """The between-rounds hook for a ship fight, and the heat each pilot used (filled in as the fight goes).
+        Pilots' button presses land in self.orders[message_id]; the hook carries them out before the next round:
+        🔥 overheat (a strong buff for 2 turns, wears the modules: MAX_HEAT and they need a station repair) and
+        💨 warp out (blocked while tacklers' scram points beat your stabilizers, otherwise your escape chance)."""
+        self.orders[message_id] = {}
+        info = {}
+        for c in chars:
+            ship = U.active_ship(c)
+            info[c.user_id] = {"heat": U.heat(ship), "stab": U.warp_stability(ship),
+                               "chance": U.escape_chance(c, dict(site, name=site.get("name", "")))}
+        used: dict[int, int] = {}
+
+        def hook(rnd, everyone, log, rng):
+            orders = self.orders.get(message_id) or {}
+            if not orders:
+                return
+            scram = U.scram_points(f.enemy_id for f in everyone if f.side == "enemies" and f.alive)
+            for f in everyone:
+                if f.side != "players" or not f.alive or f.user_id not in orders:
+                    continue
+                want, me = orders.pop(f.user_id), info.get(f.user_id)
+                if not me:
+                    continue
+                if "heat" in want:
+                    worn = me["heat"] + used.get(f.user_id, 0)
+                    if worn >= U.MAX_HEAT:
+                        log.append(f"🔥 **{f.name}** can't overheat: the modules are burnt out "
+                                   f"({U.MAX_HEAT}/{U.MAX_HEAT}). Repair them at a station's Hangar.")
+                    else:
+                        used[f.user_id] = used.get(f.user_id, 0) + 1
+                        add_status(None, f, "overheated")
+                        log.append(f"🔥 **{f.name}** overheats the modules: +30% damage and +25% SPD for 2 turns "
+                                   f"(wear {worn + 1}/{U.MAX_HEAT}).")
+                if "warp" in want:
+                    if scram > me["stab"]:
+                        log.append(f"🔒 **{f.name}** tries to warp out: **scrambled** ({scram} point"
+                                   f"{'s' if scram > 1 else ''} on you, {me['stab']} stabilized). Kill the tackler "
+                                   "or fit a Warp Core Stabilizer.")
+                    elif rng.random() < me["chance"]:
+                        f.fled = True
+                        log.append(f"💨 **{f.name}** aligns and **warps out** ({me['chance']:.0%} chance)!")
+                    else:
+                        log.append(f"💨 **{f.name}** tries to align and warp out, but they're still on grid "
+                                   f"({me['chance']:.0%} chance). Try again next round.")
+        return hook, used
+
     def pull_party(self, view: LobbyView, leader) -> str | None:
         """Bring the leader's party members who have caught up into this fight: they dock at the leader's station
         (on foot) or warp to the leader's site (ship fights). Returns a note on who came and who didn't."""
@@ -463,17 +512,20 @@ class BattleCog(commands.Cog):
 
     async def animate_fight(self, message, live: "LiveLog | None", players: list[Fighter], enemies: list[Fighter],
                             contact: str, stage: str | None = None, wren: bool = False,
-                            duel: bool = False, danger: bool = False):
+                            duel: bool = False, danger: bool = False, before_round=None,
+                            controls: discord.ui.View | None = None):
         """Work out a fight, then replay it round by round on the battle picture and in the live log.
 
         Fighters keep whatever HP and effects they come in with (city contracts carry them between stages).
         live: the live log message to reuse, or None to post a new one under the picture.
         stage: e.g. "STAGE 2/4", shown with the round number. Returns (result, rounds, live).
+        before_round and controls: ship fights pilots can step into (see play_battle): the engine runs a round at a
+        time, the battle picture carries the controls, and orders given during a round apply before the next one.
         """
         start_hp = [f.hp for f in players + enemies]
         start_fx = [fx_snapshot(f) for f in players + enemies]
-        result = run_battle(players, enemies)
-        rounds = split_rounds(result.log)
+        fighters = players + enemies
+        steps = battle_steps(players, enemies, before_round=before_round)
 
         def heading(n: int) -> str | None:
             if not stage:
@@ -490,8 +542,10 @@ class BattleCog(commands.Cog):
             chatter = radio(RADIO_CONTACT, wren=wren, ship=bool(players and players[0].layers), danger=danger)
             opener = f"🚨 Hostiles detected: {foes}"
             first = f"🚨 **{contact}** Hostiles incoming: {foes}"
-        await self._frame(message, result.fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}", ORANGE,
-                          title=heading(0), labels=labels)
+        hint = ("\n-# 🔥 **Overheat** for more damage and speed (wears your modules) · 💨 **Warp out** to try to "
+                "escape. Orders take effect at the start of the next round." if controls else "")
+        await self._frame(message, fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}{hint}", ORANGE,
+                          title=heading(0), labels=labels, view=controls)
         if live is None:
             live = LiveLog(message.channel, opener)
             live.lines.append(chatter)
@@ -506,23 +560,31 @@ class BattleCog(commands.Cog):
         hp, fx = start_hp, start_fx
         this_round: list[str] = []
         current = 0
-        for turn in result.turns:
-            if turn.round > MAX_ANIMATED_ROUNDS:
+        while True:
+            try:
+                new_turns = next(steps)
+            except StopIteration as done:
+                result = done.value
                 break
-            if turn.round != current:
-                current, this_round = turn.round, []
-            actor = result.fighters[turn.actor]
-            await self._frame(message, result.fighters, hp, fx, turn.round, [],
-                              f"### ⚔️ {prefix}Round {turn.round}\n⏳ **{actor.name}**'s turn…", ORANGE,
-                              title=heading(turn.round), active=turn.actor, labels=labels)
-            await asyncio.sleep(TURN_THINK)
-            hp, fx = turn.hp, turn.effects
-            this_round += turn.lines
-            await self._frame(message, result.fighters, hp, fx, turn.round, [],
-                              f"### ⚔️ {prefix}Round {turn.round}\n" + "\n".join(f"> {ln}" for ln in turn.lines),
-                              ORANGE, title=heading(turn.round), active=turn.actor, labels=labels)
-            await live.show_round(turn.round, this_round)
-            await asyncio.sleep(TURN_RESULT)
+            for turn in new_turns:
+                if turn.round > MAX_ANIMATED_ROUNDS:
+                    break
+                if turn.round != current:
+                    current, this_round = turn.round, []
+                actor = fighters[turn.actor]
+                view = controls if controls and any(f.alive for f in players) else None
+                await self._frame(message, fighters, hp, fx, turn.round, [],
+                                  f"### ⚔️ {prefix}Round {turn.round}\n⏳ **{actor.name}**'s turn…", ORANGE,
+                                  title=heading(turn.round), active=turn.actor, labels=labels, view=view)
+                await asyncio.sleep(TURN_THINK)
+                hp, fx = turn.hp, turn.effects
+                this_round += turn.lines
+                await self._frame(message, fighters, hp, fx, turn.round, [],
+                                  f"### ⚔️ {prefix}Round {turn.round}\n" + "\n".join(f"> {ln}" for ln in turn.lines),
+                                  ORANGE, title=heading(turn.round), active=turn.actor, labels=labels, view=view)
+                await live.show_round(turn.round, this_round)
+                await asyncio.sleep(TURN_RESULT)
+        rounds = split_rounds(result.log)
         return result, rounds, live
 
     async def ambush(self, interaction: discord.Interaction, site: dict) -> str:
@@ -568,10 +630,26 @@ class BattleCog(commands.Cog):
                                    toughness=(site or {}).get("toughness", 1.0))
         wren = bool(chars[0].flags.get("rustwing"))
 
-        # Work out the whole fight first, then replay it round by round.
+        # Fight round by round. In a ship fight the pilots can step in between rounds (🔥 Overheat, 💨 Warp out).
         danger = U.in_wormhole(chars[0]) or here.get("sec", 1.0) < 0.5  # lowsec, nullsec and wormholes
-        result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren,
-                                                        danger=danger)
+        hook, controls, heat_used = None, None, {}
+        if in_ship:
+            hook, heat_used = self.pilot_orders(message.id, chars, site or {})
+            controls = nav_view(
+                NavButton("fight_heat", str(message.id), label="Overheat", emoji="🔥", style=discord.ButtonStyle.danger),
+                NavButton("fight_warp", str(message.id), label="Warp out", emoji="💨"))
+        try:
+            result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren,
+                                                            danger=danger, before_round=hook, controls=controls)
+        finally:
+            self.orders.pop(message.id, None)
+        for c in chars:  # overheating wears the modules until a station repair
+            if heat_used.get(c.user_id):
+                fresh = self.bot.db.get(c.user_id) or c
+                ship = U.active_ship(fresh)
+                if ship:
+                    ship["heat"] = min(U.MAX_HEAT, U.heat(ship) + heat_used[c.user_id])
+                    self.bot.db.save(fresh)
 
         end_hp = {f.user_id: (f.integrity() if in_ship else hp / max(1, f.max_hp))
                   for f, hp in zip(result.fighters, result.hp_after_round[-1]) if f.user_id}
@@ -583,7 +661,20 @@ class BattleCog(commands.Cog):
             hull = U.hull_integrity(U.active_ship(c))
             return f" 🛡️ Hull **{hull:.0%}**" + (": repair it at a station's 🛸 Hangar." if hull < 1 else ".")
 
-        if result.winner == "players":
+        fled = {f.user_id for f in result.fighters if f.user_id and f.fled}
+        escaped: dict[int, str] = {}
+        for c in [c for c in chars if c.user_id in fled]:  # warped out: ship and cargo safe, no pay
+            c = self.bot.db.get(c.user_id) or c
+            hull = hull_after(c)
+            self.bot.db.save(c)
+            escaped[c.user_id] = f"💨 **You warped out** of the fight. Your ship and cargo are safe; no pay.{hull}"
+        chars = [c for c in chars if c.user_id not in fled]
+
+        if not chars:  # everyone got away
+            lines = ["💨 **Everyone warped out.** The hostiles hold the field."]
+            color, banner, sub = discord.Color.from_rgb(120, 200, 255), "ESCAPED", "Warped out"
+            report = {}
+        elif result.winner == "players":
             _, gold = squad_rewards(enemies, len(chars), avg_level)
             if in_ship:  # ship bounties scale with the fight's level, so they cover repairs and then some
                 gold = U.ship_bounty(avg_level) * squad_share(len(chars)) * rng.uniform(0.85, 1.15)
@@ -667,6 +758,7 @@ class BattleCog(commands.Cog):
                 hull = hull_after(c)
                 self.bot.db.save(c)
                 report[c.user_id] = "⏳ **Stalemate.** Both sides pulled back. No pay this time." + hull
+        report.update(escaped)
         headline = "\n".join([lines[0]] + [ln for ln in lines if ln.startswith("📻")])  # result + the radio
         if len(rounds) > MAX_ANIMATED_ROUNDS:
             lines.insert(0, f"*…skipped to the end after round {MAX_ANIMATED_ROUNDS} (fight lasted {result.rounds} rounds)*")
@@ -724,3 +816,28 @@ class BattleCog(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(BattleCog(bot))
+
+
+async def _fight_order(interaction: discord.Interaction, arg: str, order: str, note: str):
+    cog = interaction.client.get_cog("BattleCog")
+    orders = cog.orders.get(int(arg)) if cog and arg.isdigit() else None
+    if orders is None:
+        return await interaction.response.send_message("That fight is over.", ephemeral=True)
+    c = interaction.client.db.get(interaction.user.id)
+    if not c or interaction.user.id not in cog.busy:
+        return await interaction.response.send_message("You're not flying in this fight.", ephemeral=True)
+    orders.setdefault(interaction.user.id, set()).add(order)
+    await interaction.response.send_message(note, ephemeral=True)
+
+
+@action("fight_heat")
+async def _fight_heat(interaction: discord.Interaction, arg: str):
+    c = interaction.client.db.get(interaction.user.id)
+    worn = U.heat(U.active_ship(c)) if c else 0
+    await _fight_order(interaction, arg, "heat", f"🔥 Overheating at the start of the next round "
+                       f"(module wear {worn}/{U.MAX_HEAT} before this fight).")
+
+
+@action("fight_warp")
+async def _fight_warp(interaction: discord.Interaction, arg: str):
+    await _fight_order(interaction, arg, "warp", "💨 Aligning to warp out at the start of the next round…")

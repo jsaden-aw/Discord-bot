@@ -3574,3 +3574,45 @@ def test_a_leaders_fight_pulls_in_party_members_who_have_caught_up(tmp_path):
     assert bot.db.get(2).docked == "teshra_customs"  # came over to the leader's station
     assert "on the way" in note and near.name in note
     assert view.not_here(bot.db.get(2)) is None
+
+
+def test_pilots_overheat_and_warp_out_mid_fight():
+    import random
+    from cogs.battle import BattleCog
+    from game.combat import Fighter, pick_enemies, run_battle
+    cog = BattleCog.__new__(BattleCog)
+    cog.orders, cog.busy = {}, set()
+
+    def fight(c, pool, orders, seed=1):
+        hook, used = cog.pilot_orders(99, [c], {"id": "x"})
+        me = Fighter.from_ship(c)
+        enemies = pick_enemies(5, 1, random.Random(seed), [5], pool_ids=pool, squad_bonus=0)
+
+        def wrapped(rnd, everyone, log, rng):
+            if rnd == 2:
+                cog.orders[99][c.user_id] = set(orders)
+            hook(rnd, everyone, log, rng)
+        return run_battle([me], enemies, seed=seed, before_round=wrapped), used, me
+
+    c = pilot(20, ship=True)
+    c.user_id = 7
+    res, used, me = fight(c, ["rogue_drone"], {"heat"})
+    assert used == {7: 1} and any("overheats" in ln for ln in res.log)
+    U.active_ship(c)["heat"] = U.MAX_HEAT
+    res, used, _ = fight(c, ["rogue_drone"], {"heat"})
+    assert not used and any("burnt out" in ln for ln in res.log)
+    # a tackler pins you down until you fit a stabilizer
+    res, _, me = fight(c, ["reaver_scout"], {"warp"})
+    assert any("scrambled" in ln for ln in res.log) and not me.fled
+    U.active_ship(c)["upgrades"] += ["warp_stabilizer_t2", "warp_stabilizer_t2"]  # beats a pack of tacklers
+    escaped = 0
+    for seed in range(12):
+        res, _, me = fight(c, ["reaver_scout"], {"warp"}, seed)
+        escaped += me.fled
+        assert res.winner != "fled" or me.fled
+    assert escaped
+    assert any(fight(c, ["reaver_scout"], {"warp"}, seed)[0].winner == "fled" for seed in range(12))
+    # wear is repaired with the hull
+    dock_at(c, "teshra_customs")
+    c.gold = 10 ** 6
+    assert U.needs_repair(U.active_ship(c)) and U.repair_ships(c)[0] and not U.heat(U.active_ship(c))

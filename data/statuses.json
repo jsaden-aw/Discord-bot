@@ -46,6 +46,8 @@
   "charged":   {"name": "Sticky Charge","emoji": "💣", "good": false, "max": 1, "rounds": 2, "charged": true,
                 "desc": "Explodes when hit (or when the timer runs out), damaging them and everyone on their side."},
 
+  "overheated": {"name": "Overheated", "emoji": "🔥", "good": true, "max": 1, "rounds": 2, "mods": {"str": 0.3, "mag": 0.3, "spd": 0.25},
+                "desc": "Modules pushed past safe limits: +30% damage, +25% SPD. Each overheat wears them (3 and they need a station repair)."},
   "haste":     {"name": "Haste",      "emoji": "💨", "good": true, "max": 1, "rounds": 3, "mods": {"spd": 0.3, "eva": 10},
                 "desc": "+30% SPD, +10% EVA."},
   "barrier":   {"name": "Barrier",    "emoji": "🛡️", "good": true, "max": 1, "rounds": 3, "mods": {"def": 0.6},

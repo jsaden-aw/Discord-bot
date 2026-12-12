@@ -83,7 +83,10 @@ def ship_line(c: Character) -> str:
     h = HULLS[ship["hull"]]
     hull = U.hull_integrity(ship)
     return (f"🛸 **{ship['name']}** ({h['class']}) · {'🔧' if hull < 1 else '🛡️'} hull **{hull:.0%}**"
-            + (" ⚠️" if hull < 0.4 else "") + f" · cargo **{U.cargo_volume(c):,.0f}/{U.cargo_capacity(c):,} m³** "
+            + (" ⚠️" if hull < 0.4 else "")
+            + (f" · 🔥 module wear **{U.heat(ship)}/{U.MAX_HEAT}**" + (" (burnt out: repair)" if U.heat(ship) >= U.MAX_HEAT
+                                                                     else "") if U.heat(ship) else "")
+            + f" · cargo **{U.cargo_volume(c):,.0f}/{U.cargo_capacity(c):,} m³** "
             f"· mining ×{U.mining_power(c):.2f} · scan ×{U.scan_strength(c):.2f}")
 
 

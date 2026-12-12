@@ -231,3 +231,10 @@ caught up (docked at the leader's station for fights on foot, at the leader's si
 squad lobbies or mission-alert pings: fights start at once (ambushes give 20 seconds to warp off). Members can
 leave any time; the leader can remove members or disband; any button press keeps a party alive, and a party whose
 leader is idle for 20 minutes breaks up. Party state is shared world state (`world` table, key `parties`).
+
+## Interactive ship fights (`combat.battle_steps`, `BattleCog.pilot_orders`)
+Ship fights run a round at a time. The battle picture carries 🔥 Overheat and 💨 Warp out; a press queues an order
+that runs before the next round. Overheat: the Overheated status (+30% ATK/TECH, +25% SPD, 2 turns) and one point of
+module wear (`ship["heat"]`, max `MAX_HEAT` = 3, cleared by a station repair). Warp out: blocked while living
+tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (`stab` bonus), otherwise
+`escape_chance`. Fled pilots keep their ship and cargo and get no pay; if all flee the fight ends as "fled".
