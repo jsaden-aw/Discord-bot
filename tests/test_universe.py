@@ -3289,10 +3289,11 @@ def test_unknown_signature_screens_draw(tmp_path):
     assert ev["embed"].title == UK.EVENTS[sig["event"]][0] and len(ev["view"].children) >= 2
 
 
-def test_xeno_invasion_lifecycle(tmp_path):
+def test_xeno_invasion_lifecycle(tmp_path, monkeypatch):
     import cogs.menu as M
-    from game import invasion as INV
+    from game import incursion as INC, invasion as INV
     from game.db import Database
+    monkeypatch.setattr(INC, "holding", lambda *a, **k: None)  # keep today's roaming incursion out of the way
 
     class Bot:
         db = Database(str(tmp_path / "t.db"))
