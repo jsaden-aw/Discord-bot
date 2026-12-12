@@ -587,8 +587,8 @@ class BattleCog(commands.Cog):
                     plan = U.roll_structure_plan(site, rng)
                     if plan:
                         loot = "\n".join(x for x in (loot, U.grant_blueprint(c, plan)) if x)
-                if site and site.get("anomaly"):
-                    U.mark_done(c, site["anomaly"], time.time())
+                if site:  # cleared: it leaves your warp list until it respawns
+                    U.mark_cleared(c, site, time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
                 if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
                     c.gold += site["bounty"]

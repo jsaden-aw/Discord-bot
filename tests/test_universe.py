@@ -3411,3 +3411,18 @@ def test_module_catalog_lists_every_part_with_a_description():
     assert all(m["desc"] and m["get"] for m in mods)
     rig = next(m for m in mods if m["id"] == "shield_rig")
     assert rig["price"] and rig["slot"] == "rig" and not rig["licensed"]
+
+
+def test_cleared_sites_leave_the_list_until_they_respawn():
+    c = pilot(level=12, ship=True)
+    fixed = next(sid for sid, sy in SYSTEMS.items() if sy.get("sites") and sy.get("sec", 0) >= 0.5)
+    in_space(c, fixed)
+    site = next(x for x in U.sites(c, NOW) if x["id"].startswith("site:") and not x.get("patrol"))
+    patrol = next((x for x in U.sites(c, NOW) if x.get("patrol")), None)
+    assert not U.cleared(c, site, NOW)
+    U.mark_cleared(c, site, NOW)
+    assert U.cleared(c, site, NOW + 60)
+    assert not U.cleared(c, site, NOW + U.CLEARED_HOURS * 3600 + 1)  # pirates move back in
+    if patrol:  # the beginner patrol never runs out
+        U.mark_cleared(c, patrol, NOW)
+        assert not U.cleared(c, patrol, NOW + 60)

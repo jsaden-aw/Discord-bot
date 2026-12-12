@@ -1535,6 +1535,38 @@ def site_done(c, anomaly_id: str, now: float) -> bool:
     return c.done.get(anomaly_id) == day_of(now)
 
 
+CLEARED_HOURS = 6  # a fixed combat site you cleared stays clear (for you) this long, then pirates move back in
+
+
+def site_key(c, site: dict) -> str:
+    """The key a fixed combat site is remembered by once you clear it."""
+    return f"{c.location}/{site['id']}"
+
+
+def mark_cleared(c, site: dict, now: float) -> None:
+    """You won at a site. Anomalies are done for the day; fixed combat sites for CLEARED_HOURS. The always-on
+    highsec pirate patrol and your own mission sites are left alone (missions vanish when completed anyway)."""
+    if site.get("anomaly"):
+        mark_done(c, site["anomaly"], now)
+    elif site.get("id", "").startswith("site:") and not site.get("patrol"):
+        held = {k: v for k, v in c.flags.get("cleared", {}).items() if v > now}  # forget the expired ones
+        held[site_key(c, site)] = now + CLEARED_HOURS * 3600
+        c.flags["cleared"] = held
+
+
+def cleared(c, site: dict, now: float) -> bool:
+    """Is this site cleared for you, so it leaves your warp list until it respawns?"""
+    if site.get("anomaly"):
+        return site_done(c, site["anomaly"], now)
+    if site.get("kind") in ("derelict", "planet"):
+        from .expeditions import done as exp_done, run as exp_run
+        eid = (site.get("derelict") or site.get("call") or {}).get("id")
+        return bool(eid) and exp_done(c, eid) and not exp_run(c)
+    if site.get("id", "").startswith("site:") and not site.get("patrol"):
+        return c.flags.get("cleared", {}).get(site_key(c, site), 0) > now
+    return False
+
+
 def mark_done(c, anomaly_id: str, now: float) -> None:
     day = day_of(now)
     c.done = {k: v for k, v in c.done.items() if v == day}  # forget older days

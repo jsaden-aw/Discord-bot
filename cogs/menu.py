@@ -604,8 +604,10 @@ def _space_screen(bot, user, c, note):
     s = U.system(c)
     inside = U.in_wormhole(c)
     ex = extras(bot, c, now)
-    sites = U.sites(c, now, **ex)
     at = U.here(c, now, **ex)
+    sites = U.sites(c, now, **ex)
+    gone = [x for x in sites if U.cleared(c, x, now) and not (at and x["id"] == at["id"])]
+    sites = [x for x in sites if x not in gone]  # cleared sites drop off your list until they respawn
     others = [p.name for p in bot.db.pilots_in(c.location, exclude=c.user_id)] if inside else []
     stranded = J.stranded(c, now)
     if inside:
@@ -663,8 +665,8 @@ def _space_screen(bot, user, c, note):
                 name += f" ({FACTIONS[x['owner']]['emoji'] if x['owner'] else 'indep.'})"
                 if INV.overrun(x.get("station")):
                     name += " 🦠 **overrun**"
-            if x.get("anomaly") and U.site_done(c, x["anomaly"], now):
-                name += " ~~cleared~~"
+            if U.cleared(c, x, now):  # only the site you're sitting at is still listed once cleared
+                name += " ✅ cleared"
             if x.get("level") and kind == "combat":
                 name += f" · {U.fight_odds(c, x['level'])[0]} Lv {x['level']}"
             if kind == "gate" and x["to"] in toward:
@@ -673,6 +675,11 @@ def _space_screen(bot, user, c, note):
         if inside and kind == "belt":
             label = "Gas clouds"
         head.append(f"{SITE_ICON[kind]} **{label}**: " + " · ".join(names))
+    if gone:
+        head.append(f"-# ✅ {len(gone)} site{'s' if len(gone) != 1 else ''} you cleared here "
+                    f"{'are' if len(gone) != 1 else 'is'} gone from your list until "
+                    f"{'they respawn' if len(gone) != 1 else 'it respawns'} (anomalies daily, other sites after "
+                    f"{U.CLEARED_HOURS} hours, derelicts when they drift off).")
     text = "\n".join(head) + "\n\n" + _status_line(c)
 
     items: list[discord.ui.Item] = []
@@ -704,7 +711,7 @@ def _space_screen(bot, user, c, note):
         items.append(NavSelect("warp", opts, placeholder="Warp to…", row=0))
     if at:
         k = at["kind"]
-        done = bool(at.get("anomaly")) and U.site_done(c, at["anomaly"], now)
+        done = U.cleared(c, at, now)
         if k == "station":
             items.append(NavButton("dock", label=f"Dock at {at['name']}"[:80], emoji="🛬",
                                    style=discord.ButtonStyle.success, row=1))
@@ -722,7 +729,8 @@ def _space_screen(bot, user, c, note):
                 if not playing:
                     items.append(NavButton("afk_go", label="Auto-mine (slow)", emoji="🤖", row=1))
         elif k == "combat":
-            items.append(NavButton("engage", label="Cleared today" if done else "Engage (squad lobby)", emoji="⚔️",
+            items.append(NavButton("engage", label=("Cleared today" if at.get("anomaly") else "Cleared: pirates regroup soon")
+                                   if done else "Engage (squad lobby)", emoji="⚔️",
                                    style=discord.ButtonStyle.danger, row=1, disabled=done))
         elif k == "relic":
             playing = bool(c.game) and c.game["site"] == at["id"]
@@ -1145,8 +1153,8 @@ async def _engage(interaction: discord.Interaction, arg: str):
     site = U.here(c, now, **extras(bot, c, now))
     if not site or site["kind"] != "combat":
         return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ Warp to a combat site first."))
-    if site.get("anomaly") and U.site_done(c, site["anomaly"], now):
-        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ You've cleared this one today."))
+    if U.cleared(c, site, now):
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ You've already cleared this one."))
     if not U.armed(c):
         return await show(interaction, lambda: hub_screen(bot, interaction.user, (
             "❌ No weapons fitted. Dock and fit a laser in the 🚀 Hangar (a Civilian Pulse Laser or Pulse Laser I).")))
