@@ -3479,3 +3479,18 @@ def test_derelicts_step_apart_by_size_at_any_level():
                   for s in ("small", "medium", "large")]
             assert lv[0] < lv[1] < lv[2] and lv[2] - lv[0] >= 6 and lv[0] >= E.BAND_LEVEL[band]
     assert E.SIZE_FIGHT["small"] < E.SIZE_FIGHT["medium"] < E.SIZE_FIGHT["large"]
+
+
+def test_guild_jobs_pay_credits_and_respect_the_band_floors():
+    import cogs.contracts as K
+    from game.data import CONTRACTS, STATIONS
+    jobs = {k: j for k, j in CONTRACTS.items() if isinstance(j, dict) and not j.get("story")}
+    assert len(jobs) >= 45
+    for cid, j in jobs.items():
+        floor = U.danger_floor(SYSTEMS[STATIONS[j["station"]]["system"]])
+        assert j["min_level"] >= floor, cid  # a level 13 pilot isn't sent into a level 20 fight
+    low, high = pilot(22), pilot(22)
+    assert K.job_cr(high, "bastion_mutiny", 1) > 0 and K.job_cr(high, "juno_1", 1) == 0
+    assert K.job_level(low, "brightwater_salvage") >= 22 and K.job_band("brightwater_salvage") == 2.0
+    assert K.job_band("obsidian_cartel") == 3.0
+    assert K.job_cr(low, "brightwater_salvage", 1) > 2 * K.job_cr(high, "bastion_mutiny", 1) * 0.9

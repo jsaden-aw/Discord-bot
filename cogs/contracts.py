@@ -15,7 +15,7 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, class_color, image_screen, nav_view, show
 from game.character import Character
-from game.combat import Fighter, contract_enemies, guild_sp, ready_for_next_stage, use_supply
+from game.combat import Fighter, contract_enemies, guild_cr, guild_sp, ready_for_next_stage, use_supply
 from game.contract_art import render_contracts
 from game.data import CONTRACTS, FACTIONS, ITEMS, STATIONS, SYSTEMS
 from game.render import render_battle
@@ -52,9 +52,28 @@ def blocked(c: Character, cid: str) -> str | None:
     return None
 
 
+def job_level(c: Character, cid: str) -> int:
+    """The level a job's fights are for you: yours, but at least the job's and its system's floor (low-sec 20+,
+    null-sec 30+)."""
+    con = CONTRACTS[cid]
+    if con.get("story"):
+        return c.level
+    return max(c.level, con.get("min_level", 1), U.danger_floor(SYSTEMS[STATIONS[con["station"]]["system"]]))
+
+
+def job_band(cid: str) -> float:
+    """Low-sec jobs pay ×2, null-sec ×3."""
+    return U.band_pay(SYSTEMS[STATIONS[CONTRACTS[cid]["station"]]["system"]])
+
+
+def job_cr(c: Character, cid: str, size: int) -> int:
+    return guild_cr(cid, size, job_level(c, cid), job_band(cid))
+
+
 def job_sp(c: Character, cid: str, size: int, control: str | None) -> int:
-    """SP for one squad member: the squad share, +25% for Covenant friends, +10% where the faction holds the system."""
-    sp = guild_sp(cid, size, c.level)
+    """SP for one squad member: the squad share, ×band pay, +25% for Covenant friends, +10% where the faction holds
+    the system."""
+    sp = round(guild_sp(cid, size, job_level(c, cid)) * job_band(cid))
     f = faction_of(cid)
     if f == "covenant" and U.good_standing(c, "covenant"):
         sp = round(sp * 1.25)
@@ -73,7 +92,8 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
         why = blocked(c, cid)
         locked = why is not None
         options.append(discord.SelectOption(
-            label=f"{con['name']} ({len(con['stages'])} fights, ~{guild_sp(cid, 1, c.level):,} SP)"[:100], value=cid,
+            label=(f"{con['name']} ({len(con['stages'])} fights, ~{job_sp(c, cid, 1, None):,} SP"
+                   + (f", ~{job_cr(c, cid, 1):,} Cr)" if job_cr(c, cid, 1) else ")"))[:100], value=cid,
             description=(why if locked else con["description"])[:100],
             emoji="🔒" if locked else "📡" if con.get("story") else "🏛️"))
     items: list[discord.ui.Item] = [NavSelect("contract_pick", options, placeholder="Look at a contract…", row=0)]
@@ -88,7 +108,7 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
               NavButton("hub", label="Back to station", emoji="⬅️", row=1)]
     bag = sum(c.supplies.values())
     s = U.system(c)
-    text = (f"🏛️ **Guild jobs · {U.station(c)['name'] if U.station(c) else s['name']}.** 3-5 fights in a row that pay **SP**: "
+    text = (f"🏛️ **Guild jobs · {U.station(c)['name'] if U.station(c) else s['name']}.** 3-5 fights in a row that pay **SP** and **credits**: "
             "spend it on the 🧠 Skill board (that's also how you level up). Squads earn more each.\n"
             "> HP and status effects **carry over** between fights. Between fights you can use 🧪 **supplies**. "
             "Clear every fight to get paid. Retreating pays nothing; a **wipe counts as death** (unspent SP is lost).\n"
@@ -348,18 +368,21 @@ class ContractRun:
                 politics = (f"\n⚖️ {FACTIONS[faction]['emoji']} {FACTIONS[faction]['short']} influence in "
                             f"{SYSTEMS[system_id]['name']} grows" + (f": **{FACTIONS[after]['name']} now controls the system!**"
                                                                       if after != before else "."))
+            sp = cr = 0
             for uid in self.fighters:
                 c = self.bot.db.get(uid)  # fresh copy: supplies may have changed during the run
                 if not c:
                     continue
                 sp = job_sp(c, self.cid, len(self.fighters), control)
                 c.gain_sp(sp)
+                cr = job_cr(c, self.cid, len(self.fighters))
+                c.gold += cr
                 stand = U.work_for(c, faction, 0.3 + self.con["ap"] * 0.1) if faction else []
                 story = self.cid in J.CHAPTERS and J.clear(c, self.cid)
                 got_ship = story and J.number(self.cid) == len(J.CHAPTERS)
                 self.bot.db.save(c)
                 report[uid] = (f"🏛️ **Guild job complete: {name}!** You earned **+{sp:,} SP** (🧠 {c.sp:,} to spend "
-                               "on the 🧠 Skill board)."
+                               "on the 🧠 Skill board)" + (f" and **{cr:,} Cr**." if cr else ".")
                                + ("\n" + " · ".join(stand) if stand else "") + politics)
                 if got_ship:
                     self.story_done.append(uid)
@@ -367,7 +390,8 @@ class ContractRun:
                 elif story:
                     report[uid] += (f"\n📡 **Chapter {J.number(self.cid)}/3 cleared.** Talk to 🚀 **Juno** at Port "
                                     "Calder for the next one.")
-            lines = [f"🏛️ **Guild job complete: {name}!** Each crew member gets about **+{sp:,} SP**." + politics,
+            lines = [f"🏛️ **Guild job complete: {name}!** Each crew member gets about **+{sp:,} SP**"
+                     + (f" and **{cr:,} Cr**." if cr else ".") + politics,
                      radio(RADIO_WIN, wren=self.wren, ship=False)]
             if self.cid in J.CHAPTERS:
                 lines[1] = f"📻 **Juno:** {JUNO_CHAPTERS[J.number(self.cid) - 1][2]}"

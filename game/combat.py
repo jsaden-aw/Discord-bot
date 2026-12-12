@@ -1292,6 +1292,19 @@ def guild_sp(contract_id: str, size: int, level: float) -> int:
     return max(1, round(per_fight * len(con["stages"]) * GUILD_SP * weight * squad_share(size)))
 
 
+GUILD_CR = (100, 25)  # credits per stage: base + this × the job's fight level (×weight, squad share, band pay)
+
+
+def guild_cr(contract_id: str, size: int, level: float, band: float = 1.0) -> int:
+    """Credits each squad member gets for clearing a guild run (story jobs pay none: Juno pays in ships)."""
+    con = CONTRACTS[contract_id]
+    if con.get("story"):
+        return 0
+    base, per = GUILD_CR
+    weight = 0.8 + 0.1 * con["ap"]
+    return int(round((base + per * level) * len(con["stages"]) * weight * squad_share(size) * band, -1))
+
+
 def rewards_for(enemies: list[Fighter]) -> tuple[int, int]:
     """Total XP and credits for beating this enemy group (each player gets the full amount)."""
     by_id = {e["id"]: e for e in ENEMIES}

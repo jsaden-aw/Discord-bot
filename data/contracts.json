@@ -219,8 +219,8 @@
  "colony_relief": {
   "name": "Colony Relief",
   "system": "morrows_rest",
-  "min_level": 13,
-  "ap": 5,
+  "min_level": 21,
+  "ap": 6,
   "stages": [
    "Landing Pads",
    "Shaft Seven",
@@ -244,7 +244,7 @@
  "reaver_den": {
   "name": "Reaver Den",
   "system": "vashti_reach",
-  "min_level": 15,
+  "min_level": 22,
   "ap": 6,
   "stages": [
    "Smuggler's Dock",
@@ -269,8 +269,8 @@
  "specter_hunt": {
   "name": "Specter Hunt",
   "system": "grave_drift",
-  "min_level": 18,
-  "ap": 7,
+  "min_level": 30,
+  "ap": 8,
   "stages": [
    "Relay Perimeter",
    "Dead Beacons",
@@ -320,8 +320,8 @@
   "name": "Survey Escort",
   "system": "morrows_rest",
   "station": "morrow_survey",
-  "min_level": 13,
-  "ap": 5,
+  "min_level": 21,
+  "ap": 6,
   "standing": 2,
   "stages": [
    "Belt Survey",
@@ -371,8 +371,8 @@
   "name": "Salvage Rights",
   "system": "hollow_spire",
   "station": "hollow_yard",
-  "min_level": 15,
-  "ap": 5,
+  "min_level": 22,
+  "ap": 6,
   "standing": 2,
   "stages": [
    "Claim Beacon",
@@ -422,8 +422,8 @@
   "name": "Purge the Vats",
   "system": "morrows_rest",
   "station": "morrow_mission",
-  "min_level": 14,
-  "ap": 5,
+  "min_level": 21,
+  "ap": 6,
   "standing": 2,
   "stages": [
    "Infiltration",
@@ -746,8 +746,8 @@
  "brightwater_raiders": {
   "name": "Brightwater Raiders",
   "system": "brightwater",
-  "min_level": 12,
-  "ap": 5,
+  "min_level": 20,
+  "ap": 6,
   "stages": [
    "Landing Pads",
    "Water Plant",
@@ -771,8 +771,8 @@
  "broken_truce": {
   "name": "Broken Truce",
   "system": "saltmarch",
-  "min_level": 13,
-  "ap": 5,
+  "min_level": 20,
+  "ap": 6,
   "stages": [
    "Neutral Ground",
    "Envoy Wing",
@@ -796,7 +796,7 @@
  "redline_breakout": {
   "name": "Redline Breakout",
   "system": "redline",
-  "min_level": 15,
+  "min_level": 22,
   "ap": 6,
   "stages": [
    "Perimeter",
@@ -821,8 +821,8 @@
  "glass_bloodsport": {
   "name": "Glass Den Bloodsport",
   "system": "obsidian_gulf",
-  "min_level": 18,
-  "ap": 7,
+  "min_level": 30,
+  "ap": 8,
   "stages": [
    "Betting Floor",
    "Holding Cells",
@@ -842,6 +842,384 @@
    220
   ],
   "description": "The Glass Den's fighting pits want a new champion. Win every bout and the house pays out, if you survive it.",
+  "station": "obsidian_den"
+ },
+ "cadet_hazing": {
+  "name": "Simulator Malfunction",
+  "system": "halcyon",
+  "min_level": 4,
+  "ap": 2,
+  "stages": [
+   "Sim Bay 1",
+   "Sim Bay 2",
+   "Control Room"
+  ],
+  "enemies": [
+   "scrap_drone",
+   "rogue_ai",
+   "void_mite"
+  ],
+  "boss": "rogue_ai",
+  "color": [
+   120,
+   180,
+   255
+  ],
+  "description": "The academy's combat simulator started using live rounds. Shut it down before the cadets find out the hard way.",
+  "station": "halcyon_academy"
+ },
+ "customs_seizure": {
+  "name": "Contraband Seizure",
+  "system": "teshra",
+  "min_level": 3,
+  "ap": 2,
+  "stages": [
+   "Cargo Bay",
+   "Holding Pens",
+   "Smuggler's Hold"
+  ],
+  "enemies": [
+   "space_pirate",
+   "void_mite",
+   "xeno_stalker"
+  ],
+  "boss": "space_pirate",
+  "color": [
+   90,
+   160,
+   230
+  ],
+  "description": "A seized freighter's crew broke out of the holding pens. Round them up before they reach the docks.",
+  "station": "teshra_customs"
+ },
+ "exchange_heist": {
+  "name": "Exchange Vault Heist",
+  "system": "aurel",
+  "min_level": 6,
+  "ap": 3,
+  "stages": [
+   "Trading Floor",
+   "Clearing House",
+   "Vault Ring",
+   "Strongroom"
+  ],
+  "enemies": [
+   "space_pirate",
+   "rogue_ai",
+   "war_mech"
+  ],
+  "boss": "war_mech",
+  "color": [
+   240,
+   210,
+   110
+  ],
+  "description": "Professionals have the Exchange's vault ring locked down. Get the bonds back before the markets open.",
+  "station": "aurel_exchange"
+ },
+ "consulate_siege": {
+  "name": "Consulate Under Siege",
+  "system": "aurel",
+  "min_level": 9,
+  "ap": 3,
+  "stages": [
+   "Atrium",
+   "Archive Wing",
+   "Envoy Quarters",
+   "Rooftop Pad"
+  ],
+  "enemies": [
+   "space_pirate",
+   "void_wraith",
+   "war_mech"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   220,
+   110,
+   150
+  ],
+  "description": "Masked gunmen took the Compact consulate. The envoy's still inside. Get them out quietly.",
+  "station": "aurel_consulate"
+ },
+ "bastion_mutiny": {
+  "name": "Bastion Mutiny",
+  "system": "halcyon",
+  "min_level": 14,
+  "ap": 5,
+  "stages": [
+   "Barracks",
+   "Armoury",
+   "Command Deck",
+   "Bridge"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "war_mech",
+   "drone_swarm"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   100,
+   150,
+   255
+  ],
+  "description": "A garrison company turned their guns on the officers. Concord wants the bastion back before word gets out.",
+  "station": "halcyon_bastion",
+  "standing": 1
+ },
+ "archive_ghosts": {
+  "name": "Ghosts in the Stacks",
+  "system": "verity",
+  "min_level": 12,
+  "ap": 4,
+  "stages": [
+   "Reading Rooms",
+   "Cold Storage",
+   "The Deep Stacks",
+   "Index Core"
+  ],
+  "enemies": [
+   "void_wraith",
+   "rogue_ai",
+   "drone_swarm"
+  ],
+  "boss": "void_wraith",
+  "color": [
+   170,
+   170,
+   240
+  ],
+  "description": "Something is erasing the archive one shelf at a time and leaving cold spots behind. Find it.",
+  "station": "verity_archive"
+ },
+ "court_intrigue": {
+  "name": "Thorns at Court",
+  "system": "vashti_prime",
+  "min_level": 16,
+  "ap": 6,
+  "stages": [
+   "Gallery",
+   "Hall of Petals",
+   "Private Wing",
+   "Throne Room"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "void_wraith",
+   "hive_warden"
+  ],
+  "boss": "hive_warden",
+  "color": [
+   235,
+   90,
+   140
+  ],
+  "description": "A rival house hired mercenaries to settle a dispute at court. The Compact wants it settled their way.",
+  "station": "rose_court",
+  "standing": 1
+ },
+ "foundry_strike": {
+  "name": "Foundry Strikebreakers",
+  "system": "cinderhold",
+  "min_level": 12,
+  "ap": 4,
+  "stages": [
+   "Slag Pits",
+   "Casting Floor",
+   "Crane Gantry",
+   "Furnace Heart"
+  ],
+  "enemies": [
+   "war_mech",
+   "crimson_reaver",
+   "acid_crawler"
+  ],
+  "boss": "war_mech",
+  "color": [
+   255,
+   130,
+   60
+  ],
+  "description": "Hired strikebreakers brought war mechs to the foundry floor. The Covenant wants the furnaces lit again.",
+  "station": "cinder_foundry"
+ },
+ "vigil_relic_guard": {
+  "name": "The Long Vigil",
+  "system": "vigil",
+  "min_level": 15,
+  "ap": 5,
+  "stages": [
+   "Outer Wall",
+   "Reliquary",
+   "Bell Tower",
+   "Saint's Crypt"
+  ],
+  "enemies": [
+   "sentinel_drone",
+   "void_wraith",
+   "war_mech"
+  ],
+  "boss": "sentinel_drone",
+  "color": [
+   255,
+   170,
+   80
+  ],
+  "description": "Raiders want the tower's relics. Hold the vigil through the night.",
+  "station": "vigil_tower",
+  "standing": 1
+ },
+ "brightwater_salvage": {
+  "name": "Brightwater Claim Jumpers",
+  "system": "brightwater",
+  "min_level": 22,
+  "ap": 6,
+  "stages": [
+   "Scrap Yard",
+   "Hull Graveyard",
+   "Cutting Bay",
+   "Claim Office"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "drone_swarm",
+   "sentinel_drone"
+  ],
+  "boss": "sentinel_drone",
+  "color": [
+   90,
+   200,
+   200
+  ],
+  "description": "Claim jumpers seized the post's salvage yard and brought heavy drones. Take it back.",
+  "station": "brightwater_post"
+ },
+ "hollow_breakout": {
+  "name": "Hollow Yard Breakout",
+  "system": "hollow_spire",
+  "min_level": 24,
+  "ap": 6,
+  "stages": [
+   "Cell Block",
+   "Yard",
+   "Workshops",
+   "Guard Tower"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "hive_warden",
+   "war_mech"
+  ],
+  "boss": "hive_warden",
+  "color": [
+   200,
+   120,
+   180
+  ],
+  "description": "The yard's labour gangs broke out and armed themselves from the workshops. The Compact wants order.",
+  "station": "hollow_yard",
+  "standing": 2
+ },
+ "redline_race": {
+  "name": "Redline Blood Race",
+  "system": "redline",
+  "min_level": 26,
+  "ap": 7,
+  "stages": [
+   "Pit Lane",
+   "Grandstand",
+   "Fuel Depot",
+   "Finish Line"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "sentinel_drone",
+   "null_specter"
+  ],
+  "boss": "null_specter",
+  "color": [
+   255,
+   70,
+   70
+  ],
+  "description": "The Redline's underground race turned into a shootout over the winnings. Somebody has to collect.",
+  "station": "redline_outpost"
+ },
+ "saltmarch_ceasefire": {
+  "name": "Ceasefire Enforcement",
+  "system": "saltmarch",
+  "min_level": 21,
+  "ap": 6,
+  "stages": [
+   "No-Man's Dock",
+   "Truce Hall",
+   "Signal Mast",
+   "Warlord's Berth"
+  ],
+  "enemies": [
+   "crimson_reaver",
+   "drone_swarm",
+   "hive_warden"
+  ],
+  "boss": "crimson_reaver",
+  "color": [
+   200,
+   200,
+   120
+  ],
+  "description": "Both sides broke the Saltmarch truce at once. Disarm them before the whole station burns.",
+  "station": "saltmarch_truce"
+ },
+ "grave_deep_signal": {
+  "name": "The Deep Signal",
+  "system": "grave_drift",
+  "min_level": 32,
+  "ap": 8,
+  "stages": [
+   "Relay Spine",
+   "Dead Antenna",
+   "Signal Vault",
+   "The Listener"
+  ],
+  "enemies": [
+   "null_specter",
+   "sentinel_drone",
+   "sleeper_warden"
+  ],
+  "boss": "sleeper_warden",
+  "color": [
+   120,
+   90,
+   220
+  ],
+  "description": "The relay picked up a signal from beyond the Drift. Whatever answered it came aboard.",
+  "station": "grave_relay"
+ },
+ "obsidian_cartel": {
+  "name": "Obsidian Cartel War",
+  "system": "obsidian_gulf",
+  "min_level": 35,
+  "ap": 8,
+  "stages": [
+   "Glass Market",
+   "Smoke Lounge",
+   "Counting House",
+   "Kingpin's Suite",
+   "The Vault"
+  ],
+  "enemies": [
+   "null_specter",
+   "crimson_reaver",
+   "sleeper_warden"
+  ],
+  "boss": "sleeper_warden",
+  "color": [
+   60,
+   60,
+   80
+  ],
+  "description": "Two cartels are fighting over the Den. Whoever's standing at the end pays very well to keep it that way.",
   "station": "obsidian_den"
  }
 }
