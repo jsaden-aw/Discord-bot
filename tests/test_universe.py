@@ -3188,8 +3188,13 @@ def test_warp_off_from_an_ambush():
     assert U.escape_chance(c, camp) < small
     U.active_ship(c)["upgrades"] = list(U.active_ship(c).get("upgrades", [])) + ["afterburner"]
     assert U.escape_chance(c, site) > small
+    assert U.site_scram(c, site) == 1 and U.site_scram(c, camp) == 2  # low-sec pirates bring a tackler
+    assert not any(U.warp_off(c, site, random.Random(i))[0] for i in range(40))
+    assert "scrambled" in U.warp_off(c, site, random.Random(0))[1]
+    U.active_ship(c)["upgrades"].append("warp_stabilizer")  # cancels the point
     outcomes = {U.warp_off(c, site, random.Random(i))[0] for i in range(40)}
     assert outcomes == {True, False}
+    assert not U.warp_off(c, camp, random.Random(0))[0]  # a gate camp brings two: one stabilizer isn't enough
     c.site = "x"
     ok, msg = next(r for r in (U.warp_off(c, site, random.Random(i)) for i in range(40)) if r[0])
     assert c.site is None and "warp off" in msg

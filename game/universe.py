@@ -354,7 +354,7 @@ def migrate_slots(c) -> None:
 def ship_bonus(ship: dict) -> dict:
     """Fractions (cargo, mining, scan, wh_time) and combat stats from a ship's fitted parts."""
     total: dict = {"cargo": 0.0, "mining": 0.0, "scan": 0.0, "wh_time": HULLS[ship["hull"]].get("wh_time", 0.0),
-                   "warp": 0.0, "combat": {}}
+                   "warp": 0.0, "stab": HULLS[ship["hull"]].get("stab", 0), "combat": {}}
     for pid in ship["upgrades"] + ship["rigs"]:
         for k, v in PARTS[pid]["bonus"].items():
             if k == "combat":
@@ -908,12 +908,20 @@ def gas_damage(c, rng: random.Random) -> float:
     return rng.uniform(*GAS_DMG) * (1 + 0.5 * (sec < 0.5) + 0.5 * (sec < 0.2)) / (1 + 0.25 * (size - 1))
 
 
+HEAT_REPAIR = 0.04  # each overheat's wear costs this share of a full hull repair to fix
+
+
+def needs_repair(ship: dict) -> bool:
+    """Hull damage, or modules worn by overheating."""
+    return bool(ship.get("dmg") or ship.get("heat"))
+
+
 def repair_cost(ship: dict, c=None) -> int:
     h = HULLS[ship["hull"]]
     full = max(REPAIR_FLOOR * h.get("size", 1), (h.get("price") or 0) * REPAIR_RATE)
     if c is not None and c.docked and territory(c) == "home":
         full *= 1 - HOME_REPAIR
-    return math.ceil(full * ship.get("dmg", 0.0))
+    return math.ceil(full * (ship.get("dmg", 0.0) + HEAT_REPAIR * ship.get("heat", 0)))
 
 
 def repair_ships(c) -> tuple[bool, str]:
@@ -921,7 +929,7 @@ def repair_ships(c) -> tuple[bool, str]:
     if not c.docked:
         return False, "Dock at a station to repair."
     me = active_ship(c)
-    hurt = sorted((c.ships[i] for i in ships_here(c) if c.ships[i].get("dmg")), key=lambda s: s is not me)
+    hurt = sorted((c.ships[i] for i in ships_here(c) if needs_repair(c.ships[i])), key=lambda s: s is not me)
     if not hurt:
         return False, "Your ships here are in perfect shape."
     fixed, spent = [], 0
@@ -931,8 +939,9 @@ def repair_ships(c) -> tuple[bool, str]:
             c.gold -= cost
             spent += cost
             s.pop("dmg", None)
+            s.pop("heat", None)
             fixed.append(s["name"])
-        elif c.gold > 0:
+        elif c.gold > 0 and s.get("dmg"):
             s["dmg"] = round(s["dmg"] * (1 - c.gold / cost), 4)
             spent += c.gold
             c.gold = 0
@@ -1328,7 +1337,8 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     camp = None
     if rng:
         for i, sid in enumerate(path):
-            if rng.random() < gate_camp_chance(sid, c) * (1 - min(0.6, perk(c, "camp_dodge"))):
+            dodge = min(0.85, perk(c, "camp_dodge") + HULLS[active_ship(c)["hull"]].get("camp_dodge", 0.0))
+            if rng.random() < gate_camp_chance(sid, c) * (1 - dodge):
                 camp, path = sid, path[:i + 1]
                 break
     cost = jump_cost(c) * len(path)
@@ -1420,6 +1430,39 @@ ESCAPE_CAMP = 0.15  # a gate camp was waiting for you: harder to slip
 ESCAPE_MAX = 0.9
 
 
+# Warp scramblers: tacklers pin you down, a Warp Core Stabilizer (or a blockade runner's hull) cancels points.
+SCRAMBLERS = {"reaver_scout": 1, "scav_raider": 1, "reaver_frigate": 1, "reaver_destroyer": 1, "reaver_cruiser": 1,
+              "reaver_dread": 2, "sleeper_watchman": 1, "sleeper_archon": 2}
+MAX_HEAT = 3  # overheats before the modules need a station repair
+OVERHEAT_HULL = 0.03  # overheating scorches the hull a little
+
+
+def scram_points(enemy_ids) -> int:
+    """How hard these enemies hold you in place."""
+    return sum(SCRAMBLERS.get(e, 0) for e in enemy_ids)
+
+
+def warp_stability(ship: dict | None) -> int:
+    """Scram points your ship shrugs off: Warp Core Stabilizers, plus a blockade runner's hull."""
+    return int(ship_bonus(ship)["stab"]) if ship else 0
+
+
+def site_scram(c, site: dict) -> int:
+    """Scram points on you before an ambush starts: pirates outside high-sec bring a tackler, gate camps two."""
+    if not site.get("ambush"):
+        return 0
+    if in_wormhole(c):
+        return 1
+    sec = system(c).get("sec", 1.0)
+    if sec >= 0.5:
+        return 0
+    return 2 if site.get("name", "").endswith("gate camp") else 1
+
+
+def heat(ship: dict | None) -> int:
+    return (ship or {}).get("heat", 0)
+
+
 def escape_chance(c, site: dict) -> float:
     """Your odds of warping off before pirates lock you down: small hulls align fastest, an afterburner and a warp
     accelerator help, and so does the Navigation board's gate-camp training."""
@@ -1430,7 +1473,7 @@ def escape_chance(c, site: dict) -> float:
     fitted = set(ship.get("upgrades", []))
     for group in (("afterburner", "afterburner_t2"), ("warp_accelerator", "warp_accelerator_t2")):
         p += max((ESCAPE_MODS[m] for m in group if m in fitted), default=0.0)
-    p += 2 * perk(c, "camp_dodge")
+    p += 2 * perk(c, "camp_dodge") + HULLS[ship["hull"]].get("escape", 0.0)
     if site.get("name", "").endswith("gate camp"):
         p -= ESCAPE_CAMP
     return round(max(0.05, min(ESCAPE_MAX, p)), 2)
@@ -1440,6 +1483,10 @@ def warp_off(c, site: dict, rng: random.Random) -> tuple[bool, str]:
     """Try to warp away from an ambush. Made it: you're off grid at a safe spot in the system (cargo and all).
     Didn't: they've got you, and the fight starts now."""
     chance = escape_chance(c, site)
+    scram = site_scram(c, site)
+    if scram > warp_stability(active_ship(c)):
+        return False, (f"🔒 **Warp scrambled!** A tackler has a point on you ({scram} point{'s' if scram > 1 else ''}; "
+                       "a Warp Core Stabilizer cancels them). Fight your way out.")
     if rng.random() < chance:
         c.site, c.game = None, None
         return True, (f"💨 **You warp off** before they can lock you down ({chance:.0%} chance). You drop out at a "

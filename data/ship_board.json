@@ -2235,6 +2235,36 @@
     33.0,
     66.5
    ]
+  },
+  "lic_warp_stabilizer": {
+   "name": "Warp Core Stabilizer",
+   "kind": "ability",
+   "cost": 120,
+   "passive": {
+    "part_warp_stabilizer": 1
+   },
+   "desc": "Fit the Warp Core Stabilizer: cancels 1 warp scrambler point",
+   "region": "modules",
+   "parent": "lic_warp_accelerator",
+   "pos": [
+    62,
+    78
+   ]
+  },
+  "lic_warp_stabilizer_t2": {
+   "name": "Warp Core Stabilizer II",
+   "kind": "ability",
+   "cost": 450,
+   "passive": {
+    "part_warp_stabilizer_t2": 1
+   },
+   "desc": "Fit the Warp Core Stabilizer II: cancels 2 warp scrambler points",
+   "region": "modules",
+   "parent": "lic_warp_stabilizer",
+   "pos": [
+    63.5,
+    86.0
+   ]
   }
  },
  "links": [
@@ -2785,6 +2815,14 @@
   [
    "lic_targeting_rig",
    "lic_targeting_rig_t2"
+  ],
+  [
+   "lic_warp_accelerator",
+   "lic_warp_stabilizer"
+  ],
+  [
+   "lic_warp_stabilizer",
+   "lic_warp_stabilizer_t2"
   ]
  ]
 }

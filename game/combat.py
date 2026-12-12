@@ -117,6 +117,7 @@ class Fighter:
 
     def __post_init__(self):
         self.dry = False  # lasers out of capacitor this turn
+        self.fled = False  # warped out of the fight (ships): out of it, but not dead
         self.drones_lost = 0.0  # share of the drones shot down
         self.cap = self.cap_max
         if self.layers:
@@ -195,6 +196,8 @@ class Fighter:
 
     @property
     def alive(self) -> bool:
+        if self.fled:
+            return False
         return (self.layers["h"] > 0) if self.layers else self._hp > 0
 
     def stat(self, name: str) -> float:
@@ -1174,7 +1177,23 @@ def _status_line(everyone: list[Fighter]) -> str:
     return f"📊 Crew {hp}/{top} HP · {len(foes)} hostile{'s' if len(foes) != 1 else ''} left ({foe_hp} HP)"
 
 
-def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None = None) -> BattleResult:
+def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None = None,
+               before_round=None) -> BattleResult:
+    """Fight it out and return the result. before_round(round, fighters, log, rng): see battle_steps."""
+    steps = battle_steps(players, enemies, seed, before_round)
+    while True:
+        try:
+            next(steps)
+        except StopIteration as done:
+            return done.value
+
+
+def battle_steps(players: list[Fighter], enemies: list[Fighter], seed: int | None = None, before_round=None):
+    """The fight one round at a time: yields each round's new Turns, and returns the BattleResult.
+
+    before_round(round, fighters, log, rng), if given, runs before every round after the first: that's where pilots
+    step in mid-fight (overheat modules, try to warp out). Whatever it adds to the log shows with that round. A
+    fighter it marks fled is out of the fight; if every player has fled the result's winner is "fled"."""
     rng = random.Random(seed)
     everyone = players + enemies
     log: list[str] = []
@@ -1196,6 +1215,19 @@ def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None 
 
     for rnd in range(1, MAX_ROUNDS + 1):
         log.append(f"**— Round {rnd} —**")
+        first_turn = len(turns)
+        if before_round and rnd > 1:
+            mark = len(log)
+            before_round(rnd, everyone, log, rng)
+            if len(log) > mark:  # pilots' orders show as a turn of their own
+                pilot = next((i for i, f in enumerate(everyone) if f.side == "players"), 0)
+                turns.append(Turn(rnd, pilot, log[mark:], [f.hp for f in everyone],
+                                  [fx_snapshot(f) for f in everyone]))
+            if not side_alive("players") and any(f.fled for f in everyone if f.side == "players"):
+                if not any(f.alive for f in everyone if f.side == "players"):
+                    snapshot()
+                    yield turns[first_turn:]
+                    return BattleResult("fled", log, rnd, everyone, hp_snaps, fx_snaps, turns)
         order = sorted((f for f in everyone if f.alive), key=lambda f: (f.stat("spd"), rng.random()), reverse=True)
         for actor in order:
             if not actor.alive:
@@ -1216,6 +1248,7 @@ def run_battle(players: list[Fighter], enemies: list[Fighter], seed: int | None 
         if turns and turns[-1].round == rnd:
             turns[-1].lines.append(log[-1])  # the round's status line shows with its last turn
         snapshot()
+        yield turns[first_turn:]
         if not side_alive("enemies"):
             return BattleResult("players", log, rnd, everyone, hp_snaps, fx_snaps, turns)
         if not side_alive("players"):

@@ -860,7 +860,7 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                                           f"destroyed, then pays {payout:,} Cr"))
         if not cover:
             items.append(NavButton("ship_insure", label=f"Insure · {premium:,} Cr", emoji="📜", row=4))
-    repair = sum(U.repair_cost(c.ships[i], c) for i in here if c.ships[i].get("dmg"))
+    repair = sum(U.repair_cost(c.ships[i], c) for i in here if U.needs_repair(c.ships[i]))
     if repair and c.docked and not lock:
         items.append(NavButton("repair", label=f"Repair all · {repair:,} Cr", emoji="🔧",
                                style=discord.ButtonStyle.success, row=4))
