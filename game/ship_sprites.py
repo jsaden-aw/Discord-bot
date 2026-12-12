@@ -4,7 +4,7 @@ length, guns and superstructure, so a battleship reads as bigger than a frigate 
 
 Player hulls use their hull shape (runner, hauler, barge, explorer, frigate) or, for faction warships, the faction
 (concord: armoured blocks, compact: swept wings, covenant: cathedral spires). Enemy ships: ship_pirate (Reavers),
-ship_drone (rogue drones), ship_scav (scavengers), ship_sleeper (Sleepers).
+ship_drone (rogue drones), ship_scav (scavengers), ship_sleeper (Sleepers), ship_xeno (Xeno).
 """
 from .art import S, mix, shade
 
@@ -265,7 +265,34 @@ def ship_sleeper(d, c, size=1):
         d.ellipse(_r([ox - 1.5, oy - 1.5, ox + 1.5, oy + 1.5]), fill=(240, 255, 255))
 
 
+def ship_xeno(d, c, size=1):
+    """Xeno warships: grown, not built. A chitin carapace over a glowing gut, tendrils trailing behind, and spore
+    sacs along the back. Bigger = longer, more plates, more sacs; the biggest drag a halo of spores."""
+    glow_c = mix(c, (255, 255, 255), 0.5)
+    length = 50 + size * 9
+    x0, x1 = 50 - length / 2, 50 + length / 2
+    for k in range(2 + size):  # trailing tendrils
+        y = 46 + k * 14 / (1 + size)
+        d.line(_p([(x0 + 6, y + 2), (x0 - 4, y - 4 + k * 3), (x0 - 10, y + 6)]), fill=shade(c, 0.45), width=int(1.4 * S))
+    d.ellipse(_r([x0, 40 - size, x1, 68 + size]), fill=shade(c, 0.35))  # body
+    d.ellipse(_r([x0 + 6, 48, x1 - 8, 60]), fill=glow_c)  # glowing gut
+    for i in range(2 + size):  # carapace plates
+        x = x0 + 4 + i * (length - 12) / (1 + size)
+        d.chord(_r([x, 36 - size, x + 16, 58]), 180, 360, fill=shade(c, 0.6 + 0.08 * (i % 2)))
+        d.chord(_r([x, 54, x + 16, 72 + size]), 0, 180, fill=shade(c, 0.5))
+    for i in range(min(4, size)):  # spore sacs
+        x = x0 + 14 + i * 10
+        d.ellipse(_r([x - 3, 34 - size - 3, x + 3, 34 - size + 3]), fill=c)
+        d.ellipse(_r([x - 1.2, 34 - size - 1.2, x + 1.2, 34 - size + 1.2]), fill=glow_c)
+    d.polygon(_p([(x1 - 6, 48), (x1 + 6, 50), (x1 + 2, 54), (x1 + 6, 58), (x1 - 6, 60)]), fill=shade(c, 0.55))  # maw
+    d.ellipse(_r([x1 - 10, 51, x1 - 4, 57]), fill=(255, 240, 120))
+    if size >= 5:  # a halo of spores
+        for k in range(8):
+            ox, oy = 50 + 40 * ((k % 4) - 1.5) / 1.5, 18 + (k // 4) * 70
+            d.ellipse(_r([ox - 2.5, oy - 2.5, ox + 2.5, oy + 2.5]), fill=glow_c)
+
+
 SHIP_SHAPES = {"runner": runner, "hauler": hauler, "barge": barge, "explorer": explorer, "frigate": frigate,
                "concord": concord, "compact": compact, "covenant": covenant,
                "ship_pirate": ship_pirate, "ship_drone": ship_drone, "ship_scav": ship_scav,
-               "ship_sleeper": ship_sleeper}
+               "ship_sleeper": ship_sleeper, "ship_xeno": ship_xeno}

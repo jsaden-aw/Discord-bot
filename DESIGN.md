@@ -248,3 +248,12 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
 - **Rob:** they dump their hold, run, or fight. In low/null a friend of theirs may come to protect them.
 - **High-sec is policed:** a robbery costs 0.25 standing with the system's holder and police jump you 60% of the time
   (a shakedown: half of both). Police fly at your level +3 and hit 30% harder.
+
+## Xeno incursions (`game/incursion.py`)
+- One in high-sec and one in low-sec, never Teshra. Each settles on a system for the day and moves at the daily
+  rollover (world key `incursion`).
+- While it holds a system, `has_service` is False for every NPC station there (docking still works).
+- The incursion site needs a party of 2+ (`min_party`, checked in `open_lobby`): 5 waves of Xeno warships
+  (Swarmer, Ravager, Spore Carrier; toughness 2.5 high / 1.6 low), then the Xeno Broodship boss. Levels start at
+  28 high / 36 low. Every win pays a per-pilot bounty (2,500 / 5,000 Cr; the Broodship ×4); the Broodship kill also
+  raises standing with the system's holder and reopens the ports for the rest of the day.

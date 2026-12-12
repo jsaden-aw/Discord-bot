@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
 from game import universe as U
@@ -412,6 +413,12 @@ class BattleCog(commands.Cog):
         if interaction:
             view.returns[user.id] = (interaction, "edit" if menu else "send")
         view.party_note = self.pull_party(view, leader)
+        need = (site or {}).get("min_party", 1)
+        if len(view.members) < need:  # a fight for a party (Xeno incursions, beacon bosses)
+            for uid in view.members:
+                self.busy.discard(uid)
+            return False, (f"**{site['name']}** needs a party of **{need}+** pilots here with you "
+                           f"({len(view.members)} now). Invite players from 👥 **Party**: they fly to you and join.")
         try:
             screen = view.screen()
             screen["files"] = screen.pop("attachments")
@@ -717,6 +724,12 @@ class BattleCog(commands.Cog):
                 if site:  # cleared: it leaves your warp list until it respawns
                     U.mark_cleared(c, site, time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
+                if site and site.get("incursion"):  # Xeno incursion: a bounty, and the Broodship earns standing
+                    c.gold += site["bounty"]
+                    mission = f"🦠 Incursion bounty: **+{site['bounty']:,} Cr**."
+                    holder = U.control_of(c.location)
+                    if site.get("boss") and holder:
+                        mission += " " + " · ".join(U.work_for(c, holder, INC.STANDING))
                 if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
                     c.gold += site["bounty"]
                     mission = f"🦠 Invasion bounty: **+{site['bounty']:,} Cr**."
@@ -728,6 +741,11 @@ class BattleCog(commands.Cog):
                 report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
                                      f"({spend})." + hull + (f"\n{loot}" if loot else "")
                                      + (f"\n{mission}" if mission else ""))
+            if site and site.get("incursion"):
+                news = INC.record_win(site["incursion"], [c.name for c in chars])
+                if news:
+                    lines.append(news)
+                    report = {uid: f"{r}\n{news}" for uid, r in report.items()}
             if site and site.get("invasion"):
                 news = INV.record_win(site["invasion"], [c.name for c in chars])
                 if news:

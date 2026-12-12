@@ -67,7 +67,8 @@ def has_service(c, service: str) -> bool:
         from .pos import station_online
         return service in st["services"] and station_online(st)
     from .invasion import overrun  # an overrun station has no services until it's retaken
-    return bool(st) and service in st["services"] and not overrun(st["id"])
+    from .incursion import holding  # nor does any station in a system a Xeno incursion holds
+    return bool(st) and service in st["services"] and not overrun(st["id"]) and not holding(st["system"])
 
 
 def owner_name(owner: str | None) -> str:
@@ -1578,6 +1579,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += [{"id": f"belt:{o}", "kind": "belt", "name": f"{COMMODITIES[o]['name']} belt", "ore": o} for o in s["belts"]]
     for a in anomalies(c.location, day_of(now)):
         out.append(dict(a, id=f"anom:{a['id']}", anomaly=a["id"]))
+    from .incursion import sites_here as incursion_sites  # 🦠 a Xeno incursion holding this system
+    out += incursion_sites(c.location, now)
     if s.get("sec", 0) >= 0.5:  # beginner LP: a small pirate patrol that's always there and never runs out
         out.append({"id": "site:patrol", "kind": "combat", "name": "Pirate patrol", "enemies": s.get("enemies"),
                     "level": patrol_level(s["sec"]), "pay": PATROL_PAY, "patrol": True})

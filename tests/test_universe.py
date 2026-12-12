@@ -3724,3 +3724,50 @@ def test_piracy_contact_screen_draws(tmp_path):
     assert any(getattr(i, "custom_id", "") == f"neb:pir:{x['id']}" for i in screen["view"].children)
     s = CP.contact_screen(c, x["id"])
     assert len(s["view"].children) == 5
+
+
+def test_xeno_incursions_roam_daily_shut_ports_and_can_be_broken(tmp_path):
+    from game import incursion as INC
+    from game.data import STATIONS, SYSTEMS
+    from game.db import Database
+    import time as _t
+    db = Database(str(tmp_path / "t.db"))  # noqa: F841  (attaches the incursion state)
+    day = _t.time()
+    st = INC.state(day)
+    hi, lo = st["high"]["system"], st["low"]["system"]
+    assert SYSTEMS[hi]["sec"] >= 0.5 and 0 < SYSTEMS[lo]["sec"] < 0.5 and "teshra" not in (hi, lo)
+    station = next((s for s in STATIONS.values() if s["system"] == hi and s["services"]), None)
+    if station:
+        c = pilot(level=30, ship=True)
+        dock_at(c, station["id"])
+        assert not any(U.has_service(c, svc) for svc in station["services"])
+    sites = INC.sites_here(hi, day)
+    assert len(sites) == 1 and sites[0]["min_party"] == INC.MIN_PARTY and not sites[0].get("boss")
+    for i in range(INC.WAVES):
+        assert INC.record_win("high", [f"P{i}"], day) is None
+    boss = INC.sites_here(hi, day)[0]
+    assert boss["boss"] == INC.BOSS and boss["level"] > sites[0]["level"]
+    assert "broken" in INC.record_win("high", ["Ace"], day)
+    assert INC.holding(hi, day) is None and not INC.sites_here(hi, day)  # ports open again
+    nxt = INC.state(day + 86400)
+    assert nxt["high"]["system"] != hi and not nxt["high"]["beaten"]  # and it moves on the next day
+    assert any("moved on" in n["text"] for n in nxt["news"])
+
+
+def test_incursion_needs_a_party(tmp_path):
+    import asyncio
+    from types import SimpleNamespace
+    from cogs.battle import BattleCog
+    from game import incursion as INC
+    from game.db import Database
+
+    bot = SimpleNamespace(db=Database(str(tmp_path / "t.db")))
+    cog = BattleCog(bot)
+    c = pilot(level=30, ship=True)
+    st = INC.state()
+    in_space(c, st["high"]["system"])
+    bot.db.save(c)
+    site = INC.sites_here(c.location, __import__("time").time())[0]
+    user = SimpleNamespace(id=c.user_id, mention="@p", display_name="P")
+    ok, msg = asyncio.run(cog.open_lobby(SimpleNamespace(), user, site=site))
+    assert not ok and "party" in msg and c.user_id not in cog.busy
