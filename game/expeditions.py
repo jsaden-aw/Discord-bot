@@ -35,7 +35,8 @@ DISTRESS_HOURS = 4
 DISTRESS_PER_SLOT = 5
 SIZES = ["small", "small", "medium", "medium", "large", "large"]
 BAND_LEVEL = {"high": 3, "low": 20, "null": 30}
-SIZE_PLUS = {"small": 0, "medium": 2, "large": 4}
+SIZE_PLUS = {"small": 0, "medium": 3, "large": 6}  # levels above the band's base, by size
+SIZE_FIGHT = {"small": 0.85, "medium": 1.0, "large": 1.3}  # and bigger wrecks field bigger groups
 ROOMS = {(False, "small"): 4, (False, "medium"): 6, (False, "large"): 8,  # derelict ships
          (True, "small"): 6, (True, "medium"): 9, (True, "large"): 12}  # abandoned stations
 STATION_ODDS = {"1": (70, 25, 5), "2": (55, 35, 10), "3": (40, 40, 20), "4": (25, 45, 30), "5": (15, 40, 45),
@@ -190,7 +191,14 @@ LEVEL_CAP = 6  # enemies scale up to your level, but never past the site's own l
 
 
 def _level(c, e: dict) -> int:
-    return min(max(c.level, e["level"]), e["level"] + LEVEL_CAP)
+    """Enemy level aboard: the band's base scaled up toward your level (at most LEVEL_CAP above it), then the size
+    step on top, so a large wreck is always tougher than a small one in the same place, at any level."""
+    plus = SIZE_PLUS.get(e.get("size"), 0)
+    base = e["level"] - plus
+    return min(max(c.level, base), base + LEVEL_CAP) + plus
+
+
+enemy_level = _level  # for the warp list
 
 
 def _fighter(c) -> Fighter:
@@ -282,6 +290,7 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
     f.hp = max(1, min(f.max_hp, e["hp"]))
     lvl = _level(c, e)
     scale *= STATION_FIGHT if e.get("station") else 1.0
+    scale *= SIZE_FIGHT.get(e.get("size"), 1.0)
     enemies = pick_enemies(lvl, 1, rng, [lvl], pool_ids=_pool(e), budget_scale=scale)
     res = run_battle([f], enemies, seed=rng.randrange(10 ** 9))
     idx = next(i for i, x in enumerate(res.fighters) if x.user_id == c.user_id)

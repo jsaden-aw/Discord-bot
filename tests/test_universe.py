@@ -3468,3 +3468,14 @@ def test_nearest_clone_bay_and_finder_screen():
     assert "clone" in st["services"]
     text = clone_finder_screen(c)["embed"].description
     assert st["name"] in text
+
+
+def test_derelicts_step_apart_by_size_at_any_level():
+    from game import expeditions as E
+    for lvl in (1, 12, 30, 50):
+        c = pilot(lvl)
+        for band in ("high", "low", "null"):
+            lv = [E.enemy_level(c, {"size": s, "level": E.BAND_LEVEL[band] + E.SIZE_PLUS[s]})
+                  for s in ("small", "medium", "large")]
+            assert lv[0] < lv[1] < lv[2] and lv[2] - lv[0] >= 6 and lv[0] >= E.BAND_LEVEL[band]
+    assert E.SIZE_FIGHT["small"] < E.SIZE_FIGHT["medium"] < E.SIZE_FIGHT["large"]
