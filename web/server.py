@@ -21,7 +21,7 @@ from game import universe as U
 from game.art import PCT_STATS, STAT_LABELS
 from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, SYSTEMS
 from game.describe import ability_text
-from game.professions import PROF_INFO, PROF_TREES, SHIP_TREE, prof, unlock_prof, unlock_ship
+from game.professions import PROF_INFO, PROF_TREES, SHIP_TREE, STARTING_PP, prof, unlock_prof, unlock_ship
 from game.skilltree import TREE
 
 log = logging.getLogger(__name__)
@@ -145,7 +145,8 @@ class WebServer:
                   "sub": f"{pinfo['emoji']} {pinfo['name']} · rank {p['level']} · {p.get('earned', 0)} PP earned",
                   "jobs": pinfo["jobs"], "blurb": pinfo["blurb"], "prof": pid,
                   "profs": [{"id": k, "name": v["name"], "emoji": v["emoji"],
-                             "pp": (c.prof.get(k) or {}).get("pp", 2), "rank": (c.prof.get(k) or {}).get("level", 1)}
+                             "pp": (c.prof.get(k) or {}).get("pp", STARTING_PP),
+                             "rank": (c.prof.get(k) or {}).get("level", 1)}
                             for k, v in PROF_INFO.items()]}
         elif board == "licenses":
             owned = set(c.ship_nodes)
@@ -177,14 +178,14 @@ class WebServer:
         # The custom header can't be sent cross-site without CORS, which blocks forged requests.
         if request.headers.get("X-Nebulizer") != "1":
             return web.json_response({"error": "bad request"}, status=400)
-        c, err = self._char(request)
-        if err:
-            return err
-        try:
-            body = await request.json()
+        try:  # read the body first: loading the character after the last await means two quick clicks can't
+            body = await request.json()  # both start from the same saved state (one unlock would be lost)
             node, board = str(body.get("node", "")), str(body.get("board", "skill"))
         except Exception:  # noqa: BLE001 - any bad body is just a bad request
             return web.json_response({"error": "bad request"}, status=400)
+        c, err = self._char(request)
+        if err:
+            return err
         board = self._board_name(board)
         if board.startswith("prof:"):
             ok, msg = unlock_prof(c, board[5:], node)
