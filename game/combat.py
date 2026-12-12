@@ -35,6 +35,7 @@ PCT = set(BASE_PCT)
 SCALED = ("hp", "str", "mag", "def")  # enemy stats that grow with difficulty
 # Ship fights: HP is shields, then armor, then hull (Fighter.layers). Lasers burn capacitor every turn; when it runs
 # dry they fire at LASER_DRY strength. Missiles can't be dodged. Only hull damage stays after the fight.
+ENEMY_CAP, ENEMY_CAP_REGEN = 100, 12  # enemy ships run a capacitor too, so neuts and nos bite
 LAYERS = ("s", "a", "h")
 LAYER_WORD = {"s": "shields", "a": "armor", "h": "hull"}
 LAYER_EMOJI = {"s": "🔵", "a": "🟠", "h": "🔴"}
@@ -279,7 +280,8 @@ class Fighter:
             hp = stats["hp"]
             layers = {L: round(hp * sh) for L, sh in zip(LAYERS, shares)}
             layers["h"] = max(1, hp - layers["s"] - layers["a"])
-            ship = {"layers": layers, "mix": mix, "vs": mix_vs(mix), "s_regen": ENEMY_SHIP_REGEN}
+            ship = {"layers": layers, "mix": mix, "vs": mix_vs(mix), "s_regen": ENEMY_SHIP_REGEN,
+                    "cap_max": round(ENEMY_CAP * max(1.0, scale)), "cap_regen": ENEMY_CAP_REGEN}
         return cls(label or e["name"], "enemies", stats, list(e["abilities"]), dict(e.get("passives", {})),
                    enemy_id=e["id"],
                    sprite=sprite, scale=scale, attack_stat=e.get("attack_stat", "str"), **ship)

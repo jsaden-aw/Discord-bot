@@ -233,15 +233,27 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
             if w >= 2:
                 bar(d, [x0, by + 8, x0 + w - 2, by + 26], lay[L] / max(1, lay[L + "_max"]), col)
             x0 += w
-        if lay.get("cap_max"):
-            d.rectangle([bx, by + 29, bx + bw, by + 32], fill=(30, 34, 52))
-            d.rectangle([bx, by + 29, bx + bw * max(0.0, min(1.0, lay["cap"] / lay["cap_max"])), by + 32],
-                        fill=(250, 230, 120))
+        if lay.get("cap_max"):  # capacitor: a yellow bar under the layers, red when nearly empty
+            cfrac = max(0.0, min(1.0, lay["cap"] / lay["cap_max"]))
+            d.rectangle([bx, by + 29, bx + bw, by + 34], fill=(30, 34, 52))
+            d.rectangle([bx, by + 29, bx + bw * cfrac, by + 34],
+                        fill=(250, 230, 120) if cfrac > 0.25 else (255, 110, 90))
     else:
         bar(d, [bx, by + 8, bx + bw, by + 26], frac, hp_color(frac))
     hp_text = "DOWN" if dead else f"{hp}/{f.max_hp}"
     d.text((bx + bw, by + 46), hp_text, font=hp_font, anchor="rm",
            fill=(255, 110, 110) if dead else (205, 212, 235), stroke_width=2, stroke_fill=(5, 6, 14))
+    reserve = 70  # room the HP number needs at the right, so effect chips stop short of it
+    if lay and not dead and lay.get("cap_max"):  # the capacitor's number, just left of the HP
+        cap_text = f"⚡{round(lay['cap'])}/{round(lay['cap_max'])}"
+        cap_font = font(15, bold=True)
+        cx = bx + bw - d.textlength(hp_text, font=hp_font) - 10
+        if cx - d.textlength(cap_text, font=cap_font) < bx:  # narrow bar: just the current charge
+            cap_text = f"⚡{round(lay['cap'])}"
+        low = lay["cap"] <= lay["cap_max"] * 0.25
+        d.text((cx, by + 46), cap_text, font=cap_font, anchor="rm",
+               fill=(255, 120, 100) if low else (250, 230, 120), stroke_width=2, stroke_fill=(5, 6, 14))
+        reserve = bx + bw - cx + d.textlength(cap_text, font=cap_font) + 6
     if f.sprite.get("sub"):  # the ship's name: after the pilot's name, or just above it if there's no room
         sub_font = font(15, bold=True)
         full = plain(f.sprite["sub"]) or f.sprite["sub"]
@@ -252,11 +264,11 @@ def _fighter_slot(img, f, hp: int, effects: list, x: float, bottom: float, size:
         else:
             d.text((nx, by - name_font.size - 2), fit(d, full, sub_font, bw), font=sub_font, anchor="ls",
                    fill=(150, 200, 255), stroke_width=2, stroke_fill=(5, 6, 14))
-    ex, ey = bx, by + 34
+    ex, ey = bx, by + 36
     for e in ([] if dead else effects)[:3]:
         text = f"{e['name']}{' x' + str(e['stacks']) if e.get('stacks', 1) > 1 else ''} {e['rounds']}"
         w = d.textlength(text, font=chip_font) + 14
-        if ex + w > bx + bw - 70:
+        if ex + w > bx + bw - reserve:
             break
         ex += chip(d, (ex, ey), text, (90, 210, 255) if e.get("good") else (215, 110, 255), chip_font) + 5
 
