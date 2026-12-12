@@ -23,7 +23,10 @@ FUEL_PER_JUMP = 20  # credits per gate jump
 SALES_TAX = 0.04  # see game/market.py for spreads, broker fees and how prices move
 OLD_RUN_UNITS = 300  # a timed mining run from before the mining mini-game paid at most this (at mining power 1)
 LOWSEC = 0.5  # below this security, dying costs you your cargo
-WORMHOLE_REWARD = 1.5  # merc pay inside wormholes
+WORMHOLE_REWARD = 3.0  # fight pay inside wormholes
+# Security bands: the lowest enemy level of any fight there, and what fights there pay (times high-sec).
+BAND_FLOOR = {"high": 0, "low": 20, "null": 30, "wh": 40}
+BAND_PAY = {"high": 1.0, "low": 2.0, "null": 3.0, "wh": WORMHOLE_REWARD}
 NO_SHIP_SALVAGE = 0.5  # without a ship, loot is sold on the spot at this share of its base price
 BUYABLE = ("trade", "mineral")  # stations sell these; ore and salvage can only be sold
 DOCK_BAN = -5  # at this standing or worse, a faction's stations won't let you dock
@@ -1360,11 +1363,26 @@ def threat_label(threat: float) -> str:
     return "🔴 Hostiles inbound"
 
 
+def sec_band(s: dict) -> str:
+    """"high" (0.5+), "low" (above 0), "null" (0 and below) or "wh" (a wormhole system)."""
+    if s.get("wh_class"):
+        return "wh"
+    sec = s.get("sec", 0.0)
+    return "high" if sec >= 0.5 else "low" if sec > 0 else "null"
+
+
+def band_pay(s: dict) -> float:
+    """What fights in this system pay, times a high-sec fight: low-sec ×2, null-sec ×3, wormholes ×3."""
+    return BAND_PAY[sec_band(s)]
+
+
 def danger_floor(s: dict) -> int:
-    """The lowest enemy level any fight in this system can have. High-sec (0.5+) is free; low-sec and null-sec
-    fights are at least 4 + 14 x (1 - sec) (11 at 0.4, 18 at 0.0); wormholes use their class level."""
-    sec = max(0.0, min(1.0, s.get("sec", 0.0)))
-    floor = 0 if sec >= 0.5 else round(4 + (1 - sec) * 14)
+    """The lowest enemy level any fight in this system can have. High-sec (0.5+) is free; low-sec fights are at
+    least 20 (a little more the lower the security), null-sec 30 and wormholes 40 (or their class level)."""
+    b = sec_band(s)
+    floor = BAND_FLOOR[b]
+    if b == "low":
+        floor += round(max(0.0, 0.4 - s.get("sec", 0.0)) * 10)  # 20 at 0.4 up to 23 at 0.1
     return max(floor, s.get("level", 0))
 
 
@@ -1374,10 +1392,9 @@ ANOMALY_SIZES = ["Minor", "", "Major", "Fortified"]
 def anomaly_levels(sec: float) -> tuple[int, int]:
     """Combat anomalies roll a level in this range: high-sec has small ones a starter ship can take and bigger
     ones for frigates; low and null-sec range from cruiser work to battleship fleets."""
-    sec = max(0.0, min(1.0, sec))
     if sec >= 0.5:
         return 2, 9
-    return (9, 16) if sec > 0.1 else (14, 28)  # deep null: fortified sites for marauders and titans
+    return (BAND_FLOOR["low"], BAND_FLOOR["low"] + 8) if sec > 0 else (BAND_FLOOR["null"], BAND_FLOOR["null"] + 10)
 
 
 PATROL_PAY = 0.8  # always-on high-sec pirate patrols pay a little less than an anomaly, but never run out
@@ -1392,8 +1409,9 @@ def patrol_level(sec: float) -> int:
 def space_danger(sec: float) -> int:
     """Enemy level of pirates who jump you here (anomalies: +2). High-sec stays starter-friendly: a Rustwing can
     take a 1.0 system's pirates; low-sec and null-sec need warships."""
-    sec = max(0.0, min(1.0, sec))
-    return max(1, round((1 - sec) * 8)) if sec >= 0.5 else round(4 + (1 - sec) * 14)
+    if sec >= 0.5:
+        return max(1, round((1 - min(1.0, sec)) * 8))
+    return danger_floor({"sec": sec})
 
 
 ESCAPE_BASE = {1: 0.6, 2: 0.45, 3: 0.35, 4: 0.25, 5: 0.12}  # chance to warp off when jumped, by hull size

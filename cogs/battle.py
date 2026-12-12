@@ -521,7 +521,7 @@ class BattleCog(commands.Cog):
         # In space the danger is the site's own level (missions, anomalies, sites, ambushes), never your character's
         # level or your ship: a battleship stomps a level 1 mission. On foot it's your level, at least the floor.
         if in_ship:
-            levels = [site.get("level") or U.danger_floor(here) or 1] * len(chars)
+            levels = [max(site.get("level") or 1, U.danger_floor(here))] * len(chars)  # low/null/wormholes: never below the floor
         else:
             levels = [max(c.level, floor) for c in chars]
         avg_level = sum(levels) / len(levels)
@@ -556,7 +556,9 @@ class BattleCog(commands.Cog):
             _, gold = squad_rewards(enemies, len(chars), avg_level)
             if in_ship:  # ship bounties scale with the fight's level, so they cover repairs and then some
                 gold = U.ship_bounty(avg_level) * squad_share(len(chars)) * rng.uniform(0.85, 1.15)
-            pay = site.get("pay", 1.0) if site else (U.WORMHOLE_REWARD if U.in_wormhole(chars[0]) else 1.0)
+            pay = site.get("pay", 1.0) if site else 1.0
+            if not (site and site.get("banded")):  # low-sec ×2, null-sec ×3, wormholes ×3
+                pay *= U.band_pay(here)
             gold = round(gold * pay)
             if in_ship:
                 pts, unit = merc_lp(len(chars), pay, avg_level), "LP"

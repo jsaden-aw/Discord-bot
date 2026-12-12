@@ -1692,7 +1692,13 @@ def test_what_you_fit_is_what_your_ship_can_do():
 
 def test_space_danger_comes_from_the_place_and_the_hull():
     assert U.space_danger(1.0) == 1 and U.space_danger(0.5) == 4  # high-sec: a Rustwing can cope
-    assert U.space_danger(0.4) == 12 and U.space_danger(0.0) == 18  # low and null: bring a warship
+    assert U.space_danger(0.4) == 20 and U.space_danger(0.0) == 30  # low and null: bring a warship
+    for sid, s in SYSTEMS.items():  # every fight type respects the band floors
+        lo, _ = U.anomaly_levels(s["sec"])
+        assert lo >= U.BAND_FLOOR[U.sec_band(s)]
+    from game import security as SEC
+    m = next(x for x in SEC.offers("vashti_port", NOW))
+    assert SEC.site_for(m)["level"] >= U.danger_floor(SYSTEMS[m["system"]]) >= 20
 
 
 def test_security_missions_levels_pay_and_standing():

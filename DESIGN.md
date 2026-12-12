@@ -19,6 +19,8 @@ with buttons under it. Players grow a character across a big shared **skill boar
 3. Merc SP = average fight value at your level × fight size × site pay × squad share. Guild SP = average
    fight value × stages × (0.8 + 0.1 × job weight) × squad share. Ship-fight LP = 25 × site pay (×1.6
    anomalies, ×1.5 wormholes, ×1.2 ambushes) × squad share, rounded.
+   Every fight is then scaled by its security band: low-sec fights are level 20+ and pay ×2, null-sec 30+ and ×3,
+   wormholes 40+ and ×3 (`universe.BAND_FLOOR`, `BAND_PAY`; invasions carry their own band pay).
    **Level = SP spent on the Skill board** (`Character.sync_level`): level L needs 25 × L × (L − 1) SP
    spent in total (50 × L from L to L + 1), and every level adds the class's stat growth. No cap; a board
    reset refunds the SP and the levels go with it. There's no injecting.

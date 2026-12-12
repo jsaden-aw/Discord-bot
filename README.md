@@ -120,7 +120,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      per scan). When a wormhole collapses you stay put: find another way out. With no probes and no known exit
      you're **stranded**: send a 🆘 distress call (posts in the channel) so another pilot can fly in and press
      🤝 to share bookmarks and spare probes, or 💥 self-destruct and wake in your clone in known space.
-     Inside: Sleepers (×1.5 pay), Sleeper relic sites, and things known space doesn't have: **gas clouds**
+     Inside: Sleepers (level 40+, ×3 pay), Sleeper relic sites, and things known space doesn't have: **gas clouds**
      (Hollow Gas, Ember Haze, Veil Mist; need the Gas Harvesting node) and **moons**.
    - 🏰 **Control towers** (`game/pos.py`): only in wormhole space, one per pilot and one per moon. Haul in a
      Control Tower Kit (30,000 Cr, 1,000 m³: Mule or Prospector) and fuel blocks (3/h). While fueled the moon

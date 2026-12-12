@@ -20,7 +20,7 @@ TIERS = {1: {"min_scan": 0.0, "hard": 1.0, "value": 900, "weight": 6, "label": "
          2: {"min_scan": 1.2, "hard": 1.5, "value": 2400, "weight": 3, "label": "weak"},
          3: {"min_scan": 2.0, "hard": 2.2, "value": 6000, "weight": 1, "label": "ghost"}}
 FIX_PER_PROBE = 34  # % of a fix each probe gives a tier 1 signature at scan strength 1.0
-BAND_PAY = {"high": 1.0, "low": 1.6, "null": 2.2, "wh": 2.6}
+BAND_PAY = {"high": 1.0, "low": 2.0, "null": 3.0, "wh": 3.5}
 MAX_HULL_LOSS = 0.95  # an event's hazards never finish your ship off: the worst leaves it at 5%
 
 # key: (title, tier, where it appears, the scene, [(choice, button label, emoji)])
@@ -178,7 +178,7 @@ def _value(s: dict, rng: random.Random) -> int:
 def _level(c, s: dict) -> int:
     sysd = U.system(c)
     if s["band"] == "wh":
-        return sysd.get("level", 14)
+        return sysd.get("level", U.BAND_FLOOR["wh"])
     return max(U.space_danger(sysd.get("sec", 1.0)), sysd.get("level", 0))
 
 

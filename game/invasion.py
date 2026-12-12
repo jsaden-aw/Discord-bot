@@ -23,7 +23,7 @@ STAGES = [  # (key, name, wins needed)
     ("hangar", "🛬 Hangar", 3),
     ("reactor", "☢️ Reactor: the Brood Queen", 1),
 ]
-LEVEL = {"high": 12, "low": 18, "null": 24}  # enemy level floor by the station's security
+LEVEL = {"high": 12, "low": 20, "null": 30}  # enemy level floor by the station's security
 POOLS = {"corridors": ["xeno_stalker", "acid_crawler", "xeno_drone", "xeno_spitter"],
          "hangar": ["xeno_drone", "xeno_spitter", "xeno_brute", "xeno_broodguard"],
          "reactor": ["xeno_brute", "xeno_broodguard"]}
@@ -31,7 +31,7 @@ QUEEN = "xeno_brood_queen"
 BUDGET = {"corridors": 1.5, "hangar": 1.8}  # stage fights are bigger than a merc job...
 QUEEN_TOUGHNESS = 1.2  # ...and the queen is meant for a squad
 BOUNTY = {"corridors": 500, "hangar": 900, "reactor": 4000}  # credits per pilot per win (high-sec)
-BAND_PAY = {"high": 1.0, "low": 1.6, "null": 2.2}
+BAND_PAY = {"high": 1.0, "low": 2.0, "null": 3.0}
 TISSUE = {"corridors": (1, 2), "hangar": (2, 4), "reactor": (6, 10)}
 QUEEN_STANDING = 0.3  # standing with the station's faction for killing the queen
 KEEP_NEWS = 6
@@ -104,7 +104,7 @@ def site(st: dict) -> dict:
     lvl = LEVEL[b] + (2 if key == "reactor" else 1 if key == "hangar" else 0)
     lo, hi = TISSUE[key]
     out = {"id": f"invasion:{st['station']}", "foot": True, "invasion": key, "station": st["station"],
-           "name": f"Xeno invasion: {name}", "level": lvl, "enemies": POOLS[key], "pay": BAND_PAY[b],
+           "name": f"Xeno invasion: {name}", "level": lvl, "enemies": POOLS[key], "pay": BAND_PAY[b], "banded": True,
            "bounty": round(BOUNTY[key] * BAND_PAY[b]), "loot": [["xeno_tissue", 1.0, lo, hi]],
            "budget": BUDGET.get(key, 1.0)}
     if key == "reactor":

@@ -34,13 +34,13 @@ STATION_HOURS = 12
 DISTRESS_HOURS = 4
 DISTRESS_PER_SLOT = 5
 SIZES = ["small", "small", "medium", "medium", "large", "large"]
-BAND_LEVEL = {"high": 3, "low": 10, "null": 16}
+BAND_LEVEL = {"high": 3, "low": 20, "null": 30}
 SIZE_PLUS = {"small": 0, "medium": 2, "large": 4}
 ROOMS = {(False, "small"): 4, (False, "medium"): 6, (False, "large"): 8,  # derelict ships
          (True, "small"): 6, (True, "medium"): 9, (True, "large"): 12}  # abandoned stations
 STATION_ODDS = {"1": (70, 25, 5), "2": (55, 35, 10), "3": (40, 40, 20), "4": (25, 45, 30), "5": (15, 40, 45),
                 "6": (10, 30, 60)}  # small / medium / large, by wormhole class
-BAND_PAY = {"high": 1.0, "low": 1.6, "null": 2.2}
+BAND_PAY = {"high": 1.0, "low": 2.0, "null": 3.0}
 SIZE_PAY = {"small": 1.0, "medium": 1.3, "large": 1.7}
 SHIP_NAMES = {"small": ["Derelict Hauler", "Gutted Shuttle", "Drifting Courier"],
               "medium": ["Abandoned Frigate", "Silent Cruiser", "Scuttled Freighter"],
@@ -103,7 +103,7 @@ def derelicts(now: float) -> list[dict]:
         size = rng.choices(["small", "medium", "large"], STATION_ODDS[s["cls"]])[0]
         out.append({"id": f"dj-{j}-{jslot}", "system": j, "size": size, "station": True, "band": "j",
                     "name": rng.choice(STATION_NAMES[size]), "cls": s["cls"],
-                    "level": 10 + 2 * int(s["cls"]) + SIZE_PLUS[size],
+                    "level": 40 + 2 * int(s["cls"]) + SIZE_PLUS[size],
                     "until": (jslot + 1) * STATION_HOURS * 3600})
     return out
 
@@ -182,7 +182,7 @@ def run(c) -> dict | None:
 
 
 def _pay(e: dict) -> float:
-    mult = BAND_PAY.get(e["band"], 2.0 + 0.25 * int(e.get("cls") or 1)) * SIZE_PAY.get(e.get("size"), 1.3)
+    mult = BAND_PAY.get(e["band"], 3.0 + 0.25 * int(e.get("cls") or 1)) * SIZE_PAY.get(e.get("size"), 1.3)
     return mult * (1.5 if e.get("station") else 1.0)
 
 

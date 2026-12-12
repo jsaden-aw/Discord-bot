@@ -934,7 +934,7 @@ AFTER_JUNO = ("🛸 **The Rustwing is yours, and so is the Reach.** What now:\n"
               "• 🛸 **Hangar**: ships come as bare hulls. Fit 🔫 lasers to fight and ⛏️ miners to mine. "
               "Yours has a civilian one of each to start.\n"
               "• ⚔️ Combat sites and anomalies pay LP; ⛏️ mining, 💹 trading and 📋 corp jobs pay credits.\n"
-              "-# 🟢 High-sec is safe-ish. 🟠 Low-sec and 🔴 null-sec pay more, hit much harder, and have gate camps.")
+              "-# 🟢 High-sec is safe-ish. 🟠 Low-sec (level 20+, pay ×2) and 🔴 null-sec (level 30+, pay ×3) hit much harder and have gate camps.")
 
 
 @action("pilot")
@@ -967,7 +967,7 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 
 **🚀 Fight in space** (your ship and its fittings)
 🛠️ **Fit your ship**: weapons that beat shields or armor, tanks, electronic warfare, drones and a fight style. *🛸 Ships → Hangar · 🧑 Pilot → 🚀 Ship combat explains it.*
-⚔️ **Combat sites and anomalies**: pirates and drones in every system. Lowsec and nullsec pay more. New pilot? Every highsec system has a 🏴‍☠️ **Pirate patrol** (level 1 to 4) that never runs out: farm it for your first LP.
+⚔️ **Combat sites and anomalies**: pirates and drones in every system. Riskier space is tougher and pays more: lowsec fights are level 20+ and pay ×2, nullsec 30+ and ×3, wormholes 40+ and ×3. New pilot? Every highsec system has a 🏴‍☠️ **Pirate patrol** (level 1 to 4) that never runs out: farm it for your first LP.
 🎯 **Security missions**: ship fights for a faction. *Faction stations.*
 🌀 **Wormhole space**: Sleeper sites, and in the deepest wormholes the Sleeper Citadel Core boss. *Find wormholes with 📡 probes.*
 🛡️ **Raid defense**: fight Sleepers attacking your structure.

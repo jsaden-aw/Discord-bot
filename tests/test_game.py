@@ -465,8 +465,11 @@ def test_duel_is_player_against_player_and_changes_nothing():
 def test_low_and_null_sec_fights_have_level_floors():
     from game import universe as U
     assert U.danger_floor({"sec": 1.0}) == 0 and U.danger_floor({"sec": 0.5}) == 0  # high-sec scales to you
-    assert U.danger_floor({"sec": 0.4}) == 12 and U.danger_floor({"sec": 0.0}) == 18
-    assert U.danger_floor({"sec": 0.9, "level": 14}) == 14  # wormholes keep their class level
+    assert U.danger_floor({"sec": 0.4}) == 20 and U.danger_floor({"sec": 0.2}) == 22  # low-sec: 20+
+    assert U.danger_floor({"sec": 0.0}) == 30  # null-sec: 30+
+    assert U.danger_floor({"sec": -1, "wh_class": "1", "level": 40}) == 40  # wormholes: 40+
+    assert U.danger_floor({"sec": -1, "wh_class": "6", "level": 55}) == 55
+    assert [U.band_pay({"sec": x}) for x in (0.9, 0.3, 0.0)] == [1.0, 2.0, 3.0]
 
 
 def test_players_focus_the_weakest_enemy():

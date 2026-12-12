@@ -1690,27 +1690,27 @@
     ],
     "classes": {
       "1": {
-        "level": 14,
+        "level": 40,
         "life": 60
       },
       "2": {
-        "level": 18,
+        "level": 43,
         "life": 45
       },
       "3": {
-        "level": 22,
+        "level": 46,
         "life": 30
       },
       "4": {
-        "level": 25,
+        "level": 49,
         "life": 25
       },
       "5": {
-        "level": 28,
+        "level": 52,
         "life": 20
       },
       "6": {
-        "level": 31,
+        "level": 55,
         "life": 15
       }
     },

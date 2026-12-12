@@ -71,10 +71,17 @@ def _near(home: str) -> list[str]:
 
 def _mission(rng: random.Random, mid: str, station_id: str, level: int) -> dict:
     theme = rng.choice(["pirate", "pirate", "drone"])
+    system = rng.choice(_near(STATIONS[station_id]["system"]))
+    pay = U.band_pay(SYSTEMS[system])  # low-sec ×2, null-sec ×3
     return {"id": mid, "faction": office(station_id), "station": station_id,
-            "system": rng.choice(_near(STATIONS[station_id]["system"])), "level": level, "theme": theme,
-            "name": rng.choice(NAMES[theme]), "credits": int(round(CREDITS[level] * rng.uniform(0.85, 1.15), -1)),
-            "lp": BONUS_LP[level]}
+            "system": system, "level": level, "theme": theme, "name": rng.choice(NAMES[theme]),
+            "credits": int(round(CREDITS[level] * pay * rng.uniform(0.85, 1.15), -1)), "lp": round(BONUS_LP[level] * pay)}
+
+
+def fight_level(m: dict) -> int:
+    """The enemy level a mission's fight has: its level's, but never below the system's floor (low-sec 20+,
+    null-sec 30+)."""
+    return max(ENEMY_LEVEL[m["level"]], U.danger_floor(SYSTEMS[m["system"]]))
 
 
 def respawn(taken: dict, now: float, rng: random.Random | None = None) -> dict:
@@ -172,7 +179,7 @@ def abandon(c, mission_id: str) -> tuple[bool, str]:
 def site_for(m: dict) -> dict:
     """The combat site for an accepted mission (only its holder sees it in the warp list)."""
     foot = ["scrap_drone", "rogue_ai"] if m["theme"] == "drone" else ["space_pirate"]
-    return {"id": f"mission:{m['id']}", "kind": "combat", "name": f"🎯 {m['name']}", "level": ENEMY_LEVEL[m["level"]],
+    return {"id": f"mission:{m['id']}", "kind": "combat", "name": f"🎯 {m['name']}", "level": fight_level(m),
             "pay": 1.0, "mission": m["id"], "enemies": foot, "mission_level": m["level"],
             "toughness": TOUGHNESS.get(m["level"], 1.0)}
 
@@ -215,7 +222,7 @@ def describe(m: dict, c=None) -> str:
     line = (f"{f['emoji']} **L{m['level']} · {m['name']}** in {where} · {m['credits']:,} Cr + {m['lp']} LP · "
             f"bring {RECOMMENDED[m['level']]}")
     if c is not None and U.active_ship(c):
-        dot, word = U.fight_odds(c, ENEMY_LEVEL[m["level"]])
+        dot, word = U.fight_odds(c, fight_level(m))
         line += f" · {dot} {word} for your {U.active_ship(c)['name']}"
     if "deadline" in m:
         line += f" · due <t:{m['deadline']}:R>"
