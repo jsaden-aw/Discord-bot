@@ -92,6 +92,35 @@ def action(name: str):
     return wrap
 
 
+def _touch(interaction: discord.Interaction) -> None:
+    """Any press keeps the presser's party alive (parties of an idle leader break up)."""
+    from game import party as PARTY  # imported here: common is imported by everything
+    PARTY.touch(interaction.user.id)
+
+
+class NavUserSelect(discord.ui.DynamicItem[discord.ui.UserSelect], template=r"neb:usel:(?P<action>[a-z_]+)"):
+    """A pick-a-member dropdown that survives restarts. Calls ACTIONS[action](interaction, user id as text)."""
+
+    def __init__(self, action_name: str, *, placeholder: str = "Pick a player…", row: int | None = None):
+        super().__init__(discord.ui.UserSelect(custom_id=f"neb:usel:{action_name}", placeholder=placeholder,
+                                               row=row, min_values=1, max_values=1))
+        self.action_name = action_name
+
+    @classmethod
+    async def from_custom_id(cls, interaction: discord.Interaction, item: discord.ui.UserSelect, match):
+        return cls(match["action"])
+
+    async def callback(self, interaction: discord.Interaction):
+        handler = ACTIONS.get(self.action_name)
+        values = interaction.data.get("values") or ["0"]
+        _touch(interaction)
+        if handler is None:
+            await interaction.response.send_message("That menu is from an old version. Press **Play** again.",
+                                                    ephemeral=True)
+            return
+        await handler(interaction, str(values[0]))
+
+
 class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=r"neb:(?P<action>[a-z_]+)(?::(?P<arg>[\w.-]+))?"):
     def __init__(self, action_name: str, arg: str = "", *, label: str | None = None, emoji: str | None = None,
                  style: discord.ButtonStyle = discord.ButtonStyle.secondary, row: int | None = None,
@@ -112,6 +141,7 @@ class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=r"neb:(?P<ac
         if interaction.data.get("component_type") != discord.ComponentType.button.value:
             return
         handler = ACTIONS.get(self.action_name)
+        _touch(interaction)
         if handler is None:
             await interaction.response.send_message("That button is from an old version. Press **Play** again.",
                                                     ephemeral=True)
@@ -136,6 +166,7 @@ class NavSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:sel:(?
     async def callback(self, interaction: discord.Interaction):
         handler = ACTIONS.get(self.action_name)
         values = interaction.data.get("values") or ["none"]
+        _touch(interaction)
         if handler is None:
             await interaction.response.send_message("That menu is from an old version. Press **Play** again.",
                                                     ephemeral=True)

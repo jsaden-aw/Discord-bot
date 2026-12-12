@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 LOBBY_SECONDS = 120  # 2 minutes for friends to join
 AMBUSH_SECONDS = 30  # a distress call: short, and it launches by itself
-MAX_PINGS = 50  # most players a mission alert @mentions
+AMBUSH_SECONDS = 20  # when pirates jump you: this long to try to warp off before the fight starts
 MAX_PARTY = 4
 ROUND_DELAY = 1.6  # pause after "Contact!" before the first turn
 TURN_THINK = 1.2  # seconds showing whose turn it is, before revealing what they did
@@ -86,15 +86,17 @@ class LobbyView(discord.ui.View):
         self.started = False
         self.message: discord.Message | None = None
         self.launch_at = int(time.time()) + seconds
-        self.ping: str | None = None  # "@a @b" for players who turned on mission alerts
         self.timer: asyncio.Task | None = None
         # The button press (or /fight) each member joined with, so the bot can bring them back to the
         # port when the fight ends. "edit" swaps their open menu back to the port; "send" posts a new
         # private port screen. Discord lets a bot use an interaction for 15 minutes.
         self.returns: dict[int, tuple[discord.Interaction, str]] = {}
         self.tried_escape = False
+        self.party_note: str | None = None  # who came along from the leader's party, and who couldn't
+        self.remove_item(self.join)  # squads are parties now (👥 Party): fights start straight away
         if not (site and site.get("ambush")):
             self.remove_item(self.warp_off)
+            self.remove_item(self.start)
 
     def screen(self) -> dict:
         chars = [c for c in (self.cog.bot.db.get(uid) for uid in self.members) if c]
@@ -134,15 +136,15 @@ class LobbyView(discord.ui.View):
             what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight · pays **credits and SP**.\n"
                     "-# Ground missions: no ships, just you, your gear and your skill board. "
                     "Spend SP on the 🧠 Skill board: every SP spent there also raises your level.\n")
-        what += ("-# Squads pay more: each player gets ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a full squad "
+        what += ("-# Parties pay more: each player gets ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a party "
                  "of 4. " + ("Flying together makes the fight easier: each extra ship brings fewer enemies."
                              if self.site else "Enemies get tougher too.") + "\n")
-        text = (what + f"**{self.leader.display_name}** is forming a squad ({len(self.members)}/{MAX_PARTY}). "
-                f"Press **Join** to sign on (you must be in {self.where}). Launching <t:{self.launch_at}:R>, "
-                "or when the leader presses **Launch**.\n"
-                "-# Want a ping when missions launch? Turn on 🔔 **Mission alerts** in your Play menu.")
-        if self.ping:
-            text = f"📣 **Mission alert!** {self.ping}\n{text}"
+        names = ", ".join(c.name for c in chars)
+        text = what + f"⚔️ **Squad:** {names} ({len(self.members)}/{MAX_PARTY})."
+        if self.party_note:
+            text += "\n" + self.party_note
+        if self.site and self.site.get("ambush") and not self.started:
+            text += f" Fight starts <t:{self.launch_at}:R>, or when {self.leader.display_name} presses **Fight now**."
         return image_screen(render_lobby(chars, MAX_PARTY), self, text=text, color=ORANGE, filename="lobby.png")
 
     def not_here(self, c) -> str | None:
@@ -183,7 +185,7 @@ class LobbyView(discord.ui.View):
         self.returns[uid] = (interaction, "send")
         await show(interaction, lambda: self.screen())
 
-    @discord.ui.button(label="Launch", style=discord.ButtonStyle.success, emoji="🚀")
+    @discord.ui.button(label="Fight now", style=discord.ButtonStyle.success, emoji="⚔️")
     async def start(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.leader.id:
             return await interaction.response.send_message("Only the squad leader can launch.", ephemeral=True)
@@ -407,10 +409,7 @@ class BattleCog(commands.Cog):
         view = LobbyView(self, user, contract, site, seconds)
         if interaction:
             view.returns[user.id] = (interaction, "edit" if menu else "send")
-        guild = getattr(channel, "guild", None)
-        if guild:
-            wanted = [uid for uid in self.bot.db.alert_users(guild.id) if uid != user.id][:MAX_PINGS]
-            view.ping = " ".join(f"<@{uid}>" for uid in wanted) or None
+        view.party_note = self.pull_party(view, leader)
         try:
             screen = view.screen()
             screen["files"] = screen.pop("attachments")
@@ -420,8 +419,40 @@ class BattleCog(commands.Cog):
         except discord.HTTPException:
             self.busy.discard(user.id)
             return False, "I can't post in this channel. Check my permissions (Send Messages, Attach Files)."
-        view.start_timer()
+        if site and site.get("ambush"):  # a few seconds to try to warp off
+            view.launch_at = int(time.time()) + AMBUSH_SECONDS
+            view.start_timer()
+        else:  # no lobby: the fight starts now, with whoever from your party has caught up
+            view.timer = asyncio.create_task(view.begin())
         return True, ""
+
+    def pull_party(self, view: LobbyView, leader) -> str | None:
+        """Bring the leader's party members who have caught up into this fight: they dock at the leader's station
+        (on foot) or warp to the leader's site (ship fights). Returns a note on who came and who didn't."""
+        from game import party as PARTY  # imported here: party is small, but keep battle's imports lean
+        now = time.time()
+        came, missed = [], []
+        foot = not view.site or view.site.get("foot")
+        for uid in PARTY.followers(leader.user_id, now)[:MAX_PARTY - 1]:
+            m = self.bot.db.get(uid)
+            if not m:
+                continue
+            if m.transit:
+                U.transit_tick(m, now)
+            why = "in another fight" if uid in self.busy else PARTY.catch_up(m, leader, foot)
+            if why:
+                missed.append(f"{m.name} ({why})")
+                continue
+            self.bot.db.save(m)
+            view.members.append(uid)
+            self.busy.add(uid)
+            came.append(m.name)
+        parts = []
+        if came:
+            parts.append(f"👥 From the party: {', '.join(came)}.")
+        if missed:
+            parts.append(f"-# Not this time: {', '.join(missed)}.")
+        return " ".join(parts) or None
 
     async def _frame(self, message, fighters, hp, effects, round_no, lines, text, color, view=None, banner=None,
                      banner_sub=None, title=None, active=None, labels=("SQUAD", "HOSTILES")):

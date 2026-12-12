@@ -88,7 +88,7 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   rolls of the relic table and ends the hack; 0 coherence ends it with what you have.
 - **Pirates:** each mini-game action adds threat 0.015 × (1 − sec)² (wormholes count as 0.0) and pirates
   arrive with probability = threat so far. Jumping into a system has a gate camp chance of 0.3 × (1 − sec)²,
-  which stops the autopilot there. Either way you get a 30-second distress lobby that launches by itself.
+  which stops the autopilot there. Either way you get 20 seconds to try to warp off before the fight starts by itself.
 - **Death:** the active ship and all its cargo are destroyed. Each cargo stack has a 50% chance that 25-75% of
   it survives in a wreck (2 hours, lootable by anyone). No ships left: a free Calder Skiff. You wake up at the
   station where your clone is (move it for free at any cloning bay).
@@ -222,3 +222,12 @@ Medic and Hacker basic attacks use TECH (`attack_stat` in classes.json).
 - PvP duels
 - Picking an advanced class as your starting class after reaching some milestone
 - Locked "gate" nodes that need a key item or a level
+
+## Parties (`game/party.py`, `cogs/party.py`)
+Up to 4 players. The leader invites from a player picker; the invitee gets a ping with Accept/Decline. Accepting
+warns first if the autopilot route to the leader crosses low or null-sec, then flies them there. Members follow the
+leader's jumps (if they were in the same system) and are pulled into every fight the leader starts once they've
+caught up (docked at the leader's station for fights on foot, at the leader's site for ship fights). There are no
+squad lobbies or mission-alert pings: fights start at once (ambushes give 20 seconds to warp off). Members can
+leave any time; the leader can remove members or disband; any button press keeps a party alive, and a party whose
+leader is idle for 20 minutes breaks up. Party state is shared world state (`world` table, key `parties`).

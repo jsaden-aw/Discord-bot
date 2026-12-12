@@ -2842,7 +2842,7 @@ def test_faint_relic_signals_need_scan_strength_and_die_with_your_ship():
 
 
 def test_station_screen_draws_everywhere_when_opened_in_a_server(tmp_path):
-    """A server user gets an Alerts button; with an Outfitter and a Security office the bottom row overflowed."""
+    """Every station screen has a Party button; with an Outfitter and a Security office the bottom row overflowed."""
     import cogs.menu as M
     from game.data import STATIONS
     from game.db import Database
@@ -2864,7 +2864,7 @@ def test_station_screen_draws_everywhere_when_opened_in_a_server(tmp_path):
             rows[i.item.row] = rows.get(i.item.row, 0) + 1
         assert all(n <= 5 for n in rows.values()), (sid, rows)
         labels = [getattr(i.item, "label", "") for i in screen["view"].children]
-        assert any(x.startswith("Alerts") for x in labels), sid
+        assert any(x.startswith("Party") for x in labels), sid
         for key in M._station_groups(c, st, set(st["services"]), True):
             g = M.group_screen(Bot(), user, c, key)
             assert len(g["view"].children) <= 25, (sid, key)
@@ -3494,3 +3494,78 @@ def test_guild_jobs_pay_credits_and_respect_the_band_floors():
     assert K.job_level(low, "brightwater_salvage") >= 22 and K.job_band("brightwater_salvage") == 2.0
     assert K.job_band("obsidian_cartel") == 3.0
     assert K.job_cr(low, "brightwater_salvage", 1) > 2 * K.job_cr(high, "bastion_mutiny", 1) * 0.9
+
+
+def test_party_invites_limits_leaving_kicking_and_idle_breakup():
+    from game import party as P
+    now = NOW
+    assert P.invite(1, 1, now)[0] is False
+    assert P.invite(1, 2, now)[0] and P.invites_for(2, now) == [1]
+    assert P.accept(3, 1, now)[0] is False  # not invited
+    assert P.accept(2, 1, now)[0] and P.followers(1, now) == [2] and P.is_leader(1, now)
+    assert P.invite(2, 9, now)[0] is False  # only the leader invites
+    assert P.invite(1, 3, now)[0] and P.invite(1, 4, now)[0]
+    assert not P.invite(1, 5, now)[0]  # 4 players, invites included
+    P.accept(3, 1, now), P.accept(4, 1, now)
+    assert len(P.party_of(1, now)["members"]) == 4
+    assert P.kick(1, 3, now)[0] and 3 not in P.party_of(1, now)["members"] and "removed" in P.news(3)
+    assert P.leave(4, now)[0] and P.party_of(4, now) is None
+    assert P.invite(1, 5, now)[0] and P.decline(5, 1)[0] and not P.invites_for(5, now)
+    P.touch(1, now + 600)
+    assert P.party_of(2, now + 600 + 19 * 60)  # 19 idle minutes: still together
+    assert P.party_of(2, now + 600 + 21 * 60) is None and "idle" in P.news(2)
+    P.invite(1, 2, now), P.accept(2, 1, now)
+    assert P.disband(1)[0] and P.party_of(2, now) is None and "disbanded" in P.news(2)
+
+
+def test_party_members_fly_to_the_leader_and_are_warned_about_low_sec():
+    from game import party as P
+    leader, mate = pilot(25, ship=True), pilot(25, ship=True)
+    leader.user_id, mate.user_id = 1, 2
+    dock_at(leader, "vashti_port")  # low-sec
+    dock_at(mate, "teshra_customs")
+    assert P.risky_systems(mate, leader.location)  # the route crosses low-sec
+    ok, msg = P.fly_to(mate, leader, NOW)
+    assert ok and mate.transit and mate.transit["path"][-1] == leader.location
+    assert P.catch_up(mate, leader, foot=True) == "still on the way"
+    near = pilot(25, ship=True)
+    dock_at(near, "teshra_customs")
+    assert P.risky_systems(near, "teshra") == []
+
+
+def test_a_leaders_fight_pulls_in_party_members_who_have_caught_up(tmp_path):
+    import asyncio
+    from cogs.battle import BattleCog, LobbyView
+    from game import party as P
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "p.db"))
+
+        def get_cog(self, name):
+            return None
+    bot = Bot()
+    cog = BattleCog.__new__(BattleCog)
+    cog.bot, cog.busy, cog.logs = bot, set(), {}
+    leader, near, far = (pilot(12, ship=True) for _ in range(3))
+    for uid, c in ((1, leader), (2, near), (3, far)):
+        c.user_id = uid
+    dock_at(leader, "teshra_customs")
+    dock_at(near, "port_calder")  # same system, another station
+    dock_at(far, "vashti_port")
+    for c in (leader, near, far):
+        bot.db.save(c)
+    for uid in (2, 3):
+        P.invite(1, uid, NOW)
+        P.accept(uid, 1, NOW)
+    user = type("U", (), {"id": 1, "display_name": "Lead", "name": "Lead"})()
+
+    async def run():
+        view = LobbyView(cog, user)
+        note = cog.pull_party(view, bot.db.get(1))
+        return view, note
+    view, note = asyncio.run(run())
+    assert view.members == [1, 2] and 2 in cog.busy and 3 not in cog.busy
+    assert bot.db.get(2).docked == "teshra_customs"  # came over to the leader's station
+    assert "on the way" in note and near.name in note
+    assert view.not_here(bot.db.get(2)) is None

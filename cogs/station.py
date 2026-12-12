@@ -370,6 +370,9 @@ async def _travel(interaction, arg):
     ok, msg = U.travel(c, arg, time.time(), random.Random())
     if not ok:
         return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + msg)))
+    if c.transit:  # party members who were with you follow you
+        from cogs.party import follow_leader  # imported here to avoid a circular import
+        msg = join(msg, *follow_leader(bot, c, arg, time.time()))
     await resolve(interaction, c, join(note, msg))  # shows the in-transit screen
     from cogs.menu import start_ride  # imported here to avoid a circular import
     start_ride(bot, interaction, c)

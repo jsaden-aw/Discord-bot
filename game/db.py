@@ -135,6 +135,8 @@ class Database:
         INV.attach(self)  # one world: the Xeno invasion everyone sees
         from . import security as SEC
         SEC.attach(self)  # level 1 security missions are shared by every pilot
+        from . import party as PARTY
+        PARTY.attach(self)  # parties outlive a restart
 
     # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
     def world(self, key: str) -> dict | None:

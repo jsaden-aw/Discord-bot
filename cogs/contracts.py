@@ -102,7 +102,7 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
         why = blocked(c, selected)
         locked = why is not None
         items.append(NavButton("contract_go", selected, label=why if locked else
-                               f"Sign up: post squad lobby", emoji="📝", row=1,
+                               "Start the job (your party comes too)", emoji="📝", row=1,
                                style=discord.ButtonStyle.success, disabled=locked))
     items += [NavButton("shop", "supply", label="Buy supplies", emoji="🧪", row=1),
               NavButton("hub", label="Back to station", emoji="⬅️", row=1)]

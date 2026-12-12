@@ -45,11 +45,11 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - The **station screen** lists what this station offers, one line per service, with your level, credits,
      LP and pending SP underneath.
    - Your **character card** shows your hero, stats, SP, LP, credits and loadout.
-   - ⚔️ **Deploy**: posts a squad lobby picture in the channel that others can **Join**.
+   - ⚔️ **Deploy**: starts the fight in the channel straight away, with any party members who've caught up.
      The battle then plays out as a picture that redraws every round (HP bars, buffs, debuffs, combat log).
    - 🧠 **Skill board**: a zoomed picture around your part of the board (🗺️ **Whole board**
      shows all of it). Pick a glowing node from the menu to unlock it. 📘 **Stats & statuses** explains everything.
-   - 🔔 **Mission alerts**: opt in to be @pinged whenever someone in this server opens a squad lobby.
+   - 👥 **Parties**: invite up to 3 players. They fly to you, follow your jumps and join your fights automatically.
    - 🚀 **License board** (on the station screen next to the Skill board): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
      speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:
@@ -107,7 +107,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 🔐 **Hacking** relic sites is a mini-game too: open nodes next to ones you've opened; numbers show the
      distance to the core, firewalls burn your virus's coherence, caches and the core pay out.
    - 🏴‍☠️ **Pirates**: the lower the security, the likelier a **gate camp** when you jump in, and the faster
-     pirates show up while you mine or hack. Either way it's a fight in a short distress lobby squadmates can join.
+     pirates show up while you mine or hack. Either way it's a fight: you get a few seconds to try to warp off, and party members nearby come along.
    - 🎖️ **Class combos**: every pair and trio of class licenses has its own title (`data/class_combos.json`).
    - 🏭 **Industry**: buy blueprints, run timed manufacturing jobs from minerals in your hold: supplies, gear,
      ship upgrades and rigs, even ships (`data/blueprints.json`).
