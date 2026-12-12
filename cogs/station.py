@@ -889,11 +889,13 @@ def modshop_screen(c: Character, note: str | None = None) -> dict:
              "🔒 needs a License board node first.",
              "🔴 **High:** weapons, miners, neutralizers, Nosferatus, remote repairers, drones",
              "🔵 **Mid:** shields, capacitor, propulsion, targeting, electronic warfare, webs",
-             "🟠 **Low:** armor, damage and cargo upgrades · 🔧 **Rigs** · 💠 **Charges**",
+             "🟠 **Low:** armor, damage and cargo upgrades · 💠 **Charges** (ammo for your weapons)",
+             "🔩 **Rigs:** permanent upgrades in your ship's rig slots: shield, armor, hull, capacitor, targeting, "
+             "cargo, mining and warp. Advanced rigs are built, not bought.",
              "Bought modules go into this station's storage: fit them from the 🛸 Hangar. Sell spares on the 🏪 Exchange.",
              f"\n💰 {c.gold:,} Cr"]
     groups = (("high", ("high",), "Buy a high slot module…"), ("mid", ("mid",), "Buy a mid slot module…"),
-              ("low", ("low", "rig", "charge"), "Buy a low slot module, rig or charge…"))
+              ("low", ("low", "charge"), "Buy a low slot module or charge…"), ("rig", ("rig",), "Buy a rig…"))
     items: list[discord.ui.Item] = []
     if not needs_ship(c) and (U.has_service(c, "shipyard") or U.has_service(c, "outfit")):
         for row, (key, slots, ph) in enumerate(groups):
@@ -903,8 +905,9 @@ def modshop_screen(c: Character, note: str | None = None) -> dict:
                     label=f"{PARTS[k]['name']} · {PARTS[k]['price']:,} Cr"[:100], value=f"part.{k}",
                     emoji=("⛏️" if PARTS[k].get("role") == "miner" else U.SLOT_ICON[U.part_slot(k)]) if fits(k) else "🔒",
                     description=PARTS[k]["desc"][:100]) for k in ks][:25], placeholder=ph, row=row))
-    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=3), NavButton("hub", row=3, **BACK)]
-    items += market_tabs(c, "modshop")
+    tabs = market_tabs(c, "modshop")
+    buttons = [NavButton("hangar", label="Hangar", emoji="🛸", row=4), NavButton("hub", row=4, **BACK)]
+    items += tabs + buttons[-(5 - len(tabs)):]  # one row of 5: tabs first, then Back (and Hangar if it fits)
     return embed_screen("🔧 Ship modules, rigs and charges", "\n".join(lines), nav_view(*items), note, discord.Color.from_rgb(120, 170, 255))
 
 
@@ -918,7 +921,7 @@ async def _buy_module(interaction, arg):
               modshop_screen)
 
 
-for _k in ("high", "mid", "low"):
+for _k in ("high", "mid", "low", "rig"):
     action(f"buy_{_k}")(_buy_module)
 
 

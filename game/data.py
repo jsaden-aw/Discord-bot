@@ -99,8 +99,8 @@ def _price_crafted_goods() -> None:
             continue
         p = table[pid]
         p.setdefault("base_price", p.get("price"))
-        if bp.get("needs") == "bp_tier2" and kind in ("item", "part"):
-            p["crafted"] = True
+        if bp.get("needs") == "bp_tier2" and kind in ("item", "part") and not p.get("shop"):
+            p["crafted"] = True  # "shop": true keeps a part on sale even though its blueprint needs Tech II know-how
         if p.get("price") is not None:
             p["price"] = max(p["price"], _nice(build_cost(kind, pid) * CRAFT_VALUE * SHOP_OVER_VALUE))
 

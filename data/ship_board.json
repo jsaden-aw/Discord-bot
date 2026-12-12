@@ -2115,6 +2115,126 @@
     55.01,
     36.1
    ]
+  },
+  "lic_shield_rig": {
+   "name": "Shield Extender Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_shield_rig": 1
+   },
+   "desc": "Fit the Shield Extender Rig: In fights: +350 shield · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    51.6,
+    68.2
+   ]
+  },
+  "lic_armor_rig": {
+   "name": "Trimark Armor Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_armor_rig": 1
+   },
+   "desc": "Fit the Trimark Armor Rig: In fights: +350 armor · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    40.6,
+    66.0
+   ]
+  },
+  "lic_cap_rig": {
+   "name": "Capacitor Control Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_cap_rig": 1
+   },
+   "desc": "Fit the Capacitor Control Rig: In fights: +40 capacitor, +4 capacitor per turn · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_shield_rig",
+   "pos": [
+    56.0,
+    71.0
+   ]
+  },
+  "lic_targeting_rig": {
+   "name": "Targeting Ambit Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_targeting_rig": 1
+   },
+   "desc": "Fit the Targeting Ambit Rig: In fights: +4% ACC, +3% CRIT · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_armor_rig",
+   "pos": [
+    36.2,
+    61.6
+   ]
+  },
+  "lic_shield_rig_t2": {
+   "name": "Shield Extender Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_shield_rig_t2": 1
+   },
+   "desc": "Fit the Shield Extender Rig II: In fights: +560 shield · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "lic_shield_rig",
+   "pos": [
+    49.0,
+    71.5
+   ]
+  },
+  "lic_armor_rig_t2": {
+   "name": "Trimark Armor Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_armor_rig_t2": 1
+   },
+   "desc": "Fit the Trimark Armor Rig II: In fights: +560 armor · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "lic_armor_rig",
+   "pos": [
+    38.3,
+    69.3
+   ]
+  },
+  "lic_cap_rig_t2": {
+   "name": "Capacitor Control Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_cap_rig_t2": 1
+   },
+   "desc": "Fit the Capacitor Control Rig II: In fights: +64 capacitor, +6 capacitor per turn · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_cap_rig",
+   "pos": [
+    59.5,
+    69.5
+   ]
+  },
+  "lic_targeting_rig_t2": {
+   "name": "Targeting Ambit Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_targeting_rig_t2": 1
+   },
+   "desc": "Fit the Targeting Ambit Rig II: In fights: +6% ACC, +5% CRIT · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_targeting_rig",
+   "pos": [
+    33.0,
+    66.5
+   ]
   }
  },
  "links": [
@@ -2633,6 +2753,38 @@
   [
    "lic_hollow_choir",
    "lic_penitent"
+  ],
+  [
+   "lic_shield_rig",
+   "sk_rigging"
+  ],
+  [
+   "lic_armor_rig",
+   "sk_rigging"
+  ],
+  [
+   "lic_cap_rig",
+   "lic_shield_rig"
+  ],
+  [
+   "lic_armor_rig",
+   "lic_targeting_rig"
+  ],
+  [
+   "lic_shield_rig",
+   "lic_shield_rig_t2"
+  ],
+  [
+   "lic_armor_rig",
+   "lic_armor_rig_t2"
+  ],
+  [
+   "lic_cap_rig",
+   "lic_cap_rig_t2"
+  ],
+  [
+   "lic_targeting_rig",
+   "lic_targeting_rig_t2"
   ]
  ]
 }
