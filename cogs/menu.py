@@ -871,7 +871,7 @@ def pilot_screen(c) -> dict:
                 "Pays SP. A wipe counts as death: spend or insure your SP first."
                 + ("" if c.docked == "port_calder" else "\n-# Juno's at Port Calder: dock there to go."))
     else:
-        text = f"{who}\n> {pilot_line(c.level, wren=wren)}"
+        text = f"{who}\n> {pilot_line(c.level, wren=wren, c=c)}"
     return image_screen(render_pilot(c), view, text=text, filename="pilot.png")
 
 

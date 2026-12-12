@@ -368,7 +368,7 @@ class ContractRun:
                     report[uid] += (f"\n📡 **Chapter {J.number(self.cid)}/3 cleared.** Talk to 🚀 **Juno** at Port "
                                     "Calder for the next one.")
             lines = [f"🏛️ **Guild job complete: {name}!** Each crew member gets about **+{sp:,} SP**." + politics,
-                     radio(RADIO_WIN, wren=self.wren)]
+                     radio(RADIO_WIN, wren=self.wren, ship=False)]
             if self.cid in J.CHAPTERS:
                 lines[1] = f"📻 **Juno:** {JUNO_CHAPTERS[J.number(self.cid) - 1][2]}"
             color, banner, sub = discord.Color.gold(), "JOB DONE", f"+{sp:,} SP each"
@@ -378,7 +378,7 @@ class ContractRun:
             color, banner, sub = discord.Color.light_grey(), "RETREAT", f"Pulled out after fight {self.stage + 1}/{n}"
         else:
             lines = [f"💀 **Squad lost** at fight {self.stage + 1}/{n} ({self.con['stages'][self.stage]}). "
-                     "Everyone wakes up in their clone.", radio(RADIO_LOSS, wren=self.wren)]
+                     "Everyone wakes up in their clone.", radio(RADIO_LOSS, wren=self.wren, ship=False)]
             for uid in self.fighters:
                 c = self.bot.db.get(uid)
                 if not c:

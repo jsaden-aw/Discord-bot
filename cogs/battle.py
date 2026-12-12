@@ -432,7 +432,7 @@ class BattleCog(commands.Cog):
 
     async def animate_fight(self, message, live: "LiveLog | None", players: list[Fighter], enemies: list[Fighter],
                             contact: str, stage: str | None = None, wren: bool = False,
-                            duel: bool = False):
+                            duel: bool = False, danger: bool = False):
         """Work out a fight, then replay it round by round on the battle picture and in the live log.
 
         Fighters keep whatever HP and effects they come in with (city contracts carry them between stages).
@@ -456,7 +456,7 @@ class BattleCog(commands.Cog):
             opener = f"⚔️ {players[0].name} vs {enemies[0].name}"
             first = f"⚔️ **Duel!** {players[0].name} vs {enemies[0].name}"
         else:
-            chatter = radio(RADIO_CONTACT, wren=wren)
+            chatter = radio(RADIO_CONTACT, wren=wren, ship=bool(players and players[0].layers), danger=danger)
             opener = f"🚨 Hostiles detected: {foes}"
             first = f"🚨 **{contact}** Hostiles incoming: {foes}"
         await self._frame(message, result.fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}", ORANGE,
@@ -537,7 +537,9 @@ class BattleCog(commands.Cog):
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Work out the whole fight first, then replay it round by round.
-        result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren)
+        danger = U.in_wormhole(chars[0]) or here.get("sec", 1.0) < 0.5  # lowsec, nullsec and wormholes
+        result, rounds, live = await self.animate_fight(message, None, players, enemies, "Contact!", wren=wren,
+                                                        danger=danger)
 
         end_hp = {f.user_id: (f.integrity() if in_ship else hp / max(1, f.max_hp))
                   for f, hp in zip(result.fighters, result.hp_after_round[-1]) if f.user_id}
@@ -606,12 +608,12 @@ class BattleCog(commands.Cog):
                 if news:
                     lines.append(news)
                     report = {uid: f"{r}\n{news}" for uid, r in report.items()}
-            lines.append(radio(RADIO_WIN, wren=wren))
+            lines.append(radio(RADIO_WIN, wren=wren, ship=in_ship))
             color, banner, sub = discord.Color.green(), "VICTORY", f"+{pts:,} {unit}  ·  +{gold} CR"
         elif result.winner == "enemies":
             lines = ["💀 **Squad lost.** Everyone wakes up in their clone. Unspent SP is gone."
                      + ("" if in_ship else " Your ships are flown back to you."),
-                     radio(RADIO_LOSS, wren=wren)]
+                     radio(RADIO_LOSS, wren=wren, ship=in_ship)]
             color, banner, sub = discord.Color.red(), "SQUAD LOST", "Clones activated"
             report = {}
             for c in chars:
