@@ -1,7 +1,7 @@
 """A small web server that runs inside the bot and serves the browser pages.
 
 Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🛠️ Profession boards (/professions?p=mining),
-the 🌌 Star map (/map), your 🪪 Pilot profile (/profile), the 📖 Ship catalog (/ships), 📈 Trade routes (/trade), the 🏭 Crafting tree
+the 🌌 Star map (/map), your 🪪 Pilot profile (/profile), the 📖 Ship catalog with every module and rig (/ships), 📈 Trade routes (/trade), the 🏭 Crafting tree
 (/crafting), 🏰 My structures (/structures) and 🏆 Leaderboards (/leaders). The boards are all the same page (index.html) pointed
 at a different tree.
 
@@ -30,7 +30,7 @@ LINK_TTL = 10 * 60  # seconds a login link stays valid
 SESSION_TTL = 12 * 60 * 60
 COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
-         "profile": "/profile", "ships": "/ships", "trade": "/trade", "crafting": "/crafting",
+         "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": f"/professions?p={pid}" for pid in PROF_TREES})
 

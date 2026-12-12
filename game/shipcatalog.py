@@ -1,7 +1,7 @@
 """The ship catalog's data: every hull grouped into lines you can grow along, license status and how to get each one.
 Used by the 📖 Ship catalog screen in Discord and the browser page."""
 from . import universe as U
-from .data import BLUEPRINTS, FACTIONS, HULLS
+from .data import BLUEPRINTS, FACTIONS, HULLS, PARTS, STATIONS
 from .professions import SHIP_TREE, perk
 
 LINES = {  # key: (title, emoji, what the line is for, hulls from small to big)
@@ -69,6 +69,55 @@ def line_of(hull: str) -> str:
     return next((k for k, v in LINES.items() if hull in v[3]), "starter")
 
 
+PART_GROUPS = {"high": "🔴 High slot", "mid": "🔵 Mid slot", "low": "🟠 Low slot", "rig": "🔩 Rig", "charge": "💠 Charge"}
+PART_TIER = {0: "Civilian", 1: "Tech I", 2: "Tech II", 3: "Tech III", "adv": "Advanced"}
+
+
+def _part_license(c, pid: str) -> tuple[bool, str]:
+    p = PARTS[pid]
+    if not p.get("license"):
+        return True, "no license needed"
+    node = next((k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get(p["license"])), None)
+    have = bool(perk(c, p["license"]))
+    if have:
+        return True, "✅ licensed"
+    return False, (f"🔒 License board: {SHIP_TREE.nodes[node]['name']} ({SHIP_TREE.cost(node):,} LP)" if node else "🔒 license")
+
+
+def _part_blueprint(pid: str) -> dict | None:
+    return next((dict(b, id=k) for k, b in BLUEPRINTS.items() if isinstance(b, dict)
+                 and b.get("makes", [None, None])[:2] == ["part", pid]), None)
+
+
+def part_catalog(c) -> list[dict]:
+    """Every ship module, rig and charge: what it does, its slot and tier, whether you can fit it and how to get it."""
+    shops = sorted(st["name"] for st in STATIONS.values()
+                   if {"shipyard", "outfit"} & set(st.get("services", [])))
+    out = []
+    for pid, p in PARTS.items():
+        have, lic = _part_license(c, pid)
+        slot = U.part_slot(pid)
+        get = []
+        if p.get("price") and not p.get("crafted"):
+            get.append(f"🛒 {p['price']:,} Cr at any module shop ({len(shops)} stations: {', '.join(shops)})")
+        bp = _part_blueprint(pid)
+        if bp:
+            how = ("invent it from the Tech I blueprint (🧪 Industry)" if bp.get("invented_from")
+                   else f"blueprint {bp['price']:,} Cr at an industry office, or found in fights")
+            get.append(f"🏭 build it: {how}")
+        if p.get("crafted") or not p.get("price"):
+            get.append("🏪 or buy one from another pilot on the Exchange")
+        out.append({"id": pid, "name": p["name"], "slot": slot, "group": PART_GROUPS.get(slot, slot),
+                    "tier": PART_TIER.get(p.get("tier"), str(p.get("tier", ""))), "desc": p.get("desc", ""),
+                    "price": p["price"] if p.get("price") and not p.get("crafted") else None,
+                    "licensed": have, "license": lic, "get": get or ["Not sold anywhere."]})
+    order = list(PART_GROUPS)
+    tiers = ["Civilian", "Tech I", "Tech II", "Advanced", "Tech III"]
+    out.sort(key=lambda m: (order.index(m["slot"]) if m["slot"] in order else 9,
+                            tiers.index(m["tier"]) if m["tier"] in tiers else 9, m["name"]))
+    return out
+
+
 def catalog(c) -> dict:
     """Everything the browser page shows, for this pilot."""
     ships = {}
@@ -89,4 +138,4 @@ def catalog(c) -> dict:
                        "owned": sum(1 for s in c.ships if s["hull"] == hull),
                        "get": how_to_get(hull).replace("**", "").split("\n"), "line": line_of(hull)}
     return {"lines": [{"id": k, "title": v[0], "emoji": v[1], "blurb": v[2], "ships": v[3]} for k, v in LINES.items()],
-            "ships": ships, "lp": c.ap}
+            "ships": ships, "lp": c.ap, "modules": part_catalog(c)}

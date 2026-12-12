@@ -17,6 +17,7 @@ def catalog_screen(c, note: str | None = None) -> dict:
                                       for key, (title, emoji, blurb, _) in LINES.items()],
                        placeholder="Pick a line…", row=0),
              NavButton("web", "ships", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
+             NavButton("web", "modules", label="Modules & rigs", emoji="🔧", row=1),
              NavButton("ship_board", label="License board", emoji="🚀", row=1),
              NavButton("hub", label="Back", emoji="⬅️", row=1)]
     return embed_screen("📖 Ship catalog", "\n".join(lines), nav_view(*items), note, class_color(c.class_info))

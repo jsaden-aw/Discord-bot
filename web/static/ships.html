@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nebulizer · Ship Catalog</title>
+<title>Nebulizer · Ship Catalog &amp; Modules</title>
 <style>
   :root {
     --panel: rgba(12, 16, 32, 0.82);
@@ -98,6 +98,23 @@
   th { color: var(--muted); font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
   td.best { color: var(--good); font-weight: 800; }
   td .rm { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; }
+  /* modules & rigs */
+  .mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 16px; }
+  .mod { border-radius: 14px; padding: 12px 14px; cursor: pointer; background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+         border: 1px solid rgba(255,255,255,.07); transition: border-color .2s, transform .2s; }
+  .mod:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .mod .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .mod .name { font-weight: 800; font-size: 16px; }
+  .mod .grp { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .mod .d { font-size: 13.5px; line-height: 1.45; margin-top: 8px; color: #cfd6f5; }
+  .mod .get { margin-top: 8px; display: none; }
+  .mod.open .get { display: block; }
+  .mod .get li { font-size: 12.5px; padding: 7px 10px; }
+  .price { font-size: 12px; font-weight: 800; color: #fde68a; white-space: nowrap; }
+  .price.craft { color: #c4b5fd; }
+  #search { font-family: var(--font); font-size: 14px; padding: 7px 14px; border-radius: 99px; border: 1px solid var(--edge);
+            background: rgba(12,16,32,.7); color: var(--text); min-width: 220px; outline: none; }
+  #search:focus { border-color: var(--accent); }
   .err { text-align: center; color: var(--muted); padding: 120px 20px; font-size: 18px; line-height: 1.6; }
   @media (min-width: 1100px) { body.drawer main { margin-right: 450px; } }
   main { transition: margin .35s cubic-bezier(.2,.8,.2,1); }
@@ -120,6 +137,7 @@ const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 const fmt = n => typeof n === "number" ? (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 })) : n;
 let D = null, filter = "all", only = "all", selected = null, compare = [];
+let view = location.hash === "#modules" ? "modules" : "ships", slotOnly = "all", modFilter = "all", query = "", openMods = new Set();
 
 // drifting starfield
 const bg = $("bg"), bx = bg.getContext("2d");
@@ -218,7 +236,51 @@ function card(s) {
     <div class="tags">${tags}</div></div>`;
 }
 
+const viewBar = () => `<div class="bar">
+    <button class="pill ${view === "ships" ? "on" : ""}" data-view="ships">🚀 Ships</button>
+    <button class="pill ${view === "modules" ? "on" : ""}" data-view="modules">🔧 Modules &amp; rigs</button></div>`;
+
+function modShown(m) {
+  if (slotOnly !== "all" && m.slot !== slotOnly) return false;
+  if (modFilter === "fit" && !m.licensed) return false;
+  if (modFilter === "lock" && m.licensed) return false;
+  if (modFilter === "buy" && m.price == null) return false;
+  const q = query.trim().toLowerCase();
+  return !q || (m.name + " " + m.desc + " " + m.tier).toLowerCase().includes(q);
+}
+
+function modCard(m) {
+  return `<div class="mod ${openMods.has(m.id) ? "open" : ""}" data-mod="${m.id}">
+    <div class="top"><div class="name">${esc(m.name)}</div>
+      ${m.price != null ? `<span class="price">🛒 ${fmt(m.price)} Cr</span>` : `<span class="price craft">🏭 crafted</span>`}</div>
+    <div class="grp">${esc(m.group)} · ${esc(m.tier)}</div>
+    <div class="d">${esc(m.desc)}</div>
+    <div class="tags">${m.licensed ? `<span class="tag ok">✅ You can fit it</span>` : `<span class="tag lock">${esc(m.license)}</span>`}</div>
+    <ul class="get">${m.get.map(g => `<li>${esc(g)}</li>`).join("")}</ul></div>`;
+}
+
+function renderMods() {
+  const groups = [["all", "All"], ["high", "🔴 High"], ["mid", "🔵 Mid"], ["low", "🟠 Low"], ["rig", "🔩 Rigs"], ["charge", "💠 Charges"]];
+  const list = D.modules.filter(modShown);
+  $("main").innerHTML = `
+    <section id="head" class="panel">
+      <div><h1>🔧 Modules &amp; rigs</h1>
+        <p>Everything you can fit to a ship: what it does, its slot and tech level, and how to get it. Click a card for where
+        to buy or build it. 🔒 ones need their node on the 🚀 License board before you can fit them.</p></div>
+      <span class="chip">🚀 ${fmt(D.lp)} LP to spend</span>
+    </section>
+    ${viewBar()}
+    <div class="bar">${groups.map(([k, t]) => `<button class="pill ${slotOnly === k ? "on" : ""}" data-slot="${k}">${t}</button>`).join("")}</div>
+    <div class="bar">
+      ${[["all", "Show all"], ["fit", "✅ I can fit"], ["lock", "🔒 Still locked"], ["buy", "🛒 Sold in shops"]].map(([k, t]) =>
+        `<button class="pill ${modFilter === k ? "on" : ""}" data-modf="${k}">${t}</button>`).join("")}
+      <span class="gap"></span><input id="search" type="search" placeholder="Search modules…" value="${esc(query)}">
+    </div>
+    <div class="mods">${list.length ? list.map(modCard).join("") : `<div class="err" style="grid-column:1/-1;padding:40px">Nothing matches.</div>`}</div>`;
+}
+
 function render() {
+  if (view === "modules") { closeDetail(); return renderMods(); }
   const lines = D.lines.filter(l => only === "all" || l.id === only);
   $("main").innerHTML = `
     <section id="head" class="panel">
@@ -227,6 +289,7 @@ function render() {
         add ships to compare them side by side. 🔒 ships need their node on the 🚀 License board first.</p></div>
       <span class="chip">🚀 ${fmt(D.lp)} LP to spend</span>
     </section>
+    ${viewBar()}
     <div class="bar">
       <button class="pill ${only === "all" ? "on" : ""}" data-line="all">All lines</button>
       ${D.lines.map(l => `<button class="pill ${only === l.id ? "on" : ""}" data-line="${l.id}">${l.emoji} ${esc(l.title)}</button>`).join("")}
@@ -297,9 +360,13 @@ function closeDetail() {
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-id],[data-line],[data-filter],[data-rm],#clear,#cmp,.x");
+  const t = e.target.closest("[data-id],[data-line],[data-filter],[data-rm],[data-view],[data-slot],[data-modf],[data-mod],#clear,#cmp,.x");
   if (!t) return;
-  if (t.dataset.id) openDetail(t.dataset.id);
+  if (t.dataset.view) { view = t.dataset.view; history.replaceState(null, "", view === "modules" ? "#modules" : "#"); render(); }
+  else if (t.dataset.slot) { slotOnly = t.dataset.slot; render(); }
+  else if (t.dataset.modf) { modFilter = t.dataset.modf; render(); }
+  else if (t.dataset.mod) { const id = t.dataset.mod; openMods.has(id) ? openMods.delete(id) : openMods.add(id); t.classList.toggle("open"); }
+  else if (t.dataset.id) openDetail(t.dataset.id);
   else if (t.dataset.line) { only = t.dataset.line; render(); }
   else if (t.dataset.filter) { filter = t.dataset.filter; render(); }
   else if (t.dataset.rm) { compare = compare.filter(x => x !== t.dataset.rm); renderCompare(); if (selected) openDetail(selected); }
@@ -311,6 +378,13 @@ document.addEventListener("click", e => {
   else if (t.classList.contains("x")) closeDetail();
 });
 addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+document.addEventListener("input", e => {
+  if (e.target.id !== "search") return;
+  query = e.target.value;
+  const at = e.target.selectionStart;
+  renderMods();
+  const box = $("search"); box.focus(); box.setSelectionRange(at, at);
+});
 
 fetch("/api/ships").then(r => r.json().then(j => [r.status, j])).then(([status, j]) => {
   if (status !== 200) {

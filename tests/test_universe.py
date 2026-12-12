@@ -3402,3 +3402,12 @@ def test_every_guild_office_posts_jobs():
     for k, con in CONTRACTS.items():
         assert set(con["enemies"]) | {con["boss"]} <= ids, k
         assert con["system"] == STATIONS[con["station"]]["system"], k
+
+
+def test_module_catalog_lists_every_part_with_a_description():
+    from game.shipcatalog import part_catalog
+    mods = part_catalog(pilot())
+    assert {m["id"] for m in mods} == set(PARTS)
+    assert all(m["desc"] and m["get"] for m in mods)
+    rig = next(m for m in mods if m["id"] == "shield_rig")
+    assert rig["price"] and rig["slot"] == "rig" and not rig["licensed"]
