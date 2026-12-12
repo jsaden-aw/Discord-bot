@@ -133,6 +133,8 @@ class Database:
         U.BELTS = self  # every player mines the same belts
         from . import invasion as INV
         INV.attach(self)  # one world: the Xeno invasion everyone sees
+        from . import security as SEC
+        SEC.attach(self)  # level 1 security missions are shared by every pilot
 
     # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
     def world(self, key: str) -> dict | None:

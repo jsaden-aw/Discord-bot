@@ -1700,7 +1700,7 @@ def test_security_missions_levels_pay_and_standing():
     now = NOW
     assert SEC.office("port_calder") is None and SEC.offers("port_calder", now) == []
     high = SEC.offers("teshra_customs", now)
-    assert [m["level"] for m in high] == [1, 1, 2, 2, 3] and all(m["faction"] == "concord" for m in high)
+    assert [m["level"] for m in high] == [1, 1, 1, 2, 2, 3] and all(m["faction"] == "concord" for m in high)
     assert {m["level"] for m in SEC.offers("vashti_port", now)} <= {3, 4}
     c = pilot(12, ship=True)
     dock_at(c, "teshra_customs")
@@ -1725,6 +1725,28 @@ def test_security_missions_levels_pay_and_standing():
     c.standing["concord"] = 0.5
     assert SEC.accept(c, high[1]["id"], now)[0]
     assert SEC.abandon(c, high[1]["id"])[0] and U.standing(c, "concord") < 0.5
+
+
+def test_level_1_security_missions_are_shared_and_respawn_elsewhere():
+    from game import security as SEC
+    now = NOW
+    board = SEC.offers("teshra_customs", now)
+    l1 = [m for m in board if m["level"] == 1]
+    assert len(l1) == 3 and SEC.site_for(l1[0])["toughness"] > 1
+    c, other = pilot(12, ship=True), pilot(12, ship=True)
+    dock_at(c, "teshra_customs")
+    dock_at(other, "teshra_customs")
+    ok, msg = SEC.accept(c, l1[0]["id"], now)
+    assert ok and "new level 1 mission" in msg
+    assert all(m["id"] != l1[0]["id"] for m in SEC.offers("teshra_customs", now))  # gone for everyone
+    assert not SEC.accept(other, l1[0]["id"], now)[0]
+    new = [m for sid in SEC.high_offices() for m in SEC.offers(sid, now) if m["id"].startswith("r")]
+    assert len(new) == 1 and new[0]["station"] != "teshra_customs" and new[0]["level"] == 1
+    dock_at(other, new[0]["station"])
+    assert SEC.accept(other, new[0]["id"], now)[0]  # the replacement can be taken, and makes another
+    assert sum(m["id"].startswith("r") for sid in SEC.high_offices() for m in SEC.offers(sid, now)) == 1
+    later = now + SEC.BOARD_HOURS * 3600
+    assert not any(m["id"].startswith("r") for m in SEC.offers("teshra_customs", later))  # boards turn over
 
 
 def test_combat_anomalies_vary_and_harder_fights_pay_more_lp():
@@ -1777,7 +1799,7 @@ def test_ship_balance_guards():
     from game import security as SEC
     from game.combat import Fighter, pick_enemies, run_battle
 
-    def wins(hull, upgrades, level, sec, n=20):
+    def wins(hull, upgrades, level, sec, n=20, toughness=1.0):
         won = 0
         for i in range(n):
             c = pilot(12)
@@ -1785,11 +1807,12 @@ def test_ship_balance_guards():
             s["upgrades"] = upgrades
             c.ships, c.active_ship = [s], 0
             en = pick_enemies(level, 1, random.Random(i), [level],
-                              pool_ids=U.ship_enemy_pool({"sec": sec}, None, level), squad_bonus=0)
+                              pool_ids=U.ship_enemy_pool({"sec": sec}, None, level), squad_bonus=0,
+                              toughness=toughness)
             won += run_battle([Fighter.from_ship(c)], en, seed=i).winner == "players"
         return won / n
 
-    assert wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[1], 0.9) >= 0.7
+    assert 0.6 <= wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[1], 0.9, n=40, toughness=SEC.TOUGHNESS[1]) < 0.95
     assert wins("halberd", ["pulse_laser", "pulse_laser", "shield_booster", "weapon_battery"],
                 SEC.ENEMY_LEVEL[2], 0.8) >= 0.9
     assert wins("rustwing", list(U.STARTER_FIT), SEC.ENEMY_LEVEL[3], 0.8) <= 0.1  # level 3 is not for starters

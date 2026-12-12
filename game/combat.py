@@ -323,7 +323,7 @@ def threat_budget(levels: list[int]) -> int:
 
 def pick_enemies(party_level: float, party_size: int, rng: random.Random,
                  levels: list[int] | None = None, pool_ids: list[str] | None = None,
-                 budget_scale: float = 1.0, squad_bonus: float = 1.0) -> list[Fighter]:
+                 budget_scale: float = 1.0, squad_bonus: float = 1.0, toughness: float = 1.0) -> list[Fighter]:
     """Pick an enemy group worth about threat_budget() for this squad.
 
     Enemies come from the strongest few the party is ready for (level up to party level + 1).
@@ -365,7 +365,8 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random,
             label = f"{label} {chr(ord('A') + seen.get(e['name'], 0))}"
             seen[e["name"]] = seen.get(e["name"], 0) + 1
         gap = max(0.0, party_level - e["level"]) + extra / max(1, e["level"])
-        scale = (1 + SCALE_PER_LEVEL * gap + past_top) * (1 + SQUAD_BONUS * (party_size - 1) * squad_bonus)
+        scale = ((1 + SCALE_PER_LEVEL * gap + past_top) * (1 + SQUAD_BONUS * (party_size - 1) * squad_bonus)
+                 * toughness)  # a site can field tougher hostiles than its level (level 1 security missions)
         fighters.append(Fighter.from_enemy(e, label, scale=round(scale, 2)))
     return fighters
 

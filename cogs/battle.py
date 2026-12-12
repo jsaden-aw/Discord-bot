@@ -533,7 +533,8 @@ class BattleCog(commands.Cog):
             enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
                                    squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
                                    budget_scale=(U.ship_squad_budget(len(chars)) if in_ship
-                                                 else (site or {}).get("budget", 1.0)))
+                                                 else (site or {}).get("budget", 1.0)),
+                                   toughness=(site or {}).get("toughness", 1.0))
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Work out the whole fight first, then replay it round by round.

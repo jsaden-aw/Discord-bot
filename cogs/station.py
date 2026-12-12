@@ -1238,7 +1238,8 @@ def security_screen(c: Character, note: str | None = None) -> dict:
     lines += ["", f"**Your missions** ({len(mine)}/{SEC.MAX_ACTIVE})"]
     lines += [SEC.describe(m, c) for m in mine] or ["None yet."]
     lines += ["", "-# Level 1: any armed ship · level 2: a frigate · level 3: a battlecruiser or a squad · level 4: "
-                  "a battleship. High-sec offices post levels 1-3; low and null-sec ones level 3-4. Your ship's "
+                  "a battleship. High-sec offices post levels 1-3; low and null-sec ones level 3-4. Level 1 missions are "
+                  "shared: once someone takes one it's gone, and a new one turns up at another office. Your ship's "
                   "fight level is on the 🛸 Hangar screen."]
     items: list[discord.ui.Item] = []
     if board:

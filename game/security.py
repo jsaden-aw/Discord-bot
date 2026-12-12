@@ -3,7 +3,11 @@
 Each faction station posts a few missions every BOARD_HOURS hours, the same for every pilot. A mission has a level:
 high-sec stations post levels 1-3, low and null-sec stations levels 3-4. Accepting one puts a personal combat site
 (your "mission pocket") in that system or a neighbouring one. Warp there and engage it like any combat site:
-squadmates in the system can join the fight. Win, and the faction pays credits and LP on top of the fight's own pay,
+squadmates in the system can join the fight.
+
+Level 1 missions are shared by everyone: when a pilot takes one it leaves the board for every pilot, and a fresh
+level 1 mission turns up at another high-sec office (see the shared pool below). The pool resets when the boards
+turn over. Win, and the faction pays credits and LP on top of the fight's own pay,
 and your standing with them goes up (and down with their enemy, see universe.work_for).
 
 Level 1 is for any armed ship (the Rustwing included), level 2 for a frigate, level 3 for a battlecruiser or a squad
@@ -16,20 +20,73 @@ from . import universe as U
 from .data import FACTIONS, STATIONS, SYSTEMS
 
 BOARD_HOURS = 4
-OFFERS = 5
+OFFERS = 6
 MAX_ACTIVE = 2
 DEADLINE_HOURS = 48
 ENEMY_LEVEL = {1: 3, 2: 9, 3: 15, 4: 21}  # enemy ship level for each mission level
+TOUGHNESS = {1: 1.1}  # level 1 hostiles hit and soak a little harder than open-space ones
 RECOMMENDED = {1: "any armed ship (a Rustwing will do)", 2: "a frigate", 3: "a battlecruiser, or frigates in a squad",
                4: "a battleship, or a squad"}
-CREDITS = {1: 900, 2: 3500, 3: 11000, 4: 28000}
-BONUS_LP = {1: 15, 2: 35, 3: 70, 4: 120}
+CREDITS = {1: 1200, 2: 3500, 3: 11000, 4: 28000}
+BONUS_LP = {1: 20, 2: 35, 3: 70, 4: 120}
 STANDING = {1: 0.08, 2: 0.15, 3: 0.25, 4: 0.4}
 NAMES = {
     "pirate": ["Reaver Spotters", "Smuggler Interception", "Pirate Nest", "Stolen Freighter", "Raider Staging Post",
                "Blockade Runner", "Reaver Hideaway"],
     "drone": ["Rogue Drone Infestation", "Drone Hive Purge", "Feral Swarm", "Corrupted Sentries"],
 }
+
+
+DB = None  # the game database, for the shared level 1 pool (None in tests: kept in memory)
+_POOL: dict | None = None
+
+
+def attach(db) -> None:
+    global DB, _POOL
+    DB = db
+    _POOL = db.world("secm_pool")
+
+
+def pool(now: float) -> dict:
+    """The shared level 1 pool for this board period: {"slot", "taken": [ids], "extra": {station: [missions]}}."""
+    global _POOL
+    slot = board_slot(now)
+    if not _POOL or _POOL.get("slot") != slot:
+        _POOL = {"slot": slot, "taken": [], "extra": {}, "n": 0}
+    return _POOL
+
+
+def _save_pool() -> None:
+    if DB is not None:
+        DB.set_world("secm_pool", _POOL)
+
+
+def high_offices() -> list[str]:
+    return sorted(sid for sid in STATIONS if office(sid) and SYSTEMS[STATIONS[sid]["system"]]["sec"] >= 0.5)
+
+
+def _near(home: str) -> list[str]:
+    return [home] + [g for g in SYSTEMS[home]["gates"] if (SYSTEMS[g]["sec"] >= 0.5) == (SYSTEMS[home]["sec"] >= 0.5)]
+
+
+def _mission(rng: random.Random, mid: str, station_id: str, level: int) -> dict:
+    theme = rng.choice(["pirate", "pirate", "drone"])
+    return {"id": mid, "faction": office(station_id), "station": station_id,
+            "system": rng.choice(_near(STATIONS[station_id]["system"])), "level": level, "theme": theme,
+            "name": rng.choice(NAMES[theme]), "credits": int(round(CREDITS[level] * rng.uniform(0.85, 1.15), -1)),
+            "lp": BONUS_LP[level]}
+
+
+def respawn(taken: dict, now: float, rng: random.Random | None = None) -> dict:
+    """A level 1 mission was taken: post a fresh one at another high-sec office. Returns the new mission."""
+    p = pool(now)
+    rng = rng or random.Random()
+    where = [s for s in high_offices() if s != taken["station"]]
+    station = rng.choice(where)
+    p["n"] = p.get("n", 0) + 1
+    m = _mission(rng, f"r{p['slot'] % 10000}n{p['n']}", station, 1)
+    p["extra"].setdefault(station, []).append(m)
+    return m
 
 
 def office(station_id: str) -> str | None:
@@ -40,7 +97,7 @@ def office(station_id: str) -> str | None:
 
 def levels_at(station_id: str) -> list[int]:
     sec = SYSTEMS[STATIONS[station_id]["system"]]["sec"]
-    return [1, 1, 2, 2, 3] if sec >= 0.5 else [3, 3, 4, 4, 4]
+    return [1, 1, 1, 2, 2, 3] if sec >= 0.5 else [3, 3, 4, 4, 4]
 
 
 def board_slot(now: float) -> int:
@@ -48,23 +105,21 @@ def board_slot(now: float) -> int:
 
 
 def offers(station_id: str, now: float) -> list[dict]:
-    """This station's missions right now (the same for everyone until the board turns over)."""
+    """This station's missions right now (the same for everyone until the board turns over). Level 1 missions
+    someone took are gone for everyone; replacements posted here by the shared pool are added."""
     fac = office(station_id)
     if not fac:
         return []
     slot = board_slot(now)
     rng = random.Random(f"sec:{station_id}:{slot}")
-    home = STATIONS[station_id]["system"]
-    near = [home] + [g for g in SYSTEMS[home]["gates"] if (SYSTEMS[g]["sec"] >= 0.5) == (SYSTEMS[home]["sec"] >= 0.5)]
     lv = levels_at(station_id)
     out = []
     for i in range(OFFERS):
-        level = lv[i % len(lv)] if i < len(lv) else rng.choice(lv)
-        theme = rng.choice(["pirate", "pirate", "drone"])
-        out.append({"id": f"s{slot % 10000}{station_id[:4]}{i}", "faction": fac, "station": station_id,
-                    "system": rng.choice(near), "level": level, "theme": theme, "name": rng.choice(NAMES[theme]),
-                    "credits": int(round(CREDITS[level] * rng.uniform(0.85, 1.15), -1)), "lp": BONUS_LP[level]})
-    return sorted(out, key=lambda m: m["level"])
+        level = lv[i % len(lv)]
+        out.append(_mission(rng, f"s{slot % 10000}{station_id[:4]}{i}", station_id, level))
+    p = pool(now)
+    out += p["extra"].get(station_id, [])
+    return sorted((m for m in out if m["id"] not in p["taken"]), key=lambda m: m["level"])
 
 
 def active(c) -> list[dict]:
@@ -94,8 +149,14 @@ def accept(c, mission_id: str, now: float) -> tuple[bool, str]:
                        f"standing {need:+g} or better (you're at {U.standing(c, m['faction']):+.2f}).")
     active(c).append(dict(m, deadline=int(now + DEADLINE_HOURS * 3600)))
     where = SYSTEMS[m["system"]]["name"]
-    return True, (f"🎯 Accepted **{m['name']}** (level {m['level']}). The site is in **{where}**: undock, "
-                  f"warp to it and engage. Bring {RECOMMENDED[m['level']]}.")
+    msg = (f"🎯 Accepted **{m['name']}** (level {m['level']}). The site is in **{where}**: undock, "
+           f"warp to it and engage. Bring {RECOMMENDED[m['level']]}.")
+    if m["level"] == 1:  # shared: it leaves every board, and a new one turns up elsewhere
+        pool(now)["taken"].append(m["id"])
+        new = respawn(m, now)
+        _save_pool()
+        msg += f"\n-# A new level 1 mission was posted at {STATIONS[new['station']]['name']}."
+    return True, msg
 
 
 def abandon(c, mission_id: str) -> tuple[bool, str]:
@@ -112,7 +173,8 @@ def site_for(m: dict) -> dict:
     """The combat site for an accepted mission (only its holder sees it in the warp list)."""
     foot = ["scrap_drone", "rogue_ai"] if m["theme"] == "drone" else ["space_pirate"]
     return {"id": f"mission:{m['id']}", "kind": "combat", "name": f"🎯 {m['name']}", "level": ENEMY_LEVEL[m["level"]],
-            "pay": 1.0, "mission": m["id"], "enemies": foot, "mission_level": m["level"]}
+            "pay": 1.0, "mission": m["id"], "enemies": foot, "mission_level": m["level"],
+            "toughness": TOUGHNESS.get(m["level"], 1.0)}
 
 
 def sites_here(c) -> list[dict]:
