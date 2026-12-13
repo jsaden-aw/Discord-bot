@@ -1610,6 +1610,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += [dict(site, id=f"site:{site['id']}", kind="combat") for site in s.get("sites", [])]
     from .security import sites_here  # your accepted security missions in this system
     out += sites_here(c)
+    from .quests import sites_here as quest_sites  # 📖 your quest fights in this system
+    out += quest_sites(c)
     from .expeditions import sites_here as exp_sites  # derelicts and planetary distress calls
     out += exp_sites(c, now)
     from .relichunt import sites_here as relic_sites  # your pinned-down relic hunts (only you can see them)

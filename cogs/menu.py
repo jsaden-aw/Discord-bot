@@ -434,7 +434,7 @@ GROUPS = {  # the station screen's group buttons: (label, emoji, what the group 
 def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     """The buttons inside each station group, only what this station offers."""
     pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
-    missions = []
+    missions = [NavButton("quests", label="Story & quests", emoji="📖", style=discord.ButtonStyle.success)]
     if "merc" in svc:
         here = U.system(c)
         floor, band = U.danger_floor(here), U.band_pay(here)
@@ -479,7 +479,8 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
               NavButton("ships", label="Ship catalog", emoji="📖")]
     if "clone" in svc:
         ships.append(NavButton("clone", label="Cloning bay", emoji="🧬"))
-    pilot_g = [NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary),
+    pilot_g = [NavButton("quests", label="Story & quests", emoji="📖", style=discord.ButtonStyle.success),
+               NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary),
                NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
                NavButton("gear", label="My gear", emoji="🎒"),
                NavButton("prof", label="Professions", emoji="🛠️"),
@@ -507,6 +508,16 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
     elif story_ready(c) and st["id"] == "port_calder":
         items.append(NavButton("pilot", label=f"Juno · chapter {JR.done(c) + 1}/3", emoji="🚀",
                                style=discord.ButtonStyle.success, row=0))
+    else:
+        from game import quests as QUESTS  # imported here: keeps the menu's imports lean
+        ready, offered = QUESTS.ready(c), QUESTS.offered_here(c)
+        if ready:  # a story step can be turned in right here
+            items.append(NavButton("quest", ready[0], label=f"Story: {QUESTS.ARCS[ready[0]]['name']}"[:80],
+                                   emoji="📖", style=discord.ButtonStyle.success, row=0))
+        elif offered:  # a quest giver is here with a story you can start
+            arc = QUESTS.ARCS[offered[0]]
+            items.append(NavButton("quest", offered[0], label=f"New story: {arc['giver']['name']}"[:80],
+                                   emoji="📖", style=discord.ButtonStyle.success, row=0))
     if has_ship:
         items += [NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=0),
                   NavButton("map", label="Star map", emoji="🌌", row=0)]
@@ -1013,6 +1024,7 @@ async def _card(interaction: discord.Interaction, arg: str):
 
 GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 🚀 **Juno's Last Run**: the 3-chapter story at Port Calder. Start here: it gets you your first ship.
+📖 **Story & quests**: long arcs of 10-15 steps (WREN, the factions, alien threats, every profession) with big rewards at the end. *⚔️ Missions or 🧑 Pilot.*
 🪖 **Merc contracts**: quick fights for credits and SP. *Stations with a Merc board.*
 🏛️ **Guild jobs**: 3-5 fights in a row, with squadmates. *Stations with a Guild.*
 🛰️ **Derelicts**: explore wrecks room by room for loot and survivors. *Found in space; listed in the 📜 Mission log.*

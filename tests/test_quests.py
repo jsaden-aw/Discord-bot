@@ -1,0 +1,93 @@
+"""📖 Story arcs: the data is sound, and an arc can be played from start to finish."""
+import time
+
+from game import quests as Q
+from game import universe as U
+from test_universe import dock_at, in_space, pilot
+
+
+def test_quest_data_is_sound():
+    assert Q.ARCS and Q.problems() == []
+    assert "wren" in Q.ARCS
+
+
+def test_wren_arc_plays_through():
+    c = pilot(level=12, ship=True)
+    assert Q.locked_reason(c, "wren") is None  # pilot() has the Rustwing: Juno's Last Run is done
+    c.flags.pop("rustwing")
+    assert "Juno" in Q.locked_reason(c, "wren") and not Q.start(c, "wren")[0]
+    c.flags["rustwing"] = True
+    dock_at(c, "halcyon_bastion")
+    assert not Q.start(c, "wren")[0] and "wren" not in Q.offered_here(c)  # not at WREN's hangar
+    dock_at(c, "port_calder")
+    assert "wren" in Q.offered_here(c)
+    ok, _ = Q.start(c, "wren")
+    assert ok and Q.active(c) == ["wren"] and not Q.start(c, "wren")[0]
+    sp, cr, ships = c.sp, c.gold, len(c.ships)
+    now = time.time()
+    for i, st in enumerate(Q.ARCS["wren"]["steps"]):
+        g = st["goal"]
+        assert Q.state(c, "wren")["step"] == i
+        if g["type"] in ("dock", "have"):
+            dock_at(c, g["station"])
+            if g["type"] == "have":
+                assert not Q.turn_in(c, "wren")[0]  # nothing to hand in yet
+                c.cargo[g["item"]] = g["qty"] + 1
+        elif g["type"] == "visit":
+            in_space(c, g["system"])
+        if g["type"] == "fight_ship":
+            in_space(c, g["system"])
+            site = next(s for s in U.sites(c, now) if s.get("quest") == "wren")
+            assert site["kind"] == "combat" and site["level"] >= g["level"]
+            assert not Q.turn_in(c, "wren")[0]  # fights are won, not turned in
+            assert "✅" in Q.fight_won(c, site) and not Q.fight_won(c, site)  # only once
+        elif g["type"] == "fight_foot":
+            in_space(c, "teshra")
+            assert not Q.foot_site(c, "wren")[0]  # not docked where it happens
+            dock_at(c, g["station"])
+            site, _ = Q.foot_site(c, "wren")
+            assert site["foot"] and site["enemies"] == g["enemies"]
+            assert "✅" in Q.fight_won(c, site)
+        else:
+            ok, msg = Q.turn_in(c, "wren")
+            assert ok, (i, msg)
+            if g["type"] == "have":
+                assert c.cargo[g["item"]] == 1
+    assert Q.done(c, "wren") and not Q.active(c)
+    r = Q.ARCS["wren"]["reward"]
+    assert c.sp > sp + r["sp"] and c.gold > cr + r["cr"] and len(c.ships) == ships + 1
+    assert r["title"] in c.flags["titles"]
+
+
+def test_practice_goals_count_work_done_after_the_step_starts(tmp_path):
+    from game.professions import practice
+    c = pilot(level=5, ship=True)
+    Q.ARCS["_t"] = {"id": "_t", "name": "T", "emoji": "", "group": "profession", "unlock": {},
+                    "steps": [{"title": "Mine", "text": "", "goal": {"type": "practice", "prof": "mining", "amount": 3},
+                               "reward": {"pp": 100}}] * 10, "reward": {"pp": 1000}}
+    try:
+        practice(c, "mining", 5)  # before the quest: doesn't count
+        Q.start(c, "_t")
+        assert not Q.progress(c, "_t")[0] and not Q.turn_in(c, "_t")[0]
+        practice(c, "mining", 3)
+        pp = c.pp
+        assert Q.turn_in(c, "_t")[0] and c.pp == pp + 100
+        assert not Q.progress(c, "_t")[0]  # the next step starts counting from now
+    finally:
+        del Q.ARCS["_t"]
+
+
+def test_quest_screens_render():
+    import discord  # noqa: F401  (the cogs need it)
+    from cogs import quests as QC
+    c = pilot(level=12, ship=True)
+    QC.journal_screen(c)
+    QC.arc_screen(c, "wren")
+    dock_at(c, "port_calder")
+    Q.start(c, "wren")
+    for i in range(len(Q.ARCS["wren"]["steps"])):
+        Q.state(c, "wren")["step"] = i
+        Q._begin_step(c, "wren")
+        assert QC.arc_screen(c, "wren")["embed"].description
+    for a in Q.ARCS:
+        assert QC.arc_screen(c, a)["view"]

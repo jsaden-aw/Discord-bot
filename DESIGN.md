@@ -314,3 +314,14 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
   (`afk_ganked`). A once-a-minute loop DMs them once. The belt button becomes ⚔️ **Fight the gankers**: it banks
   the ore cut before the gank and starts the fight (`gank` site: no pre-fight warp-off, starts at once, party joins).
 - High-sec auto-mining keeps the old rule (a chance of pirates when you stop).
+
+
+## 📖 Story & quests (`game/quests.py`, `data/quests/*.json`, `cogs/quests.py`)
+
+Long arcs of 10-15 steps, written as data: WREN's Memory (after Juno's Last Run), one arc per faction (good
+standing), alien arcs (Xeno, Sleepers, the Spore Choir) and an intro arc for every profession. Each step has story
+text and one goal: talk, dock, visit, fight_ship (a site in your own warp list), fight_foot (from a station),
+practice (profession rank xp gained since the step began), rank, or have (hand goods in). Fights are won like any
+other (parties welcome) and pay event SP/LP; everything else is turned in from the journal. Steps pay as you go and
+each arc ends with a big reward (a named ship, blueprints, a title shown on your profile). `quests.problems()`
+checks every reference, and the tests require it to be empty.

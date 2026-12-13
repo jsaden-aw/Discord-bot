@@ -10,8 +10,10 @@ from game.render import render_card, render_class_select
 
 
 def card_screen(c: Character, view: discord.ui.View | None, note: str | None = None) -> dict:
-    return image_screen(render_card(c, xp_to_next(c.level)), view, note=note, color=class_color(c.class_info),
-                        filename="card.png")
+    titles = c.flags.get("titles") or []  # earned by finishing 📖 story arcs
+    text = ("🎖️ **Titles:** " + " · ".join(titles)) if titles else None
+    return image_screen(render_card(c, xp_to_next(c.level)), view, note=note, text=text,
+                        color=class_color(c.class_info), filename="card.png")
 
 
 def class_select_screen(bot, owner_id: int, selected: str | None = None) -> dict:

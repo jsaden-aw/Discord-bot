@@ -15,6 +15,7 @@ from game import colony as COL
 from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
+from game import quests as QUESTS
 from game import universe as U
 from game.combat import (add_status, battle_steps, boss_group, event_sp, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
                          squad_share, Fighter, fx_snapshot)
@@ -135,6 +136,15 @@ class LobbyView(discord.ui.View):
                     f"**level {self.site['level']}** and the Brood Queen · pays **{self.site['bounty']:,} Cr each**, "
                     "SP, Xeno Tissue and a good chance of a Xeno exotic plan.\n-# Your HP, gear and skill board, not "
                     "your ship. A wipe counts as death on foot: unspent SP is lost, your ship is flown to your clone.\n")
+        elif self.site and self.site.get("quest"):
+            arc = QUESTS.ARCS[self.site["quest"]]
+            n = self.site["quest_step"] + 1
+            where = "on foot" if self.site.get("foot") else "ship against ship"
+            what = (f"{arc['emoji']} **{arc['name']} ({n}/{len(arc['steps'])}): {self.site['name'][2:]}** · "
+                    f"{self.where} · {where} · enemies around **level {self.site['level']}** · pays "
+                    f"{'**SP**' if self.site.get('foot') else '**credits and LP**'} and moves the story on.\n"
+                    + ("-# A wipe on foot counts as death: unspent SP is lost, your ship is flown to your clone.\n"
+                       if self.site.get("foot") else "-# Losing means losing your ship.\n"))
         elif self.site and self.site.get("foot"):
             what = (f"🦠 **{self.site['name']}** · {STATIONS[self.site['station']]['name']} · on foot · enemies around "
                     f"**level {self.site['level']}** · pays **{self.site['bounty']:,} Cr each**, SP and Xeno Tissue.\n"
@@ -754,7 +764,8 @@ class BattleCog(commands.Cog):
             gold = round(gold * pay)
             if in_ship:
                 pts, unit = merc_lp(len(chars), pay, avg_level), "LP"
-            elif site and (site.get("invasion") or site.get("colony_stage") == "ground"):  # one-time events
+            elif site and (site.get("invasion") or site.get("colony_stage") == "ground"
+                           or site.get("quest")):  # one-time events
                 pts, unit = event_sp(avg_level, len(chars), U.band_pay(here)), "SP"
             else:
                 pts, unit = merc_sp(avg_level, len(chars), pay), "SP"
@@ -789,6 +800,8 @@ class BattleCog(commands.Cog):
                 if site:  # cleared: it leaves your warp list until it respawns
                     U.mark_cleared(c, site, time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""
+                if site and site.get("quest"):  # 📖 a quest fight: the step is done (for whoever is on it)
+                    mission = QUESTS.fight_won(c, site)
                 if site and site.get("incursion"):  # Xeno incursion: a bounty, and the Broodship earns standing
                     c.gold += site["bounty"]
                     mission = f"🦠 Incursion bounty: **+{site['bounty']:,} Cr**."
