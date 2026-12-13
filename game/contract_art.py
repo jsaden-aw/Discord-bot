@@ -26,7 +26,8 @@ def render_contracts(c, selected: str | None = None, ids: list[str] | None = Non
     for cid in ids:
         con = CONTRACTS[cid]
         col = tuple(con["color"])
-        locked = c.level < con["min_level"]
+        locked = False  # level never locks a job (cogs.contracts.under_level warns instead)
+        hard = c.level + 2 < con["min_level"]
         on = cid == selected
         box = [24, y, 936, y + h]
         if on:
@@ -52,8 +53,9 @@ def render_contracts(c, selected: str | None = None, ids: list[str] | None = Non
                anchor="lm", fill=(255, 200, 120) if con.get("story") else MUTED)
         x = 916
         from .combat import guild_sp  # imported here: combat imports a lot
-        tags = [(f"~{guild_sp(cid, 1, c.level):,} SP", (190, 160, 255))]
-        tags.insert(0, (f"LV {con['min_level']}+", (230, 110, 110) if locked else (150, 200, 255)))
+        tags = [(f"~{guild_sp(cid, 1, max(c.level, con['min_level'])):,} SP", (190, 160, 255))]
+        tags.insert(0, (f"LV {con['min_level']}+" + (" · PARTY" if hard else ""),
+                        (230, 110, 110) if hard else (150, 200, 255)))
         for text, tcol in reversed(tags):
             w = d.textlength(text, font=font(15, bold=True)) + 14
             x -= w

@@ -16,7 +16,7 @@ from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
 from game import universe as U
-from game.combat import (add_status, battle_steps, boss_group, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
+from game.combat import (add_status, battle_steps, boss_group, event_sp, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
                          squad_share, Fighter, fx_snapshot)
 from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
@@ -147,7 +147,13 @@ class LobbyView(discord.ui.View):
                     "modules and 🚀 License board; your level and gear stay on foot). Each pilot's 🛸 Hangar shows "
                     "their ship's rating. LP buys the 🚀 License board.\n")
         else:
-            what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight · pays **credits and SP**.\n"
+            lc = self.cog.bot.db.get(self.leader.id)
+            danger = ""
+            if lc and U.band_pay(U.system(lc)) > 1:  # low/null-sec: tougher enemies, better pay
+                here = U.system(lc)
+                lv = max([c.level for c in chars] + [U.danger_floor(here)])
+                danger = f" · enemies **level {lv}+** · pays **×{U.band_pay(here):g}** ({U.sec_band(here)}-sec)"
+            what = (f"🪖 **Merc contract** · {self.spot} · on foot, one fight{danger} · pays **credits and SP**.\n"
                     "-# Ground missions: no ships, just you, your gear and your skill board. "
                     "Spend SP on the 🧠 Skill board: every SP spent there also raises your level.\n")
         what += ("-# Parties pay more: each player gets ×1 solo, ×1.25 in a pair, ×1.5 in a trio, ×1.75 in a party "
@@ -748,6 +754,8 @@ class BattleCog(commands.Cog):
             gold = round(gold * pay)
             if in_ship:
                 pts, unit = merc_lp(len(chars), pay, avg_level), "LP"
+            elif site and (site.get("invasion") or site.get("colony_stage") == "ground"):  # one-time events
+                pts, unit = event_sp(avg_level, len(chars), U.band_pay(here)), "SP"
             else:
                 pts, unit = merc_sp(avg_level, len(chars), pay), "SP"
             bonus = f" (squad of {len(chars)}: ×{squad_share(len(chars)):g} pay each)" if len(chars) > 1 else ""

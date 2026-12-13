@@ -15,7 +15,8 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, class_color, image_screen, nav_view, show
 from game.character import Character
-from game.combat import Fighter, contract_enemies, guild_cr, guild_sp, ready_for_next_stage, use_supply
+from game.combat import (Fighter, STORY_FIGHTS, contract_enemies, event_sp, guild_cr, guild_sp, ready_for_next_stage,
+                         use_supply)
 from game.contract_art import render_contracts
 from game.data import CONTRACTS, FACTIONS, ITEMS, STATIONS, SYSTEMS
 from game.render import render_battle
@@ -41,15 +42,22 @@ def faction_of(cid: str) -> str | None:
 
 
 def blocked(c: Character, cid: str) -> str | None:
-    """Why you can't take this job yet, or None."""
+    """Why you can't take this job yet, or None. (Level never locks a job: its enemies are at least its level, so a
+    low-level pilot needs a party or a lot of nerve. See under_level.)"""
     con = CONTRACTS[cid]
-    if c.level < con["min_level"]:
-        return f"Level {con['min_level']} needed"
     f = faction_of(cid)
     need = con.get("standing")
     if f and need is not None and U.standing(c, f) < need:
         return f"{FACTIONS[f]['short']} standing {need:+g} needed"
     return None
+
+
+def under_level(c: Character, cid: str) -> str | None:
+    """A warning when a job's enemies outclass you, or None."""
+    lv = job_level(c, cid)
+    if CONTRACTS[cid].get("story") or lv <= c.level + 2:
+        return None
+    return f"⚠️ Enemies are level {lv} (you're {c.level}): bring a party"
 
 
 def job_level(c: Character, cid: str) -> int:
@@ -73,6 +81,8 @@ def job_cr(c: Character, cid: str, size: int) -> int:
 def job_sp(c: Character, cid: str, size: int, control: str | None) -> int:
     """SP for one squad member: the squad share, ×band pay, +25% for Covenant friends, +10% where the faction holds
     the system."""
+    if CONTRACTS[cid].get("story"):  # a chapter of Juno's story: one-time, so it pays like an event
+        return event_sp(job_level(c, cid), size, job_band(cid), STORY_FIGHTS)
     sp = round(guild_sp(cid, size, job_level(c, cid)) * job_band(cid))
     f = faction_of(cid)
     if f == "covenant" and U.good_standing(c, "covenant"):
@@ -91,11 +101,12 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
         con = CONTRACTS[cid]
         why = blocked(c, cid)
         locked = why is not None
+        warn = under_level(c, cid)
         options.append(discord.SelectOption(
             label=(f"{con['name']} ({len(con['stages'])} fights, ~{job_sp(c, cid, 1, None):,} SP"
                    + (f", ~{job_cr(c, cid, 1):,} Cr)" if job_cr(c, cid, 1) else ")"))[:100], value=cid,
-            description=(why if locked else con["description"])[:100],
-            emoji="🔒" if locked else "📡" if con.get("story") else "🏛️"))
+            description=(why if locked else warn or con["description"])[:100],
+            emoji="🔒" if locked else "⚠️" if warn else "📡" if con.get("story") else "🏛️"))
     items: list[discord.ui.Item] = [NavSelect("contract_pick", options, placeholder="Look at a contract…", row=0)]
     if selected:
         con = CONTRACTS[selected]
@@ -106,6 +117,11 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
                                style=discord.ButtonStyle.success, disabled=locked))
     items += [NavButton("shop", "supply", label="Buy supplies", emoji="🧪", row=1),
               NavButton("hub", label="Back to station", emoji="⬅️", row=1)]
+    if selected and under_level(c, selected):
+        text_warn = (f"\n**{under_level(c, selected)}.** Nothing stops you taking it, but a wipe counts as death: "
+                     "invite players from 👥 **Party** first.")
+    else:
+        text_warn = ""
     bag = sum(c.supplies.values())
     s = U.system(c)
     text = (f"🏛️ **Guild jobs · {U.station(c)['name'] if U.station(c) else s['name']}.** 3-5 fights in a row that pay **SP** and **credits**: "
@@ -113,7 +129,7 @@ def contracts_screen(c: Character, selected: str | None = None, note: str | None
             "> HP and status effects **carry over** between fights. Between fights you can use 🧪 **supplies**. "
             "Clear every fight to get paid. Retreating pays nothing; a **wipe counts as death** (unspent SP is lost).\n"
             f"You carry **{bag} suppl{'y' if bag == 1 else 'ies'}**."
-            + (" The Outfitter sells Med-Gels and more." if not bag else ""))
+            + (" The Outfitter sells Med-Gels and more." if not bag else "") + text_warn)
     if not ids:
         text += "\n\nNo guild jobs posted here."
     st = U.station(c)

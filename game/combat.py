@@ -1338,6 +1338,9 @@ MERC_LP = 25  # LP for a won ship fight (combat site, anomaly, ambush), solo, be
 SP_PER_FIGHT = (55, 0.4)
 MERC_SP = 1.0  # a won merc contract on foot pays this many fights' worth of SP
 GUILD_SP = 1.0  # guild runs pay this many fights' worth of SP per stage (×(0.8 + 0.1 × job weight))
+EVENT_SP = 2.0  # one-time events (derelicts, distress calls, Xeno invasions and colonies, Juno's story) pay this many
+# fights' worth per fight: always more than the best repeatable guild job (1.6 at most), before the same band pay
+STORY_FIGHTS = 3  # a chapter of Juno's story is one fight, paid like this many event fights
 
 
 def fight_sp(level: float) -> float:
@@ -1356,6 +1359,12 @@ def merc_lp(size: int, pay: float = 1.0, level: float | None = None) -> int:
 def merc_sp(level: float, size: int, pay: float = 1.0) -> int:
     """SP each squad member gets for winning a merc contract on foot (a station deck or a planet)."""
     return max(1, round(fight_sp(level) * MERC_SP * pay * squad_share(size)))
+
+
+def event_sp(level: float, size: int, band: float = 1.0, fights: float = 1) -> int:
+    """SP each squad member gets for a fight in a one-time event: EVENT_SP fights' worth, ×band pay (low-sec ×2,
+    null-sec ×3), times the squad share."""
+    return max(1, round(fight_sp(level) * EVENT_SP * fights * band * squad_share(size)))
 
 
 def guild_sp(contract_id: str, size: int, level: float) -> int:

@@ -127,7 +127,9 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   only if it's online (`db.clone_tower`). Unanchoring needs an empty hangar and returns kit and whole fuel.
 
 ## Combat: turn-based autoplay
-- Every round, all fighters act in speed (SPD) order.
+- Every round, all fighters act in speed (SPD) order. Then anyone faster than the other side's average SPD (past
+  a 1-point grace) gets 10% of an extra turn per point of difference (`tempo_gain`); a full ⚡ bar is an extra turn
+  at the end of the round (at most one a round).
 - No player input during a fight. Players can set a **combat priority** (🪪 Profile → ⚔️ Combat priority,
   `cogs/priority.py`): each turn they use the first ability in their order that's off cooldown and would do
   something (heals wait for someone under 50% HP, buffs aren't recast while active, debuffs skip targets that
@@ -218,7 +220,7 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
 | ATK  | Basic attacks (most classes) and weapon abilities (`str` in the data files) |
 | TECH | Tech abilities, heals, damage over time, shields, turrets, bombs (`mag` in the data files) |
 | DEF  | Each hit is cut by half your DEF |
-| SPD  | Who acts first each round |
+| SPD  | Who acts first each round, and ⚡ extra turns when well ahead of the other side |
 | CRIT / CRIT DMG | Crit chance (base 5%) / crit multiplier (base 150%) |
 | ACC / EVA | Added to / taken off the 90% base hit chance |
 | RES  | Chance to resist debuffs |

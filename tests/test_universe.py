@@ -4054,3 +4054,40 @@ def test_fights_play_out_in_a_private_thread_for_the_party_only(tmp_path):
     chan.create_thread = AsyncMock(side_effect=discord.Forbidden(MagicMock(status=403), "no"))
     view2 = LobbyView(cog, user)
     assert asyncio.run(cog.fight_room(chan, view2, c)) is chan and view2.thread is None  # no permission: the channel
+
+
+def test_guild_jobs_warn_instead_of_locking_and_events_outpay_them():
+    from cogs.contracts import blocked, contracts_screen, job_level, job_sp, under_level
+    from game.combat import event_sp, guild_sp
+    from game.data import CONTRACTS
+    c = pilot(level=3)
+    hard = next(cid for cid, con in CONTRACTS.items() if con["min_level"] >= 20 and not con.get("standing")
+                and not con.get("story"))
+    dock_at(c, CONTRACTS[hard]["station"])
+    assert blocked(c, hard) is None  # level never locks a job...
+    assert job_level(c, hard) >= CONTRACTS[hard]["min_level"] and "party" in under_level(c, hard)  # ...it's just hard
+    assert contracts_screen(c, hard)["view"]
+    # one-time events pay more SP per fight than the best repeatable guild job, at any level
+    for lv in (1, 15, 40):
+        best = max(guild_sp(cid, 1, lv) / len(con["stages"]) for cid, con in CONTRACTS.items() if not con.get("story"))
+        assert event_sp(lv, 1) > best
+    story = next(cid for cid, con in CONTRACTS.items() if con.get("story"))
+    assert job_sp(c, story, 1, None) > max(job_sp(c, cid, 1, None) for cid, con in CONTRACTS.items()
+                                           if not con.get("story") and con["min_level"] <= 3)
+
+
+def test_merc_contracts_say_when_space_is_dangerous():
+    from cogs.menu import _station_groups
+    from game.data import STATIONS
+    c = pilot(level=10)
+    low = next(sid for sid, st in STATIONS.items() if "merc" in st.get("services", [])
+               and 0 < SYSTEMS_SEC(st["system"]) < 0.5)
+    dock_at(c, low)
+    label = next(b.item.label for b in _station_groups(c, STATIONS[low], STATIONS[low]["services"], False)["missions"]
+                 if getattr(b.item, "label", "").startswith("Merc"))
+    assert "LV 2" in label and "×2 pay" in label
+
+
+def SYSTEMS_SEC(sid):
+    from game.data import SYSTEMS
+    return SYSTEMS[sid].get("sec", 1.0)

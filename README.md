@@ -146,6 +146,10 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
 4. Lobbies stay open for 2 minutes. During a fight the picture redraws each round, and a live log window
    right under it shows the current round. 📜 **Full battle log** shows every round afterwards.
 
+Fights play out in a **private thread** holding only the pilots in them, so nobody else gets an alert. Give the
+bot **Create Private Threads** and **Send Messages in Threads** in the game channel (on by default for most
+servers); without them, fights fall back to posting in the channel.
+
 Tip: make the game channel bot-only. In the channel's **Permissions**, set **Send Messages** to ❌ for
 @everyone and ✅ for the bot (plus *Embed Links* and *Attach Files*). Buttons and slash commands still work.
 

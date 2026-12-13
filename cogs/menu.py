@@ -436,7 +436,10 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
     missions = []
     if "merc" in svc:
-        missions.append(NavButton("deploy", label="Merc contract", emoji="⚔️", style=discord.ButtonStyle.danger))
+        here = U.system(c)
+        floor, band = U.danger_floor(here), U.band_pay(here)
+        tag = (f" · LV {max(c.level, floor)} · ×{band:g} pay" if band > 1 else "")  # low/null-sec: tougher, richer
+        missions.append(NavButton("deploy", label=f"Merc contract{tag}", emoji="⚔️", style=discord.ButtonStyle.danger))
     if "guild" in svc:
         missions.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger))
     if c.docked and SEC.office(c.docked):

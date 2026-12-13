@@ -24,7 +24,7 @@ import random
 
 from . import jspace as J
 from . import universe as U
-from .combat import Fighter, fight_sp, pick_enemies, rewards_for, run_battle
+from .combat import Fighter, event_sp, pick_enemies, rewards_for, run_battle
 from .character import MAX_SUPPLY
 from .data import COMMODITIES, ITEMS, STATIONS, SYSTEMS, WORMHOLE
 from .professions import earn_pp
@@ -303,7 +303,7 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
         e["over"] = "dead"
         return False, [f"⚔️ {what}: **{names}**. You go down after {res.rounds} rounds."]
     e["hp"] = max(1, hp)
-    sp = round(fight_sp(lvl) * 0.8)
+    sp = event_sp(lvl, 1, U.band_pay(U.system(c)))  # a one-time event: pays more than a guild job's fights
     e["sp"] += sp
     c.gain_sp(sp)
     _, gold = rewards_for(enemies)
