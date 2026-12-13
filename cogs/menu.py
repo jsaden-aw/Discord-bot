@@ -15,7 +15,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.character import card_screen, class_select_screen
-from cogs.common import NavButton, NavSelect, action, class_color, embed_screen, for_send, image_screen, nav_view, show
+from cogs.common import NavButton, NavSelect, NavUserSelect, action, class_color, embed_screen, for_send, image_screen, nav_view, show
 from cogs.skilltree import grid_screen
 from game import universe as U
 from game.character import xp_to_next

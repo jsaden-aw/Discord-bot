@@ -3871,3 +3871,25 @@ def test_codex_and_station_lore():
         assert len(s["embed"].description) < 4000 and len(s["view"].children) == 3
     assert M.codex_screen("nope")["embed"].title == M.codex_screen(None)["embed"].title
     assert any(a.startswith("🗨️ Rumour") for a in M.alerts(0))
+
+
+def test_bot_starts_and_loads_every_extension(tmp_path, monkeypatch):
+    """What the server does on startup: build the bot and load every cog (no Discord connection)."""
+    import asyncio
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "boot.db"))
+    monkeypatch.setenv("WEB_PORT", "18093")
+    monkeypatch.delenv("DEV_GUILD_ID", raising=False)
+    import bot as B
+
+    async def boot():
+        b = B.RPGBot()
+
+        async def no_sync(*a, **k):
+            return []
+        b.tree.sync = no_sync
+        try:
+            await b.setup_hook()
+            return set(b.extensions)
+        finally:
+            await b.web.stop()
+    assert asyncio.run(boot()) == set(B.EXTENSIONS)
