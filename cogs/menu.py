@@ -274,7 +274,7 @@ async def _inv_fight(interaction: discord.Interaction, arg: str):
     site = INV.site(INV.state())
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
                                                          menu=True, site=site)
-    note = (f"⚔️ Squad lobby for **{site['name']}** posted in the channel. Pilots docked here can join."
+    note = (f"⚔️ The fight for **{site['name']}** is on in {msg}, with any party members docked here."
             if ok else f"❌ {msg}")
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 
@@ -1146,7 +1146,7 @@ async def _standings(interaction: discord.Interaction, arg: str):
     await show(interaction, lambda: standings_screen(bot, c))
 
 
-SQUAD_HOLD = "You're in a fight: stay put until it's over (it plays out in the channel)."
+SQUAD_HOLD = "You're in a fight: stay put until it's over (it plays out in its own thread)."
 
 
 def in_squad(bot, uid: int) -> bool:
@@ -1208,7 +1208,7 @@ async def _engage(interaction: discord.Interaction, arg: str):
             "❌ No weapons fitted. Dock and fit a laser in the 🚀 Hangar (a Civilian Pulse Laser or Pulse Laser I).")))
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
                                                          menu=True, site=site)
-    note = (f"⚔️ The fight at **{site['name']}** is on in the channel, with any party members who are here. "
+    note = (f"⚔️ The fight at **{site['name']}** is on in {msg}, with any party members who are here. "
             "You'll be back here when it's over.") if ok else f"❌ {msg}"
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 
@@ -1217,7 +1217,7 @@ async def _engage(interaction: discord.Interaction, arg: str):
 async def _deploy(interaction: discord.Interaction, arg: str):
     bot = interaction.client
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction, menu=True)
-    note = ("⚔️ Merc contract is on in the channel, with any party members docked here. "
+    note = (f"⚔️ Merc contract is on in {msg}, with any party members docked here. "
             "You'll be back here when the job is done.") if ok else f"❌ {msg}"
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 

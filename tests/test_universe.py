@@ -4021,3 +4021,36 @@ def test_gankers_tackle_afk_miners_outside_highsec(tmp_path):
     note = U.stop_afk(c, gank + 600, random.Random(1))  # the Fight button
     assert c.mining is None and c.cargo.get(belt, 0) > 0
     assert c.ambush and c.ambush["gank"] and c.ambush["ambush"] and "gankers" in note
+
+
+def test_fights_play_out_in_a_private_thread_for_the_party_only(tmp_path):
+    """A fight isn't posted to the whole channel: it gets a private thread holding only the pilots in it."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+    import discord
+    from cogs.battle import BattleCog, LobbyView
+    from game.db import Database
+
+    bot = SimpleNamespace(db=Database(str(tmp_path / "t.db")))
+    cog = BattleCog(bot)
+    c = pilot(level=5)
+    bot.db.save(c)
+    user = SimpleNamespace(id=c.user_id, mention="@p", display_name="P")
+    view = LobbyView(cog, user)
+    view.members.append(77)  # a party member who came along
+    thread = MagicMock(spec=discord.Thread)
+    thread.add_user, thread.edit, thread.mention = AsyncMock(), AsyncMock(), "<#9>"
+    chan = MagicMock(spec=discord.TextChannel)
+    chan.create_thread = AsyncMock(return_value=thread)
+
+    room = asyncio.run(cog.fight_room(chan, view, c))
+    assert room is thread and view.thread is thread
+    assert chan.create_thread.await_args.kwargs["type"] == discord.ChannelType.private_thread
+    assert [a.args[0].id for a in thread.add_user.await_args_list] == [c.user_id, 77]
+    asyncio.run(cog.close_room(view, 0))
+    thread.edit.assert_awaited_with(archived=True)
+
+    chan.create_thread = AsyncMock(side_effect=discord.Forbidden(MagicMock(status=403), "no"))
+    view2 = LobbyView(cog, user)
+    assert asyncio.run(cog.fight_room(chan, view2, c)) is chan and view2.thread is None  # no permission: the channel

@@ -123,7 +123,8 @@ class UnlockSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:unl
             node = TREE.nodes[n]
             affordable = c.sp >= c.node_price(n)
             options.append(discord.SelectOption(
-                label=f"{node['name']} ({c.node_price(n):,} SP)"[:100], value=n,
+                label=(f"{node['name']} ({c.node_price(n):,} SP" + (", 3rd license" if c.price_note(n) else "")
+                       + ")")[:100], value=n,
                 description=_blurb(n), emoji=KIND_ICON[node["kind"]] if affordable else "🔒"))
         super().__init__(discord.ui.Select(
             custom_id=f"neb:unlock:{int(back)}", placeholder="Unlock a license node…", row=0,
@@ -152,7 +153,7 @@ def node_screen(c: Character, node_id: str, note: str | None = None) -> dict:
     node = TREE.nodes[node_id]
     owned = node_id in c.unlocked
     ok, why = TREE.can_unlock(node_id, c.unlocked, c.sp, c.node_price(node_id))
-    body = node_text(node_id, c.unlocked, c.node_price(node_id)) + f"\n\n🧠 You have **{c.sp:,} SP**."
+    body = node_text(node_id, c.unlocked, c.node_price(node_id), c.price_note(node_id)) + f"\n\n🧠 You have **{c.sp:,} SP**."
     if owned:
         body += " ✅ You own this node."
     elif not ok:

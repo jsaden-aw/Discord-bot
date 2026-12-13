@@ -480,6 +480,12 @@ function costOf(id) {
 }
 
 // [ranks held, max ranks] for a ranked License board node (buy it up to 5 times), else undefined
+// the price with why it's that much, when it needs explaining ("13,000 SP (3,000 + 10,000 for a 3rd class license)")
+function priceText(id) {
+  const note = (state.me.price_notes || {})[id];
+  return `${costOf(id).toLocaleString()} ${state.me.unit}` + (note ? ` (${note})` : "");
+}
+
 function rankOf(id) { return (state.me.ranks || {})[id]; }
 function moreRanks(id) { const k = rankOf(id); return !!k && k[0] < k[1]; }
 // why you can't buy a node yet besides PP (Profession board: "Needs Mining rank 3"), else undefined
@@ -496,10 +502,10 @@ function statusText(id) {
   if (unlocked.has(id)) return k ? `Rank ${k[0]}/${k[1]} · fully trained` : "Unlocked";
   if (n.kind === "keystone" && state.me.capped) return `You already hold ${state.me.max_licenses} class licenses`;
   const u = state.me.unit;
-  if (!available.has(id)) return `Locked · ${costOf(id).toLocaleString()} ${u} · not connected yet`;
-  if (lockOf(id)) return `${lockOf(id)} · ${costOf(id).toLocaleString()} ${u}`;
-  return state.me.points >= costOf(id) ? `Can unlock · ${costOf(id).toLocaleString()} ${u}`
-    : `Needs ${costOf(id).toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
+  if (!available.has(id)) return `Locked · ${priceText(id)} · not connected yet`;
+  if (lockOf(id)) return `${lockOf(id)} · ${priceText(id)}`;
+  return state.me.points >= costOf(id) ? `Can unlock · ${priceText(id)}`
+    : `Needs ${priceText(id)} (you have ${state.me.points.toLocaleString()} ${u})`;
 }
 function statusColor(id) {
   if (unlocked.has(id) && moreRanks(id)) return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";

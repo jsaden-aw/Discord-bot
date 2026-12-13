@@ -1,6 +1,8 @@
 """Auto-battle engine. Pure Python with no Discord code, so it can be tested on its own.
 
 Stats: HP, ATK (str), TECH (mag), DEF, SPD, plus the % stats CRIT, CRIT DMG, ACC, EVA and RES.
+SPD sets the turn order each round, and fighters faster than the other side's average build ⚡ tempo toward extra
+turns at the end of the round (11 SPD faster: one every round; see tempo_gain).
 A hit lands with BASE_HIT + attacker ACC - target EVA percent (Blind lowers ACC). RES is the chance to shrug
 off a debuff.
 
@@ -118,6 +120,7 @@ class Fighter:
     def __post_init__(self):
         self.dry = False  # lasers out of capacitor this turn
         self.fled = False  # warped out of the fight (ships): out of it, but not dead
+        self.tempo = 0.0  # ⚡ speed built up toward an extra turn (see TEMPO in battle_steps)
         self.drones_lost = 0.0  # share of the drones shot down
         self.cap = self.cap_max
         if self.layers:
@@ -938,6 +941,44 @@ def _ship_choice(actor: Fighter, by_kind, foes: list[Fighter], pickable: list[Fi
 
 
 # ---------------------------------------------------------------- turns
+TEMPO_CAP = 1  # extra turns a fighter can get in one round
+TEMPO_PER_SPD = 0.1  # of an extra turn per round, per point of SPD over the other side's average...
+TEMPO_GRACE = 1  # ...past the first point (a 1-SPD edge only wins you the first move)
+
+
+def tempo_gain(actor: Fighter, foes: list[Fighter]) -> float:
+    """⚡ How much of an extra turn a fighter builds each round: TEMPO_PER_SPD for every point of SPD it has over the
+    other side's average, after the first (TEMPO_GRACE). 11 SPD faster: an extra turn every round. 6 faster: every
+    other round. 1 faster, as fast, or slower: none."""
+    if not foes:
+        return 0.0
+    pace = sum(f.stat("spd") for f in foes) / len(foes)
+    return max(0.0, (actor.stat("spd") - pace - TEMPO_GRACE) * TEMPO_PER_SPD)
+
+
+def _bonus_turns(order, everyone, side_alive, log, rng, turns, rnd) -> None:
+    """After everyone's had their turn, fighters whose ⚡ tempo bar is full act again (fastest first)."""
+    for actor in order:
+        if not actor.alive:
+            continue
+        other = "enemies" if actor.side == "players" else "players"
+        actor.tempo = min(TEMPO_CAP + 0.99, actor.tempo + tempo_gain(actor, side_alive(other)))
+        if actor.tempo < 1:
+            continue
+        actor.tempo -= 1
+        foes = side_alive(other)
+        if not foes:
+            break
+        flags = {k: actor.flag(k) for k in ("skip", "silence", "disarm", "confuse", "berserk", "cower")}
+        if flags["skip"]:
+            continue  # stunned or frozen: the extra turn is lost
+        mark = len(log)
+        log.append(f"⚡ **{actor.name}** is fast enough for an extra turn!")
+        _act(actor, side_alive(actor.side), foes, log, rng, flags)
+        turns.append(Turn(rnd, everyone.index(actor), log[mark:], [f.hp for f in everyone],
+                          [fx_snapshot(f) for f in everyone]))
+
+
 def _start_turn(actor: Fighter, allies: list[Fighter], log: list[str], rng: random.Random) -> dict:
     """Regen and damage over time, then count down effects. Returns the crowd-control flags for this turn."""
     if actor.layers and actor.alive:
@@ -1243,6 +1284,7 @@ def battle_steps(players: list[Fighter], enemies: list[Fighter], seed: int | Non
             if len(log) > mark:  # one snapshot per turn, so the battle can be replayed turn by turn
                 turns.append(Turn(rnd, everyone.index(actor), log[mark:],
                                   [f.hp for f in everyone], [fx_snapshot(f) for f in everyone]))
+        _bonus_turns(order, everyone, side_alive, log, rng, turns, rnd)
 
         log.append(_status_line(everyone))
         if turns and turns[-1].round == rnd:

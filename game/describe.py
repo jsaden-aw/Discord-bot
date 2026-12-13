@@ -88,13 +88,15 @@ def ability_block(a: str) -> str:
 NODE_KIND = {"stat": "Stat node", "ability": "Ability node", "passive": "Passive node", "keystone": "🏅 Class license"}
 
 
-def node_text(node_id: str, unlocked: set[str] | None = None, price: int | None = None) -> str:
+def node_text(node_id: str, unlocked: set[str] | None = None, price: int | None = None, note: str = "") -> str:
     """Everything a skill board node gives: stats, abilities in full, its passive, and (given what you own)
     which nodes it opens up next."""
     node = TREE.nodes[node_id]
     lines = [f"{NODE_KIND.get(node['kind'], node['kind'])} · {TREE.region_label(node_id)} · "
              f"**{(TREE.cost(node_id) if price is None else price):,} SP**"
-             + (f" (+20% per step from your class's start, +{THIRD_LICENSE_SP:,} for a third class license)"
+             + (f" ({note}: your third class license costs {THIRD_LICENSE_SP:,} SP extra. Your 2nd license, "
+                "and the nodes, only grow +20% per step from your class's start)" if note
+                else f" (+20% per step from your class's start, +{THIRD_LICENSE_SP:,} for a third class license)"
                 if node["kind"] == "keystone" and price and price >= THIRD_LICENSE_SP
                 else " (+20% per step from your class's start)" if price and price > TREE.cost(node_id) else "")]
     if node.get("stats"):

@@ -159,7 +159,7 @@ async def _contract_go(interaction: discord.Interaction, arg: str):
     ok, msg = await bot.get_cog("BattleCog").open_lobby(interaction.channel, interaction.user, interaction,
                                                         menu=True, contract=arg)
     from cogs.menu import hub_screen  # imported here to avoid a circular import
-    note = (f"🏛️ Squad lobby for **{CONTRACTS[arg]['name']}** posted in the channel. "
+    note = (f"🏛️ **{CONTRACTS[arg]['name']}** is on in {msg}. "
             "You'll be back here when the contract is over.") if ok else f"❌ {msg}"
     await show(interaction, lambda: hub_screen(bot, interaction.user, note))
 

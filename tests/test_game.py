@@ -491,3 +491,21 @@ def test_shade_opening_stealth_doesnt_break_the_battle_replay():
     rounds = split_rounds(result.log)
     assert rounds[0][0].startswith("**— Round 1") and any("shadows" in ln for ln in rounds[0])
     assert sum(len(r) for r in rounds) == len(result.log)
+
+
+def test_speed_earns_extra_turns():
+    """SPD sets the order; being much faster than the other side also wins ⚡ extra turns at the end of a round."""
+    from game.combat import Fighter, TEMPO_GRACE, TEMPO_PER_SPD, run_battle, tempo_gain
+
+    def dummy(name, side, spd, hp=5000):
+        return Fighter(name, side, {"hp": hp, "str": 10, "mag": 1, "def": 0, "spd": spd, "crit": 0, "critdmg": 150,
+                                    "acc": 0, "eva": 0, "res": 0}, [])
+
+    fast, slow = dummy("Fast", "players", 17), dummy("Slow", "enemies", 6)
+    assert tempo_gain(fast, [slow]) == 1.0 and tempo_gain(slow, [fast]) == 0
+    assert tempo_gain(dummy("Edge", "players", 7), [slow]) == 0  # a 1-SPD edge only wins the first move
+    assert abs(tempo_gain(dummy("Half", "players", 12), [slow]) - (12 - 6 - TEMPO_GRACE) * TEMPO_PER_SPD) < 1e-9
+    r = run_battle([fast], [slow], seed=1)
+    extra = [ln for ln in r.log if "extra turn" in ln]
+    assert extra and all("Fast" in ln for ln in extra)
+    assert len(extra) >= r.rounds - 1  # one every round

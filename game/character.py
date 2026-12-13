@@ -263,6 +263,15 @@ class Character:
             price += THIRD_LICENSE_SP  # your third class license
         return price
 
+    def price_note(self, node_id: str) -> str:
+        """Why a class license costs what it does, when it's your third: '3,000 + 10,000 for a 3rd class license'.
+        Empty for everything else."""
+        price = self.node_price(node_id)
+        base = TREE.price(node_id, self.home_node)
+        if price <= base:
+            return ""
+        return f"{base:,} + {price - base:,} for a 3rd class license"
+
     def board_paid(self) -> int:
         """SP actually paid for the nodes you own (what a reset refunds). Older saves paid base prices."""
         start = self.home_node
