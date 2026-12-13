@@ -1,6 +1,6 @@
 """A small web server that runs inside the bot and serves the browser pages.
 
-Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🛠️ Profession boards (/professions?p=mining),
+Pages: the 🧠 Skill board (/), the 🚀 License board (/licenses), the 🛠️ Profession board (/professions),
 the 🌌 Star map (/map), your 🪪 Pilot profile (/profile), the 📖 Ship catalog with every module and rig (/ships), 📈 Trade routes (/trade), the 🏭 Crafting tree
 (/crafting), 🏰 My structures (/structures) and 🏆 Leaderboards (/leaders). The boards are all the same page (index.html) pointed
 at a different tree.
@@ -21,8 +21,9 @@ from game import universe as U
 from game.art import PCT_STATS, STAT_LABELS
 from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, SYSTEMS
 from game.describe import ability_text
-from game.professions import (PROF_INFO, PROF_TREES, SHIP_TREE, STARTING_PP, prof, ship_available, ship_price,
-                              ship_rank, ship_ranks, unlock_prof, unlock_ship)
+from game.professions import (PROF_INFO, PROF_TREE, SHIP_TREE, next_rank_text, prof, prof_available, prof_price,
+                              prof_rank_held, prof_ranks, rank_needed, ship_available, ship_price, ship_rank,
+                              ship_ranks, unlock_prof, unlock_ship)
 from game.skilltree import TREE
 
 log = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders"}  # Discord button -> page
-PAGES.update({f"prof:{pid}": f"/professions?p={pid}" for pid in PROF_TREES})
+PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
 SHORT = {"hp": "HP", "str": "ATK", "mag": "TEC", "def": "DEF", "spd": "SPD", "crit": "CRT", "critdmg": "CDM",
@@ -91,7 +92,7 @@ class WebServer:
         self._sessions: dict[str, tuple[int, float]] = {}  # session id -> (user_id, expires)
         self._runner: web.AppRunner | None = None
         self._trees = {"skill": tree_json(TREE), "licenses": tree_json(SHIP_TREE),
-                       **{f"prof:{pid}": tree_json(t) for pid, t in PROF_TREES.items()}}
+                       "professions": tree_json(PROF_TREE)}
 
     # ------------------------------------------------------------ links and sessions
     def login_link(self, user_id: int, page: str = "skill") -> str:
@@ -138,18 +139,17 @@ class WebServer:
     # ---- the two boards
     def _board_state(self, c, board: str) -> dict:
         info = c.class_info
-        if board.startswith("prof:"):
-            pid = board[5:]
-            p, pinfo, tree = prof(c, pid), PROF_INFO[pid], PROF_TREES[pid]
-            owned = set(p["unlocked"])
-            me = {"points": p["pp"], "unit": "PP", "unlocked": sorted(owned), "available": tree.available(owned),
-                  "stats": {}, "capped": False, "max_licenses": 1,
-                  "sub": f"{pinfo['emoji']} {pinfo['name']} · rank {p['level']} · {p.get('earned', 0)} PP earned",
-                  "jobs": pinfo["jobs"], "blurb": pinfo["blurb"], "prof": pid,
-                  "profs": [{"id": k, "name": v["name"], "emoji": v["emoji"],
-                             "pp": (c.prof.get(k) or {}).get("pp", STARTING_PP),
-                             "rank": (c.prof.get(k) or {}).get("level", 1)}
-                            for k, v in PROF_INFO.items()]}
+        if board == "professions":
+            gaps = {nid: rank_needed(c, nid) for nid in PROF_TREE.nodes}
+            me = {"points": c.pp, "unit": "PP", "unlocked": sorted(set(c.prof_nodes)), "available": prof_available(c),
+                  "prices": {nid: prof_price(c, nid) for nid in PROF_TREE.nodes},
+                  "ranks": {nid: [prof_rank_held(c, nid), prof_ranks(nid)] for nid in PROF_TREE.nodes
+                            if prof_ranks(nid) > 1},
+                  "locked": {nid: f"Needs {PROF_INFO[g[0]]['name']} rank {g[1]}" for nid, g in gaps.items() if g},
+                  "stats": {f"{v['emoji']} {v['name']}": f"rank {prof(c, k)['level']}" for k, v in PROF_INFO.items()},
+                  "capped": False, "max_licenses": 1,
+                  "sub": "PP from corp jobs · rank from doing the work",
+                  "rank_info": {k: next_rank_text(c, k) for k in PROF_INFO}}
         elif board == "licenses":
             owned = set(c.ship_nodes)
             ship = U.active_ship(c)
@@ -191,8 +191,8 @@ class WebServer:
         if err:
             return err
         board = self._board_name(board)
-        if board.startswith("prof:"):
-            ok, msg = unlock_prof(c, board[5:], node)
+        if board == "professions":
+            ok, msg = unlock_prof(c, node)
         elif board == "licenses":
             ok, msg = unlock_ship(c, node)
         else:
@@ -267,8 +267,7 @@ class WebServer:
             "color": info["sprite"]["color"], "level": c.level, "sp": c.sp, "lp": c.ap, "gold": c.gold,
             "licenses": [CLASSES[k]["name"] for k in c.licenses],
             "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(set(c.ship_nodes)), len(SHIP_TREE.nodes)],
-                      "professions": [sum(len((c.prof.get(k) or {}).get("unlocked", [1])) for k in PROF_TREES),
-                                      sum(len(t.nodes) for t in PROF_TREES.values())]},
+                      "professions": [len(set(c.prof_nodes)), len(PROF_TREE.nodes)]},
             "stats": _fmt_stats(c.stats()), "ship_stats": _fmt_stats(c.stats(True)) if U.active_ship(c) else None,
             "abilities": abilities, "auto_priority": not c.priority, "gear": gear,
             "supplies": [{"name": ITEMS[i]["name"], "qty": n} for i, n in c.supplies.items() if i in ITEMS],

@@ -134,9 +134,13 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      every 8 hours (the same for everyone). ⛏️ Ferrocline wants ore and minerals, 🏭 Halvorsen-Teague wants
      things manufactured, 📦 Lantern Line wants crates couriered (with collateral) or goods procured, 🔐 Quietus
      wants salvage and relics. They pay credits and **PP**; hold 3 at a time, 48 h deadline (couriers 24 h).
-   - 🛠️ **Professions**: Mining, Industry, Trade and Navigation. PP comes only from corp jobs; mining,
-     hacking and building pay in what they produce.
-     Each has its own 25-node board (`tools/gen_professions.py` builds `data/professions.json`).
+   - 🛠️ **Professions**: nine of them (Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging,
+     Research, Diplomacy) share **one Profession board** and one PP pool, laid out like the License board: a
+     slice per profession with ranked skills (5 ranks, 100-500 PP), big skills and unlocks.
+     **PP** comes only from work you're hired for (corp jobs, relic hunts, distress calls), never by accident.
+     **Rank** (1-10 per profession) comes from doing the work (mining, hacking, hauling, trading, scanning,
+     salvaging, lab jobs, standing), and the deeper nodes need a rank. `tools/gen_profboard.py` builds
+     `data/prof_board.json`; the old nine boards (`data/professions.json`) are kept only to refund old saves.
 3. **Squads** of 2-4 face more and tougher enemies, but the total payout grows much faster than the squad:
    ×1 solo, ×3 for two, ×9 for three, ×16 for four, split evenly (so each player gets ×1, ×1.5, ×3 or ×4).
 4. Lobbies stay open for 2 minutes. During a fight the picture redraws each round, and a live log window
@@ -196,7 +200,7 @@ game/             game rules: character.py (stats, SP, clones), combat.py, unive
                   mining, industry, ships, wormholes), professions.py; art.py + render.py, port_art.py,
                   station_art.py draw the screens; story.py holds all the story text
 data/             classes, abilities, statuses, enemies, boards, universe, commodities, ships, blueprints (JSON)
-tools/            gen_board.py builds data/skill_tree.json, gen_professions.py builds data/professions.json
+tools/            gen_board.py builds data/skill_tree.json, gen_profboard.py builds data/prof_board.json
 web/              the web skill board: server.py (login links, API) + static/index.html (the map)
 tests/            run with: pytest
 ```

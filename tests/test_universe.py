@@ -10,7 +10,7 @@ from game.character import AP_PER_LEVEL, INSURANCE, STARTER_CAP, Character, leve
 from game.data import BLUEPRINTS, COMMODITIES, CONTRACTS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS
 from game.db import Database
 from game.skilltree import TREE
-from game.professions import PROF_TREES, RANK_PP, earn_pp, perk, prof, unlock_prof
+from game.professions import PROF_TREE, earn_pp, perk, prof, unlock_prof
 
 NOW = 1_800_000_000.0
 
@@ -44,11 +44,15 @@ def in_space(c, system_id: str, site: str | None = None):
 
 def own_node(c, pid: str, key: str):
     """Give the character the profession node with this perk (and whatever path leads to it)."""
-    tree = PROF_TREES[pid]
-    target = next(n for n, node in tree.nodes.items() if node.get("passive", {}).get(key))
-    p = prof(c, pid)
-    p["unlocked"] = list(tree.nodes)  # simplest: own the whole board
-    assert target in p["unlocked"]
+    own_slice(c, pid)
+    assert perk(c, key), key
+
+
+def own_slice(c, pid: str):
+    """Own every node (and every rank) in one profession's slice of the board."""
+    for n, node in PROF_TREE.nodes.items():
+        if node["region"] == pid:
+            c.prof_nodes += [n] * node.get("ranks", 1)
 
 
 # ---------------------------------------------------------------- data
@@ -66,24 +70,24 @@ def test_data_references_are_valid():
 
 
 def test_profession_boards_are_connected_and_hold_every_perk():
-    for pid, tree in PROF_TREES.items():
-        start = next(iter(tree.keystones))
-        seen, todo = {start}, [start]
-        while todo:
-            for n in tree.links[todo.pop()]:
-                if n not in seen:
-                    seen.add(n)
-                    todo.append(n)
-        assert seen == set(tree.nodes), pid
+    tree = PROF_TREE
+    start = next(iter(tree.keystones))
+    seen, todo = {start}, [start]
+    while todo:
+        for n in tree.links[todo.pop()]:
+            if n not in seen:
+                seen.add(n)
+                todo.append(n)
+    assert seen == set(tree.nodes)
     for key in ("mining_yield", "ore_korvium", "ore_aetherite", "gas_harvest", "job_slots", "bp_tier2", "bp_ships",
                 "sales_tax", "market_scan", "fuel_eff", "scan_strength", "warp_speed", "camp_dodge", "hack_hp",
                 "firewall_resist", "hack_loot", "hack_quiet", "hack_shield", "hack_core", "wh_stability",
                 "sleeper_loot", "sig_sure", "wh_mass"):
-        assert any(n.get("passive", {}).get(key) for t in PROF_TREES.values() for n in t.nodes.values()), key
+        assert any(n.get("passive", {}).get(key) for n in PROF_TREE.nodes.values()), key
     from game.professions import SHIP_TREE
     for key in ("extra_upgrade", "extra_rig", "ship_combat"):  # ship things live on the License board only
         assert any(n.get("passive", {}).get(key) for n in SHIP_TREE.nodes.values()), key
-        assert not any(n.get("passive", {}).get(key) for t in PROF_TREES.values() for n in t.nodes.values()), key
+        assert not any(n.get("passive", {}).get(key) for n in PROF_TREE.nodes.values()), key
 
 
 # ---------------------------------------------------------------- SP, levels, clones and insurance
@@ -156,12 +160,13 @@ def test_state_survives_saving(tmp_path):
     db = Database(str(tmp_path / "s.db"))
     c = pilot(4, ship=True)
     c.sp, c.cargo, c.blueprints = 77, {"tritan": 5}, ["bp_med_gel"]
-    earn_pp(c, "mining", RANK_PP + 1)
+    earn_pp(c, "mining", 11)
+    c.prof_nodes.append("mining_root")
     db.save(c)
     back = db.get(1)
     assert back.sp == 77 and back.cargo == {"tritan": 5} and back.blueprints == ["bp_med_gel"]
     assert back.flags["rustwing"] and U.active_ship(back)["hull"] == "rustwing"
-    assert back.prof["mining"]["level"] == 2 and back.prof["mining"]["earned"] == RANK_PP + 1
+    assert back.prof["mining"] == {"level": 2, "xp": 11} and back.pp == c.pp and back.prof_nodes == c.prof_nodes
 
 
 def test_old_saves_get_their_injected_sp_back(tmp_path):
@@ -175,6 +180,23 @@ def test_old_saves_get_their_injected_sp_back(tmp_path):
     assert back.clone == {"station": "aurel_exchange", "insured": 0} and back.sp_v == 3
     db.save(back)
     assert db.get(1).sp == back.sp  # converted only once
+
+
+def test_old_profession_boards_are_refunded_as_pp(tmp_path):
+    import json
+    from game.data import PROFESSIONS_RAW
+    db = Database(str(tmp_path / "p.db"))
+    db.save(pilot(6))
+    raw = PROFESSIONS_RAW["mining"]
+    bought = [n for n, v in raw["nodes"].items() if v["kind"] == "stat"][:1]
+    old = {"mining": {"level": 3, "pp": 5, "earned": 30, "unlocked": [raw["start"], *bought]}}
+    db.conn.execute("UPDATE characters SET state = ?", (json.dumps({"prof": old}),))
+    back = db.get(1)
+    assert back.pp_v == 2 and back.pp > 200 and "Profession board" in back.flags["notice"]
+    assert back.prof["mining"] == {"level": 3, "xp": 30} and "prof_root" in back.prof_nodes
+    pp = back.pp
+    db.save(back)
+    assert db.get(1).pp == pp  # refunded only once
 
 
 # ---------------------------------------------------------------- the story job
@@ -564,14 +586,32 @@ def test_loot_goes_to_cargo_or_is_sold_without_a_ship():
 # ---------------------------------------------------------------- professions
 def test_professions_level_and_unlock_nodes():
     c = pilot()
+    from game.professions import STARTING_PP, prof_available, prof_price
+    assert c.pp == STARTING_PP and "mining_root" in c.prof_nodes and "prof_root" in c.prof_nodes
     note = earn_pp(c, "mining", 2)
-    assert "+2 PP" in note and prof(c, "mining")["pp"] == 10 and earn_pp(c, "mining", 0) == ""
-    tree = PROF_TREES["mining"]
-    first = tree.available(set(prof(c, "mining")["unlocked"]))[0]
-    ok, _ = unlock_prof(c, "mining", first)
-    assert ok and perk(c, "mining_yield") + perk(c, "refine_yield") + perk(c, "mining_minutes") > 0
-    far = next(n for n, node in tree.nodes.items() if node["kind"] == "ability")
-    assert not unlock_prof(c, "mining", far)[0]
+    assert "+80 PP" in note and c.pp == STARTING_PP + 80 and earn_pp(c, "mining", 0) == ""
+    assert prof(c, "mining") == {"level": 1, "xp": 2}
+    ranked = next(n for n in prof_available(c) if PROF_TREE.nodes[n].get("ranks", 1) == 5
+                  and PROF_TREE.nodes[n]["region"] == "mining")
+    paid = []
+    c.pp = 10_000
+    for _ in range(5):
+        paid.append(prof_price(c, ranked))
+        assert unlock_prof(c, ranked)[0]
+    assert paid == [100, 200, 300, 400, 500] and not unlock_prof(c, ranked)[0] and c.prof_nodes.count(ranked) == 5
+    assert perk(c, "mining_yield") + perk(c, "refine_yield") + perk(c, "mining_minutes") > 0
+    # deep nodes need rank in the profession, however much PP you have
+    gated = next(n for n, node in PROF_TREE.nodes.items() if node["region"] == "mining" and node.get("rank"))
+    path = []
+    n = gated
+    while PROF_TREE.nodes[n].get("parent"):
+        n = PROF_TREE.nodes[n]["parent"]
+        path.append(n)
+    c.prof_nodes += [p for p in path if p not in c.prof_nodes]
+    ok, msg = unlock_prof(c, gated)
+    assert not ok and "rank" in msg
+    prof(c, "mining").update(level=10, xp=999)
+    assert unlock_prof(c, gated)[0]
 
 
 # ---------------------------------------------------------------- space, docking and factions
@@ -603,7 +643,7 @@ def test_standing_follows_the_triangle():
     target, third = U.triangle("concord")
     assert FACTIONS["concord"]["target"] == target
     assert U.standing(c, "concord") == 1.0 and U.standing(c, target) == -1.0 and U.standing(c, third) > 0
-    assert len(lines) == 4 and "Diplomacy" in lines[-1]  # standing gained pays Diplomacy PP
+    assert len(lines) == 3 and prof(c, "diplomacy")["xp"] > 0  # standing gained is Diplomacy practice, not PP
     # the triangle closes: each faction's target is a different faction
     assert sorted(f["target"] for f in FACTIONS.values()) == sorted(FACTIONS)
 
@@ -803,7 +843,7 @@ def test_mining_game():
     c = pilot(level=12, ship=True)
     in_space(c, "teshra", "belt:veldite")
     site = U.here(c, NOW)
-    pp = prof(c, "mining")["pp"]
+    pp = c.pp
     assert G.start_mine(c, site, random.Random(5))[0]
     g = c.game
     assert len(g["rich"]) == G.CELLS and g["cycles"] == G.MINE_CYCLES and max(g["rich"]) == 3
@@ -815,8 +855,7 @@ def test_mining_game():
         i = next(i for i in range(G.CELLS) if i not in c.game["mined"])
         G.mine(c, i, random.Random(5))
     assert c.cargo["veldite"] > 3 * g["unit"]
-    p = prof(c, "mining")  # mining pays in ore only: PP comes from jobs
-    assert p["pp"] == pp and not p.get("frac")
+    assert c.pp == pp and prof(c, "mining")["xp"] > 0  # mining pays ore and rank, never PP
 
 
 def test_pirates_end_the_game_in_nullsec():
@@ -961,9 +1000,10 @@ def test_delivery_job_pays_credits_and_pp():
     assert ok and not MS.accept(c, job["id"], t)[0]  # once
     assert not MS.deliver(c, job["id"], t)[0]  # nothing to deliver yet
     c.cargo[job["item"]] = job["qty"] + 5
-    gold, pp = c.gold, prof(c, job["prof"])["pp"]
+    gold, pp, xp = c.gold, c.pp, prof(c, job["prof"])["xp"]
     ok, msg = MS.deliver(c, job["id"], t + 60)
-    assert ok and c.gold == gold + job["reward"] and prof(c, job["prof"])["pp"] == pp + job["pp"]
+    assert ok and c.gold == gold + job["reward"] and c.pp == pp + round(job["pp"] * 40)
+    assert prof(c, job["prof"])["xp"] == xp + job["pp"]
     assert c.cargo[job["item"]] == 5 and not c.missions
 
 
@@ -1438,15 +1478,15 @@ def test_hull_damage_stays_until_you_pay_for_repairs():
 
 def test_pp_comes_from_jobs_not_from_doing_the_work():
     c = pilot(level=12, ship=True)
-    assert earn_pp(c, "trade", 0.6) == "" and prof(c, "trade")["frac"] == pytest.approx(0.6)
-    assert "+1 PP" in earn_pp(c, "trade", 0.6) and prof(c, "trade")["frac"] == pytest.approx(0.2)
-    pp = prof(c, "navigation")["pp"]
+    assert "+24 PP" in earn_pp(c, "trade", 0.6)
+    pp = c.pp
+    c.cargo["tritan"] = 5
     in_space(c, "teshra")
     assert U.travel(c, "grave_drift", NOW)[0]
     for _ in range(10):
         U.transit_tick(c, NOW + 10_000, camps=False)
-    p = prof(c, "navigation")
-    assert c.location == "grave_drift" and p["pp"] == pp and not p.get("frac")  # jumping gates pays nothing
+    # hauling cargo through gates is navigation practice, never PP
+    assert c.location == "grave_drift" and c.pp == pp and prof(c, "navigation")["xp"] > 0
 
 
 def test_corp_jobs_pay_each_profession_and_stay_buildable():
@@ -1487,9 +1527,9 @@ def test_research_commission_takes_a_researched_copy():
     assert U.start_copy(c, bpo["uid"], NOW)[0]
     U.collect_jobs(c, NOW + 200_000)
     assert MS.have(c, job) == 1
-    pp, copies = prof(c, "research")["pp"], len(c.bps)
+    pp, copies = c.pp, len(c.bps)
     ok, msg = MS.deliver(c, job["id"], NOW + 1000)
-    assert ok and prof(c, "research")["pp"] > pp and len(c.bps) == copies - 1 and bpo in c.bps
+    assert ok and c.pp > pp and len(c.bps) == copies - 1 and bpo in c.bps
 
 
 def test_profession_guides_fit_discord():
@@ -1520,8 +1560,7 @@ def test_research_makes_a_blueprint_cheaper_and_faster():
     U.collect_jobs(c, NOW + 10 ** 6)
     assert next(b for b in c.bps if b["kind"] == "bpc")["lvl"] == 1  # copies keep the original's level
     assert sum(U.job_mats(c, bp, 1).values()) <= sum(U.job_mats(c, bp).values())
-    p = prof(c, "research")
-    assert p["pp"] + p.get("frac", 0) > 2
+    assert prof(c, "research")["xp"] >= 1.5 and c.pp == 200  # lab work is practice, not PP
 
 
 def test_salvaging_and_diplomacy_perks():
@@ -1529,11 +1568,13 @@ def test_salvaging_and_diplomacy_perks():
     in_space(c, "grave_drift")
     rng = random.Random(3)
     assert U.salvage_drops(c, {"salvaged_parts": 10}, 3, rng) == {"salvaged_parts": 10}
-    c.prof["salvaging"] = {"level": 1, "pp": 0, "unlocked": [n for n in PROF_TREES["salvaging"].nodes]}
+    own_slice(c, "salvaging")
     out = U.salvage_drops(c, {"salvaged_parts": 10}, 3, rng)
     assert out["salvaged_parts"] > 13  # yield bonus plus the drones
-    assert "+" in U.salvage_pp(c, {"reaver_tags": 100})
-    c.prof["diplomacy"] = {"level": 1, "pp": 0, "unlocked": [n for n in PROF_TREES["diplomacy"].nodes]}
+    xp = prof(c, "salvaging")["xp"]
+    U.salvage_pp(c, {"reaver_tags": 100})
+    assert prof(c, "salvaging")["xp"] > xp
+    own_slice(c, "diplomacy")
     U.work_for(c, "concord", 1.0)
     target, _ = U.triangle("concord")
     assert U.standing(c, "concord") > 1.0 and U.standing(c, target) > -1.0

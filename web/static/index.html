@@ -147,20 +147,19 @@ const MARGIN = 60, WORLD = 2000;
 const RADIUS = { stat: 20, ability: 27, passive: 27, keystone: 42 };
 const PAGE = location.pathname.startsWith("/licenses") ? "licenses"
   : location.pathname.startsWith("/professions") ? "professions" : "skill";
-const PROF = new URLSearchParams(location.search).get("p") || "mining";
-const BOARD = PAGE === "professions" ? `prof:${PROF}` : PAGE;
+const BOARD = PAGE;
 const KIND_NAME = PAGE === "licenses"
   ? { stat: "Skill", ability: "License", passive: "Big skill", keystone: "Start" }
   : PAGE === "professions"
-  ? { stat: "Perk", ability: "Unlock", passive: "Big perk", keystone: "Certification" }
+  ? { stat: "Ranked skill", ability: "Unlock", passive: "Big skill", keystone: "Start" }
   : { stat: "Stat", ability: "Ability", passive: "Passive", keystone: "Class license" };
 const LEGEND = PAGE === "licenses"
   ? "● Skill · ◆ License (a hull or a part) · ⬢ Big skill · faction skills work only in that faction's hulls"
   : PAGE === "professions"
-  ? "● Perk 1 PP · ⬢ Big perk 2 PP · ◆ Unlock 3 PP · PP comes from doing the work"
+  ? "● Ranked skill (5 ranks) · ⬢ Big skill · ◆ Unlock · PP from corp jobs · doing the work raises your rank"
   : "● Stat 100 SP · ◆ Ability 250 SP · ⬢ Passive 400 SP · ■ Class license 1,000 SP";
 document.title = PAGE === "licenses" ? "Nebulizer · License Board"
-  : PAGE === "professions" ? "Nebulizer · Profession Boards" : "Nebulizer · Skill Board";
+  : PAGE === "professions" ? "Nebulizer · Profession Board" : "Nebulizer · Skill Board";
 
 const cv = document.getElementById("c");
 const ctx = cv.getContext("2d");
@@ -372,7 +371,7 @@ function draw(t) {
       ctx.shadowBlur = 0;
       shape(n.kind, x, y, r); ctx.fillStyle = rgb(col); ctx.fill();
     } else if (available.has(id)) {
-      const can = state.me.points >= costOf(id);
+      const can = canBuy(id);
       ctx.shadowColor = rgb(col, .9); ctx.shadowBlur = can ? 10 + 14 * pulse : 0;
       shape(n.kind, x, y, r + (5 + 4 * pulse) * S);
       ctx.strokeStyle = rgb(col, can ? .5 + .5 * pulse : .35); ctx.lineWidth = 2; ctx.stroke();
@@ -483,6 +482,9 @@ function costOf(id) {
 // [ranks held, max ranks] for a ranked License board node (buy it up to 5 times), else undefined
 function rankOf(id) { return (state.me.ranks || {})[id]; }
 function moreRanks(id) { const k = rankOf(id); return !!k && k[0] < k[1]; }
+// why you can't buy a node yet besides PP (Profession board: "Needs Mining rank 3"), else undefined
+function lockOf(id) { return (state.me.locked || {})[id]; }
+function canBuy(id) { return available.has(id) && !lockOf(id) && state.me.points >= costOf(id); }
 
 function statusText(id) {
   const n = state.tree.nodes[id];
@@ -495,13 +497,14 @@ function statusText(id) {
   if (n.kind === "keystone" && state.me.capped) return `You already hold ${state.me.max_licenses} class licenses`;
   const u = state.me.unit;
   if (!available.has(id)) return `Locked · ${costOf(id).toLocaleString()} ${u} · not connected yet`;
+  if (lockOf(id)) return `${lockOf(id)} · ${costOf(id).toLocaleString()} ${u}`;
   return state.me.points >= costOf(id) ? `Can unlock · ${costOf(id).toLocaleString()} ${u}`
     : `Needs ${costOf(id).toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
 }
 function statusColor(id) {
   if (unlocked.has(id) && moreRanks(id)) return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";
   if (unlocked.has(id)) return "#a7f3d0";
-  if (!available.has(id)) return "#8a92b2";
+  if (!available.has(id) || lockOf(id)) return "#8a92b2";
   return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";
 }
 
@@ -543,10 +546,10 @@ function renderUI() {
     el.className = "item" + (id === selected ? " sel" : "");
     el.innerHTML = `<canvas class="dot" width="28" height="28"></canvas>
       <div class="t"><div class="n"></div><div class="d"></div></div>
-      <div class="c ${m.points >= costOf(id) ? "" : "no"}">${costOf(id).toLocaleString()} ${m.unit}</div>`;
+      <div class="c ${canBuy(id) ? "" : "no"}">${lockOf(id) ? "🔒 " : ""}${costOf(id).toLocaleString()} ${m.unit}</div>`;
     const k = rankOf(id);
     el.querySelector(".n").textContent = n.name + (k ? ` · rank ${k[0] + 1}/${k[1]}` : "");
-    el.querySelector(".d").textContent = n.desc;
+    el.querySelector(".d").textContent = lockOf(id) ? `${lockOf(id)} · ${n.desc}` : n.desc;
     drawIcon(el.querySelector("canvas").getContext("2d"), n.kind, col);
     el.onclick = () => { select(id); focusNode(id); };
     av.appendChild(el);
@@ -584,13 +587,14 @@ function renderCard() {
   $("cstate").textContent = statusText(selected);
   $("cstate").style.color = statusColor(selected);
   const btn = $("cunlock");
-  const can = available.has(selected) && state.me.points >= costOf(selected);
+  const can = canBuy(selected);
   const price = `${costOf(selected).toLocaleString()} ${state.me.unit}`;
   const k = rankOf(selected);
   btn.style.display = unlocked.has(selected) && !moreRanks(selected) ? "none" : "";
   btn.disabled = !can;
   const verb = k ? `Train rank ${k[0] + 1}` : "Unlock";
-  btn.textContent = can ? `${verb} for ${price}` : available.has(selected) ? `Need ${price}` : "Not connected yet";
+  btn.textContent = can ? `${verb} for ${price}` : lockOf(selected) ? lockOf(selected)
+    : available.has(selected) ? `Need ${price}` : "Not connected yet";
 }
 
 function select(id) {
@@ -717,7 +721,7 @@ cv.addEventListener("pointerleave", () => { hover = null; });
 cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
 cv.addEventListener("dblclick", e => {
   const id = nodeAt(e.clientX, e.clientY);
-  if (id && available.has(id) && state.me.points >= costOf(id)) { select(id); unlockSelected(); }
+  if (id && canBuy(id)) { select(id); unlockSelected(); }
 });
 window.addEventListener("keydown", e => {
   if (e.key === "Escape") select(null);

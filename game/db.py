@@ -3,8 +3,9 @@ import json
 import sqlite3
 
 from .character import RESET_V3_SHARE, SP_VERSION, Character, xp_to_next
-from .data import CLASSES, ITEMS, LEGACY_TREE, LICENSE_PRICES_V3, SHIP_BOARD_V1, SYSTEMS
-from .professions import ensure_free_ship_nodes, migrate_ship_board, refund_license_prices
+from .data import CLASSES, ITEMS, LEGACY_TREE, LICENSE_PRICES_V3, PROFESSIONS_RAW, SHIP_BOARD_V1, SYSTEMS
+from .professions import (ensure_free_prof_nodes, ensure_free_ship_nodes, migrate_professions, migrate_ship_board,
+                          refund_license_prices)
 LP_SCALE_V2 = 100  # unspent LP from before license costs were ×100
 from .skilltree import TREE
 
@@ -287,6 +288,16 @@ class Database:
                     f"\n🚀 **License board revamp.** Licenses are cheaper now, so you got back **{back:,} LP** you'd "
                     "overpaid. There are new ranked skills too (buy them up to 5 times).")).strip()
         ensure_free_ship_nodes(c)
+        if state.get("pp_v", 1) < 2:  # nine small boards, each with its own PP: one board and one pool now
+            c.pp = 0
+            back = migrate_professions(c, PROFESSIONS_RAW)
+            c.pp += 200
+            c.pp_v = 2
+            c.flags["notice"] = (c.flags.get("notice", "") + (
+                f"\n🛠️ **New Profession board.** One board for all nine professions and one PP pool. Everything you "
+                f"had on the old boards came back as **{back + 200:,} PP** to spend again. PP now only comes from "
+                "jobs you're hired for; doing the work raises your rank, and the deeper nodes need a rank.")).strip()
+        ensure_free_prof_nodes(c)
         if c.mining:  # a timed mining run from before the mining mini-game: pay it out and drop it
             from . import universe as U  # imported here: universe is a heavy module
             note = U.finish_old_run(c)

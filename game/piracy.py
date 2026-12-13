@@ -173,7 +173,7 @@ def _shake(c, x, v, rng):
     if rng.random() < UK._odds(c, "diplomacy", 0.45):
         toll = round(v * 0.7)
         return ["🗣️ You lay out how this goes. The captain swears, then pays the toll to be left alone.",
-                UK._cash(c, toll, "toll"), U.earn_pp(c, "diplomacy", 6).strip()] + _crime(c, x, rng, 0.5)
+                UK._cash(c, toll, "toll"), U.practice(c, "diplomacy", 2).strip()] + _crime(c, x, rng, 0.5)
     return ["🗣️ They don't buy it. Weapons come online.",
             UK._fight(c, x, f"{x['name']} fights back", 0, 1.2, True)] + _crime(c, x, rng, 0.5)
 

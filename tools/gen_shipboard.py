@@ -356,7 +356,7 @@ EDGE = 3.0  # how far a node keeps from its region's wedge borders, in board uni
 def spread(nodes, wedges, rounds=600):
     """Push crowded nodes apart. Each node stays inside its own region's wedge, further from the centre than its
     parent (so every branch runs outward) and on the board."""
-    ids = [n for n in nodes if n != "ship_root"]
+    ids = [n for n in nodes if nodes[n].get("parent")]  # everything but the centre
     pos = {n: list(nodes[n]["pos"]) for n in nodes}
     for _ in range(rounds):
         moved = 0.0

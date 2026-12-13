@@ -348,7 +348,7 @@ def jobs_screen(c, note: str | None = None, sel: str | None = None) -> dict:
     if board:
         items.append(NavSelect("job_pick", [discord.SelectOption(
             label=j["title"][:100], value=j["id"], emoji=MS.CORPS[j["corp"]]["emoji"], default=j["id"] == sel,
-            description=f"{j['reward']:,} Cr · +{j['pp']} PP · {MS.CORPS[j['corp']]['short']}"[:100]) for j in board],
+            description=f"{j['reward']:,} Cr · +{round(j['pp'] * MS.PP_PER_UNIT):,} PP · {MS.CORPS[j['corp']]['short']}"[:100]) for j in board],
             placeholder="Look at a job…", row=0))
     if sel and any(j["id"] == sel for j in board):
         items.append(NavButton("job_take", sel, label="Accept job", emoji="✍️", style=discord.ButtonStyle.success,

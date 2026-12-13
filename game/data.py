@@ -39,7 +39,8 @@ WEAPON_VS = {"laser": {"s": 1.3, "a": 0.8, "h": 1.0},     # lasers burn shields,
              "gun": {"s": 0.8, "a": 1.3, "h": 1.0},       # guns punch armor, splash off shields
              "missile": {"s": 0.9, "a": 0.9, "h": 1.05}}  # missiles: even and a bit lighter, but can't be dodged
 BLUEPRINTS: dict = _strip(_load("blueprints.json"))
-PROFESSIONS_RAW: dict = _load("professions.json")  # made by tools/gen_professions.py
+PROFESSIONS_RAW: dict = _load("professions.json")  # the v1 boards (one per profession): blurbs, and moving old saves
+PROF_BOARD_RAW: dict = _load("prof_board.json")  # the 🛠️ Profession board, made by tools/gen_profboard.py
 SHIP_BOARD_RAW: dict = _load("ship_board.json")  # made by tools/gen_shipboard.py
 LICENSE_PRICES_V3: dict = _load("license_prices_v3.json")  # License board prices before the v4 revamp (refunds)
 SHIP_BOARD_V1: dict = _load("ship_board_v1.json")  # the first ship board, kept to move old saves across

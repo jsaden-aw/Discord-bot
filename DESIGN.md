@@ -34,9 +34,11 @@ with buttons under it. Players grow a character across a big shared **skill boar
    crew member who clears it gets the Rustwing
    and opens the Reach.
 6. Then: undock, warp between the sites in each system, travel, trade, mine, manufacture, buy and fit
-   ships, scan wormholes, pick sides among the three factions, and level the four professions (Mining,
-   Industry, Trade, Navigation), each with its own small board paid in PP. PP comes only from corp jobs
-   (`game/missions.py`): deliveries for the corp that hires for that profession. Rank goes up every 5 PP earned.
+   ships, scan wormholes, pick sides among the three factions, and grow nine professions on one shared
+   Profession board paid in PP. PP comes only from jobs you're hired for (`game/missions.py` corp jobs, relic
+   hunts, distress calls): `earn_pp` pays job units × 40. Doing the work (`practice`) never pays PP; it raises
+   that profession's rank (1-10, `RANK_XP`), and the board's big skills and unlocks need a rank. Saves from the
+   old nine boards are refunded as PP once (`migrate_professions`, `pp_v`).
 
 **Squads.** More players means more and tougher enemies (normalized so the enemy group's value matches the
 squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split evenly: ×1, ×1.5, ×3 or ×4 each.
@@ -75,7 +77,7 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   **Intel:** you see other systems' prices only as of your last visit (the market scanner perk shows all).
 - **Corp jobs** (`game/missions.py`, `data/corps.json`): Ferrocline (mining), Halvorsen-Teague (industry),
   Lantern Line (trade) and Quietus (navigation). Each station with an office posts 3 jobs every 8 h, seeded by
-  station and slot. Rewards are ~1.3-2× the goods' value plus a flat sum, and 1-3 PP. Couriers carry sealed
+  station and slot. Rewards are ~1.3-2× the goods' value plus a flat sum, and 1-3 job units of PP (×40). Couriers carry sealed
   crates (no market value) and put up 25 Cr/m³ collateral, lost if late, dropped or killed.
 - **Mining** (mini-game, `game/minigames.py`): a 4×5 rock face with 8 laser cycles (+1 per 15 minutes of
   Mining-board time perks). Rock richness 0-3 comes from 2 vein centres (3 in ore anomalies); each cycle mines

@@ -1,57 +1,78 @@
 """Professions: Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging, Research and Diplomacy.
 
-Each has its own small license board (data/professions.json, made by tools/gen_professions.py). Finishing a
-job (a mining run, a hack, a manufacturing job, a big sale...) pays PP (profession points) straight to that
-profession's board. Your rank in a profession goes up every RANK_PP points earned.
+One 🛠️ Profession board (data/prof_board.json, made by tools/gen_profboard.py) with a slice per profession, like
+the License board. Two separate things:
+- **PP** (c.pp), one pool spent anywhere on the board. PP only comes from work somebody hires you for: 📋 corp
+  jobs, 🧭 relic hunts and 🪐 distress calls (earn_pp). Mining, trading or building on your own never pays PP, so
+  you always know when you're earning it.
+- **Rank** (1-10 in each profession): doing that profession's work raises it (practice), and so do its corp jobs.
+  The big skills and unlocks need a rank in their profession, so the best mining nodes need you to mine.
 Perks are plain numbers keyed by name (e.g. mining_yield 0.05) that game/universe.py adds up with perk().
 """
-from .data import PROFESSIONS_RAW, SHIP_BOARD_RAW
+from .data import PROF_BOARD_RAW, PROFESSIONS_RAW, SHIP_BOARD_RAW
 from .skilltree import SkillTree
 
-PROF_TREES: dict[str, SkillTree] = {pid: SkillTree(raw) for pid, raw in PROFESSIONS_RAW.items()}
+PROF_TREE = SkillTree(PROF_BOARD_RAW)  # the Profession board, paid in PP
 SHIP_TREE = SkillTree(SHIP_BOARD_RAW)  # the License board, paid in LP
 
-# Long-term pace. Profession boards: about a week of doing that job each (active jobs earn ~20-30 PP an hour;
-# industry, research and diplomacy earn slower, mostly from timed jobs and standing, so they scale less).
-PROF_COST_SCALE = {"diplomacy": 3, "industry": 4, "research": 4}
-PROF_COST_DEFAULT = 8
-def _scale_tree(tree: SkillTree, factor_for) -> None:
-    """Sets every node's price explicitly (node["cost"]), so tree.cost() returns the scaled price everywhere."""
-    for nid, node in tree.nodes.items():
-        base = tree.cost(nid)
-        node["cost"] = factor_for(nid, base)
-
-
-for _pid, _tree in PROF_TREES.items():
-    _f = PROF_COST_SCALE.get(_pid, PROF_COST_DEFAULT)
-    _scale_tree(_tree, lambda nid, base, f=_f: base * f)
-
 SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "start")}
-PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
-                              for pid, raw in PROFESSIONS_RAW.items()}
-JOBS = {  # where each profession's PP comes from: chores somebody hires you for, never the work itself
-    "mining": "PP from ⛏️ Ferrocline jobs (deliver ore or minerals), +2 to +4 each",
-    "industry": "PP from 🏭 Halvorsen-Teague build orders, +2 to +4 each (Tech II orders pay most)",
-    "trade": "PP from 📦 Lantern Line procurement jobs (buy goods, deliver them), +2 to +3 each",
-    "navigation": "PP from 📦 Lantern Line courier runs (sealed crates, against a deadline), +1 to +3 each",
-    "hacking": "PP from 🔐 Quietus jobs for data cores, neural lattice and Sleeper relics, +1 to +3 each",
-    "exploration": "PP from 🧭 relic hunts, paid when you deliver the relic: +2 / +4 / +6 by signal",
-    "salvaging": "PP from 🔐 Quietus jobs for salvaged parts and reaver tags, +2 to +3 each",
-    "research": "PP from 🏭 Halvorsen-Teague research commissions (a researched blueprint copy), +2 to +4 each",
-    "diplomacy": "PP from standing you gain (🏛️ guild jobs, 🎯 security missions) and 🪐 distress calls",
+PROF_INFO: dict[str, dict] = {pid: {"name": r["name"], "emoji": r["emoji"], "color": r["color"],
+                                    "blurb": PROFESSIONS_RAW.get(pid, {}).get("blurb", ""), "start": f"{pid}_root"}
+                              for pid, r in PROF_BOARD_RAW["regions"].items()}
+JOBS = {  # where each profession's PP comes from (chores somebody hires you for), and what raises its rank
+    "mining": "PP from ⛏️ Ferrocline jobs (deliver ore or minerals) · rank from mining",
+    "industry": "PP from 🏭 Halvorsen-Teague build orders · rank from finishing manufacturing jobs",
+    "trade": "PP from 📦 Lantern Line procurement jobs · rank from selling at a profit",
+    "navigation": "PP from 📦 Lantern Line courier runs · rank from gate jumps with cargo aboard",
+    "hacking": "PP from 🔐 Quietus jobs (data cores, lattice, relics) · rank from hacking",
+    "exploration": "PP from 🧭 relic hunts · rank from scanning down signatures",
+    "salvaging": "PP from 🔐 Quietus jobs (salvaged parts, reaver tags) · rank from salvage you recover",
+    "research": "PP from 🏭 research commissions · rank from finishing research and copy jobs",
+    "diplomacy": "PP from 🪐 distress calls · rank from standing you gain",
 }
 for _pid, _info in PROF_INFO.items():
-    _info["jobs"] = JOBS.get(_pid, "PP from finishing jobs")
-STARTING_PP = 8  # enough for a first node on each board
-RANK_PP = 5  # PP earned per profession rank (a rank is just a badge of how much you've done)
+    _info["jobs"] = JOBS.get(_pid, "PP from corp jobs")
+STARTING_PP = 200  # enough for a first ranked skill or two
+PP_PER_UNIT = 40  # a corp job worth "+2" pays 80 PP (job["pp"] is in these units)
+RANK_XP = [0, 10, 25, 45, 70, 100, 140, 190, 250, 320]  # practice needed for rank 1..10 (a corp job is 1-4)
+MAX_RANK = len(RANK_XP)
+PP_VERSION = 2  # v2: one Profession board and one PP pool (older saves are refunded on load)
+FREE_PROF_NODES = list(PROF_BOARD_RAW.get("free", [PROF_BOARD_RAW["start"]]))
 
 
 def prof(c, pid: str) -> dict:
-    """This character's progress in one profession (made on first use)."""
+    """This character's rank in one profession: {"level": rank 1-10, "xp": practice so far} (made on first use)."""
     p = c.prof.get(pid)
     if p is None:
-        p = c.prof[pid] = {"level": 1, "xp": 0, "pp": STARTING_PP, "unlocked": [PROF_INFO[pid]["start"]]}
+        p = c.prof[pid] = {"level": 1, "xp": 0}
     return p
+
+
+def rank_for(xp: float) -> int:
+    return max(r + 1 for r, need in enumerate(RANK_XP) if xp >= need)
+
+
+def practice(c, pid: str, amount: float) -> str:
+    """Doing a profession's work raises its rank (never PP). Returns a note only when the rank goes up."""
+    if amount <= 0 or pid not in PROF_INFO:
+        return ""
+    p = prof(c, pid)
+    before = p["level"]
+    p["xp"] = round(p.get("xp", 0) + amount, 3)
+    p["level"] = rank_for(p["xp"])
+    if p["level"] > before:
+        info = PROF_INFO[pid]
+        return f"\n{info['emoji']} **{info['name']} rank {p['level']}!** New nodes may have opened on the 🛠️ Profession board."
+    return ""
+
+
+def next_rank_text(c, pid: str) -> str:
+    """'rank 3 · 12/20 to rank 4' style progress."""
+    p = prof(c, pid)
+    if p["level"] >= MAX_RANK:
+        return f"rank {p['level']} (max)"
+    lo, hi = RANK_XP[p["level"] - 1], RANK_XP[p["level"]]
+    return f"rank {p['level']} · {p.get('xp', 0) - lo:g}/{hi - lo} to rank {p['level'] + 1}"
 
 
 FREE_SHIP_NODES = list(SHIP_BOARD_RAW.get("free", [SHIP_BOARD_RAW["start"]]))  # everyone owns these
@@ -122,35 +143,17 @@ def ensure_free_ship_nodes(c) -> None:
 def perk(c, key: str) -> float:
     """Total of one perk across every profession board and the ship board this character has nodes on."""
     total = sum(SHIP_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.ship_nodes)
-    for pid, p in c.prof.items():
-        tree = PROF_TREES.get(pid)
-        if not tree:
-            continue
-        for nid in p.get("unlocked", []):
-            total += tree.nodes.get(nid, {}).get("passive", {}).get(key, 0)
-    return total
+    return total + sum(PROF_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.prof_nodes)
 
 
 def earn_pp(c, pid: str, amount: float) -> str:
-    """Work pays PP to one profession board. Fractions add up until they make a whole point.
-    Returns a note for the player ("" while nothing whole was earned)."""
+    """A job somebody hired you for pays PP into your one pool (amount is in job units: a "+2" job pays 80 PP) and
+    counts as practice for that profession. Returns a note."""
     if amount <= 0 or pid not in PROF_INFO:
         return ""
-    p = prof(c, pid)
-    total = p.get("frac", 0.0) + amount
-    amount = int(total + 1e-9)
-    p["frac"] = round(total - amount, 4)
-    if not amount:
-        return ""
-    before = p["level"]
-    p["pp"] += amount
-    p["earned"] = p.get("earned", 0) + amount
-    p["level"] = 1 + p["earned"] // RANK_PP
-    info = PROF_INFO[pid]
-    note = f"\n{info['emoji']} **+{amount} PP** for the {info['name']} board ({p['pp']} to spend)."
-    if p["level"] > before:
-        note += f" {info['name']} rank **{p['level']}**!"
-    return note
+    pp = round(amount * PP_PER_UNIT)
+    c.pp += pp
+    return f"\n🛠️ **+{pp:,} PP** ({c.pp:,} to spend on the Profession board)" + practice(c, pid, amount)
 
 
 def ship_ranks(node_id: str) -> int:
@@ -204,16 +207,92 @@ def unlock_ship(c, node_id: str) -> tuple[bool, str]:
     return True, f"Unlocked **{node['name']}**{ship_rank_text(c, node_id)}: {node.get('desc', '')}"
 
 
-def unlock_prof(c, pid: str, node_id: str) -> tuple[bool, str]:
-    tree = PROF_TREES.get(pid)
-    if not tree:
-        return False, "No such profession."
-    p = prof(c, pid)
-    owned = set(p["unlocked"])
-    ok, reason = tree.can_unlock(node_id, owned, p["pp"])
-    if not ok:
-        return False, reason.replace("AP", "PP")
-    p["pp"] -= tree.cost(node_id)
-    p["unlocked"].append(node_id)
-    node = tree.nodes[node_id]
-    return True, f"Unlocked **{node['name']}**: {node.get('desc', '')}"
+def prof_ranks(node_id: str) -> int:
+    return PROF_TREE.nodes.get(node_id, {}).get("ranks", 1)
+
+
+def prof_rank_held(c, node_id: str) -> int:
+    return c.prof_nodes.count(node_id)
+
+
+def prof_price(c, node_id: str) -> int:
+    """PP for the next rank of a node (or the node itself); 0 once it's maxed."""
+    node = PROF_TREE.nodes.get(node_id)
+    if not node:
+        return 0
+    if "rank_cost" in node:
+        have = prof_rank_held(c, node_id)
+        return node["rank_cost"][have] if have < len(node["rank_cost"]) else 0
+    return PROF_TREE.cost(node_id)
+
+
+def rank_needed(c, node_id: str) -> tuple[str, int] | None:
+    """(profession, rank) a node needs that you don't have yet, else None."""
+    node = PROF_TREE.nodes.get(node_id, {})
+    need = node.get("rank", 0)
+    if need and prof(c, node["region"])["level"] < need:
+        return node["region"], need
+    return None
+
+
+def prof_available(c) -> list[str]:
+    """Nodes you could buy next (new ones linked to yours, ranked ones not maxed), whatever your rank. Cheapest first."""
+    owned = set(c.prof_nodes)
+    more = [n for n in owned if n in PROF_TREE.nodes and prof_rank_held(c, n) < prof_ranks(n)]
+    return sorted(set(PROF_TREE.available(owned)) | set(more), key=lambda n: (prof_price(c, n), n))
+
+
+def unlock_prof(c, node_id: str) -> tuple[bool, str]:
+    """Spend PP on a 🛠️ Profession board node, or the next rank of a ranked one."""
+    if node_id not in PROF_TREE.nodes:
+        return False, "That node doesn't exist."
+    owned = set(c.prof_nodes)
+    price = prof_price(c, node_id)
+    gap = rank_needed(c, node_id)
+    if gap:
+        info = PROF_INFO[gap[0]]
+        return False, (f"Needs {info['emoji']} **{info['name']} rank {gap[1]}** (you're {next_rank_text(c, gap[0])}). "
+                       f"Rank comes from doing the work: {info['jobs'].split(' · ')[-1]}.")
+    if node_id in owned and prof_rank_held(c, node_id) < prof_ranks(node_id):
+        if c.pp < price:
+            return False, f"You need {price:,} PP (you have {c.pp:,})."
+    else:
+        ok, reason = PROF_TREE.can_unlock(node_id, owned, c.pp, price)
+        if not ok:
+            return False, reason.replace("AP", "PP")
+    c.pp -= price
+    c.prof_nodes.append(node_id)
+    node = PROF_TREE.nodes[node_id]
+    ranks = prof_ranks(node_id)
+    tag = f" (rank {prof_rank_held(c, node_id)}/{ranks})" if ranks > 1 else ""
+    return True, f"Unlocked **{node['name']}**{tag}: {node.get('desc', '')}"
+
+
+def ensure_free_prof_nodes(c) -> None:
+    for nid in FREE_PROF_NODES:
+        if nid not in c.prof_nodes:
+            c.prof_nodes.append(nid)
+
+
+def migrate_professions(c, old_raw: dict) -> int:
+    """v1 had nine small boards, each with its own PP. Everything you held or spent there comes back as PP in the
+    one pool (old units × PP_PER_UNIT, less the free starting PP every board gave), your practice carries over as
+    rank, and the old nodes are gone: rebuy what you like on the new board. Returns the PP refunded."""
+    old_scale = {"diplomacy": 3, "industry": 4, "research": 4}
+    units = 0.0
+    for pid, p in list(c.prof.items()):
+        raw = old_raw.get(pid)
+        if not raw or not isinstance(p, dict):
+            continue
+        spent = 0
+        for nid in p.get("unlocked", []):
+            node = raw["nodes"].get(nid)
+            if node and node["kind"] != "keystone":
+                base = node["cost"] if node.get("cost") is not None else raw["costs"][node["kind"]]
+                spent += base * old_scale.get(pid, 8)
+        units += max(0, p.get("pp", 0) + spent - 8)
+        xp = p.get("earned", 0)
+        c.prof[pid] = {"level": rank_for(xp), "xp": xp}
+    back = round(units * PP_PER_UNIT)
+    c.pp += back
+    return back

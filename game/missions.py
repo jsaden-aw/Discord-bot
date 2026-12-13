@@ -20,7 +20,7 @@ import random
 
 from . import universe as U
 from .data import BLUEPRINTS, COMMODITIES, ITEMS, PARTS, STATIONS, SYSTEMS, _load, _strip
-from .professions import PROF_INFO, earn_pp
+from .professions import PP_PER_UNIT, PROF_INFO, earn_pp
 
 CORPS: dict = _strip(_load("corps.json"))
 BOARD_HOURS = 8
@@ -271,7 +271,8 @@ def expire(c, now: float) -> list[str]:
 def describe(job: dict, c=None) -> str:
     corp = CORPS[job["corp"]]
     prof = PROF_INFO[job["prof"]]
-    parts = [f"💰 **{job['reward']:,} Cr** · {prof['emoji']} **+{job['pp']} {prof['name']} PP**"]
+    parts = [f"💰 **{job['reward']:,} Cr** · 🛠️ **+{round(job['pp'] * PP_PER_UNIT):,} PP** · {prof['emoji']} "
+             f"{prof['name']} rank practice"]
     if job.get("collateral"):
         parts.append(f"🔒 {job['collateral']:,} Cr collateral (refunded on delivery; lost if you die or run late)")
     if job["kind"] == "build":

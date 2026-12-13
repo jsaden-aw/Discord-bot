@@ -16,7 +16,7 @@ from .data import (WEAPON_VS, BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS,
                    PARTS, STATIONS, SYSTEMS, WORMHOLE, invent_runs)
 from . import jspace as J
 from . import market as M
-from .professions import earn_pp, perk
+from .professions import earn_pp, perk, practice
 
 HOME = "teshra"  # where every pilot starts
 FUEL_PER_JUMP = 20  # credits per gate jump
@@ -105,7 +105,7 @@ def work_for(c, faction: str, amount: float) -> list[str]:
         earned += max(0.0, c.standing[f] - old)
         arrow = "⬆️" if d > 0 else "⬇️"
         lines.append(f"{arrow} {FACTIONS[f]['emoji']} {FACTIONS[f]['short']} {d:+.2f} (now {c.standing[f]:+.2f})")
-    note = earn_pp(c, "diplomacy", earned * DIPLO_PP).strip()
+    note = practice(c, "diplomacy", earned * DIPLO_PP).strip()  # Diplomacy rank (PP only comes from jobs)
     return lines + ([note] if note else [])
 
 
@@ -1320,6 +1320,9 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
     return text + " Warp to a station to dock."
 
 
+NAV_PRACTICE = 0.25  # Navigation rank per gate jump with cargo aboard
+
+
 def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
     """Start the autopilot along the gate route. Each jump takes jump_seconds(); c.transit holds the trip and
     transit_tick() moves it along. You arrive in space at the destination's gate from the last system.
@@ -1367,6 +1370,8 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     via = " → ".join(SYSTEMS[s]["name"] for s in path)
     text = (f"{note}🚀 Autopilot engaged: {via} ({len(path)} jump{'s' if len(path) > 1 else ''}, {cost} Cr fuel). "
             f"Arriving <t:{int(legs[-1]) + 1}:R>.")
+    if any(c.cargo.values()):  # hauling something: Navigation rank (practice, never PP)
+        text += practice(c, "navigation", NAV_PRACTICE * len(path))
     return True, text
 
 
@@ -1760,10 +1765,10 @@ def analyze(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]:
     if site_done(c, site["anomaly"], now):
         return False, "You've already stripped this site today."
     mark_done(c, site["anomaly"], now)
-    pp = ""
     chance = min(0.9, 0.35 * max(0.5, scan_strength(c)))
     if rng.random() >= chance:
-        return True, f"🔐 The cache's security fried your analyzer ({chance:.0%} odds)." + pp
+        return True, f"🔐 The cache's security fried your analyzer ({chance:.0%} odds)." + practice(c, "hacking", 0.3)
+    pp = practice(c, "hacking", 1.0)  # Hacking rank (practice, never PP)
     sec = system(c).get("sec", 0.5)
     table = [("data_cores", 2, 6), ("neural_lattice", 1, 3)] + ([("sleeper_relics", 1, 2)] if sec < 0.3 else [])
     item, lo, hi = rng.choice(table)
@@ -1850,6 +1855,9 @@ def buy_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str]
     return True, f"Bought **{qty:,} {COMMODITIES[item]['name']}** for {cost:,} Cr ({fmt_price(avg)} each).{moved}"
 
 
+TRADE_PRACTICE_CR = 25_000  # Trade rank: a point of practice per this much sold (at most 3 a sale)
+
+
 def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str]:
     book = book or M.MemoryBook()
     if not has_service(c, "market"):
@@ -1868,8 +1876,9 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
     tax = round(sales_tax(c) * 100, 1)
     moved = (f" Dumping that much dropped the price here {1 - math.exp(delta):.0%}; it recovers over a few hours."
              if delta <= -0.01 else "")
+    rank = practice(c, "trade", min(3.0, total / TRADE_PRACTICE_CR))  # Trade rank (practice, never PP)
     return True, (f"Sold **{qty:,} {COMMODITIES[item]['name']}** for **{total:,} Cr** "
-                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}")
+                  f"({fmt_price(avg)} each after {tax:g}% tax).{moved}{rank}")
 
 
 # ---------------------------------------------------------------- station trading: orders and the station hangar
@@ -2170,6 +2179,9 @@ def afk_ambushed(c, run: dict, now: float, rng: random.Random) -> bool:
     return rng.random() > survive_game ** games
 
 
+AFK_PRACTICE_CR = 40_000  # Mining rank from auto-mining: a point per this much ore (half what mining by hand gives)
+
+
 def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
     """Shut the lasers down and bank the ore: into the hold, as far as it and the belt go. "" if not auto-mining."""
     run = c.mining
@@ -2188,6 +2200,7 @@ def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
     ore = COMMODITIES[run["ore"]]
     note = (f"⛏️ Auto-mining stopped: **{got:,} {ore['name']}** went into your hold"
             + (" (it's full)" if got < want else "") + ".")
+    note += practice(c, "mining", min(3.0, got * ore["price"] / AFK_PRACTICE_CR))  # unattended: half the practice
     if ganked:  # they've been sitting on you: the fight starts now, no slipping away first
         c.ambush = dict(ambush_site(c, "ambush"), name="Gankers on your mining rig", gank=True)
         note += "\n🚨 **You turn to face the gankers.**"
@@ -2732,6 +2745,9 @@ def _deliver(c, job: dict) -> str:
     return product_name(job["bp"])
 
 
+JOB_PRACTICE = {"build": 1.0, "research": 1.0, "invent": 1.0, "copy": 0.5}  # rank per finished job
+
+
 def collect_jobs(c, now: float) -> list[str]:
     """Finishes every job that's done, at the station it ran at. Returns a line per job."""
     done, left = [], []
@@ -2762,6 +2778,10 @@ def collect_jobs(c, now: float) -> list[str]:
         else:
             got = _deliver(c, dict(job, station=st))
             done.append(f"🏭 Built at {where}: **{got}** (in that station's storage)")
+        pid = "industry" if kind == "build" else "research"  # finishing a job: rank (practice, never PP)
+        rank = practice(c, pid, JOB_PRACTICE.get(kind, 1.0)).strip()
+        if rank:
+            done.append(rank)
     c.jobs = left
     return done
 
@@ -2800,9 +2820,9 @@ def salvage_drops(c, drops: dict[str, int], enemies: int, rng: random.Random) ->
 
 
 def salvage_pp(c, loot: dict[str, int]) -> str:
-    """Salvaging PP for the salvage in a haul."""
+    """Salvaging rank (practice, never PP) for the salvage in a haul."""
     value = sum(COMMODITIES[k]["price"] * n for k, n in loot.items() if COMMODITIES[k]["cat"] == "salvage")
-    return earn_pp(c, "salvaging", value / SALVAGE_PP_CR)
+    return practice(c, "salvaging", value / SALVAGE_PP_CR)
 
 
 def take_loot(c, loot: dict[str, int]) -> str:
@@ -2879,7 +2899,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
         return [], f"📡 Probes picked up {len(hidden)} signature{'s' if len(hidden) > 1 else ''} but couldn't resolve " \
                    f"any.{kept} ({J.probes(c)} probes left)" + relic
     names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
-    return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)" + relic)
+    rank = practice(c, "exploration", 0.5 * len(found))  # Exploration rank (practice, never PP)
+    return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)" + relic + rank)
 
 
 def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:

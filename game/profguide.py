@@ -6,25 +6,31 @@ from the game's own constants, so the pages can't drift from the rules.
 from . import universe as U
 from .data import INVENT_BASE, INVENT_CORES, INVENT_FEE, INVENT_PER_LEVEL
 from .missions import BOARD_HOURS, DEADLINE_HOURS, MAX_ACTIVE, COURIER_HOURS
-from .professions import PROF_INFO, RANK_PP, STARTING_PP
+from .professions import MAX_RANK, PP_PER_UNIT, PROF_INFO, STARTING_PP
 from .relichunt import TIERS
 
 _R = U.COPY_RUNS
 
 OVERVIEW = (
-    "There are nine professions, each with its own board of perks, unlocks and bigger passives. They're paid in "
-    "**🛠️ PP**, and PP is a **reward for chores somebody hires you for**, never for the work itself. Mining a belt "
-    "pays you ore, hacking pays loot, building pays the thing you built. Turn that work into a job for somebody and "
-    "the job pays credits **and** PP.\n\n"
+    "There are nine professions, all on one **🛠️ Profession board**, a slice each. Two things matter:\n\n"
+    "**🛠️ PP** is what you spend on the board, from one pool, on any profession. PP is a **reward for chores somebody "
+    "hires you for**, never for the work itself: mining a belt pays you ore, building pays the thing you built. "
+    "Turn that work into a job for somebody and the job pays credits **and** PP. So you always know when you're "
+    "earning it.\n"
+    "**🎖️ Rank** (1 to " + str(MAX_RANK) + " in each profession) comes from **doing the work**: mining, building, "
+    "trading, hacking, scanning, hauling, salvaging, research and standing. The big skills and unlocks need a rank, so "
+    "the best mining nodes need you to actually mine.\n\n"
     "**Where PP comes from**\n"
+    "📋 **Corp jobs** are the main source. Corporations keep offices at some stations (the station screen lists "
+    f"them): ⚔️ **Missions → 📋 Corp jobs**. Each office posts new jobs every {BOARD_HOURS} hours, the same for "
+    f"everyone. You can hold {MAX_ACTIVE} at a time, and most are due within {DEADLINE_HOURS} hours. A job pays "
+    f"{PP_PER_UNIT * 1:,}-{PP_PER_UNIT * 4:,} PP; the board shows the credits and PP before you take it. 🧭 **Relic "
+    "hunts** and 🪐 **distress calls** pay PP too.\n\n"
+    "**Each profession** (PP source · what raises its rank)\n"
     + "\n".join(f"{info['emoji']} **{info['name']}**: {info['jobs']}." for info in PROF_INFO.values())
-    + "\n\n**📋 Corp jobs** are the main source. Corporations keep offices at some stations (the station screen "
-    f"lists them): ⚔️ **Missions → 📋 Corp jobs**. Each office posts new jobs every {BOARD_HOURS} hours, the same "
-    f"for everyone. You can hold {MAX_ACTIVE} at a time, and most are due within {DEADLINE_HOURS} hours. The board "
-    "shows each job's credits and PP before you take it.\n\n"
-    f"**Spending PP:** every board starts with {STARTING_PP} PP, enough for a first node. Small perks cost 1 PP, "
-    f"bigger passives 2, unlocks 3, and the deeper nodes more. Your rank on a board goes up every {RANK_PP} PP you "
-    "earn.\n\n"
+    + f"\n\n**Spending PP:** you start with {STARTING_PP} PP. **📈 Ranked skills** can be bought 5 times (100, 200, "
+    "300, 400, 500 PP), **🌀 big skills** and **✴️ unlocks** (new ores, job slots, ship blueprints...) cost 400 to "
+    "2,000 PP and need a rank.\n\n"
     "Pick a profession below for how it works."
 )
 
@@ -44,6 +50,7 @@ PAGES = {
         "come from a structure's Moon Drill.\n\n"
         "**PP:** ⛏️ **Ferrocline** jobs ask you to deliver ore or minerals to their office. Mine it, or buy it, "
         "and bring it in.\n"
+        "**Rank:** mining ore yourself (by hand counts double what auto-mining does).\n"
         "**The board:** more yield, new ore types (Korvium, Aetherite), better refining, gas harvesting, more laser "
         "cycles."
     ),
@@ -75,6 +82,7 @@ PAGES = {
         "crafted value, and other pilots buy the rest.\n\n"
         "**PP:** 🏭 **Halvorsen-Teague** build orders: build what they ask for and deliver it. Tech II orders pay "
         "the most.\n"
+        "**Rank:** every manufacturing job you finish.\n"
         "**The board:** cheaper materials, faster jobs, more build slots (Mass Production, Factory Floor) and "
         "Advanced Industry."
     ),
@@ -102,6 +110,7 @@ PAGES = {
         "they drop only as copies from enemy level 23+, in the deepest wormholes and nullsec.\n\n"
         "**PP:** 🏭 **Halvorsen-Teague research commissions**: deliver a copy of a plan researched to the level "
         "they ask for. Buy the original, research it, copy it, hand in the copy. You keep the original.\n"
+        "**Rank:** every research, copy or invention job you finish.\n"
         "**The board:** faster and cheaper research, more science slots, Precision Research and Advanced Research."
     ),
     "trade": (
@@ -118,6 +127,7 @@ PAGES = {
         "pay more, and pirates know it.\n\n"
         "**PP:** 📦 **Lantern Line procurement** jobs: buy the goods they want (anywhere) and deliver them to the "
         "office that posted the job.\n"
+        "**Rank:** what you sell on the market.\n"
         "**The board:** lower tax and fees, better prices, bigger orders, and markets you can see from afar."
     ),
     "navigation": (
@@ -127,6 +137,7 @@ PAGES = {
         f"**PP:** 📦 **Lantern Line courier runs**. Take sealed crates to another station within {COURIER_HOURS} "
         "hours. You need the cargo space, and you put up **collateral**, refunded when you deliver. Die on the way "
         "or run late and Lantern Line keeps it. Longer and riskier routes pay more credits and PP.\n\n"
+        "**Rank:** gate jumps with cargo in your hold.\n"
         "**The board:** faster jumps, less fuel, fewer gate camps and better odds of slipping past one."
     ),
     "hacking": (
@@ -142,6 +153,7 @@ PAGES = {
         "the core. Better scan strength gives your virus more coherence.\n\n"
         "**PP:** 🔐 **Quietus** jobs for data cores, neural lattice and Sleeper relics: deliver what they ask for "
         "to their office.\n"
+        "**Rank:** every hack: cracking the core counts most.\n"
         "**The board:** tougher viruses, firewall bypasses, more loot and an extra core roll."
     ),
     "exploration": (
@@ -159,16 +171,17 @@ PAGES = {
         "**❔ Unknown signatures:** most systems hide 0-2 one-off events, new every 4 hours. Probe them down "
         "(faint ones with any scanner, weak ones need 1.2+, ghost ones 2.0+), warp in and choose what to do. Some "
         "choices lean on a profession (Hacking, Navigation, Exploration, Salvaging, Diplomacy) and succeed more "
-        "often as you rank it up. They pay no PP.\n\n"
-        "**Intel:** at Exploration level 3, combat sites tell you which ships you'll face and what weapon to bring.\n\n"
-        "**PP:** paid when you **deliver** a relic: +2, +4 or +6 by signal.\n"
+        "often as your rank in it goes up. They pay no PP.\n\n"
+        "**Intel:** at Exploration rank 3, combat sites tell you which ships you'll face and what weapon to bring.\n\n"
+        f"**PP:** paid when you **deliver** a relic: {2 * PP_PER_UNIT:,} / {4 * PP_PER_UNIT:,} / {6 * PP_PER_UNIT:,} "
+        "PP by signal.\n**Rank:** each signature your probes resolve.\n"
         "**The board:** stronger probes, pinpoint scanning, longer wormhole stays and Sleeper archaeology."
     ),
     "salvaging": (
         "Every ship fight you win leaves wrecks: **salvaged parts**, and **reaver tags** from Reaver ships. They go "
         "into your hold with the rest of the loot. Salvage sells on the market and feeds some 🏭 Industry plans.\n\n"
         "**PP:** 🔐 **Quietus** jobs for salvaged parts and reaver tags: deliver what they ask for to their "
-        "office.\n"
+        "office.\n**Rank:** the salvage you recover from wrecks.\n"
         "**The board:** more salvage per wreck, salvage drones that strip extra parts, tougher cargo pods, more "
         "reaver tags in lowsec, and Sleeper salvage in wormholes."
     ),
@@ -177,8 +190,8 @@ PAGES = {
         "Work for one and your **standing** with it rises, while its enemy likes you less. Good standing opens perks "
         "and better jobs; bad standing gets you refused at the docks. ⚖️ **Factions** (🧑 Pilot) shows where you "
         "stand.\n\n"
-        f"**PP:** {U.DIPLO_PP:g} PP per point of standing you gain, from 🏛️ **guild jobs** and 🎯 **security "
-        "missions**, plus PP for answering 🪐 **distress calls** on planets (more for each fight).\n"
+        "**PP:** answering 🪐 **distress calls** on planets (more for each fight), and corp jobs.\n"
+        "**Rank:** standing you gain, from 🏛️ **guild jobs** and 🎯 **security missions**.\n"
         "**The board:** more standing per job, less lost with enemies, better prices with friends, and more sway."
     ),
 }

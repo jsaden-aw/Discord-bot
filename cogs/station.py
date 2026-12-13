@@ -10,8 +10,9 @@ from discord.ext import commands
 from cogs.common import NavButton, NavSelect, action, embed_screen, image_screen, nav_view, show
 from game.character import INSURANCE, Character
 from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
-from game.professions import (PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, ship_available, ship_price, ship_rank,
-                              ship_ranks, unlock_prof, unlock_ship)
+from game.professions import (MAX_RANK, PROF_INFO, PROF_TREE, SHIP_TREE, next_rank_text, prof, prof_available,
+                              prof_price, prof_rank_held, prof_ranks, rank_needed, ship_available, ship_price,
+                              ship_rank, ship_ranks, unlock_prof, unlock_ship)
 from game.render import render_grid
 from game.station_art import render_starmap
 from game import security as SEC
@@ -1132,50 +1133,88 @@ async def _ship_buy(interaction, arg):
 
 
 # ================================================================ professions
-def prof_screen(c: Character, note: str | None = None) -> dict:
-    fields = []
-    for pid, info in PROF_INFO.items():
-        p = c.prof.get(pid) or {"level": 1, "pp": 2, "unlocked": [info["start"]]}
-        tree = PROF_TREES[pid]
-        fields.append((f"{info['emoji']} {info['name']} · rank {p['level']} · {p['pp']} PP to spend",
-                       f"{info['blurb']}\n{info['jobs']} · {p.get('earned', 0)} PP earned · "
-                       f"{len(p['unlocked'])}/{len(tree.nodes)} nodes"))
-    body = ("**PP** is the reward for chores somebody hires you for: 📋 **corp jobs** (⚔️ Missions → Corp jobs), "
-            "🧭 relic hunts, guild jobs and distress calls. Mining, hacking, building and trading pay in what they "
-            "produce. Spend PP on better yields, cheaper trades, new ores, advanced blueprints, extra slots. "
-            f"Rank goes up every {RANK_PP} PP earned. 📘 **How professions work** explains each one.")
-    lock = needs_ship(c)
-    view = nav_view(*[NavButton("prof_board", pid, label=info["name"], emoji=info["emoji"],
-                                style=discord.ButtonStyle.primary, row=i // 3) for i, (pid, info) in enumerate(PROF_INFO.items())],
-                    NavButton("prof_howto", "", label="How professions work", emoji="📘",
-                              style=discord.ButtonStyle.success, row=3),
-                    NavButton("web", "professions", label="Open in browser", emoji="🌐", row=3),
-                    NavButton("hub", row=3, **BACK))
-    return embed_screen("🛠️ Professions", body, view, join(lock, note), discord.Color.from_rgb(150, 220, 160), fields)
+PROF_KIND_ICON = {"ability": "✴️", "passive": "🌀", "stat": "📈", "keystone": "🏅"}
 
 
-def prof_board_screen(c: Character, pid: str, note: str | None = None) -> dict:
-    tree = PROF_TREES[pid]
-    info = PROF_INFO[pid]
-    p = prof(c, pid)
-    owned = set(p["unlocked"])
+def prof_screen(c: Character, note: str | None = None, full: bool = True) -> dict:
+    """The 🛠️ Profession board: one board, a slice per profession, one PP pool."""
+    owned = set(c.prof_nodes)
     opts = []
-    for n in sorted(tree.available(owned), key=lambda n: -tree.cost(n))[:25]:
-        node = tree.nodes[n]
-        opts.append(discord.SelectOption(label=f"{node['name']} ({tree.cost(n)} PP)"[:100], value=f"{pid}.{n}",
-                                         description=node.get("desc", "")[:100],
-                                         emoji=("✴️" if node["kind"] == "ability" else "🌀" if node["kind"] == "passive"
-                                                else "📈") if p["pp"] >= tree.cost(n) else "🔒"))
-    items = [NavSelect("prof_unlock", opts, placeholder=f"Unlock a {info['name']} node…", row=0),
-             NavButton("prof", label="All professions", emoji="🛠️", row=1),
-             NavButton("prof_howto", pid, label=f"How to: {info['name']}", emoji="📘",
+    for n in prof_available(c)[:25]:
+        node = PROF_TREE.nodes[n]
+        info = PROF_INFO[node["region"]]
+        ranks = prof_ranks(n)
+        tag = f" {prof_rank_held(c, n) + 1}/{ranks}" if ranks > 1 else ""
+        gap = rank_needed(c, n)
+        ok = not gap and c.pp >= prof_price(c, n)
+        opts.append(discord.SelectOption(
+            label=f"{node['name']}{tag} · {prof_price(c, n):,} PP"[:100], value=n,
+            description=(f"{info['name']}: needs rank {gap[1]} · " if gap else f"{info['name']}: ")
+            + node.get("desc", "")[:90],
+            emoji=PROF_KIND_ICON.get(node["kind"]) if ok else "🔒"))
+    ranks = " · ".join(f"{i['emoji']} {i['name']} {prof(c, pid)['level']}" for pid, i in PROF_INFO.items())
+    text = (f"🛠️ **Profession board** · **{c.pp:,} PP** to spend\n"
+            f"**Ranks:** {ranks}\n"
+            "-# **PP** only comes from jobs you're hired for: 📋 corp jobs (⚔️ Missions → Corp jobs), 🧭 relic hunts "
+            "and 🪐 distress calls. Doing the work yourself (mining, building, trading, hacking, scanning, hauling, "
+            "salvaging) raises your **rank** in it instead, and the big skills and unlocks need a rank. Ranked skills "
+            "📈 can be bought 5 times (100 to 500 PP).")
+    items = [NavSelect("prof_node", opts or [discord.SelectOption(label="Nothing available", value="none")],
+                       placeholder="Pick a node to see it and unlock it…", row=0),
+             NavButton("prof_howto", "", label="How professions work", emoji="📘",
                        style=discord.ButtonStyle.success, row=1),
-             NavButton("web", f"prof-{pid}", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=1),
+             NavButton("prof_ranks", label="Ranks", emoji="🎖️", row=1),
+             NavButton("web", "professions", label="Open in browser", emoji="🌐",
+                       style=discord.ButtonStyle.primary, row=1),
              NavButton("hub", row=1, **BACK)]
-    text = (f"{info['emoji']} **{info['name']}** · rank {p['level']} · **{p['pp']} PP** to spend · "
-            f"{p.get('earned', 0)} PP earned\n-# {info['jobs']}. Perks cost 1 PP, bigger passives 2, unlocks 3.")
-    png = render_grid(owned, f"{c.name} · {info['name']} board", full=True, tree=tree)
-    return image_screen(png, nav_view(*items), note=note, text=text, filename="profession.png")
+    png = render_grid(owned, f"{c.name} · Profession board", full=full, tree=PROF_TREE)
+    return image_screen(png, nav_view(*items), note=join(needs_ship(c), note), text=text[:2000],
+                        filename="professions.png")
+
+
+def prof_ranks_screen(c: Character, note: str | None = None) -> dict:
+    """Your rank in each profession, how to raise it, and how close the next rank is."""
+    fields = [(f"{i['emoji']} {i['name']} · {next_rank_text(c, pid)}", i["jobs"]) for pid, i in PROF_INFO.items()]
+    body = ("Your **rank** in a profession goes up by doing its work, never by spending. The big skills and unlocks "
+            f"on the 🛠️ Profession board need a rank (up to {MAX_RANK}). Corp jobs for a profession count too.")
+    view = nav_view(NavButton("prof", label="Profession board", emoji="🛠️", style=discord.ButtonStyle.primary),
+                    NavButton("hub", **BACK))
+    return embed_screen("🎖️ Profession ranks", body, view, note, discord.Color.from_rgb(150, 220, 160), fields)
+
+
+def prof_node_screen(c: Character, node_id: str, note: str | None = None) -> dict:
+    if node_id not in PROF_TREE.nodes:
+        return prof_screen(c, "That node doesn't exist.")
+    node = PROF_TREE.nodes[node_id]
+    info = PROF_INFO.get(node["region"], {"emoji": "🛠️", "name": "Professions", "color": [150, 220, 160]})
+    cost, ranks, have = prof_price(c, node_id), prof_ranks(node_id), prof_rank_held(c, node_id)
+    kind = {"ability": "Unlock", "passive": "Big skill", "stat": "Ranked skill"}.get(node["kind"], "Start")
+    lines = [f"{info['emoji']} {info['name']} · {PROF_KIND_ICON.get(node['kind'], '')} {kind}"
+             + (f" · rank **{have}/{ranks}**" if ranks > 1 else "") + (f" · **{cost:,} PP**" if cost else ""),
+             "", node.get("desc", "")]
+    if ranks > 1:
+        lines.append("-# Ranks cost " + " / ".join(f"{p:,}" for p in node["rank_cost"]) + " PP.")
+    if node.get("rank"):
+        lines.append(f"-# Needs {info['name']} rank {node['rank']} (you're {next_rank_text(c, node['region'])}).")
+    unlock = None
+    if node_id in c.prof_nodes and have >= ranks:
+        lines += ["", "✅ You own this node." if ranks == 1 else "✅ Fully trained."]
+    else:
+        gap = rank_needed(c, node_id)
+        if gap:
+            ok, why = False, f"Raise your {info['name']} rank first ({info['jobs'].split(' · ')[-1]})."
+        elif node_id in c.prof_nodes:
+            ok, why = c.pp >= cost, f"You need {cost:,} PP."
+        else:
+            ok, why = PROF_TREE.can_unlock(node_id, set(c.prof_nodes), c.pp, cost)
+        lines += ["", f"You have **{c.pp:,} PP**." + ("" if ok else f" {why.replace('AP', 'PP')}")]
+        verb = f"Train rank {have + 1}" if ranks > 1 else "Unlock"
+        unlock = NavButton("prof_unlock", node_id, label=f"{verb} · {cost:,} PP", emoji="🔓",
+                           style=discord.ButtonStyle.success, disabled=not ok)
+    items = ([unlock] if unlock else []) + [NavButton("prof", label="Back to board", emoji="🛠️"),
+                                            NavButton("hub", **BACK)]
+    return embed_screen(f"🛠️ {node['name']}", "\n".join(lines), nav_view(*items), note,
+                        discord.Color.from_rgb(*info["color"]))
 
 
 @action("prof")
@@ -1183,11 +1222,19 @@ async def _prof(interaction, arg):
     await with_char(interaction, prof_screen)
 
 
-@action("prof_board")
+@action("prof_board")  # old buttons (one board per profession) open the one board
 async def _prof_board(interaction, arg):
-    if arg not in PROF_TREES:
-        return await _prof(interaction, "")
-    await with_char(interaction, lambda c, n: prof_board_screen(c, arg, n))
+    await with_char(interaction, prof_screen)
+
+
+@action("prof_ranks")
+async def _prof_ranks(interaction, arg):
+    await with_char(interaction, prof_ranks_screen)
+
+
+@action("prof_node")
+async def _prof_node(interaction, arg):
+    await with_char(interaction, lambda c, n: prof_node_screen(c, arg, n))
 
 
 def prof_howto_screen(c: Character, pid: str, note: str | None = None) -> dict:
@@ -1196,8 +1243,7 @@ def prof_howto_screen(c: Character, pid: str, note: str | None = None) -> dict:
     title, text = page(pid)
     if pid in PROF_INFO:
         info = PROF_INFO[pid]
-        items = [NavButton("prof_board", pid, label=f"{info['name']} board", emoji=info["emoji"],
-                           style=discord.ButtonStyle.primary, row=0),
+        items = [NavButton("prof", label="Profession board", emoji="🛠️", style=discord.ButtonStyle.primary, row=0),
                  NavButton("prof_howto", "", label="All professions", emoji="📘", row=0)]
         if pid in ("industry", "research"):
             other = "research" if pid == "industry" else "industry"
@@ -1220,10 +1266,7 @@ async def _prof_howto(interaction, arg):
 
 @action("prof_unlock")
 async def _prof_unlock(interaction, arg):
-    pid, _, nid = arg.partition(".")
-    if pid not in PROF_TREES:
-        return await _prof(interaction, "")
-    await act(interaction, lambda c: unlock_prof(c, pid, nid), lambda c, n: prof_board_screen(c, pid, n))
+    await act(interaction, lambda c: unlock_prof(c, arg), lambda c, n: prof_node_screen(c, arg, n))
 
 
 class StationCog(commands.Cog):

@@ -1,0 +1,2216 @@
+{
+ "name": "Profession Board",
+ "emoji": "🛠️",
+ "color": [
+  150,
+  220,
+  160
+ ],
+ "start": "prof_root",
+ "free": [
+  "prof_root",
+  "mining_root",
+  "industry_root",
+  "trade_root",
+  "navigation_root",
+  "hacking_root",
+  "exploration_root",
+  "salvaging_root",
+  "research_root",
+  "diplomacy_root"
+ ],
+ "blurb": "Spend PP from guild jobs on any profession. Doing the work raises your rank in it, and the deeper nodes need a rank.",
+ "legend": {
+  "stat": "Ranked skill",
+  "ability": "Unlock",
+  "passive": "Big skill",
+  "keystone": "Start"
+ },
+ "regions": {
+  "mining": {
+   "name": "Mining",
+   "emoji": "⛏️",
+   "color": [
+    240,
+    190,
+    90
+   ],
+   "arc": [
+    -20,
+    26.15
+   ],
+   "label_pos": [
+    52.53,
+    5
+   ]
+  },
+  "industry": {
+   "name": "Industry",
+   "emoji": "🏭",
+   "color": [
+    150,
+    200,
+    255
+   ],
+   "arc": [
+    26.15,
+    72.31
+   ],
+   "label_pos": [
+    86,
+    9.47
+   ]
+  },
+  "trade": {
+   "name": "Trade",
+   "emoji": "📈",
+   "color": [
+    120,
+    230,
+    150
+   ],
+   "arc": [
+    72.31,
+    118.46
+   ],
+   "label_pos": [
+    86,
+    54.43
+   ]
+  },
+  "navigation": {
+   "name": "Navigation",
+   "emoji": "🧭",
+   "color": [
+    120,
+    190,
+    255
+   ],
+   "arc": [
+    118.46,
+    146.15
+   ],
+   "label_pos": [
+    86,
+    92.78
+   ]
+  },
+  "hacking": {
+   "name": "Hacking",
+   "emoji": "🔐",
+   "color": [
+    190,
+    140,
+    255
+   ],
+   "arc": [
+    146.15,
+    192.31
+   ],
+   "label_pos": [
+    58.94,
+    95
+   ]
+  },
+  "exploration": {
+   "name": "Exploration",
+   "emoji": "🛰️",
+   "color": [
+    90,
+    220,
+    210
+   ],
+   "arc": [
+    192.31,
+    229.23
+   ],
+   "label_pos": [
+    22.02,
+    95
+   ]
+  },
+  "salvaging": {
+   "name": "Salvaging",
+   "emoji": "🔧",
+   "color": [
+    200,
+    170,
+    130
+   ],
+   "arc": [
+    229.23,
+    256.92
+   ],
+   "label_pos": [
+    14,
+    73.87
+   ]
+  },
+  "research": {
+   "name": "Research",
+   "emoji": "🔬",
+   "color": [
+    170,
+    150,
+    255
+   ],
+   "arc": [
+    256.92,
+    303.08
+   ],
+   "label_pos": [
+    14,
+    41.71
+   ]
+  },
+  "diplomacy": {
+   "name": "Diplomacy",
+   "emoji": "🤝",
+   "color": [
+    255,
+    170,
+    190
+   ],
+   "arc": [
+    303.08,
+    340.0
+   ],
+   "label_pos": [
+    14,
+    5
+   ]
+  }
+ },
+ "costs": {
+  "stat": 100,
+  "passive": 600,
+  "ability": 600,
+  "keystone": 0
+ },
+ "max_keystones": 1,
+ "nodes": {
+  "prof_root": {
+   "kind": "keystone",
+   "name": "Freelancer",
+   "short": "Work",
+   "region": "mining",
+   "pos": [
+    50,
+    50
+   ],
+   "passive": {},
+   "cost": 0,
+   "glyph": "PP",
+   "desc": "Every capsuleer starts here, certified in all nine professions."
+  },
+  "mining_root": {
+   "name": "Mining Certification",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "mining_yield": 0
+   },
+   "desc": "Licensed to work as a mining professional. Everyone holds this.",
+   "region": "mining",
+   "parent": "prof_root",
+   "pos": [
+    50.59,
+    39.02
+   ]
+  },
+  "mn_yield": {
+   "name": "Laser Calibration",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "mining_yield": 0.05
+   },
+   "desc": "+5% mining yield per rank (5 ranks)",
+   "short": "YLD",
+   "region": "mining",
+   "parent": "mining_root",
+   "pos": [
+    45.38,
+    28.55
+   ]
+  },
+  "mn_deep": {
+   "name": "Deep Core Mining",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "mining_yield": 0.15
+   },
+   "desc": "+15% mining yield (needs rank 3)",
+   "region": "mining",
+   "parent": "mn_yield",
+   "pos": [
+    41.57,
+    18.08
+   ]
+  },
+  "mn_hard": {
+   "name": "Hardened Lasers",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "mining_yield": 0.2
+   },
+   "desc": "+20% mining yield (needs rank 6)",
+   "region": "mining",
+   "parent": "mn_deep",
+   "pos": [
+    38.33,
+    7.58
+   ]
+  },
+  "mn_refine": {
+   "name": "Ore Sorting",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "refine_yield": 0.03
+   },
+   "desc": "+3% refining yield per rank (5 ranks)",
+   "short": "REF",
+   "region": "mining",
+   "parent": "mining_root",
+   "pos": [
+    47.2,
+    23.68
+   ]
+  },
+  "mn_reproc": {
+   "name": "Reprocessing Expert",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "refine_yield": 0.1
+   },
+   "desc": "+10% refining yield (needs rank 4)",
+   "region": "mining",
+   "parent": "mn_refine",
+   "pos": [
+    46.69,
+    17.15
+   ]
+  },
+  "mn_cycles": {
+   "name": "Extended Shifts",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "mining_minutes": 10
+   },
+   "desc": "+1 laser cycle on every mining run per rank (5 ranks)",
+   "short": "CYC",
+   "region": "mining",
+   "parent": "mining_root",
+   "pos": [
+    51.18,
+    28.03
+   ]
+  },
+  "mn_korvium": {
+   "name": "Korvium Processing",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "ore_korvium": 1
+   },
+   "desc": "Mine Korvium (low-security belts) (needs rank 2)",
+   "region": "mining",
+   "parent": "mining_root",
+   "pos": [
+    55.61,
+    24.14
+   ]
+  },
+  "mn_aetherite": {
+   "name": "Aetherite Processing",
+   "kind": "ability",
+   "cost": 1500,
+   "rank": 7,
+   "passive": {
+    "ore_aetherite": 1
+   },
+   "desc": "Mine Aetherite (the most dangerous belts) (needs rank 7)",
+   "region": "mining",
+   "parent": "mn_korvium",
+   "pos": [
+    57.03,
+    17.76
+   ]
+  },
+  "mn_gas": {
+   "name": "Gas Harvesting",
+   "kind": "ability",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "gas_harvest": 1
+   },
+   "desc": "Harvest gas clouds in wormhole space (needs rank 4)",
+   "region": "mining",
+   "parent": "mining_root",
+   "pos": [
+    56.89,
+    29.18
+   ]
+  },
+  "industry_root": {
+   "name": "Industrial License",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "job_slots": 0
+   },
+   "desc": "Licensed to work as a industry professional. Everyone holds this.",
+   "region": "industry",
+   "parent": "prof_root",
+   "pos": [
+    58.33,
+    42.82
+   ]
+  },
+  "in_mat": {
+   "name": "Material Efficiency",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "material_eff": 0.02
+   },
+   "desc": "Jobs use 2% fewer materials per rank (5 ranks)",
+   "short": "MAT",
+   "region": "industry",
+   "parent": "industry_root",
+   "pos": [
+    64.74,
+    26.78
+   ]
+  },
+  "in_lean": {
+   "name": "Lean Manufacturing",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "material_eff": 0.06
+   },
+   "desc": "Jobs use 6% fewer materials (needs rank 3)",
+   "region": "industry",
+   "parent": "in_mat",
+   "pos": [
+    72.51,
+    12.19
+   ]
+  },
+  "in_time": {
+   "name": "Production Efficiency",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "time_eff": 0.05
+   },
+   "desc": "Jobs finish 5% faster per rank (5 ranks)",
+   "short": "TIME",
+   "region": "industry",
+   "parent": "industry_root",
+   "pos": [
+    71.92,
+    23.88
+   ]
+  },
+  "in_lines": {
+   "name": "Assembly Lines",
+   "kind": "passive",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "time_eff": 0.15
+   },
+   "desc": "Jobs finish 15% faster (needs rank 5)",
+   "region": "industry",
+   "parent": "in_time",
+   "pos": [
+    78.28,
+    16.29
+   ]
+  },
+  "in_scrap": {
+   "name": "Scrap Recovery",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "refine_yield": 0.02
+   },
+   "desc": "+2% refining yield per rank (5 ranks)",
+   "short": "REF",
+   "region": "industry",
+   "parent": "industry_root",
+   "pos": [
+    70.83,
+    32.04
+   ]
+  },
+  "in_slots": {
+   "name": "Mass Production",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "job_slots": 1
+   },
+   "desc": "+1 manufacturing job at a time (needs rank 2)",
+   "region": "industry",
+   "parent": "industry_root",
+   "pos": [
+    79.06,
+    32.16
+   ]
+  },
+  "in_floor": {
+   "name": "Factory Floor",
+   "kind": "ability",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "job_slots": 1
+   },
+   "desc": "+1 more manufacturing job at a time (needs rank 5)",
+   "region": "industry",
+   "parent": "in_slots",
+   "pos": [
+    87.5,
+    26.98
+   ]
+  },
+  "in_adv": {
+   "name": "Advanced Industry",
+   "kind": "ability",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "bp_tier2": 1
+   },
+   "desc": "Run advanced blueprints (heavy gear, rigs, Sleeper tech) (needs rank 3)",
+   "region": "industry",
+   "parent": "industry_root",
+   "pos": [
+    75.15,
+    38.84
+   ]
+  },
+  "in_ships": {
+   "name": "Ship Construction",
+   "kind": "ability",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "bp_ships": 1
+   },
+   "desc": "Run ship hull blueprints (needs rank 6)",
+   "region": "industry",
+   "parent": "in_adv",
+   "pos": [
+    90.71,
+    33.3
+   ]
+  },
+  "trade_root": {
+   "name": "Broker License",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "sales_tax": 0
+   },
+   "desc": "Licensed to work as a trade professional. Everyone holds this.",
+   "region": "trade",
+   "parent": "prof_root",
+   "pos": [
+    60.95,
+    51.03
+   ]
+  },
+  "tr_tax": {
+   "name": "Accounting",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "sales_tax": 0.005
+   },
+   "desc": "-0.5% sales tax per rank (5 ranks)",
+   "short": "TAX",
+   "region": "trade",
+   "parent": "trade_root",
+   "pos": [
+    76.97,
+    44.54
+   ]
+  },
+  "tr_shelter": {
+   "name": "Tax Shelter",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "sales_tax": 0.015
+   },
+   "desc": "-1.5% sales tax (needs rank 3)",
+   "region": "trade",
+   "parent": "tr_tax",
+   "pos": [
+    92.86,
+    40.04
+   ]
+  },
+  "tr_haggle": {
+   "name": "Haggling",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "broker": 0.01
+   },
+   "desc": "Buy 1% cheaper per rank (5 ranks)",
+   "short": "BUY",
+   "region": "trade",
+   "parent": "trade_root",
+   "pos": [
+    84.02,
+    47.71
+   ]
+  },
+  "tr_margin": {
+   "name": "Margin Trading",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "broker": 0.03
+   },
+   "desc": "Buy 3% cheaper (needs rank 3)",
+   "region": "trade",
+   "parent": "tr_haggle",
+   "pos": [
+    93.9,
+    47.05
+   ]
+  },
+  "tr_sell": {
+   "name": "Salesmanship",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "sell_bonus": 0.01
+   },
+   "desc": "Sell for 1% more per rank (5 ranks)",
+   "short": "SELL",
+   "region": "trade",
+   "parent": "trade_root",
+   "pos": [
+    77.08,
+    54.78
+   ]
+  },
+  "tr_bulk": {
+   "name": "Bulk Contracts",
+   "kind": "passive",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "sell_bonus": 0.04
+   },
+   "desc": "Sell for 4% more (needs rank 5)",
+   "region": "trade",
+   "parent": "tr_sell",
+   "pos": [
+    93.81,
+    54.13
+   ]
+  },
+  "tr_fence": {
+   "name": "Fence Network",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "salvage_bonus": 0.2
+   },
+   "desc": "Salvage and loot sell for 20% more (needs rank 4)",
+   "region": "trade",
+   "parent": "tr_sell",
+   "pos": [
+    92.58,
+    61.1
+   ]
+  },
+  "tr_scan": {
+   "name": "Regional Market Scanner",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "market_scan": 1
+   },
+   "desc": "See prices in every system from any station (needs rank 2)",
+   "region": "trade",
+   "parent": "trade_root",
+   "pos": [
+    81.29,
+    63.56
+   ]
+  },
+  "tr_day": {
+   "name": "Daytrader",
+   "kind": "ability",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "trade_day": 1
+   },
+   "desc": "See where each price is heading over the next 6 hours (needs rank 6)",
+   "region": "trade",
+   "parent": "tr_scan",
+   "pos": [
+    90.24,
+    67.79
+   ]
+  },
+  "navigation_root": {
+   "name": "Pilot's License",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "fuel_eff": 0
+   },
+   "desc": "Licensed to work as a navigation professional. Everyone holds this.",
+   "region": "navigation",
+   "parent": "prof_root",
+   "pos": [
+    58.13,
+    57.4
+   ]
+  },
+  "nv_fuel": {
+   "name": "Fuel Conservation",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "fuel_eff": 0.08
+   },
+   "desc": "-8% jump fuel cost per rank (5 ranks)",
+   "short": "FUEL",
+   "region": "navigation",
+   "parent": "navigation_root",
+   "pos": [
+    68.13,
+    63.23
+   ]
+  },
+  "nv_scoops": {
+   "name": "Fuel Scoops",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "fuel_eff": 0.25
+   },
+   "desc": "Gate jumps cost 25% less fuel (needs rank 2)",
+   "region": "navigation",
+   "parent": "nv_fuel",
+   "pos": [
+    77.47,
+    68.3
+   ]
+  },
+  "nv_deep": {
+   "name": "Deep Space Logistics",
+   "kind": "ability",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "fuel_eff": 0.2
+   },
+   "desc": "Gate jumps cost another 20% less fuel (needs rank 5)",
+   "region": "navigation",
+   "parent": "nv_scoops",
+   "pos": [
+    86.87,
+    74.01
+   ]
+  },
+  "nv_warp": {
+   "name": "Warp Drive Tuning",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "warp_speed": 0.03
+   },
+   "desc": "Gate jumps and warps take 3% less time per rank (5 ranks)",
+   "short": "WARP",
+   "region": "navigation",
+   "parent": "navigation_root",
+   "pos": [
+    70.64,
+    68.13
+   ]
+  },
+  "nv_hyper": {
+   "name": "Hyperspace Routing",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "warp_speed": 0.08
+   },
+   "desc": "Gate jumps and warps take 8% less time (needs rank 3)",
+   "region": "navigation",
+   "parent": "nv_warp",
+   "pos": [
+    75.29,
+    73.02
+   ]
+  },
+  "nv_inter": {
+   "name": "Interceptor Lines",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "warp_speed": 0.1
+   },
+   "desc": "Gate jumps and warps take 10% less time (needs rank 6)",
+   "region": "navigation",
+   "parent": "nv_hyper",
+   "pos": [
+    82.54,
+    79.62
+   ]
+  },
+  "nv_route": {
+   "name": "Route Awareness",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "camp_dodge": 0.04
+   },
+   "desc": "4% less chance to run into a gate camp per rank (5 ranks)",
+   "short": "CAMP",
+   "region": "navigation",
+   "parent": "navigation_root",
+   "pos": [
+    65.46,
+    67.69
+   ]
+  },
+  "nv_gate": {
+   "name": "Gate Discipline",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "camp_dodge": 0.15
+   },
+   "desc": "15% less chance to run into a gate camp (needs rank 3)",
+   "region": "navigation",
+   "parent": "nv_route",
+   "pos": [
+    70.8,
+    75.64
+   ]
+  },
+  "nv_ghost": {
+   "name": "Ghost Running",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "camp_dodge": 0.2
+   },
+   "desc": "20% less chance to run into a gate camp (needs rank 6)",
+   "region": "navigation",
+   "parent": "nv_gate",
+   "pos": [
+    77.37,
+    84.45
+   ]
+  },
+  "hacking_root": {
+   "name": "Data Analyzer Certification",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "hack_hp": 0
+   },
+   "desc": "Licensed to work as a hacking professional. Everyone holds this.",
+   "region": "hacking",
+   "parent": "prof_root",
+   "pos": [
+    52.06,
+    60.81
+   ]
+  },
+  "hk_hp": {
+   "name": "Virus Hardening",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "hack_hp": 8
+   },
+   "desc": "+8 virus coherence per rank (5 ranks)",
+   "short": "HP",
+   "region": "hacking",
+   "parent": "hacking_root",
+   "pos": [
+    59.68,
+    69.8
+   ]
+  },
+  "hk_over": {
+   "name": "Overclocked Virus",
+   "kind": "passive",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "hack_hp": 30
+   },
+   "desc": "+30 virus coherence (needs rank 5)",
+   "region": "hacking",
+   "parent": "hk_hp",
+   "pos": [
+    65.83,
+    78.98
+   ]
+  },
+  "hk_fw": {
+   "name": "Firewall Analysis",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "firewall_resist": 0.05
+   },
+   "desc": "Firewalls burn 5% less coherence per rank (5 ranks)",
+   "short": "FW",
+   "region": "hacking",
+   "parent": "hacking_root",
+   "pos": [
+    57.0,
+    75.45
+   ]
+  },
+  "hk_fwm": {
+   "name": "Firewall Mastery",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "firewall_resist": 0.2
+   },
+   "desc": "Firewalls burn 20% less coherence (needs rank 6)",
+   "region": "hacking",
+   "parent": "hk_fw",
+   "pos": [
+    61.09,
+    81.12
+   ]
+  },
+  "hk_bypass": {
+   "name": "Firewall Bypass",
+   "kind": "ability",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "hack_shield": 1
+   },
+   "desc": "The first firewall in every hack does no damage (needs rank 4)",
+   "region": "hacking",
+   "parent": "hk_fw",
+   "pos": [
+    56.06,
+    82.45
+   ]
+  },
+  "hk_loot": {
+   "name": "Data Mining",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "hack_loot": 0.05
+   },
+   "desc": "+5% loot from hacking per rank (5 ranks)",
+   "short": "LOOT",
+   "region": "hacking",
+   "parent": "hacking_root",
+   "pos": [
+    50.59,
+    71.99
+   ]
+  },
+  "hk_deep": {
+   "name": "Deep Extraction",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "hack_loot": 0.15
+   },
+   "desc": "+15% loot from hacking (needs rank 3)",
+   "region": "hacking",
+   "parent": "hk_loot",
+   "pos": [
+    50.89,
+    82.99
+   ]
+  },
+  "hk_core": {
+   "name": "Core Exploit",
+   "kind": "ability",
+   "cost": 1500,
+   "rank": 7,
+   "passive": {
+    "hack_core": 1
+   },
+   "desc": "Cracked cores spill one extra haul (needs rank 7)",
+   "region": "hacking",
+   "parent": "hk_deep",
+   "pos": [
+    51.18,
+    93.98
+   ]
+  },
+  "hk_quiet": {
+   "name": "Quiet Intrusion",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "hack_quiet": 0.25
+   },
+   "desc": "Pirates notice your hacking 25% slower (needs rank 3)",
+   "region": "hacking",
+   "parent": "hacking_root",
+   "pos": [
+    47.33,
+    76.26
+   ]
+  },
+  "exploration_root": {
+   "name": "Astrometrics Certification",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "scan_strength": 0
+   },
+   "desc": "Licensed to work as a exploration professional. Everyone holds this.",
+   "region": "exploration",
+   "parent": "prof_root",
+   "pos": [
+    44.37,
+    59.45
+   ]
+  },
+  "ex_scan": {
+   "name": "Astrometrics",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "scan_strength": 0.08
+   },
+   "desc": "+8% scan strength per rank (5 ranks)",
+   "short": "SCAN",
+   "region": "exploration",
+   "parent": "exploration_root",
+   "pos": [
+    41.92,
+    70.46
+   ]
+  },
+  "ex_deep": {
+   "name": "Deep Space Probing",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "scan_strength": 0.25
+   },
+   "desc": "+25% scan strength (needs rank 3)",
+   "region": "exploration",
+   "parent": "ex_scan",
+   "pos": [
+    40.04,
+    81.59
+   ]
+  },
+  "ex_pin": {
+   "name": "Pinpoint Scanning",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "scan_strength": 0.3
+   },
+   "desc": "+30% scan strength (needs rank 6)",
+   "region": "exploration",
+   "parent": "ex_deep",
+   "pos": [
+    37.19,
+    92.09
+   ]
+  },
+  "ex_sig": {
+   "name": "Signature Analysis",
+   "kind": "ability",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "sig_sure": 1
+   },
+   "desc": "A scan always resolves at least one signature if any are there (needs rank 3)",
+   "region": "exploration",
+   "parent": "ex_scan",
+   "pos": [
+    35.03,
+    80.24
+   ]
+  },
+  "ex_probe": {
+   "name": "Probe Handling",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "wh_stability": 0.04
+   },
+   "desc": "4% chance to recover each scanner probe per rank (5 ranks)",
+   "short": "PRB",
+   "region": "exploration",
+   "parent": "exploration_root",
+   "pos": [
+    34.69,
+    71.67
+   ]
+  },
+  "ex_whtheory": {
+   "name": "Wormhole Theory",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "wh_stability": 0.2
+   },
+   "desc": "20% chance to recover each scanner probe (needs rank 4)",
+   "region": "exploration",
+   "parent": "ex_probe",
+   "pos": [
+    30.58,
+    77.55
+   ]
+  },
+  "ex_whnav": {
+   "name": "Wormhole Navigation",
+   "kind": "ability",
+   "cost": 1500,
+   "rank": 7,
+   "passive": {
+    "wh_mass": 1
+   },
+   "desc": "Fly ships one size class bigger through any wormhole (needs rank 7)",
+   "region": "exploration",
+   "parent": "ex_whtheory",
+   "pos": [
+    24.52,
+    85.87
+   ]
+  },
+  "ex_sleeper": {
+   "name": "Sleeper Studies",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "sleeper_loot": 0.05
+   },
+   "desc": "+5% loot from fights in wormhole space per rank (5 ranks)",
+   "short": "SLP",
+   "region": "exploration",
+   "parent": "exploration_root",
+   "pos": [
+    35.42,
+    66.52
+   ]
+  },
+  "ex_arch": {
+   "name": "Sleeper Archaeology",
+   "kind": "passive",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "sleeper_loot": 0.2
+   },
+   "desc": "+20% loot from fights in wormhole space (needs rank 5)",
+   "region": "exploration",
+   "parent": "ex_sleeper",
+   "pos": [
+    26.96,
+    73.82
+   ]
+  },
+  "salvaging_root": {
+   "name": "Salvage Operator's Permit",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "salvage_yield": 0
+   },
+   "desc": "Licensed to work as a salvaging professional. Everyone holds this.",
+   "region": "salvaging",
+   "parent": "prof_root",
+   "pos": [
+    40.71,
+    54.72
+   ]
+  },
+  "sv_tackle": {
+   "name": "Salvage Tackle",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "salvage_yield": 0.05
+   },
+   "desc": "+5% salvage from ship fights per rank (5 ranks)",
+   "short": "SALV",
+   "region": "salvaging",
+   "parent": "salvaging_root",
+   "pos": [
+    36.47,
+    57.73
+   ]
+  },
+  "sv_strip": {
+   "name": "Wreck Stripping",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "salvage_yield": 0.15
+   },
+   "desc": "+15% salvage from ship fights (needs rank 3)",
+   "region": "salvaging",
+   "parent": "sv_tackle",
+   "pos": [
+    26.26,
+    66.52
+   ]
+  },
+  "sv_master": {
+   "name": "Master Salvager",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "salvage_yield": 0.25
+   },
+   "desc": "+25% salvage from ship fights (needs rank 6)",
+   "region": "salvaging",
+   "parent": "sv_strip",
+   "pos": [
+    21.06,
+    71.0
+   ]
+  },
+  "sv_sort": {
+   "name": "Field Sorting",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "salvage_yield": 0.03
+   },
+   "desc": "+3% salvage from ship fights per rank (5 ranks)",
+   "short": "SORT",
+   "region": "salvaging",
+   "parent": "salvaging_root",
+   "pos": [
+    28.91,
+    62.05
+   ]
+  },
+  "sv_drones": {
+   "name": "Salvage Drones",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "salvage_drones": 1
+   },
+   "desc": "Every ship fight you win yields 1-2 Salvaged Parts per enemy (needs rank 2)",
+   "region": "salvaging",
+   "parent": "sv_sort",
+   "pos": [
+    22.08,
+    63.42
+   ]
+  },
+  "sv_tags": {
+   "name": "Tag Hunter",
+   "kind": "ability",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "tag_hunter": 1
+   },
+   "desc": "Ship fights in low/null-sec: each enemy may drop a Reaver Tag (needs rank 5)",
+   "region": "salvaging",
+   "parent": "sv_drones",
+   "pos": [
+    17.81,
+    66.38
+   ]
+  },
+  "sv_sleeper": {
+   "name": "Sleeper Salvage",
+   "kind": "ability",
+   "cost": 1500,
+   "rank": 7,
+   "passive": {
+    "sleeper_salvage": 1
+   },
+   "desc": "Ship fights in wormhole space: each Sleeper may leave a relic (needs rank 7)",
+   "region": "salvaging",
+   "parent": "sv_tags",
+   "pos": [
+    10.77,
+    69.92
+   ]
+  },
+  "sv_pods": {
+   "name": "Cargo Pod Bracing",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "wreck_keep": 0.04
+   },
+   "desc": "More of your cargo survives in your wreck (+4%) per rank (5 ranks)",
+   "short": "POD",
+   "region": "salvaging",
+   "parent": "salvaging_root",
+   "pos": [
+    31.28,
+    57.42
+   ]
+  },
+  "sv_hpods": {
+   "name": "Hardened Cargo Pods",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "wreck_keep": 0.15
+   },
+   "desc": "More of your cargo survives in your wreck (+15%) (needs rank 4)",
+   "region": "salvaging",
+   "parent": "sv_pods",
+   "pos": [
+    24.72,
+    58.94
+   ]
+  },
+  "research_root": {
+   "name": "Laboratory Access",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "research_speed": 0
+   },
+   "desc": "Licensed to work as a research professional. Everyone holds this.",
+   "region": "research",
+   "parent": "prof_root",
+   "pos": [
+    39.17,
+    48.09
+   ]
+  },
+  "rs_speed": {
+   "name": "Lab Routine",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "research_speed": 0.05
+   },
+   "desc": "Research finishes 5% faster per rank (5 ranks)",
+   "short": "SPD",
+   "region": "research",
+   "parent": "research_root",
+   "pos": [
+    22.68,
+    53.27
+   ]
+  },
+  "rs_trials": {
+   "name": "Accelerated Trials",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "research_speed": 0.15
+   },
+   "desc": "Research finishes 15% faster (needs rank 3)",
+   "region": "research",
+   "parent": "rs_speed",
+   "pos": [
+    6.48,
+    56.47
+   ]
+  },
+  "rs_cost": {
+   "name": "Grant Writing",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "research_cost": 0.04
+   },
+   "desc": "Research costs 4% less (credits and Data Cores) per rank (5 ranks)",
+   "short": "COST",
+   "region": "research",
+   "parent": "research_root",
+   "pos": [
+    15.9,
+    49.54
+   ]
+  },
+  "rs_sponsor": {
+   "name": "Corporate Sponsors",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "research_cost": 0.15
+   },
+   "desc": "Research costs 15% less (needs rank 4)",
+   "region": "research",
+   "parent": "rs_cost",
+   "pos": [
+    6.0,
+    49.41
+   ]
+  },
+  "rs_disc": {
+   "name": "Lab Discipline",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "research_speed": 0.03
+   },
+   "desc": "Research finishes 3% faster per rank (5 ranks)",
+   "short": "DISC",
+   "region": "research",
+   "parent": "research_root",
+   "pos": [
+    23.39,
+    43.06
+   ]
+  },
+  "rs_me": {
+   "name": "Precision Research",
+   "kind": "ability",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "research_me": 0.01
+   },
+   "desc": "Every research level saves 1% more materials (needs rank 4)",
+   "region": "research",
+   "parent": "rs_disc",
+   "pos": [
+    6.67,
+    42.36
+   ]
+  },
+  "rs_cap": {
+   "name": "Advanced Research",
+   "kind": "ability",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "research_cap": 5
+   },
+   "desc": "Research blueprints up to 5 more levels (needs rank 5)",
+   "region": "research",
+   "parent": "rs_disc",
+   "pos": [
+    8.46,
+    35.51
+   ]
+  },
+  "rs_lab2": {
+   "name": "Second Laboratory",
+   "kind": "ability",
+   "cost": 400,
+   "rank": 2,
+   "passive": {
+    "research_slots": 1
+   },
+   "desc": "+1 research project at a time (needs rank 2)",
+   "region": "research",
+   "parent": "research_root",
+   "pos": [
+    19.9,
+    33.97
+   ]
+  },
+  "rs_lab3": {
+   "name": "Third Laboratory",
+   "kind": "ability",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "research_slots": 1
+   },
+   "desc": "+1 more research project at a time (needs rank 6)",
+   "region": "research",
+   "parent": "rs_lab2",
+   "pos": [
+    11.32,
+    29.03
+   ]
+  },
+  "diplomacy_root": {
+   "name": "Diplomatic Credentials",
+   "kind": "passive",
+   "cost": 0,
+   "passive": {
+    "standing_gain": 0
+   },
+   "desc": "Licensed to work as a diplomacy professional. Everyone holds this.",
+   "region": "diplomacy",
+   "parent": "prof_root",
+   "pos": [
+    43.16,
+    41.39
+   ]
+  },
+  "dp_court": {
+   "name": "Courtesy",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "standing_gain": 0.04
+   },
+   "desc": "+4% standing gained from faction jobs per rank (5 ranks)",
+   "short": "STD",
+   "region": "diplomacy",
+   "parent": "diplomacy_root",
+   "pos": [
+    33.42,
+    35.63
+   ]
+  },
+  "dp_silver": {
+   "name": "Silver Tongue",
+   "kind": "passive",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "standing_gain": 0.15
+   },
+   "desc": "+15% standing gained from faction jobs (needs rank 3)",
+   "region": "diplomacy",
+   "parent": "dp_court",
+   "pos": [
+    23.99,
+    29.48
+   ]
+  },
+  "dp_guest": {
+   "name": "Honoured Guest",
+   "kind": "passive",
+   "cost": 1200,
+   "rank": 6,
+   "passive": {
+    "standing_gain": 0.2
+   },
+   "desc": "+20% standing gained from faction jobs (needs rank 6)",
+   "region": "diplomacy",
+   "parent": "dp_silver",
+   "pos": [
+    15.18,
+    23.1
+   ]
+  },
+  "dp_disc": {
+   "name": "Discretion",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "war_tact": 0.05
+   },
+   "desc": "Lose 5% less standing with the faction you work against per rank (5 ranks)",
+   "short": "TACT",
+   "region": "diplomacy",
+   "parent": "diplomacy_root",
+   "pos": [
+    31.95,
+    30.65
+   ]
+  },
+  "dp_back": {
+   "name": "Back Channels",
+   "kind": "passive",
+   "cost": 1000,
+   "rank": 5,
+   "passive": {
+    "war_tact": 0.25
+   },
+   "desc": "Lose 25% less standing with the faction you work against (needs rank 5)",
+   "region": "diplomacy",
+   "parent": "dp_disc",
+   "pos": [
+    27.06,
+    25.29
+   ]
+  },
+  "dp_fav": {
+   "name": "Favoured Customer",
+   "kind": "stat",
+   "cost": 100,
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "passive": {
+    "faction_discount": 0.005
+   },
+   "desc": "+0.5% discount at stations of factions that like you per rank (5 ranks)",
+   "short": "DSC",
+   "region": "diplomacy",
+   "parent": "diplomacy_root",
+   "pos": [
+    37.75,
+    31.73
+   ]
+  },
+  "dp_deleg": {
+   "name": "Trade Delegation",
+   "kind": "passive",
+   "cost": 800,
+   "rank": 4,
+   "passive": {
+    "faction_discount": 0.03
+   },
+   "desc": "+3% discount at stations of factions that like you (needs rank 4)",
+   "region": "diplomacy",
+   "parent": "dp_fav",
+   "pos": [
+    31.11,
+    22.04
+   ]
+  },
+  "dp_envoy": {
+   "name": "Envoy",
+   "kind": "ability",
+   "cost": 600,
+   "rank": 3,
+   "passive": {
+    "influence_mult": 0.5
+   },
+   "desc": "Your guild jobs shift 50% more influence in a system (needs rank 3)",
+   "region": "diplomacy",
+   "parent": "diplomacy_root",
+   "pos": [
+    38.22,
+    26.38
+   ]
+  },
+  "dp_amb": {
+   "name": "Ambassador",
+   "kind": "ability",
+   "cost": 1500,
+   "rank": 7,
+   "passive": {
+    "standing_req": 1
+   },
+   "desc": "Faction perks and faction hulls need 1 less standing (needs rank 7)",
+   "region": "diplomacy",
+   "parent": "dp_envoy",
+   "pos": [
+    35.9,
+    20.03
+   ]
+  }
+ },
+ "links": [
+  [
+   "diplomacy_root",
+   "dp_court"
+  ],
+  [
+   "diplomacy_root",
+   "dp_disc"
+  ],
+  [
+   "diplomacy_root",
+   "dp_envoy"
+  ],
+  [
+   "diplomacy_root",
+   "dp_fav"
+  ],
+  [
+   "diplomacy_root",
+   "prof_root"
+  ],
+  [
+   "dp_amb",
+   "dp_envoy"
+  ],
+  [
+   "dp_back",
+   "dp_disc"
+  ],
+  [
+   "dp_court",
+   "dp_silver"
+  ],
+  [
+   "dp_deleg",
+   "dp_fav"
+  ],
+  [
+   "dp_guest",
+   "dp_silver"
+  ],
+  [
+   "ex_arch",
+   "ex_sleeper"
+  ],
+  [
+   "ex_deep",
+   "ex_pin"
+  ],
+  [
+   "ex_deep",
+   "ex_scan"
+  ],
+  [
+   "ex_probe",
+   "ex_whtheory"
+  ],
+  [
+   "ex_probe",
+   "exploration_root"
+  ],
+  [
+   "ex_scan",
+   "ex_sig"
+  ],
+  [
+   "ex_scan",
+   "exploration_root"
+  ],
+  [
+   "ex_sleeper",
+   "exploration_root"
+  ],
+  [
+   "ex_whnav",
+   "ex_whtheory"
+  ],
+  [
+   "exploration_root",
+   "prof_root"
+  ],
+  [
+   "hacking_root",
+   "hk_fw"
+  ],
+  [
+   "hacking_root",
+   "hk_hp"
+  ],
+  [
+   "hacking_root",
+   "hk_loot"
+  ],
+  [
+   "hacking_root",
+   "hk_quiet"
+  ],
+  [
+   "hacking_root",
+   "prof_root"
+  ],
+  [
+   "hk_bypass",
+   "hk_fw"
+  ],
+  [
+   "hk_core",
+   "hk_deep"
+  ],
+  [
+   "hk_deep",
+   "hk_loot"
+  ],
+  [
+   "hk_fw",
+   "hk_fwm"
+  ],
+  [
+   "hk_hp",
+   "hk_over"
+  ],
+  [
+   "in_adv",
+   "in_ships"
+  ],
+  [
+   "in_adv",
+   "industry_root"
+  ],
+  [
+   "in_floor",
+   "in_slots"
+  ],
+  [
+   "in_lean",
+   "in_mat"
+  ],
+  [
+   "in_lines",
+   "in_time"
+  ],
+  [
+   "in_mat",
+   "industry_root"
+  ],
+  [
+   "in_scrap",
+   "industry_root"
+  ],
+  [
+   "in_slots",
+   "industry_root"
+  ],
+  [
+   "in_time",
+   "industry_root"
+  ],
+  [
+   "industry_root",
+   "prof_root"
+  ],
+  [
+   "mining_root",
+   "mn_cycles"
+  ],
+  [
+   "mining_root",
+   "mn_gas"
+  ],
+  [
+   "mining_root",
+   "mn_korvium"
+  ],
+  [
+   "mining_root",
+   "mn_refine"
+  ],
+  [
+   "mining_root",
+   "mn_yield"
+  ],
+  [
+   "mining_root",
+   "prof_root"
+  ],
+  [
+   "mn_aetherite",
+   "mn_korvium"
+  ],
+  [
+   "mn_deep",
+   "mn_hard"
+  ],
+  [
+   "mn_deep",
+   "mn_yield"
+  ],
+  [
+   "mn_refine",
+   "mn_reproc"
+  ],
+  [
+   "navigation_root",
+   "nv_fuel"
+  ],
+  [
+   "navigation_root",
+   "nv_route"
+  ],
+  [
+   "navigation_root",
+   "nv_warp"
+  ],
+  [
+   "navigation_root",
+   "prof_root"
+  ],
+  [
+   "nv_deep",
+   "nv_scoops"
+  ],
+  [
+   "nv_fuel",
+   "nv_scoops"
+  ],
+  [
+   "nv_gate",
+   "nv_ghost"
+  ],
+  [
+   "nv_gate",
+   "nv_route"
+  ],
+  [
+   "nv_hyper",
+   "nv_inter"
+  ],
+  [
+   "nv_hyper",
+   "nv_warp"
+  ],
+  [
+   "prof_root",
+   "research_root"
+  ],
+  [
+   "prof_root",
+   "salvaging_root"
+  ],
+  [
+   "prof_root",
+   "trade_root"
+  ],
+  [
+   "research_root",
+   "rs_cost"
+  ],
+  [
+   "research_root",
+   "rs_disc"
+  ],
+  [
+   "research_root",
+   "rs_lab2"
+  ],
+  [
+   "research_root",
+   "rs_speed"
+  ],
+  [
+   "rs_cap",
+   "rs_disc"
+  ],
+  [
+   "rs_cost",
+   "rs_sponsor"
+  ],
+  [
+   "rs_disc",
+   "rs_me"
+  ],
+  [
+   "rs_lab2",
+   "rs_lab3"
+  ],
+  [
+   "rs_speed",
+   "rs_trials"
+  ],
+  [
+   "salvaging_root",
+   "sv_pods"
+  ],
+  [
+   "salvaging_root",
+   "sv_sort"
+  ],
+  [
+   "salvaging_root",
+   "sv_tackle"
+  ],
+  [
+   "sv_drones",
+   "sv_sort"
+  ],
+  [
+   "sv_drones",
+   "sv_tags"
+  ],
+  [
+   "sv_hpods",
+   "sv_pods"
+  ],
+  [
+   "sv_master",
+   "sv_strip"
+  ],
+  [
+   "sv_sleeper",
+   "sv_tags"
+  ],
+  [
+   "sv_strip",
+   "sv_tackle"
+  ],
+  [
+   "tr_bulk",
+   "tr_sell"
+  ],
+  [
+   "tr_day",
+   "tr_scan"
+  ],
+  [
+   "tr_fence",
+   "tr_sell"
+  ],
+  [
+   "tr_haggle",
+   "tr_margin"
+  ],
+  [
+   "tr_haggle",
+   "trade_root"
+  ],
+  [
+   "tr_scan",
+   "trade_root"
+  ],
+  [
+   "tr_sell",
+   "trade_root"
+  ],
+  [
+   "tr_shelter",
+   "tr_tax"
+  ],
+  [
+   "tr_tax",
+   "trade_root"
+  ]
+ ]
+}

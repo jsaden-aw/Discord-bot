@@ -1,7 +1,7 @@
 """Player characters: saved data plus the stats worked out from class, level and skill grid."""
 from dataclasses import dataclass, field
 
-from .data import CLASS_COMBOS, CLASSES, ITEMS, SHIP_BOARD_RAW, STARTER_CLASSES
+from .data import CLASS_COMBOS, CLASSES, ITEMS, PROF_BOARD_RAW, SHIP_BOARD_RAW, STARTER_CLASSES
 from .skilltree import THIRD_LICENSE_SP, TREE
 from .universe import ship_combat
 
@@ -25,7 +25,7 @@ RESPEC_PER_LEVEL = 50
 STATE_FIELDS = ("sp", "clone", "location", "docked", "site", "wh", "ships", "active_ship", "parts", "cargo",
                 "blueprints", "jobs", "mining", "prof", "flags", "standing", "done", "game",
                 "orders", "stash", "intel", "missions", "lp_v", "bookmarks", "ship_nodes", "priority", "sp_v",
-                "transit", "fit_v", "store", "bps", "store_v", "slots_v")
+                "transit", "fit_v", "store", "bps", "store_v", "slots_v", "pp", "prof_nodes", "pp_v")
 
 
 def combo_title(classes) -> str | None:
@@ -82,7 +82,10 @@ class Character:
     bps: list = field(default_factory=list)  # blueprints: {uid, bp, kind: bpo/bpc, runs, lvl, at (station)}
     store_v: int = 1  # 1: per-station storage (older saves are moved over once, on load)
     mining: dict | None = None  # the mining run in progress: {system, ore, start}
-    prof: dict = field(default_factory=dict)  # profession id -> {level, xp, pp, unlocked}
+    prof: dict = field(default_factory=dict)  # profession id -> {level: rank 1-10, xp: practice}
+    pp: int = 200  # 🛠️ PP to spend on the Profession board (game/professions.py STARTING_PP)
+    prof_nodes: list = field(default_factory=lambda: list(PROF_BOARD_RAW.get("free", ["prof_root"])))  # 🛠️ board
+    pp_v: int = 2  # Profession board rules this save follows (game/professions.py PP_VERSION)
     flags: dict = field(default_factory=dict)  # story progress, e.g. "rustwing"
     standing: dict = field(default_factory=dict)  # faction id -> standing, -10 to +10
     done: dict = field(default_factory=dict)  # anomaly id -> the day you finished it (anomalies are once a day)

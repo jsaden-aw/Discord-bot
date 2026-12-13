@@ -20,7 +20,7 @@ import time
 
 from . import universe as U
 from .data import COMMODITIES
-from .professions import earn_pp, perk
+from .professions import perk, practice
 
 ROWS, COLS = 4, 5
 CELLS = ROWS * COLS
@@ -269,6 +269,9 @@ def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
 
 
 # ---------------------------------------------------------------- ending
+MINING_PRACTICE_CR = 20_000  # Mining rank: a point of practice per this much ore mined (at most 3 a run)
+
+
 def _payout(c, g: dict, kind: str) -> str:
     """Bank what the game earned (hack loot into the hold; mined ore is already there) and profession XP."""
     if kind == "hack":
@@ -277,9 +280,12 @@ def _payout(c, g: dict, kind: str) -> str:
         text = U.take_loot(c, loot) if loot else "Nothing recovered."
         found = U.roll_blueprint(U.area_level(c), random.Random(), U.BP_DROP_HACK[bool(g.get("cracked"))])
         plans = "\n" + U.grant_blueprint(c, found) if found else ""
-        return "\n" + text + plans
+        rank = practice(c, "hacking", 2.0 if g.get("cracked") else 0.5)  # rank, never PP
+        return "\n" + text + plans + rank
     ore = COMMODITIES[g["ore"]]
-    return f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all."
+    value = g["got"] * ore["price"]
+    rank = practice(c, "mining", min(3.0, value / MINING_PRACTICE_CR)) if g["got"] else ""
+    return f"\n⛏️ Mined **{g['got']:,} {ore['name']}** in all." + rank
 
 
 def finish(c, rng=None) -> str:
