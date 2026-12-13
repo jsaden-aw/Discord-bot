@@ -1,0 +1,193 @@
+{
+  "id": "prof_trade",
+  "name": "Buy Low, Fly Fast",
+  "emoji": "📈",
+  "group": "profession",
+  "order": 4,
+  "giver": {
+    "name": "Saffi Marrow, a Lantern Line factor",
+    "station": "aurel_consulate"
+  },
+  "unlock": {
+    "after": "juno"
+  },
+  "blurb": "At the Free Compact Consulate on Aurel, a Lantern Line factor with rings on every finger buys and sells anything that fits in a hold. She says the Concord taxes the gates and the Compact taxes nothing, and somewhere between the two there's a fortune with your name on it.",
+  "reward": {
+    "sp": 1000,
+    "lp": 350,
+    "pp": 1300,
+    "cr": 50000,
+    "ship": "packhorse",
+    "ship_name": "Margin Call",
+    "blueprints": [
+      "bp_cargo_expander",
+      "bp_cargo_rig"
+    ],
+    "title": "Merchant Captain"
+  },
+  "outro": "Saffi Marrow hands you the keys to a Packhorse transport and a Lantern Line ledger with a few pages already filled in. \"Every price in the Reach is a lie someone hasn't caught yet,\" she says. \"Go catch them. Send me a postcard from somewhere expensive.\"",
+  "steps": [
+    {
+      "title": "The Factor",
+      "text": "Saffi Marrow keeps her office in the Free Compact Consulate, three floors above the Concord's tariff office, which she finds funny. \"Every station sets its own prices,\" she says, \"and none of them talk to each other fast enough. That gap is where traders live.\" She pours two glasses. \"Drink. Then go shopping.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "pp": 60,
+        "cr": 2000
+      }
+    },
+    {
+      "title": "Reading the Board",
+      "text": "Open Trade, then Market, and look at the prices here. Then fly to Port Calder in Teshra and look again. Same goods, different numbers. The Trade routes page will show you the best runs right now, and the News will tell you where the shortages are coming.",
+      "goal": {
+        "type": "dock",
+        "station": "port_calder"
+      },
+      "reward": {
+        "pp": 80,
+        "cr": 2000
+      }
+    },
+    {
+      "title": "Calder Spirits",
+      "text": "Port Calder brews the only drinkable liquor in highsec, and Halcyon Bastion's officers pay well to forget they drink it. Buy twenty cases of Calder Spirits and carry them to the Bastion. Mind the spread on instant buys; a patient trader uses orders.",
+      "goal": {
+        "type": "have",
+        "item": "spirits",
+        "qty": 20,
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 3000
+      }
+    },
+    {
+      "title": "First Profit",
+      "text": "Now do it for yourself. Buy cheap, haul it, sell dear. Rank comes from what you sell, and the market doesn't count good intentions. Make a couple of profitable runs and feel how a full hold changes the way you fly.",
+      "goal": {
+        "type": "practice",
+        "prof": "trade",
+        "amount": 2
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "Medicine for the Dig",
+      "text": "The Deepcut Dig Site in Verity is short on medical supplies after a tunnel collapse, and the price there has doubled overnight. That's what News is for. Bring fifteen crates before somebody else reads the same headline.",
+      "goal": {
+        "type": "have",
+        "item": "medical_supplies",
+        "qty": 15,
+        "station": "verity_dig"
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Pirates Read the News Too",
+      "text": "Your run to the Dig didn't go unnoticed. A Reaver crew has been shadowing loaded haulers through Teshra, picking off anyone who looks slow. They're waiting on the gate now. Fight them off, or every trip through here gets more expensive.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "teshra",
+        "name": "Hauler hunters",
+        "level": 3,
+        "pool": [
+          "reaver_scout",
+          "scav_raider",
+          "reaver_frigate"
+        ]
+      },
+      "reward": {
+        "lp": 150,
+        "pp": 80,
+        "cr": 4500
+      }
+    },
+    {
+      "title": "Big Trades Move Prices",
+      "text": "Buy too much at once and the price climbs under you; dump too much and it sinks. Prices heal in a few hours. Spread your buys across stations, sell into shortages, and keep turning a profit until the Guild calls you a rank 2 Trader.",
+      "goal": {
+        "type": "rank",
+        "prof": "trade",
+        "rank": 2
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "Procurement",
+      "text": "Lantern Line posts procurement jobs under Missions, Corp jobs: buy what they want anywhere, deliver it to their office, and get paid in PP. Saffi has one for you herself. The Kessra Refinery Complex is running hot and needs twenty drums of reactor coolant before the smelters crack.",
+      "goal": {
+        "type": "have",
+        "item": "reactor_coolant",
+        "qty": 20,
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Consumer Demand",
+      "text": "The cheapest goods move the most. Thirty crates of Consumer Goods to the Aurel Exchange, where the Concord's clerks buy anything with a logo on it. Spend some PP on the Profession board on the way: lower taxes, better prices, a wider view of distant markets.",
+      "goal": {
+        "type": "have",
+        "item": "consumer_goods",
+        "qty": 30,
+        "station": "aurel_exchange"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 7000
+      }
+    },
+    {
+      "title": "Risk Premium",
+      "text": "Lowsec routes pay more because fewer traders come back from them. Brightwater, at 0.4, buys at prices that would make a Halcyon clerk weep, and its pirates know it. Fly in and read the board yourself. Don't stay long with a full hold.",
+      "goal": {
+        "type": "visit",
+        "system": "brightwater"
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "The Ledger",
+      "text": "Keep trading. Every sale is a line in the ledger and every line is a lesson. Saffi wants to see real volume before she puts her name next to yours.",
+      "goal": {
+        "type": "practice",
+        "prof": "trade",
+        "amount": 6
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Closing the Books",
+      "text": "Dock at the Free Compact Consulate. Saffi has your ledger open on her desk and a Packhorse transport outside the window, painted in Lantern Line colors. \"A trader with a small hold is a hobbyist,\" she says. \"Let's fix that.\"",
+      "goal": {
+        "type": "dock",
+        "station": "aurel_consulate"
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 12000
+      }
+    }
+  ]
+}

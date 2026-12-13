@@ -1,0 +1,195 @@
+{
+  "id": "prof_navigation",
+  "name": "Ring Road",
+  "emoji": "🧭",
+  "group": "profession",
+  "order": 5,
+  "giver": {
+    "name": "Tobin Hale, a Lantern Line dispatcher",
+    "station": "teshra_customs"
+  },
+  "unlock": {
+    "after": "juno"
+  },
+  "blurb": "A Lantern Line dispatcher with a cracked datapad and three cold coffees on his desk at the Teshra Customs Post is short a pilot. Every crate in the Reach has to go through somebody's gate. He'd like it to be yours.",
+  "reward": {
+    "sp": 1000,
+    "lp": 400,
+    "pp": 1200,
+    "cr": 35000,
+    "ship": "ghostline",
+    "ship_name": "Lantern Ghost",
+    "blueprints": [
+      "bp_cargo_rig",
+      "bp_warp_accelerator"
+    ],
+    "title": "Ring Runner"
+  },
+  "outro": "Tobin Hale walks you down to the hangar himself and pats the flank of a matte-black blockade runner like it's a horse he raised. \"She doesn't stop for gate camps and she doesn't stop for customs,\" he says. \"Try to stop for me now and then. I've always got freight.\"",
+  "steps": [
+    {
+      "title": "Short a Pilot",
+      "text": "Tobin Hale runs Lantern Line's Teshra desk from a corner of the Concord Customs Post, wedged between a scanner arch and a vending machine that ate his last pilot's credit chit. \"The gates were here before us and they'll be here after,\" he says. \"Somebody's got to fly through them with a full hold. Pays better than you'd think.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "pp": 60,
+        "cr": 1000
+      }
+    },
+    {
+      "title": "Read the Lanes",
+      "text": "\"First lesson: know your map.\" Tobin pulls up the Concord lanes: Teshra, Halcyon, Aurel, Verity, Kessra, a tidy ring of highsec where the patrols actually show up. Fly to Halcyon Bastion and back out again. Watch the jump counter tick and notice how much of hauling is just being where you said you'd be.",
+      "goal": {
+        "type": "dock",
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 80,
+        "cr": 1500
+      }
+    },
+    {
+      "title": "Something in the Hold",
+      "text": "A gate jump with an empty hold teaches you nothing. Load anything: ore, crates, a few cases of Calder Spirits, and start jumping. The Guild counts every gate you take with cargo aboard. Feel how the ship drags, how long the align takes, how the gate guns follow you a beat too long.",
+      "goal": {
+        "type": "practice",
+        "prof": "navigation",
+        "amount": 1
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 2000
+      }
+    },
+    {
+      "title": "Medicine for Verity",
+      "text": "Tobin's first real job: the Verity Archive's infirmary is out of everything. Buy Medical Supplies wherever they're cheap and carry them to Verity. \"Nobody cares how fast you fly,\" he says. \"They care that it shows up, sealed and counted.\"",
+      "goal": {
+        "type": "have",
+        "item": "medical_supplies",
+        "qty": 10,
+        "station": "verity_archive"
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 2500,
+        "standing": {
+          "concord": 0.2
+        }
+      }
+    },
+    {
+      "title": "The Ring Run",
+      "text": "Lantern Line pays by the jump, and the jumps add up. Run the highsec ring with a loaded hold: Teshra, Kessra, Aurel, Halcyon, around and around. Pick up courier runs from 📦 Lantern Line under ⚔️ Missions → 📋 Corp jobs while you're at it; they pay PP as well as credits.",
+      "goal": {
+        "type": "practice",
+        "prof": "navigation",
+        "amount": 2
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 3000
+      }
+    },
+    {
+      "title": "Gate Toll",
+      "text": "Word gets around when a fresh hauler starts flying the same route every day. A ragged band of scavengers starts sitting on the Kessra gates, waiting for something slow and full. Tobin wants the lane cleared before his other pilots stop answering their comms.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "kessra",
+        "name": "Kessra gate squatters",
+        "level": 3,
+        "pool": [
+          "scav_raider",
+          "reaver_scout",
+          "rogue_drone"
+        ]
+      },
+      "reward": {
+        "lp": 150,
+        "pp": 80,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "Coolant for the Smelters",
+      "text": "The Kessra refineries burn through reactor coolant like a dry town burns through spirits. Haul a load to the Refinery Complex. It's heavy, it's bulky, and it sloshes. Mind your align time.",
+      "goal": {
+        "type": "have",
+        "item": "reactor_coolant",
+        "qty": 15,
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 4500
+      }
+    },
+    {
+      "title": "Hauler's Hands",
+      "text": "Keep running cargo until the Guild rates you a rank 2 Navigator. Every jump with a full hold counts, and a pilot who's done a few hundred of them stops sweating the gate flash. Spend what you've earned on the 🛠️ Profession board: faster aligns, bigger holds, cheaper tolls.",
+      "goal": {
+        "type": "rank",
+        "prof": "navigation",
+        "rank": 2
+      },
+      "reward": {
+        "pp": 180,
+        "cr": 5500
+      }
+    },
+    {
+      "title": "The Brightwater Line",
+      "text": "Here's the part Tobin saves for pilots who've lasted this long. Past Aurel, Brightwater sits at 0.4: lowsec, where Reavers camp the gates and the Concord doesn't come. That's where hauling pays real money. Jump in, look around, and get out with your hull. Don't stop. Don't loiter on the gate.",
+      "goal": {
+        "type": "visit",
+        "system": "brightwater"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 6500
+      }
+    },
+    {
+      "title": "Spirits for the Post",
+      "text": "Brightwater Post is dry and the miners out there pay triple for a bottle. Bring Calder Spirits through the gate, dock fast, and unload before anyone's thought to follow you. It's the kind of run a blockade runner was built for, and Tobin knows exactly what he's going to hand you if you make it.",
+      "goal": {
+        "type": "have",
+        "item": "spirits",
+        "qty": 20,
+        "station": "brightwater_post"
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "Miles on the Clock",
+      "text": "A hauler is made by distance. Keep flying cargo, highsec or low, until the jumps stop feeling like events and start feeling like breathing.",
+      "goal": {
+        "type": "practice",
+        "prof": "navigation",
+        "amount": 2
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Back to the Desk",
+      "text": "Return to the Teshra Customs Post. Tobin's got a fourth cold coffee on the desk now, and a hangar slip with your name on it.",
+      "goal": {
+        "type": "dock",
+        "station": "teshra_customs"
+      },
+      "reward": {
+        "pp": 220,
+        "cr": 10000
+      }
+    }
+  ]
+}

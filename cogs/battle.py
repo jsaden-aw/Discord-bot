@@ -701,7 +701,8 @@ class BattleCog(commands.Cog):
         rng = random.Random()
         pool = U.ship_enemy_pool(here, site, avg_level) if in_ship else (site or {}).get("enemies") or here.get("enemies")
         if site and site.get("boss"):
-            enemies = boss_group(site["boss"], pool, levels, rng, site.get("level", 0), site.get("toughness", 1.0))
+            enemies = boss_group(site["boss"], pool, levels, rng, site.get("level", 0), site.get("toughness", 1.0),
+                                 site.get("escort_from", 3))
         else:
             enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
                                    squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,

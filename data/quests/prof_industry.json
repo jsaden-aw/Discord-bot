@@ -1,0 +1,201 @@
+{
+  "id": "prof_industry",
+  "name": "Built to Last",
+  "emoji": "🏭",
+  "group": "profession",
+  "order": 2,
+  "giver": {
+    "name": "Ines Okonkwo-Vale, a Halvorsen-Teague floor engineer",
+    "station": "halcyon_bastion"
+  },
+  "unlock": {
+    "after": "juno"
+  },
+  "blurb": "Down in the manufacturing decks of Halcyon Bastion, a Halvorsen-Teague engineer is looking for someone who wants to make things instead of breaking them. The pay is steady, the hours are real, and everything you build is still there in the morning.",
+  "reward": {
+    "sp": 1000,
+    "lp": 300,
+    "pp": 1300,
+    "cr": 35000,
+    "ship": "mule",
+    "ship_name": "Bill of Materials",
+    "blueprints": [
+      "bp_cargo_expander",
+      "bp_armor_plates",
+      "bp_shield_booster"
+    ],
+    "title": "Master Fabricator"
+  },
+  "outro": "Ines Okonkwo-Vale signs off your last work order with a stylus she's had since her apprenticeship. \"Everybody in the Reach flies something someone like us built,\" she says. \"Most of them never think about it. That's how you know you did it right.\"",
+  "steps": [
+    {
+      "title": "The Line",
+      "text": "The manufacturing deck of Halcyon Bastion never sleeps. Ines Okonkwo-Vale runs a Halvorsen-Teague line here, and she talks without looking up from her slate. \"Pilots think the Reach runs on guns,\" she says. \"It runs on parts. Somebody has to make them. You want to learn, or you want to keep buying retail?\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "pp": 60,
+        "cr": 1000,
+        "blueprints": [
+          "bp_fuel_blocks"
+        ]
+      }
+    },
+    {
+      "title": "Originals and Copies",
+      "text": "She slides you a copy of a Fuel Block plan. \"An original never builds anything. You copy it, and you build from the copy. Every build eats a run, and when the runs are gone, so is the copy.\" Open Industry here at the Bastion and look at what you hold. Everything is tied to the station where you run the job.",
+      "goal": {
+        "type": "dock",
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 80,
+        "cr": 1500
+      }
+    },
+    {
+      "title": "Materials In",
+      "text": "Fuel blocks need minerals, and minerals come from ore or the market. The Crafting tree page shows where each one comes from. Get forty units of Tritan into the Bastion's storage, mined and refined yourself or bought off the board. Ines doesn't care which. She cares that it's there when the job starts.",
+      "goal": {
+        "type": "have",
+        "item": "tritan",
+        "qty": 40,
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 2000
+      }
+    },
+    {
+      "title": "First Job",
+      "text": "Start the build. The job runs in real time, and when it's done the product lands in the station's storage, even if you've flown halfway across the Reach. Finish a couple of jobs and watch the counter tick. That small sound is the whole profession.",
+      "goal": {
+        "type": "practice",
+        "prof": "industry",
+        "amount": 2
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 2500
+      }
+    },
+    {
+      "title": "Proof of Product",
+      "text": "Ines wants to see the goods, not the paperwork. Bring twenty Fuel Blocks to the Bastion's counter. She weighs one in her palm, sniffs it, and nods. \"Clean pour. Now you're dangerous.\"",
+      "goal": {
+        "type": "have",
+        "item": "fuel_blocks",
+        "qty": 20,
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 3000,
+        "blueprints": [
+          "bp_isogen_ingots"
+        ]
+      }
+    },
+    {
+      "title": "Hijacked Freight",
+      "text": "A Halvorsen-Teague mineral convoy went dark between Halcyon and Teshra. The transponders say scavengers, and the scavengers say nothing because they're too busy cutting open the crates. Go get the materials back before they're sold off at Port Calder for a tenth of their worth.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "teshra",
+        "name": "Convoy scavengers",
+        "level": 3,
+        "pool": [
+          "scav_raider",
+          "reaver_scout",
+          "rogue_drone_pack"
+        ]
+      },
+      "reward": {
+        "lp": 120,
+        "pp": 80,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "Ingots",
+      "text": "Halvorsen-Teague pays better for finished goods than raw stock, and Isogen Ingots move fast in every port. Build ten from the plan Ines gave you and deliver them to the Kessra Refinery Complex, where the company runs its heavy foundry.",
+      "goal": {
+        "type": "have",
+        "item": "refined_isogen",
+        "qty": 10,
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Steady Hands",
+      "text": "Keep the line running. Finish jobs until the Guild calls you a rank 2 Industrialist. Then open the Profession board: cheaper materials, faster jobs, more build slots. Every node you buy is a little more of the line that runs itself.",
+      "goal": {
+        "type": "rank",
+        "prof": "industry",
+        "rank": 2
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "The Order Board",
+      "text": "The real money is in 🏭 Halvorsen-Teague build orders, posted under Missions, Corp jobs. Tonight the Aurel Exchange is short on scanner probes for its survey fleet. Build or buy fifteen and get them there before the Concord surveyors leave without them.",
+      "goal": {
+        "type": "have",
+        "item": "probes",
+        "qty": 15,
+        "station": "aurel_exchange"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "More Lines, More Product",
+      "text": "One slot is a hobby. Three is a business. Run job after job until it stops feeling like work and starts feeling like rhythm. Ines checks your output every evening and says nothing, which is the highest praise she gives.",
+      "goal": {
+        "type": "practice",
+        "prof": "industry",
+        "amount": 6
+      },
+      "reward": {
+        "pp": 180,
+        "cr": 7000
+      }
+    },
+    {
+      "title": "Foreman's Grade",
+      "text": "Rank 3 is where Halvorsen-Teague starts trusting you with the expensive plans: modules, rigs, and eventually hulls. Keep building until the Guild agrees you've earned it.",
+      "goal": {
+        "type": "rank",
+        "prof": "industry",
+        "rank": 3
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "Signed Off",
+      "text": "Dock at Halcyon Bastion. Ines is waiting by an old Mule hauler with fresh paint over its scars and a manifest taped to the airlock. \"Company surplus,\" she says, which is a lie. \"Someone who builds should have something to carry it in.\"",
+      "goal": {
+        "type": "dock",
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 10000
+      }
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "id": "covenant",
+  "name": "The Ashen Crusade",
+  "emoji": "🔥",
+  "group": "faction",
+  "order": 3,
+  "giver": {
+    "name": "Confessor Hesk Varrow, of the Ashen Cathedral",
+    "station": "ashen_cathedral"
+  },
+  "unlock": {
+    "after": "juno",
+    "level": 8,
+    "standing": {
+      "covenant": 1
+    }
+  },
+  "blurb": "One life. One body. One soul, and when it burns it is gone. Confessor Hesk Varrow has found rot in the Covenant itself: faithful who kneel by day and wake in the vats by night. He is calling a crusade, and he wants a pilot who will carry the fire without asking it to be gentle.",
+  "reward": {
+    "sp": 3000,
+    "lp": 2000,
+    "cr": 55000,
+    "standing": {
+      "covenant": 0.8
+    },
+    "ship": "penitent",
+    "ship_name": "Litany of Cinders",
+    "blueprints": [
+      "bp_autocannon_t2",
+      "bp_drone_bay_t2",
+      "bp_weapon_battery_t2"
+    ],
+    "title": "Flame of Pyre"
+  },
+  "outro": "Varrow brands your name into the Cathedral's wall of the faithful, beneath the names of the burned fleet, and hands you the keys to a Penitent with the crusade's dead engraved along its spine. \"You will die once,\" he says. \"Make it cost them. Until then, burn bright.\"",
+  "steps": [
+    {
+      "title": "The Confessor's Summons",
+      "text": "The Cathedral's nave glows red from the fires of Pyre below, kept burning for three hundred years. Confessor Varrow's eyes are the colour of old ash. \"There are faithful among us who have bought themselves a second life in the vats. Strangers now wear their faces at our altars. Say the litany with me, pilot: *one life, one flame, no return.* Then go and find them.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 100,
+        "cr": 1000
+      }
+    },
+    {
+      "title": "A Pilgrim's Confession",
+      "text": "At Pilgrim's Rest an old ore-cutter has asked for the Confessor's hand, and Varrow sends yours instead. She weeps as she speaks: her son died in a foundry accident last spring, and last week she saw him at the Cinder Foundry gates. \"He didn't know my name,\" she whispers. \"He smiled at me like a stranger.\"",
+      "goal": {
+        "type": "dock",
+        "station": "pilgrims_rest"
+      },
+      "reward": {
+        "sp": 100,
+        "cr": 1500
+      }
+    },
+    {
+      "title": "The Furnace Cell",
+      "text": "Behind the Cinder Foundry's third furnace, where no pilgrim goes, a vat-cell has hidden a growing tank among the crucibles, and its keepers have hired guns and an old war mech to guard it. Varrow's order is one word long. Sing the Hymn of the Burning Fleet as you go in, and do not stop singing until the tank is broken.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "cinder_foundry",
+        "name": "The furnace cell",
+        "level": 9,
+        "enemies": [
+          "space_pirate",
+          "rogue_ai",
+          "war_mech"
+        ],
+        "boss": "war_mech"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 3000,
+        "standing": {
+          "covenant": 0.1
+        }
+      }
+    },
+    {
+      "title": "Fuel for the Cleansing",
+      "text": "Shattered glass is not enough. The Covenant burns what it purges, so nothing can be grown from it again. Bring pyroxite to Pilgrim's Rest to feed the cleansing fire, and watch the vat's last remains become clean ash.",
+      "goal": {
+        "type": "have",
+        "item": "pyroxite",
+        "qty": 30,
+        "station": "pilgrims_rest"
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "Confession Under the Brand",
+      "text": "The cell's deacon held out for a day. Then the brand touched his palm, and he gave you everything: the tank was a gift, delivered by a 'charity' that runs the Pilgrims' Hospice in Ashfall. A Concord charity. \"They are not saving our dying,\" Varrow says. \"They are harvesting them.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 150
+      }
+    },
+    {
+      "title": "The House of Mercy",
+      "text": "The Pilgrims' Hospice sits in the shadow of Ashfall Sanctum, all soft light and clean sheets, where the Covenant's dying come to be cared for. Dock as a visitor. Smile at the nurses. Count the locked doors.",
+      "goal": {
+        "type": "dock",
+        "station": "ash_hospice"
+      },
+      "reward": {
+        "cr": 3500
+      }
+    },
+    {
+      "title": "The Vats Beneath",
+      "text": "Under the hospice floor is a hall of tanks, each with a sleeping face you have seen at prayer: the Covenant's dead, grown back without their consent and kept for Concord buyers. The hall's guardians wake when you break the seal. Burn every tank. Leave no face behind.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "ash_hospice",
+        "name": "The hidden vat-hall",
+        "level": 11,
+        "enemies": [
+          "rogue_ai",
+          "acid_crawler",
+          "war_mech"
+        ],
+        "boss": "rogue_ai"
+      },
+      "reward": {
+        "sp": 350,
+        "cr": 4500,
+        "standing": {
+          "covenant": 0.15
+        }
+      }
+    },
+    {
+      "title": "Ashes in the Static",
+      "text": "The hospice's last transmission went to a hidden shrine somewhere along the Vigil line, broadcast from no station on any chart. Hunt its signal: scan down signatures until the false shrine reveals itself. The faithful are already whispering its name: the Second Lighting.",
+      "goal": {
+        "type": "practice",
+        "prof": "exploration",
+        "amount": 2
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 4500
+      }
+    },
+    {
+      "title": "The Watch on Vigil",
+      "text": "The signal leads to the Vigil Watchtower, the Covenant's own fortress on the Concord front, where a preacher named Aurick Sallow has turned a chapel into a heresy. Fly to Vigil and say the Litany of the Last Landing as you jump: *we came burning, we live burning, we end burning.*",
+      "goal": {
+        "type": "visit",
+        "system": "vigil"
+      },
+      "reward": {
+        "cr": 4000
+      }
+    },
+    {
+      "title": "The Corrupted Shrine",
+      "text": "Sallow preaches that the soul is a flame that can be passed from candle to candle, from body to vat to body. His congregation has drunk it in, and armed itself. They will not let you near the altar where his growing tank glows like a false sun. Break the shrine. Take Sallow alive; his confession belongs to the Cathedral.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "vigil_tower",
+        "name": "The Second Lighting congregation",
+        "level": 13,
+        "enemies": [
+          "space_pirate",
+          "war_mech",
+          "void_wraith",
+          "crimson_reaver"
+        ],
+        "boss": "crimson_reaver"
+      },
+      "reward": {
+        "sp": 450,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "The Preacher Speaks",
+      "text": "Sallow confesses on his knees before the Cathedral's fire, and he is not afraid. His flock has a flagship, the *Mercy Unending*: a Reliquary refitted with a vat-hall, sailing with every heretic who could fly. \"You can burn us,\" he says, smiling, \"but we will come back.\" Varrow lets the fire answer him.",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 200
+      }
+    },
+    {
+      "title": "Raise the Host",
+      "text": "A crusade needs more than one pilot. Go among the faithful: answer their distress calls, win their trust, earn their oaths. Every hand you raise is one more gun in the purge to come.",
+      "goal": {
+        "type": "practice",
+        "prof": "diplomacy",
+        "amount": 3
+      },
+      "reward": {
+        "sp": 250,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "The Grand Purge",
+      "text": "The heretic fleet gathers above Pyre itself, daring the Covenant to fire on its own sky. Varrow's host answers with battle hymns on every open channel and autocannons on every hardpoint. Their escorts are hired Reavers, a drone carrier and a battlecruiser full of the twice-born. Let none of them reach the vats again.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "pyre",
+        "name": "The Grand Purge",
+        "level": 15,
+        "toughness": 1.1,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi",
+          "drone_hive"
+        ],
+        "boss": "reaver_bc"
+      },
+      "reward": {
+        "lp": 350,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "Burn the Mercy Unending",
+      "text": "The *Mercy Unending* breaks for Ashfall with its vat-hall full, a hundred stolen faces sleeping in its belly. Varrow's voice is hoarse from singing. \"No boarding party. No prisoners. No return. Light it up, pilot, and let Pyre see it burn.\"",
+      "goal": {
+        "type": "fight_ship",
+        "system": "ashfall",
+        "name": "The Mercy Unending",
+        "level": 17,
+        "toughness": 1.2,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi"
+        ],
+        "boss": "reaver_bs"
+      },
+      "reward": {
+        "lp": 450,
+        "cr": 10000
+      }
+    },
+    {
+      "title": "Ashes on the Altar",
+      "text": "The heretic flagship drifts above Ashfall as a burned-out shell, and the Covenant's sky is clean again. Return to the Ashen Cathedral with the ashes of the *Mercy Unending* in your hold. Varrow waits at the altar to lay them in the fire.",
+      "goal": {
+        "type": "dock",
+        "station": "ashen_cathedral"
+      },
+      "reward": {
+        "sp": 250
+      }
+    }
+  ]
+}

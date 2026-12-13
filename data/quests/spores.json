@@ -1,0 +1,229 @@
+{
+  "id": "spores",
+  "name": "The Spore Choir",
+  "emoji": "🍄",
+  "group": "alien",
+  "order": 3,
+  "giver": {
+    "name": "Sister Maren Ochre, night nurse at the Pilgrims' Hospice",
+    "station": "ash_hospice"
+  },
+  "unlock": {
+    "after": "xeno",
+    "level": 25
+  },
+  "blurb": "The patients at the Pilgrims' Hospice have started humming in their sleep. All of them. The same tune. Sister Ochre has heard it on the comms too, very faintly, under the static, and it's getting louder.",
+  "reward": {
+    "sp": 5000,
+    "lp": 3500,
+    "cr": 150000,
+    "ship": "hollow_choir",
+    "ship_name": "Silent Hymn",
+    "blueprints": [
+      "bp_hollow_choir",
+      "bp_xeno_spore_launcher",
+      "bp_armor_lattice_t3"
+    ],
+    "title": "The Last Voice"
+  },
+  "outro": "The hospice is quiet. The patients who lived sleep without humming, and Sister Ochre has stopped flinching at static. Sometimes, on a long jump with the comms off, you think you hear one note, far away. You tell yourself it's the reactor.",
+  "steps": [
+    {
+      "title": "Lullaby",
+      "text": "Sister Ochre walks you down the ward at the third bell. Every bed is humming, eyes shut, in perfect unison, and the monitors pulse in time. \"They came in off a Morrow's Rest ore hauler,\" she whispers. \"Fevers. Grey dust in their lungs. Then the singing.\" She hands you a mask. \"Wear it. Always.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 200
+      }
+    },
+    {
+      "title": "Quarantine Stock",
+      "text": "The hospice burns through its medical stores keeping the patients sedated, because sedated patients don't sing as loud. Bring supplies, and don't take your mask off while you unload. The dust is in the vents now.",
+      "goal": {
+        "type": "have",
+        "item": "medical_supplies",
+        "qty": 20,
+        "station": "ash_hospice"
+      },
+      "reward": {
+        "sp": 250,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "The Ward Rises",
+      "text": "The song stops. All at once, mid-note. Then the patients get up. Grey filaments trail from their mouths, their eyes are full of something soft and pale, and they move together like one body. Some of them were Reavers once. They remember how to fight.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "ash_hospice",
+        "name": "The hollowed ward",
+        "level": 25,
+        "enemies": [
+          "crimson_reaver",
+          "space_pirate",
+          "xeno_spitter"
+        ],
+        "boss": "xeno_brute"
+      },
+      "reward": {
+        "sp": 400,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Survivors at the Refuge",
+      "text": "Two crew from the ore hauler made it to the Ember Refuge on Vigil before they turned. One is still lucid, barely. He keeps saying the singing started at the Morrow colony, that the miners cracked open a pocket of grey dust in the deep belt, and that it sounded beautiful.",
+      "goal": {
+        "type": "dock",
+        "station": "vigil_refuge"
+      },
+      "reward": {
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Morrow's Rest",
+      "text": "Jump into Morrow's Rest. It's low-sec, and nothing here hits lighter than level 20. Turn your comms down before you jump. Turn them all the way off before you're through. You hear it anyway: a choir in the static, wordless, patient, calling your name.",
+      "goal": {
+        "type": "visit",
+        "system": "morrows_rest"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "The Singing Fleet",
+      "text": "A Reaver pack drifts in the Morrow belts with its running lights pulsing in time. Their hulls are furred with grey growth, their gunports weep spores, and every ship broadcasts the same hymn on an open channel. They turn toward you together. Dangerous space, and these Reavers no longer feel pain.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "morrows_rest",
+        "name": "Spore-choked Reavers",
+        "level": 26,
+        "pool": [
+          "reaver_bc",
+          "reaver_bs",
+          "reaver_logi"
+        ]
+      },
+      "reward": {
+        "lp": 300,
+        "cr": 11000
+      }
+    },
+    {
+      "title": "Cultures",
+      "text": "The Concord survey team on Morrow's Rest is still sane, sealed behind three airlocks. They think the spore is grown on Xeno flesh: it took root in the broods first, then jumped to people. They need Xeno tissue to culture it and find out what kills it.",
+      "goal": {
+        "type": "have",
+        "item": "xeno_tissue",
+        "qty": 15,
+        "station": "morrow_survey"
+      },
+      "reward": {
+        "sp": 350,
+        "cr": 11000
+      }
+    },
+    {
+      "title": "Triangulating the Hymn",
+      "text": "The song isn't just a symptom. It's a signal, carried on every comms system the spore has touched, and every infected ship is a relay. Scan down the drifting hulks that are still singing and map where the chorus converges.",
+      "goal": {
+        "type": "practice",
+        "prof": "exploration",
+        "amount": 4
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 12000
+      }
+    },
+    {
+      "title": "The Colony Choir",
+      "text": "The Morrow Mining Colony isn't dead. It's singing. The miners stand in rows in the refinery hall, rooted to the deck by pale cables, and the Xeno hosts that came in with the dust guard them like ushers. Burn out the choir before it spreads to the next ship that docks.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "morrow_colony",
+        "name": "The colony choir",
+        "level": 27,
+        "enemies": [
+          "xeno_broodguard",
+          "null_specter",
+          "crimson_reaver"
+        ],
+        "boss": "xeno_broodguard"
+      },
+      "reward": {
+        "sp": 500,
+        "cr": 13000
+      }
+    },
+    {
+      "title": "The Conductor",
+      "text": "In the colony foreman's last log, between the humming, he tried to warn you: the song comes from Dead Meridian. A Xeno broodship has drifted there for months, swollen with spore, singing to everything in range. It's not a ship any more. It's a lung, and it's breathing out.",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 300
+      }
+    },
+    {
+      "title": "Truce Station Supply",
+      "text": "Saltmarch is the last stop before the dead zone. Dock at Truce Station, take on fuel and incendiaries, and seal your vents. The station crew won't look you in the eye; they can hear the song in your hull already.",
+      "goal": {
+        "type": "dock",
+        "station": "saltmarch_truce"
+      },
+      "reward": {
+        "cr": 12000
+      }
+    },
+    {
+      "title": "Into Dead Meridian",
+      "text": "Null-sec. No law, no help, nothing alive below level 30. The static here isn't static: it's the choir, a thousand voices, every crew the spore ever took. Fly in and find the source before the song finds you.",
+      "goal": {
+        "type": "visit",
+        "system": "dead_meridian"
+      },
+      "reward": {
+        "sp": 400,
+        "cr": 14000
+      }
+    },
+    {
+      "title": "The Spore Choir",
+      "text": "The broodship hangs over the Meridian belts, ringed with spore carriers and a hollowed Reaver dreadnought that still flies in formation. When you lock it, every voice in the choir stops singing at once and says your name. Then they come for you.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "dead_meridian",
+        "name": "The Spore Choir",
+        "level": 32,
+        "pool": [
+          "xeno_spore_carrier",
+          "xeno_ravager",
+          "reaver_dread"
+        ],
+        "boss": "xeno_broodship"
+      },
+      "reward": {
+        "lp": 400,
+        "cr": 20000
+      }
+    },
+    {
+      "title": "Silence",
+      "text": "The broodship comes apart in grey clouds that drift and settle and do not sing. Across the Reach, infected crews fall still, and the comms are just static again. Fly back to the Pilgrims' Hospice and tell Sister Ochre she can sleep.",
+      "goal": {
+        "type": "dock",
+        "station": "ash_hospice"
+      },
+      "reward": {
+        "sp": 300
+      }
+    }
+  ]
+}

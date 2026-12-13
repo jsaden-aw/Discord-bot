@@ -1,0 +1,219 @@
+{
+  "id": "xeno",
+  "name": "Broodmother",
+  "emoji": "🦠",
+  "group": "alien",
+  "order": 1,
+  "giver": {
+    "name": "Marshal Teodor Rusk, Concord Xeno-Watch",
+    "station": "kessra_complex"
+  },
+  "unlock": {
+    "after": "juno",
+    "level": 15
+  },
+  "blurb": "Twenty years of Xeno raids, and nobody ever asked why they come in waves. Marshal Rusk has. He thinks every brood in the Reach answers to one mother, and he wants a pilot dumb enough to go and find her.",
+  "reward": {
+    "sp": 4000,
+    "lp": 2500,
+    "cr": 80000,
+    "ship": "privateer",
+    "ship_name": "Queensbane",
+    "blueprints": [
+      "bp_xeno_carapace",
+      "bp_xeno_nerve_link"
+    ],
+    "title": "Broodbreaker"
+  },
+  "outro": "Rusk pins the queen's pheromone gland to the wall of his office, next to twenty years of casualty lists. \"The broods will keep coming,\" he says. \"But they'll come stupid now. Blind. That's your doing.\" He pours two drinks and doesn't touch his.",
+  "steps": [
+    {
+      "title": "The Waves",
+      "text": "Rusk spreads twenty years of raid reports across his desk, and the dates line up like heartbeats. \"Every outbreak, every station they've taken, comes in a pulse. Something is breathing out there, pilot. Something with a rhythm.\" He taps Grave Drift on the map and doesn't look up.",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 150
+      }
+    },
+    {
+      "title": "Slag Hall Nest",
+      "text": "Right on schedule, the Kessra Independent Smelters stop answering hails. The night crew sealed themselves in the control room and they're screaming about things in the ducts. Go down there with a rifle and a strong stomach.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "kessra_smelters",
+        "name": "Smelter outbreak",
+        "level": 15,
+        "enemies": [
+          "xeno_drone",
+          "xeno_stalker",
+          "xeno_spitter"
+        ],
+        "boss": "xeno_brute"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Samples",
+      "text": "Rusk wants meat. Not reports, not footage: tissue, cold and bagged, from as many broods as you can find. \"Every brood smells of its mother,\" he says. \"Bring me enough of them and I can follow the smell home.\"",
+      "goal": {
+        "type": "have",
+        "item": "xeno_tissue",
+        "qty": 10,
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "The Archive Lab",
+      "text": "The Concord lab at the Verity Archive is the only one in the Reach with a sequencer that won't melt on Xeno acid. Fly the samples over yourself; Rusk doesn't trust couriers with anything that still twitches.",
+      "goal": {
+        "type": "dock",
+        "station": "verity_archive"
+      },
+      "reward": {
+        "cr": 4000
+      }
+    },
+    {
+      "title": "One Mother",
+      "text": "The results come back the same from every sample: one pheromone signature, older and stronger than anything on file, threaded through every brood. Not a species. A single queen, laying the whole invasion one wave at a time. The lab tech logs it, then asks for a transfer.",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 200
+      }
+    },
+    {
+      "title": "Truce Broken",
+      "text": "Truce Station in Saltmarch has fallen in a single night, and the broods holding it carry the queen's scent fresh. Saltmarch is low-sec: no Concord patrols, no help coming. Clear the docking ring before the brood digs in for good.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "saltmarch_truce",
+        "name": "Truce Station brood",
+        "level": 18,
+        "enemies": [
+          "xeno_drone",
+          "xeno_spitter",
+          "xeno_brute"
+        ],
+        "boss": "xeno_brute"
+      },
+      "reward": {
+        "sp": 350,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Scent Trail",
+      "text": "The broods leave a trail: warm wrecks, chitin shed in the dark, signatures that fade within hours. Scan them down before they cool. Each one points a little further toward Grave Drift.",
+      "goal": {
+        "type": "practice",
+        "prof": "exploration",
+        "amount": 3
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "The Swarm Answers",
+      "text": "The queen has noticed you. A Xeno swarm comes boiling through the Saltmarch belts, hulls glowing like bruises, hunting your transponder by smell. Low-sec, level 20 and up. If you die out here, you die alone.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "saltmarch",
+        "name": "Xeno swarm",
+        "level": 22,
+        "pool": [
+          "xeno_swarmer"
+        ]
+      },
+      "reward": {
+        "lp": 250,
+        "cr": 7000
+      }
+    },
+    {
+      "title": "Last Port",
+      "text": "The Compact Salvage Yard at Hollow Spire is the last place before Grave Drift that sells ammunition and doesn't ask questions. The yard boss has lost three crews to the broods this month. He lets you dock for free.",
+      "goal": {
+        "type": "dock",
+        "station": "hollow_yard"
+      },
+      "reward": {
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Look Into the Drift",
+      "text": "Jump into Grave Drift, take one long look, and jump back out. Null-sec: nothing there is below level 30, and nothing there wants you alive. Your scanner catches the queen's signature for one second, then it moves. She isn't in the Drift any more. She's coming the other way.",
+      "goal": {
+        "type": "visit",
+        "system": "grave_drift"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Ravagers at the Spire",
+      "text": "The queen's escort spills through the Grave Drift gate into Hollow Spire: swarmers in a screen, ravagers behind them, all of it heading for the old derelict. Hollow Spire is deep low-sec. Break the escort before it lands.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "hollow_spire",
+        "name": "Queen's escort",
+        "toughness": 1.2,
+        "level": 23,
+        "pool": [
+          "xeno_swarmer",
+          "xeno_ravager"
+        ]
+      },
+      "reward": {
+        "lp": 400,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Broodmother",
+      "text": "She's in the Hollow Spire Derelict, swollen into the reactor hall, laying a new wave into the walls. Her broodguard stand around her like a cathedral of teeth. Go in, go through them, and end the heartbeat.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "hollow_derelict",
+        "name": "The Broodmother",
+        "level": 20,
+        "enemies": [
+          "xeno_broodguard",
+          "xeno_spitter"
+        ],
+        "boss": "xeno_brood_queen",
+        "toughness": 0.75
+      },
+      "reward": {
+        "sp": 500,
+        "cr": 12000
+      }
+    },
+    {
+      "title": "Report to Kessra",
+      "text": "The derelict is quiet. Across the Reach, Xeno broods stop mid-assault and wander like they've forgotten why they came. Bring the gland back to Kessra. Rusk will want to see it with his own eyes.",
+      "goal": {
+        "type": "dock",
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "sp": 250
+      }
+    }
+  ]
+}

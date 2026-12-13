@@ -1,0 +1,253 @@
+{
+  "id": "compact",
+  "name": "Thorns on the Lantern Line",
+  "emoji": "🌹",
+  "group": "faction",
+  "order": 2,
+  "giver": {
+    "name": "Captain Ysolde Marr, a whip of the Rose Court",
+    "station": "rose_court"
+  },
+  "unlock": {
+    "after": "juno",
+    "level": 8,
+    "standing": {
+      "compact": 1
+    }
+  },
+  "blurb": "The Concord has drawn a tariff line across the Compact's lanes and is calling it a blockade in everything but name. The Rose Court will vote on whether to break it. Captain Ysolde Marr intends to win that vote, and she needs a pilot who doesn't mind flying cargo nobody can see.",
+  "reward": {
+    "sp": 2800,
+    "lp": 1800,
+    "cr": 55000,
+    "standing": {
+      "compact": 0.8
+    },
+    "ship": "privateer",
+    "ship_name": "Marr's Thorn",
+    "blueprints": [
+      "bp_missile_launcher_t2",
+      "bp_shield_extender_t2",
+      "bp_afterburner_t2"
+    ],
+    "title": "Blockade Breaker"
+  },
+  "outro": "The Rose Court votes you a seat in the gallery and a Privateer off the Vashti line, freshly painted. Marr pins a black rose to your collar. \"Free ports, free trade, free captains,\" she says. \"Somebody has to keep them that way. Today it was you.\"",
+  "steps": [
+    {
+      "title": "A Rose with Thorns",
+      "text": "Marr meets you in the Rose Court's gallery, where captains argue over wine and nobody sits still. \"The Concord's put cutters on our lanes and calls it customs. The council votes in a month on whether we break the line. Until then, the line still has holes, and our people still need what comes through them.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 100,
+        "cr": 1000
+      }
+    },
+    {
+      "title": "Running Dark",
+      "text": "First lesson: keep cargo moving. Haul anything you like through the gates, quietly and often. Marr wants to see that you can jump loaded without getting stopped, before she trusts you with anything that matters.",
+      "goal": {
+        "type": "practice",
+        "prof": "navigation",
+        "amount": 2
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 2500
+      }
+    },
+    {
+      "title": "Medicine for Freeholm",
+      "text": "Freeholm Hall is running out of medicine, and the Concord's tariff on it is the price of a ship. Bring medical supplies in through the back door. The dockmaster will look the other way; he's looked the other way for thirty years.",
+      "goal": {
+        "type": "have",
+        "item": "medical_supplies",
+        "qty": 20,
+        "station": "freeholm_hall"
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 3500,
+        "standing": {
+          "compact": 0.1
+        }
+      }
+    },
+    {
+      "title": "Bounty Hunters",
+      "text": "Somebody posted your transponder on a Concord bounty board, and the Reavers who answer Concord contracts are waiting in the Lantern belts. The Concord won't fire on Compact ships itself. It doesn't have to.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "lantern",
+        "name": "Concord-contracted Reavers",
+        "level": 9,
+        "pool": [
+          "reaver_frigate",
+          "reaver_destroyer",
+          "scav_raider"
+        ]
+      },
+      "reward": {
+        "lp": 150,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "A Proxy Vote",
+      "text": "Old Captain Teodor Ashe sits out his exile at the Compact's consulate in Aurel, deep in Concord space, and his council vote is still his to give. Marr needs his signed proxy carried home by hand. The Concord reads everything else.",
+      "goal": {
+        "type": "dock",
+        "station": "aurel_consulate"
+      },
+      "reward": {
+        "cr": 3000
+      }
+    },
+    {
+      "title": "Knives at the Consulate",
+      "text": "Ashe signs. Somebody else knew he would: hired knives come through the consulate's service corridors before the ink is dry, with a security mech they definitely didn't buy in Aurel. Keep the old man and the proxy alive.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "aurel_consulate",
+        "name": "Consulate assassins",
+        "level": 10,
+        "enemies": [
+          "space_pirate",
+          "rogue_ai",
+          "war_mech"
+        ],
+        "boss": "war_mech"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Count the Votes",
+      "text": "Marr counts the council on her fingers and comes up one short. Captain Doran Vey, who swore to vote to break the line, has gone quiet, bought a new yacht and stopped drinking with anyone. \"The Concord doesn't conquer,\" Marr says. \"It invoices. Looks like Vey sent them a bill.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 150
+      }
+    },
+    {
+      "title": "A War Chest",
+      "text": "If the vote passes, the flotilla that breaks the line will need fuel, ammunition and pay. Marr asks you to trade like a Compact captain: buy cheap, sell dear, and send the profit to the war chest.",
+      "goal": {
+        "type": "practice",
+        "prof": "trade",
+        "amount": 3
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "Drinks at the Black Rose",
+      "text": "Vey's new money came through the Black Rose, the Reaver bar in Vashti Reach that the Compact pretends not to see. It's low-sec, and the gate camps there don't care whose side you're on. Dock, buy a drink, and listen to who's paying for it.",
+      "goal": {
+        "type": "dock",
+        "station": "black_rose"
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Chamber of Roses",
+      "text": "You bring the bar tab to the council: a Concord transfer, signed in Vey's own hand. Vey doesn't argue. He signals, and his Reaver bodyguards draw steel on the floor of the Rose Court itself. Nobody has fought in this room in a hundred years.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "rose_court",
+        "name": "Vey's bodyguards",
+        "level": 13,
+        "enemies": [
+          "space_pirate",
+          "war_mech",
+          "crimson_reaver"
+        ],
+        "boss": "crimson_reaver"
+      },
+      "reward": {
+        "sp": 400,
+        "cr": 5000,
+        "standing": {
+          "compact": 0.15
+        }
+      }
+    },
+    {
+      "title": "The Vote",
+      "text": "With Vey in irons the vote is a formality, and the Rose Court roars it anyway: break the line. Marr is already moving. \"Every runner in the flotilla needs fuel for a hard burn. Lantern Beacon. Now.\"",
+      "goal": {
+        "type": "have",
+        "item": "fuel_blocks",
+        "qty": 30,
+        "station": "lantern_beacon"
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Break the Line",
+      "text": "The blockade holds the Rosemark approaches: hired cruisers, a logistics wing to keep them standing, and a battlecruiser riding herd. The Compact flotilla goes in fast and loud, and you're at the point of it. Missiles out, shields up, don't stop moving.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "rosemark",
+        "name": "The blockade line",
+        "level": 14,
+        "toughness": 1.15,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi",
+          "drone_hive"
+        ],
+        "boss": "reaver_bc"
+      },
+      "reward": {
+        "lp": 300,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "The Picket Flagship",
+      "text": "The line breaks, and its flagship falls back to Lantern to regroup, a battleship flying no colours at all. If it gets away, the line is back by next week. Marr's orders are short: \"Sink it where the whole Reach can see.\"",
+      "goal": {
+        "type": "fight_ship",
+        "system": "lantern",
+        "name": "The picket flagship",
+        "level": 16,
+        "toughness": 1.15,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi"
+        ],
+        "boss": "reaver_bs"
+      },
+      "reward": {
+        "lp": 400,
+        "cr": 10000
+      }
+    },
+    {
+      "title": "Open Lanes",
+      "text": "The flotilla comes home to the Vashti Free Exchange with its holds full and its tariffs unpaid, and the docks are packed with captains who want to buy you a drink. Dock and take the cheers. You earned them.",
+      "goal": {
+        "type": "dock",
+        "station": "vashti_exchange"
+      },
+      "reward": {
+        "sp": 200
+      }
+    }
+  ]
+}

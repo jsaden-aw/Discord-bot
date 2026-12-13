@@ -325,3 +325,6 @@ practice (profession rank xp gained since the step began), rank, or have (hand g
 other (parties welcome) and pay event SP/LP; everything else is turned in from the journal. Steps pay as you go and
 each arc ends with a big reward (a named ship, blueprints, a title shown on your profile). `quests.problems()`
 checks every reference, and the tests require it to be empty.
+
+Every arc has a giver: you start it by docking at the giver's station, and the journal says where. Quest bosses come
+alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never does worse than a duo.

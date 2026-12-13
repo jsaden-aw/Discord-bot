@@ -4,61 +4,244 @@
   "emoji": "🤖",
   "group": "story",
   "order": 1,
-  "giver": {"name": "WREN, in the Rustwing's hangar", "station": "port_calder"},
-  "unlock": {"after": "juno"},
+  "giver": {
+    "name": "WREN, in the Rustwing's hangar",
+    "station": "port_calder"
+  },
+  "unlock": {
+    "after": "juno"
+  },
   "blurb": "WREN has been quiet since Captain Kade died. Then, one night in dock, the ship's AI wakes you: it has found a log Juno locked away, and the name in it isn't a pirate's.",
-  "reward": {"sp": 2500, "lp": 1500, "cr": 40000, "ship": "lancer", "ship_name": "Kade's Lance", "blueprints": ["bp_afterburner_t2", "bp_warp_stabilizer"], "title": "Keeper of the Rustwing"},
+  "reward": {
+    "sp": 2500,
+    "lp": 1500,
+    "cr": 40000,
+    "ship": "lancer",
+    "ship_name": "Kade's Lance",
+    "blueprints": [
+      "bp_afterburner_t2",
+      "bp_warp_stabilizer"
+    ],
+    "title": "Keeper of the Rustwing"
+  },
   "outro": "WREN plays one last fragment of Juno's log: \"If you're hearing this, kid, it's your ship now. Fly it like you stole it.\" Then the file deletes itself, and WREN doesn't bring it up again.",
   "steps": [
-    {"title": "Ghost in the Core",
-     "text": "\"Pilot. I found a partition Captain Kade locked behind her voiceprint. Most of it is corrupted. One line survived: *Voss isn't the buyer. He's the courier.*\" WREN pauses. \"I would like to know who he was carrying for.\"",
-     "goal": {"type": "talk"}, "reward": {"sp": 100}},
-    {"title": "The Customs Ledger",
-     "text": "Juno's ship was impounded at Teshra Customs once, years ago. WREN thinks the impound record still holds her old transponder logs. A clerk owes her a favour. Owed.",
-     "goal": {"type": "dock", "station": "teshra_customs"}, "reward": {"cr": 1500}},
-    {"title": "Reaver Remnants",
-     "text": "The clerk talked, and somebody listened. A Reaver pack that lost its captain with Voss is waiting in the Teshra belts for the Rustwing's transponder. \"They want the ship back,\" WREN says. \"I would prefer they did not get it.\"",
-     "goal": {"type": "fight_ship", "system": "teshra", "name": "Reaver remnants", "level": 3, "pool": ["reaver_scout", "scav_raider", "rogue_drone"]},
-     "reward": {"lp": 120, "cr": 2500}},
-    {"title": "Keys to the Partition",
-     "text": "The pirates carried a cracked Concord decryption key. Not enough on its own: WREN needs raw compute. Ten Data Cores, delivered to the Verity Archive, where an old friend of Juno's runs the night shift.",
-     "goal": {"type": "have", "item": "data_cores", "qty": 10, "station": "verity_archive"},
-     "reward": {"sp": 150, "cr": 3000}},
-    {"title": "Archive Break-in",
-     "text": "Halfway through the decryption the archive's security wakes up on its own. Someone upstream told it to. The vault's drones and a rogue intelligence come for the terminal, and for you.",
-     "goal": {"type": "fight_foot", "station": "verity_archive", "name": "Archive security", "level": 5, "enemies": ["rogue_ai", "scrap_drone", "acid_crawler"], "boss": "rogue_ai"},
-     "reward": {"sp": 250, "cr": 3000}},
-    {"title": "Juno's Old Haunt",
-     "text": "The decrypted fragment is a payment schedule: three transfers to Voss, all routed through a smelting co-op in Kessra. Juno ran cargo out of Kessra when she was young. \"She hated it there,\" WREN says. \"She went back anyway. Twice.\"",
-     "goal": {"type": "visit", "system": "kessra"}, "reward": {"cr": 2000}},
-    {"title": "The Smelter Debt",
-     "text": "The co-op's foreman will open his books for a price: clear the pirates squatting in his slag halls, the ones who stopped paying rent when Voss died. One of them has a war mech.",
-     "goal": {"type": "fight_foot", "station": "kessra_smelters", "name": "Slag hall squatters", "level": 7, "enemies": ["space_pirate", "acid_crawler", "war_mech"], "boss": "war_mech"},
-     "reward": {"sp": 300, "cr": 4000}},
-    {"title": "Voss Was Paid",
-     "text": "The ledger names the payer: the Halcyon Concord's Convoy Authority, under Director Sable Imre. Voss raided Concord convoys with Concord money, and every raid raised the price of an escort contract Imre sold. Juno found out. That's why she went after Voss: to make him talk. \"She never told me,\" WREN says. \"She was protecting me. Or you.\"",
-     "goal": {"type": "talk"}, "reward": {"sp": 150}},
-    {"title": "Into the Bastion",
-     "text": "Imre keeps an office in the Halcyon Bastion. Dock there, keep your head down, and let WREN listen to the station's traffic.",
-     "goal": {"type": "dock", "station": "halcyon_bastion"}, "reward": {"cr": 2500}},
-    {"title": "Deniable Assets",
-     "text": "WREN hears your own transponder in Imre's outgoing queue, flagged for 'drone maintenance'. A swarm of unmarked drones is waiting off the Halcyon gate. Nothing that could ever be traced to the Concord.",
-     "goal": {"type": "fight_ship", "system": "halcyon", "name": "Unmarked drone swarm", "toughness": 1.2, "level": 7, "pool": ["rogue_drone_pack", "drone_hive", "rogue_drone"]},
-     "reward": {"lp": 200, "cr": 5000}},
-    {"title": "The Convoy That Wasn't",
-     "text": "Imre panics and moves her money. A 'convoy' leaves Aurel loaded with her records, escorted by Reavers she still has on the payroll. Hit it before it reaches the gate.",
-     "goal": {"type": "fight_ship", "system": "aurel", "name": "Imre's ghost convoy", "toughness": 1.6, "level": 10, "pool": ["reaver_frigate", "reaver_destroyer", "reaver_cruiser"]},
-     "reward": {"lp": 250, "cr": 6000}},
-    {"title": "Exchange Floor",
-     "text": "The records point to a private lounge on the Aurel Exchange, where Imre is selling the last of her ledgers before she disappears. She brought a Reaver bodyguard. Bring friends.",
-     "goal": {"type": "fight_foot", "station": "aurel_exchange", "name": "Imre's bodyguards", "level": 12, "enemies": ["space_pirate", "rogue_ai", "crimson_reaver"], "boss": "crimson_reaver"},
-     "reward": {"sp": 400, "cr": 7000}},
-    {"title": "The Last Run, Again",
-     "text": "Imre runs for Kessra in a Reaver battleship, the one she paid for with convoy money. WREN plots the intercept without being asked. \"Captain Kade flew this route once,\" it says. \"Let's finish it.\"",
-     "goal": {"type": "fight_ship", "system": "kessra", "name": "Imre's battleship", "toughness": 1.15, "level": 13, "pool": ["reaver_cruiser", "reaver_logi"], "boss": "reaver_bs"},
-     "reward": {"lp": 400, "cr": 10000}},
-    {"title": "Rest Easy, Captain",
-     "text": "Imre is in a Concord cell, and her ledgers are on every newsfeed in the Reach. WREN sends the evidence to the Concord's own inspectors, signed with Juno's old callsign. Then it asks you to dock somewhere quiet. Port Calder, where it started.",
-     "goal": {"type": "dock", "station": "port_calder"}, "reward": {"sp": 200}}
+    {
+      "title": "Ghost in the Core",
+      "text": "\"Pilot. I found a partition Captain Kade locked behind her voiceprint. Most of it is corrupted. One line survived: *Voss isn't the buyer. He's the courier.*\" WREN pauses. \"I would like to know who he was carrying for.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 100
+      }
+    },
+    {
+      "title": "The Customs Ledger",
+      "text": "Juno's ship was impounded at Teshra Customs once, years ago. WREN thinks the impound record still holds her old transponder logs. A clerk owes her a favour. Owed.",
+      "goal": {
+        "type": "dock",
+        "station": "teshra_customs"
+      },
+      "reward": {
+        "cr": 1500
+      }
+    },
+    {
+      "title": "Reaver Remnants",
+      "text": "The clerk talked, and somebody listened. A Reaver pack that lost its captain with Voss is waiting in the Teshra belts for the Rustwing's transponder. \"They want the ship back,\" WREN says. \"I would prefer they did not get it.\"",
+      "goal": {
+        "type": "fight_ship",
+        "system": "teshra",
+        "name": "Reaver remnants",
+        "level": 3,
+        "pool": [
+          "reaver_scout",
+          "scav_raider",
+          "rogue_drone"
+        ]
+      },
+      "reward": {
+        "lp": 120,
+        "cr": 2500
+      }
+    },
+    {
+      "title": "Keys to the Partition",
+      "text": "The pirates carried a cracked Concord decryption key. Not enough on its own: WREN needs raw compute. Ten Data Cores, delivered to the Verity Archive, where an old friend of Juno's runs the night shift.",
+      "goal": {
+        "type": "have",
+        "item": "data_cores",
+        "qty": 10,
+        "station": "verity_archive"
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 3000
+      }
+    },
+    {
+      "title": "Archive Break-in",
+      "text": "Halfway through the decryption the archive's security wakes up on its own. Someone upstream told it to. The vault's drones and a rogue intelligence come for the terminal, and for you.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "verity_archive",
+        "name": "Archive security",
+        "level": 5,
+        "enemies": [
+          "rogue_ai",
+          "scrap_drone",
+          "acid_crawler"
+        ],
+        "boss": "rogue_ai"
+      },
+      "reward": {
+        "sp": 250,
+        "cr": 3000
+      }
+    },
+    {
+      "title": "Juno's Old Haunt",
+      "text": "The decrypted fragment is a payment schedule: three transfers to Voss, all routed through a smelting co-op in Kessra. Juno ran cargo out of Kessra when she was young. \"She hated it there,\" WREN says. \"She went back anyway. Twice.\"",
+      "goal": {
+        "type": "visit",
+        "system": "kessra"
+      },
+      "reward": {
+        "cr": 2000
+      }
+    },
+    {
+      "title": "The Smelter Debt",
+      "text": "The co-op's foreman will open his books for a price: clear the pirates squatting in his slag halls, the ones who stopped paying rent when Voss died. One of them has a war mech.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "kessra_smelters",
+        "name": "Slag hall squatters",
+        "level": 7,
+        "enemies": [
+          "space_pirate",
+          "acid_crawler",
+          "war_mech"
+        ],
+        "boss": "war_mech"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Voss Was Paid",
+      "text": "The ledger names the payer: the Halcyon Concord's Convoy Authority, under Director Sable Imre. Voss raided Concord convoys with Concord money, and every raid raised the price of an escort contract Imre sold. Juno found out. That's why she went after Voss: to make him talk. \"She never told me,\" WREN says. \"She was protecting me. Or you.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 150
+      }
+    },
+    {
+      "title": "Into the Bastion",
+      "text": "Imre keeps an office in the Halcyon Bastion. Dock there, keep your head down, and let WREN listen to the station's traffic.",
+      "goal": {
+        "type": "dock",
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "cr": 2500
+      }
+    },
+    {
+      "title": "Deniable Assets",
+      "text": "WREN hears your own transponder in Imre's outgoing queue, flagged for 'drone maintenance'. A swarm of unmarked drones is waiting off the Halcyon gate. Nothing that could ever be traced to the Concord.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "halcyon",
+        "name": "Unmarked drone swarm",
+        "toughness": 1.2,
+        "level": 7,
+        "pool": [
+          "rogue_drone_pack",
+          "drone_hive",
+          "rogue_drone"
+        ]
+      },
+      "reward": {
+        "lp": 200,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "The Convoy That Wasn't",
+      "text": "Imre panics and moves her money. A 'convoy' leaves Aurel loaded with her records, escorted by Reavers she still has on the payroll. Hit it before it reaches the gate.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "aurel",
+        "name": "Imre's ghost convoy",
+        "toughness": 1.3,
+        "level": 10,
+        "pool": [
+          "reaver_frigate",
+          "reaver_destroyer",
+          "reaver_cruiser"
+        ]
+      },
+      "reward": {
+        "lp": 250,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Exchange Floor",
+      "text": "The records point to a private lounge on the Aurel Exchange, where Imre is selling the last of her ledgers before she disappears. She brought a Reaver bodyguard. Bring friends.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "aurel_exchange",
+        "name": "Imre's bodyguards",
+        "level": 12,
+        "enemies": [
+          "space_pirate",
+          "rogue_ai",
+          "crimson_reaver"
+        ],
+        "boss": "crimson_reaver"
+      },
+      "reward": {
+        "sp": 400,
+        "cr": 7000
+      }
+    },
+    {
+      "title": "The Last Run, Again",
+      "text": "Imre runs for Kessra in a Reaver battleship, the one she paid for with convoy money. WREN plots the intercept without being asked. \"Captain Kade flew this route once,\" it says. \"Let's finish it.\"",
+      "goal": {
+        "type": "fight_ship",
+        "system": "kessra",
+        "name": "Imre's battleship",
+        "toughness": 1.15,
+        "level": 13,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi"
+        ],
+        "boss": "reaver_bs"
+      },
+      "reward": {
+        "lp": 400,
+        "cr": 10000
+      }
+    },
+    {
+      "title": "Rest Easy, Captain",
+      "text": "Imre is in a Concord cell, and her ledgers are on every newsfeed in the Reach. WREN sends the evidence to the Concord's own inspectors, signed with Juno's old callsign. Then it asks you to dock somewhere quiet. Port Calder, where it started.",
+      "goal": {
+        "type": "dock",
+        "station": "port_calder"
+      },
+      "reward": {
+        "sp": 200
+      }
+    }
   ]
 }

@@ -91,3 +91,17 @@ def test_quest_screens_render():
         assert QC.arc_screen(c, "wren")["embed"].description
     for a in Q.ARCS:
         assert QC.arc_screen(c, a)["view"]
+
+
+def test_quest_bosses_come_alone_so_bigger_parties_do_better():
+    import random
+    from game.combat import boss_group
+    one = boss_group("reaver_bs", ["reaver_cruiser", "reaver_logi"], [16] * 3, random.Random(1), 16, 1.0, escort_from=99)
+    assert len(one) == 1  # no escort for a quest boss, even for a trio
+    assert len(boss_group("reaver_bs", ["reaver_cruiser"], [16] * 3, random.Random(1), 16)) == 2  # events keep theirs
+    c = pilot(level=12, ship=True)
+    for a, arc in Q.ARCS.items():
+        for i, st in enumerate(arc["steps"]):
+            if st["goal"].get("boss"):
+                Q.book(c)[a] = {"step": i}
+                assert Q._site(c, a, st)["escort_from"] == 99

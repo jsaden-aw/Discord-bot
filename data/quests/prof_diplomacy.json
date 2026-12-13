@@ -1,0 +1,209 @@
+{
+  "id": "prof_diplomacy",
+  "name": "Between the Guns",
+  "emoji": "🕊️",
+  "group": "profession",
+  "order": 9,
+  "giver": {
+    "name": "Sabine Rook, a Free Compact consul",
+    "station": "aurel_consulate"
+  },
+  "unlock": {
+    "after": "juno"
+  },
+  "blurb": "The Free Compact keeps a consulate in the middle of Concord space, and its consul spends her days being polite to people who would happily see her hanged. Three powers, two wars, one Reach. Sabine Rook needs a pilot who can carry a message to all of them and come back with the same face.",
+  "reward": {
+    "sp": 1100,
+    "lp": 400,
+    "pp": 1300,
+    "cr": 35000,
+    "ship": "whisper",
+    "ship_name": "Quiet Accord",
+    "blueprints": [
+      "bp_remote_shield",
+      "bp_ecm_jammer"
+    ],
+    "title": "Envoy of the Reach",
+    "standing": {
+      "concord": 0.4,
+      "compact": 0.4,
+      "covenant": 0.4
+    }
+  },
+  "outro": "Sabine Rook pours two glasses from a bottle with a Rose Court seal and doesn't make a toast. \"Nobody's going to thank you,\" she says. \"Not the Concord, not the captains, not the priests. When you do this right, nothing happens. That's the whole trick.\" She drinks. \"Welcome to the quietest job in the Reach.\"",
+  "steps": [
+    {
+      "title": "The Consul's Table",
+      "text": "The Free Compact Consulate in Aurel is three rooms, a flag, and a guard who's been bribed by every side. Sabine Rook sits behind a desk covered in unsigned treaties. \"Standing is the only currency the three powers all accept,\" she says. \"Earn it with one of them, and the others notice. Earn it with all three, and you become very useful to me.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "pp": 60,
+        "cr": 1000,
+        "standing": {
+          "compact": 0.2
+        }
+      }
+    },
+    {
+      "title": "Across the Concourse",
+      "text": "Your first errand is a short one: across the concourse to the Aurel Prime Exchange, where a Concord trade attaché is expecting a sealed letter. Hand it over, smile, and don't read it. \"He'll know if you did,\" Sabine says. \"And he'll be impressed if you didn't.\"",
+      "goal": {
+        "type": "dock",
+        "station": "aurel_exchange"
+      },
+      "reward": {
+        "pp": 80,
+        "cr": 1500,
+        "standing": {
+          "concord": 0.3
+        }
+      }
+    },
+    {
+      "title": "Good Neighbors",
+      "text": "Every power keeps a ledger of who has helped it. Distress calls under 🪐 in ⚔️ Missions → 📋 Corp jobs, missions, favors for anyone flying a faction flag: all of it moves your standing, and every point you gain teaches you how the game is played. Go earn a little goodwill.",
+      "goal": {
+        "type": "practice",
+        "prof": "diplomacy",
+        "amount": 1
+      },
+      "reward": {
+        "pp": 100,
+        "cr": 2000
+      }
+    },
+    {
+      "title": "Customs and Courtesies",
+      "text": "The Concord Customs Post at Teshra has been holding a Compact freighter on a paperwork technicality for nine days. Sabine wants it released without anyone losing face. Bring the inspectors something to make the afternoon go smoother, and let them think it was their idea.",
+      "goal": {
+        "type": "have",
+        "item": "spirits",
+        "qty": 10,
+        "station": "teshra_customs"
+      },
+      "reward": {
+        "pp": 120,
+        "cr": 2500,
+        "standing": {
+          "concord": 0.3,
+          "compact": 0.2
+        }
+      }
+    },
+    {
+      "title": "A Message Nobody Wants Delivered",
+      "text": "A Reaver crew has been hitting Concord and Compact haulers alike in Teshra, and each side is blaming the other. Sabine needs proof it's neither. Shoot them down and pull the Reaver tags off the wrecks; nothing ends a diplomatic incident faster than a common enemy.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "teshra",
+        "name": "Reaver provocateurs",
+        "level": 3,
+        "pool": [
+          "reaver_scout",
+          "scav_raider",
+          "reaver_frigate"
+        ]
+      },
+      "reward": {
+        "lp": 150,
+        "pp": 100,
+        "cr": 3000,
+        "standing": {
+          "concord": 0.2,
+          "compact": 0.2
+        }
+      }
+    },
+    {
+      "title": "The Archive's Price",
+      "text": "The Verity Archive keeps every clone record ever made, and the archivists trade in favors. Sabine needs a record quietly corrected for a Compact captain who died twice on the same day. The archivist wants Data Cores in return. Carry five to Verity.",
+      "goal": {
+        "type": "have",
+        "item": "data_cores",
+        "qty": 5,
+        "station": "verity_archive"
+      },
+      "reward": {
+        "pp": 130,
+        "cr": 4000,
+        "standing": {
+          "concord": 0.3
+        }
+      }
+    },
+    {
+      "title": "Friends in Every Port",
+      "text": "Keep building goodwill until the Guild calls you a rank 2 Diplomat. Every point of standing you gain, with anyone, counts. Spend your PP on the 🛠️ Profession board as it comes: better mission rewards, softer penalties when you have to pick a side.",
+      "goal": {
+        "type": "rank",
+        "prof": "diplomacy",
+        "rank": 2
+      },
+      "reward": {
+        "pp": 160,
+        "cr": 5000
+      }
+    },
+    {
+      "title": "Medicine for the Truce",
+      "text": "Truce Station in Saltmarch belongs to nobody, which is the only reason all three powers will meet there. Sabine is arranging a prisoner exchange and both sides' wounded need tending. Haul Medical Supplies out through Kessra. Saltmarch is lowsec, 0.4, and somebody who wants the talks to fail may be waiting on the gate.",
+      "goal": {
+        "type": "have",
+        "item": "medical_supplies",
+        "qty": 15,
+        "station": "saltmarch_truce"
+      },
+      "reward": {
+        "pp": 150,
+        "cr": 6500,
+        "standing": {
+          "concord": 0.2,
+          "compact": 0.2,
+          "covenant": 0.2
+        }
+      }
+    },
+    {
+      "title": "The Ashen Door",
+      "text": "The Covenant doesn't talk to consuls. It talks to pilots who come in person, one life, no backup. Fly on from Saltmarch to the Covenant Mission Hall at Morrow's Rest, lowsec at 0.3, and present Sabine's letter to the elders. Don't mention your clone. Don't let them see you flinch when they look at you like a ghost.",
+      "goal": {
+        "type": "dock",
+        "station": "morrow_mission"
+      },
+      "reward": {
+        "pp": 180,
+        "cr": 7500,
+        "standing": {
+          "covenant": 0.4
+        }
+      }
+    },
+    {
+      "title": "The Long Game",
+      "text": "One letter doesn't make a peace. Keep working all three powers: distress calls, favors, missions. Sabine wants a pilot every faction knows by name, and none of them can quite call an enemy.",
+      "goal": {
+        "type": "practice",
+        "prof": "diplomacy",
+        "amount": 3
+      },
+      "reward": {
+        "pp": 200,
+        "cr": 9000
+      }
+    },
+    {
+      "title": "Return to the Consulate",
+      "text": "Fly back to Aurel. Sabine Rook has cleared the treaties off her desk for the first time since you met her, and there's a bottle with a Rose Court seal waiting on it.",
+      "goal": {
+        "type": "dock",
+        "station": "aurel_consulate"
+      },
+      "reward": {
+        "pp": 220,
+        "cr": 10000
+      }
+    }
+  ]
+}

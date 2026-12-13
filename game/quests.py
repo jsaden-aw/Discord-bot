@@ -274,6 +274,7 @@ def _site(c, arc_id: str, st: dict) -> dict:
             "level": fight_level(c, g), "pay": SITE_PAY, "kind": "combat"}
     if g.get("boss"):
         base["boss"] = g["boss"]
+        base["escort_from"] = 99  # the boss alone, scaled to the party: escorts made trios lose what duos won
     if g.get("toughness"):  # a finale can hit harder than its level alone
         base["toughness"] = g["toughness"]
     if g["type"] == "fight_ship":
