@@ -16,9 +16,13 @@ LINES = {  # key: (title, emoji, what the line is for, hulls from small to big)
     "concord": ("Halcyon Concord warships", "🔷", "Concord combat line: frigate up to titan.", []),
     "compact": ("Vashti Free Compact warships", "🌹", "Compact combat line: frigate up to titan.", []),
     "covenant": ("Ashen Covenant warships", "🔥", "Covenant combat line: frigate up to titan.", []),
+    "story": ("Story ships", "📖", "Unique ships, one for finishing each story arc: better than their base hull, no "
+              "license needed, and for sale at shipyards once you've earned one.", []),
 }
 for _fac in ("concord", "compact", "covenant"):
-    LINES[_fac][3].extend(sorted((k for k, h in HULLS.items() if h.get("faction") == _fac), key=lambda k: HULLS[k]["size"]))
+    LINES[_fac][3].extend(sorted((k for k, h in HULLS.items() if h.get("faction") == _fac and not h.get("quest")),
+                                 key=lambda k: HULLS[k]["size"]))
+LINES["story"][3].extend(sorted((k for k, h in HULLS.items() if h.get("quest")), key=lambda k: HULLS[k]["price"]))
 SIZE = {1: "frigate", 2: "cruiser-size", 3: "battleship-size", 4: "capital", 5: "supercapital"}
 
 
@@ -42,6 +46,13 @@ def _blueprint(hull: str) -> dict | None:
 def how_to_get(hull: str) -> str:
     h = HULLS[hull]
     bits = []
+    if h.get("quest"):
+        from .quests import where_to_start
+        return (f"📖 finish the story arc **{h['quest_name']}** to get one free. "
+                f"{where_to_start(h['quest'])} to start it.\n"
+                f"🛒 after that, **{h['price']:,} Cr** at "
+                + (f"{FACTIONS[h['faction']]['name']} shipyards" if h.get("faction") else "any shipyard")
+                + " if you lose it")
     if h.get("shipyard") and not h.get("crafted") and h.get("price") is not None:
         if h.get("faction"):
             f = FACTIONS[h["faction"]]

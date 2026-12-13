@@ -211,8 +211,8 @@ def hull_slots(hull: str) -> dict[str, int]:
     h = HULLS[hull]
     if h.get("layout"):  # role hulls set their own
         hi, mid, low = h["layout"]
-    elif hull in NONCOMBAT_SLOTS or not h.get("faction"):
-        hi, mid, low = NONCOMBAT_SLOTS.get(hull, (1, 1, 1))
+    elif h.get("base", hull) in NONCOMBAT_SLOTS or not h.get("faction"):
+        hi, mid, low = NONCOMBAT_SLOTS.get(h.get("base", hull), (1, 1, 1))
     else:
         other = 2 + h.get("size", 1)
         mid = int(other * SLOT_LEAN.get(h["faction"], 0.5) + 0.5)
@@ -484,7 +484,7 @@ def hull_level(hull: str) -> int:
     h = HULLS[hull]
     if h.get("faction"):
         return FACTION_HULL_LEVEL.get(h.get("size", 1), 7)
-    return HULL_LEVEL.get(hull, 2 + 4 * (h.get("size", 1) - 1))
+    return HULL_LEVEL.get(h.get("base", hull), 2 + 4 * (h.get("size", 1) - 1))
 
 
 def ship_level(c, ship: dict | None = None) -> int:
@@ -788,6 +788,8 @@ def buy_hull(c, hull: str) -> tuple[bool, str]:
         return False, "That hull isn't for sale."
     if not has_service(c, "shipyard"):
         return False, "There's no shipyard at this station."
+    if not quest_hull_unlocked(c, hull):
+        return False, f"The {h['name']} is unlocked by finishing 📖 **{h['quest_name']}**."
     if not sold_here(c, hull):
         f = FACTIONS[h["faction"]]
         return False, f"Only {f['name']} shipyards sell the {h['name']}."
@@ -809,11 +811,18 @@ def buy_hull(c, hull: str) -> tuple[bool, str]:
                   "hangar.")
 
 
+def quest_hull_unlocked(c, hull: str) -> bool:
+    """A story arc's unique ship (q_<arc>) is for sale only to pilots who finished that arc."""
+    arc = HULLS[hull].get("quest")
+    return not arc or bool(c.flags.get("quests", {}).get(arc, {}).get("done"))
+
+
 def sold_here(c, hull: str) -> bool:
-    """Faction hulls are sold only at that faction's own shipyards; the rest at any shipyard."""
+    """Faction hulls are sold only at that faction's own shipyards; the rest at any shipyard. Story ships only once
+    you've finished their arc."""
     h = HULLS[hull]
     st = station(c)
-    return bool(st) and "shipyard" in st["services"] and (not h.get("faction") or st["owner"] == h["faction"])
+    return quest_hull_unlocked(c, hull) and bool(st) and "shipyard" in st["services"] and (not h.get("faction") or st["owner"] == h["faction"])
 
 
 def buy_part(c, part: str) -> tuple[bool, str]:

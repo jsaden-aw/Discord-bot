@@ -217,7 +217,7 @@ def advance(c, arc_id: str) -> str:
     if s["step"] >= len(arc["steps"]):
         s["done"] = True
         s.pop("base", None)
-        lines.append(f"🏆 **{arc['name']} complete!** {pay(c, arc.get('reward', {}))}")
+        lines.append(f"🏆 **{arc['name']} complete!** {pay(c, arc.get('reward', {}), arc['id'])}")
         if arc.get("outro"):
             lines.append(f"> {arc['outro']}")
     else:
@@ -227,7 +227,7 @@ def advance(c, arc_id: str) -> str:
     return "\n".join(lines)
 
 
-def pay(c, r: dict) -> str:
+def pay(c, r: dict, arc_id: str | None = None) -> str:
     """Hand out a reward. Returns a short line."""
     from . import universe as U
     parts = []
@@ -254,11 +254,14 @@ def pay(c, r: dict) -> str:
     for bp in r.get("blueprints", []):
         parts.append(U.grant_blueprint(c, (bp, "bpc", 5)).strip())
     if r.get("ship"):
-        ship = U.new_ship(r["ship"], r.get("ship_name"))
+        hull = f"q_{arc_id}" if f"q_{arc_id}" in HULLS else r["ship"]  # an arc's end reward: its unique ship
+        ship = U.new_ship(hull, r.get("ship_name"))
         ship["at"] = home
         c.ships.append(ship)
         where = STATIONS[home]["name"] if home in STATIONS else "your clone station"
-        parts.append(f"🚀 a **{ship['name']}** ({HULLS[r['ship']]['class']}), parked at {where}")
+        parts.append(f"🚀 a **{ship['name']}** ({HULLS[hull]['class']}), parked at {where}")
+        if HULLS[hull].get("quest"):
+            parts.append("🔓 it's now for sale at shipyards, if you ever lose it")
     if r.get("title"):
         titles = c.flags.setdefault("titles", [])
         if r["title"] not in titles:

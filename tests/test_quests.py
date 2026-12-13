@@ -105,3 +105,25 @@ def test_quest_bosses_come_alone_so_bigger_parties_do_better():
             if st["goal"].get("boss"):
                 Q.book(c)[a] = {"step": i}
                 assert Q._site(c, a, st)["escort_from"] == 99
+
+
+def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
+    from game.data import HULLS
+    h = HULLS["q_covenant"]
+    assert h["base"] == "penitent" and h["license"] is None and h["name"] == "Litany of Cinders"
+    assert h["combat"]["hp"] > HULLS["penitent"]["combat"]["hp"] and h["price"] > HULLS["penitent"]["price"]
+    c = pilot(level=20, ship=True)
+    c.gold = 10_000_000
+    c.standing["covenant"] = 5
+    dock_at(c, "ashen_cathedral")
+    ok, why = U.buy_hull(c, "q_covenant")
+    assert not ok and "Purge the Heretics" in why and not U.sold_here(c, "q_covenant")
+    Q.book(c)["covenant"] = {"step": len(Q.ARCS["covenant"]["steps"]) - 1}
+    Q._begin_step(c, "covenant")
+    Q.advance(c, "covenant")  # the last step: the arc is done and pays its reward
+    assert Q.done(c, "covenant") and any(s["hull"] == "q_covenant" for s in c.ships)
+    assert U.sold_here(c, "q_covenant") and U.can_fly(c, "q_covenant")[0]
+    n = len(c.ships)
+    ok, why = U.buy_hull(c, "q_covenant")
+    assert ok, why
+    assert len(c.ships) == n + 1

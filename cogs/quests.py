@@ -104,7 +104,8 @@ def reward_text(r: dict) -> str:
     if r.get("blueprints"):
         parts.append(f"{len(r['blueprints'])} blueprint{'s' if len(r['blueprints']) > 1 else ''}")
     if r.get("ship"):
-        parts.append(f"a **{r.get('ship_name') or HULLS[r['ship']]['name']}**")
+        parts.append(f"a **{r.get('ship_name') or HULLS[r['ship']]['name']}** (a unique {HULLS[r['ship']]['name']}, "
+                     "+10% stats, no license needed: you can buy it again once the arc is done)")
     if r.get("standing"):
         parts.append("standing")
     if r.get("title"):
