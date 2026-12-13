@@ -7,8 +7,8 @@ While you're in the pod you can still trade and build at the station, but you ca
 import time
 from datetime import datetime, timezone
 
-DAILY_CAP = 2000  # SP + LP you can bank from the simulator per UTC day
-RATE = 250  # points an hour: a full day's cap in 8 hours
+DAILY_CAP = 1000  # SP + LP you can bank from the simulator per UTC day
+RATE = 125  # points an hour: a full day's cap in 8 hours
 MODES = {
     "sp": {"emoji": "🧠", "unit": "SP", "name": "Combat drills", "what": "on-foot combat drills",
            "board": "🧠 Skill board"},
