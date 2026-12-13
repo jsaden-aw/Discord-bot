@@ -4091,3 +4091,22 @@ def test_merc_contracts_say_when_space_is_dangerous():
 def SYSTEMS_SEC(sid):
     from game.data import SYSTEMS
     return SYSTEMS[sid].get("sec", 1.0)
+
+
+def test_training_simulator_pays_slowly_up_to_a_daily_cap():
+    from game import simulator as SIM
+    c = pilot(level=10, ship=True)
+    dock_at(c, "teshra_customs")
+    day0 = 1_700_000_000 - 1_700_000_000 % 86400 + 3600  # 01:00 UTC
+    sp, lp = c.sp, c.ap
+    ok, _ = SIM.start(c, "sp", day0)
+    assert ok and not SIM.start(c, "lp", day0)[0]  # one pod at a time
+    assert not U.undock(c)[0] and U.busy_reason(c)  # strapped in: no undocking, no fights
+    assert SIM.pending(c, day0 + 3600) == SIM.RATE
+    ok, msg = SIM.stop(c, day0 + 2 * 3600)
+    assert ok and c.sp == sp + 2 * SIM.RATE and not U.busy_reason(c)
+    SIM.start(c, "lp", day0 + 2 * 3600)
+    SIM.stop(c, day0 + 20 * 3600)  # left running for ages the same day: only the rest of today's cap
+    assert c.ap == lp + SIM.DAILY_CAP - 2 * SIM.RATE and SIM.left_today(c, day0 + 22 * 3600) == 0
+    assert not SIM.start(c, "sp", day0 + 22 * 3600)[0]  # capped until midnight UTC
+    assert SIM.start(c, "sp", day0 + 24 * 3600)[0]  # a new day

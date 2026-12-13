@@ -442,6 +442,9 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
         missions.append(NavButton("deploy", label=f"Merc contract{tag}", emoji="⚔️", style=discord.ButtonStyle.danger))
     if "guild" in svc:
         missions.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger))
+    missions.append(NavButton("sim", label="Training simulator" + (" (running)" if c.flags.get("sim") else ""),
+                              emoji="🎮", style=discord.ButtonStyle.success if c.flags.get("sim")
+                              else discord.ButtonStyle.secondary))
     if c.docked and SEC.office(c.docked):
         missions.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger))
     if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
@@ -590,6 +593,12 @@ def _docked_screen(bot, user, c, note):
                     "it moves on at the daily rollover.")
     if st.get("blurb"):
         head.append(f"> {st['blurb']}")
+    if c.flags.get("sim"):
+        from game import simulator as SIM  # imported here: keeps the menu's imports lean
+        run = SIM.session(c)
+        head.append(f"🎮 **In the training simulator** ({SIM.MODES[run['mode']]['name']}): "
+                    f"**{SIM.pending(c, time.time()):,} {SIM.MODES[run['mode']]['unit']}** waiting. "
+                    "⚔️ Missions → Training simulator to bank it.")
     tick = ticker_line()
     if tick:
         head.append(tick)

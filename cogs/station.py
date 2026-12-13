@@ -1331,3 +1331,55 @@ async def _secm_take(interaction, arg):
 @action("secm_drop")
 async def _secm_drop(interaction, arg):
     await act(interaction, lambda c: SEC.abandon(c, arg), security_screen)
+
+
+# ---------------------------------------------------------------- 🎮 training simulator
+def sim_screen(c: Character, note: str | None = None) -> dict:
+    """AFK in a sim pod for slow SP or LP, up to SIM.DAILY_CAP a day."""
+    from game import simulator as SIM  # imported here: keeps this module's imports lean
+    now = time.time()
+    s = SIM.session(c)
+    done, cap = SIM.banked_today(c, now), SIM.DAILY_CAP
+    filled = round(10 * min(1, (done + SIM.pending(c, now)) / cap))
+    bar = "🟩" * filled + "⬛" * (10 - filled)
+    lines = [f"Strap into a pod and leave it running: **{SIM.RATE} an hour** of 🧠 **SP** (combat drills on foot) "
+             f"or 🚀 **LP** (ship drills). You can bank at most **{cap:,} a day** between them; the day resets "
+             f"<t:{SIM.next_reset(now)}:R> (00:00 UTC), so come back daily. While you're in the pod you can still "
+             "trade and build here, but you can't undock or fight.", "",
+             f"**Today:** {bar} {done:,} banked" + (f" + {SIM.pending(c, now):,} waiting" if s else "")
+             + f" / {cap:,}"]
+    items = []
+    if s:
+        m = SIM.MODES[s["mode"]]
+        full = SIM.pending(c, now) >= SIM.left_today(c, now)
+        lines += ["", f"{m['emoji']} **In the pod: {m['name']}** since <t:{int(s['start'])}:R>."
+                  + (" **Today's cap is full**: step out and bank it." if full else "")]
+        items.append(NavButton("sim_stop", label=f"Step out and bank {SIM.pending(c, now):,} {m['unit']}",
+                               emoji="💾", style=discord.ButtonStyle.success))
+    elif SIM.left_today(c, now):
+        items += [NavButton("sim_start", "sp", label="Combat drills (SP)", emoji="🧠",
+                            style=discord.ButtonStyle.primary),
+                  NavButton("sim_start", "lp", label="Flight simulator (LP)", emoji="🚀",
+                            style=discord.ButtonStyle.primary)]
+    else:
+        lines += ["", f"✅ You've banked today's {cap:,}. Back <t:{SIM.next_reset(now)}:R>."]
+    items += [NavButton("sim", label="Refresh", emoji="🔄"), NavButton("hub", **BACK)]
+    return embed_screen("🎮 Training simulator", "\n".join(lines), nav_view(*items), note,
+                        discord.Color.from_rgb(90, 200, 160))
+
+
+@action("sim")
+async def _sim(interaction, arg):
+    await with_char(interaction, sim_screen)
+
+
+@action("sim_start")
+async def _sim_start(interaction, arg):
+    from game import simulator as SIM
+    await act(interaction, lambda c: SIM.start(c, arg), sim_screen)
+
+
+@action("sim_stop")
+async def _sim_stop(interaction, arg):
+    from game import simulator as SIM
+    await act(interaction, lambda c: SIM.stop(c), sim_screen)

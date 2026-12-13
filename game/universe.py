@@ -1282,6 +1282,9 @@ def busy_reason(c) -> str | None:
         return f"You're in the middle of a {what}: finish it or warp off first."
     if c.flags.get("exp"):
         return f"You're on foot in **{c.flags['exp']['name']}**: get out first."
+    if c.flags.get("sim"):
+        from .simulator import busy_text  # imported here: tiny module, keeps universe's imports lean
+        return busy_text(c)
     return None
 
 
@@ -1745,6 +1748,8 @@ def undock(c) -> tuple[bool, str]:
         return False, "You're not docked."
     if not c.flags.get("rustwing") or not active_ship(c):
         return False, "You need a ship of your own to undock."
+    if c.flags.get("sim"):
+        return False, busy_reason(c)
     name = STATIONS[c.docked]["name"]
     c.site, c.docked = f"station:{c.docked}", None
     return True, f"🚀 Undocked from **{name}**. You're in space."
