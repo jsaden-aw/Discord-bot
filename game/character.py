@@ -8,7 +8,8 @@ from .universe import ship_combat
 STATS = ("hp", "str", "mag", "def", "spd", "crit", "critdmg", "acc", "eva", "res")
 BASE_PCT = {"crit": 5, "critdmg": 150, "acc": 0, "eva": 0, "res": 0}  # defaults for the % stats
 STARTING_AP = 300  # enough for three stat nodes
-LP_VERSION = 3  # v2: LP ×100 (costs went from 1-8 to 100-1,000); v3: a License board node per hull and part
+LP_VERSION = 4  # v2: LP ×100 (costs went from 1-8 to 100-1,000); v3: a License board node per hull and part;
+# v4: cheaper License board with ranked skills (the difference is refunded)
 SP_VERSION = 3  # v2: no more injecting; your level comes from SP spent on the skill board
 #                v3: board prices grow away from your class; boards reset once, refunding a third of SP spent
 RESET_V3_SHARE = 1 / 3

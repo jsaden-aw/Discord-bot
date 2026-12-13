@@ -389,19 +389,89 @@ def _draw_node(tree, d: ImageDraw.ImageDraw, nid: str, state: str):
                anchor="mm", fill=inner)
 
 
-def _draw_label(tree, d: ImageDraw.ImageDraw, nid: str, state: str):
+def _label_text(tree, nid: str):
+    """(text, font, y offset below the node centre) for a node's name, or None for unnamed stat nodes."""
     node = tree.nodes[nid]
     if node["kind"] == "stat":
-        return
-    cx, cy = _xy(tree, nid)
+        return None
     r = RADIUS[node["kind"]]
-    fill = _STYLE[state][1] or mix(_region_color(tree, node["region"]), (255, 255, 255), 0.4)
     if node["kind"] == "keystone":
-        d.text((cx, cy + r + 20), node["short"].upper(), font=font(24, bold=True, display=True), anchor="mm",
-               fill=fill, stroke_width=4, stroke_fill=(6, 8, 18))
-    else:
-        d.text((cx, cy + r + 15), node["name"], font=font(17, bold=True), anchor="mm", fill=fill,
-               stroke_width=3, stroke_fill=(6, 8, 18))
+        return node["short"].upper(), font(24, bold=True, display=True), r + 20
+    return node["name"], font(17, bold=True), r + 15
+
+
+def _hits(a, b) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _node_box(tree, nid: str, pad: float = 2) -> tuple:
+    cx, cy = _xy(tree, nid)
+    r = RADIUS[tree.nodes[nid]["kind"]] + pad
+    return (cx - r, cy - r, cx + r, cy + r)
+
+
+def _draw_labels(tree, d: ImageDraw.ImageDraw, states: dict[str, str]):
+    """Node names, most important first (owned, then ones you can unlock, then the rest). Each goes under its node,
+    or over it if that's taken; a name that would sit on another name or on a node is left out."""
+    order = {"owned": 3, "open": 4, "blocked": 1, "locked": 1}
+    boxes = {nid: _node_box(tree, nid) for nid in tree.nodes}
+    big = font(54, bold=True, display=True)
+    placed: list = [d.textbbox(_region_label_xy(tree, rid, d, big), r["name"].upper(), font=big, anchor="mm")
+                    for rid, r in tree.regions.items()]  # region names: node names keep off them too
+    todo = sorted(tree.nodes, key=lambda n: (-(9 if tree.nodes[n]["kind"] == "keystone" else
+                                              order[states.get(n, "locked")]), n))
+    for nid in todo:
+        lab = _label_text(tree, nid)
+        if not lab:
+            continue
+        text, f, off = lab
+        cx, cy = _xy(tree, nid)
+        for y in (cy + off, cy - off):
+            box = d.textbbox((cx, y), text, font=f, anchor="mm")
+            box = (box[0] - 3, box[1] - 2, box[2] + 3, box[3] + 2)
+            if tree.nodes[nid]["kind"] == "keystone" or not (
+                    any(_hits(box, b) for b in placed)
+                    or any(_hits(box, b) for n, b in boxes.items() if n != nid)):
+                break
+        else:
+            continue
+        placed.append(box)
+        state = states.get(nid, "locked")
+        fill = _STYLE[state][1] or mix(_region_color(tree, tree.nodes[nid]["region"]), (255, 255, 255), 0.4)
+        d.text((cx, y), text, font=f, anchor="mm", fill=fill, stroke_width=4 if f.size > 20 else 3,
+               stroke_fill=(6, 8, 18))
+
+
+def _region_label_xy(tree, rid: str, d: ImageDraw.ImageDraw, f) -> tuple[float, float]:
+    """Where a region's name goes. On a board cut into slices (the License board): out along the middle of its
+    slice, past its nodes, moved further out until it covers no node. Otherwise the region's label_pos."""
+    region = tree.regions[rid]
+    span = BOARD - 2 * BMARGIN
+    if not region.get("arc"):
+        x, y = region["label_pos"]
+        return BMARGIN + x / 100 * span, BMARGIN + y / 100 * span
+    a = math.radians((region["arc"][0] + region["arc"][1]) / 2 - 90)
+    dx, dy, mid = math.cos(a), math.sin(a), BOARD / 2
+    reach = max(((x - mid) * dx + (y - mid) * dy for x, y in (_xy(tree, n) for n, v in tree.nodes.items()
+                                                                   if v["region"] == rid)), default=0)
+    boxes = [_node_box(tree, n, 12) for n in tree.nodes]
+    text = region["name"].upper()
+    best = None
+    for step in range(40):
+        dist = reach + 70 + step * 20
+        for nudge in (0, -60, 60, -120, 120):  # slide sideways a little if straight out is blocked
+            x, y = mid + dx * dist - dy * nudge, mid + dy * dist + dx * nudge
+            box = d.textbbox((x, y), text, font=f, anchor="mm")
+            shift_x = max(0, 10 - box[0]) - max(0, box[2] - (BOARD - 10))  # keep it on the board
+            shift_y = max(0, 70 - box[1]) - max(0, box[3] - (BOARD - 60))
+            x, y = x + shift_x, y + shift_y
+            box = (box[0] + shift_x, box[1] + shift_y, box[2] + shift_x, box[3] + shift_y)
+            hits = sum(_hits(box, b) for b in boxes)
+            if not hits:
+                return x, y
+            if best is None or hits < best[0]:
+                best = (hits, x, y)
+    return best[1], best[2]
 
 
 @lru_cache(maxsize=8)
@@ -416,19 +486,16 @@ def _board_base(tree) -> Image.Image:
         gx, gy = mid + (px - mid) * 0.6, mid + (py - mid) * 0.6
         glow(img, [gx - 330, gy - 330, gx + 330, gy + 330], _region_color(tree, rid), radius=90, strength=0.16)
     d = ImageDraw.Draw(img)
+    big = font(54, bold=True, display=True)
     for rid, region in tree.regions.items():
-        x, y = region["label_pos"]
-        d.text((BMARGIN + x / 100 * span, BMARGIN + y / 100 * span), region["name"].upper(),
-               font=font(54, bold=True, display=True), anchor="mm", fill=shade(_region_color(tree, rid), 0.6),
-               stroke_width=4, stroke_fill=(6, 8, 18))
+        d.text(_region_label_xy(tree, rid, d, big), region["name"].upper(), font=big, anchor="mm",
+               fill=shade(_region_color(tree, rid), 0.6), stroke_width=4, stroke_fill=(6, 8, 18))
     for a, neighbours in tree.links.items():
         for b in neighbours:
             if a < b:
                 d.line([_xy(tree, a), _xy(tree, b)], fill=(45, 50, 74), width=3)
     for nid in tree.nodes:
         _draw_node(tree, d, nid, "locked")
-    for nid in tree.nodes:
-        _draw_label(tree, d, nid, "locked")
     return img
 
 
@@ -454,9 +521,7 @@ def render_grid(unlocked: set[str], title: str = "Skill Board", full: bool = Fal
     for nodes, state in states:
         for nid in nodes:
             _draw_node(tree, d, nid, state)
-    for nodes, state in states:
-        for nid in nodes:
-            _draw_label(tree, d, nid, state)
+    _draw_labels(tree, d, {nid: state for nodes, state in states for nid in nodes})
 
     if full:
         box = (0, 0, BOARD, BOARD)

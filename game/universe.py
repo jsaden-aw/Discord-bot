@@ -573,12 +573,14 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     fire, mix, vs = weapon_mix(ship)
     stats = {st: round(v * mult) if st in ("hp", "def") else round(v) for st, v in s.items()}
     shares = LAYER_PROFILE.get(look, LAYER_PROFILE["frigate"])
-    layers = {L: max(1 if L == "h" else 0, round((s["hp"] * share + layer_add[L]) * mult))
+    layer_pct = {L: 1 + perk(c, key) for L, key in zip("sah", ("shield_pct", "armor_pct", "hull_pct"))}
+    layers = {L: max(1 if L == "h" else 0, round((s["hp"] * share + layer_add[L]) * mult * layer_pct[L]))
               for L, share in zip("sah", shares)}
     stats.update(shield=layers["s"], armor=layers["a"], hull=layers["h"], hp=sum(layers.values()))
     stats["cap"] = round(CAP_BASE + extras["cap"])
     stats["cap_regen"] = round(CAP_REGEN + extras["cap_regen"])
-    stats["str"] = round(systems * (GUN_FLOOR + (1 - GUN_FLOOR) * fire)) if fire else 0
+    gun_skill = 1 + perk(c, "weapon_dmg") + sum(m * perk(c, f"{f}_dmg") for f, m in mix.items())  # ranked licenses
+    stats["str"] = round(systems * (GUN_FLOOR + (1 - GUN_FLOOR) * fire) * gun_skill) if fire else 0
     stats["mag"] = round(systems)
     stats["acc"] = round(stats.get("acc", 0) + LASER_ACC * mix.get("laser", 0))
     stats["crit"] = round(stats.get("crit", 0) + GUN_CRIT * mix.get("gun", 0))
@@ -599,6 +601,8 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     drones = sum(PARTS[p].get("drones", 0) for p in ship["upgrades"] if p in PARTS)
     if drones:
         passives["drones"] = passives.get("drones", 0) + drones
+    if passives.get("drones"):
+        passives["drones"] = round(passives["drones"] * (1 + perk(c, "drone_dmg")), 3)
     fb = FACTION_SHIP_BONUS.get(fac)
     if fb:
         if fire:
@@ -734,7 +738,7 @@ def ship_enemy_pool(s: dict, site: dict | None = None, level: float = 0) -> list
 
 SHIP_STATS = {"ship_hp": ("hp",), "ship_def": ("def",), "ship_dmg": ("str", "mag"), "ship_acc": ("acc",),
               "ship_crit": ("crit",), "ship_critdmg": ("critdmg",), "ship_spd": ("spd",), "ship_eva": ("eva",),
-              "ship_res": ("res",)}  # License board perk -> fight stats it adds in your ship
+              "ship_res": ("res",), "ship_cap": ("cap",), "ship_cap_regen": ("cap_regen",)}  # License board perk -> fight stats it adds in your ship
 SHIP_PASSIVES = ("drones", "remote_repair", "pierce", "aura_guard")  # License board perks used as fight passives
 
 

@@ -15,15 +15,6 @@ SHIP_TREE = SkillTree(SHIP_BOARD_RAW)  # the License board, paid in LP
 # industry, research and diplomacy earn slower, mostly from timed jobs and standing, so they scale less).
 PROF_COST_SCALE = {"diplomacy": 3, "industry": 4, "research": 4}
 PROF_COST_DEFAULT = 8
-# License board: each section (a faction's hulls, modules, rigs, piloting, industry, exploration) costs about
-# two weeks of ship fights (~1,400 LP an hour mid-game). Basic nodes (150 LP or less) stay cheap for new pilots.
-LICENSE_SECTION_LP = 28_000
-# Industrial and exploration hulls are for pilots who mostly mine, haul and scan, and LP only comes from ship
-# fights: those two sections cost far less, so a miner isn't sent off to fight for weeks for a barge.
-LICENSE_SECTION_OVERRIDE = {"industry": 9_000, "explore": 9_000}
-LICENSE_BASIC_LP = 150
-
-
 def _scale_tree(tree: SkillTree, factor_for) -> None:
     """Sets every node's price explicitly (node["cost"]), so tree.cost() returns the scaled price everywhere."""
     for nid, node in tree.nodes.items():
@@ -35,15 +26,6 @@ for _pid, _tree in PROF_TREES.items():
     _f = PROF_COST_SCALE.get(_pid, PROF_COST_DEFAULT)
     _scale_tree(_tree, lambda nid, base, f=_f: base * f)
 
-_sections: dict = {}
-for _nid, _node in SHIP_TREE.nodes.items():
-    _cost = SHIP_TREE.cost(_nid)
-    _s = _sections.setdefault(_node.get("region"), [0, 0])
-    _s[_cost > LICENSE_BASIC_LP] += _cost
-_factors = {r: max(1.0, (LICENSE_SECTION_OVERRIDE.get(r, LICENSE_SECTION_LP) - basic) / rest) if rest else 1.0
-            for r, (basic, rest) in _sections.items()}
-_scale_tree(SHIP_TREE, lambda nid, base: base if base <= LICENSE_BASIC_LP
-            else int(round(base * _factors[SHIP_TREE.nodes[nid].get("region")] / 50) * 50))
 SHIP_INFO = {k: SHIP_BOARD_RAW[k] for k in ("name", "emoji", "color", "blurb", "start")}
 PROF_INFO: dict[str, dict] = {pid: {k: raw[k] for k in ("name", "emoji", "color", "blurb", "start")}
                               for pid, raw in PROFESSIONS_RAW.items()}
@@ -123,6 +105,14 @@ def migrate_ship_board(c, old_board: dict) -> int:
     return refund
 
 
+def refund_license_prices(c, old_prices: dict) -> int:
+    """The License board got cheaper (v4): give back the difference on every node you bought at the old price.
+    Returns the LP refunded."""
+    back = sum(max(0, old_prices.get(n, 0) - SHIP_TREE.cost(n)) for n in set(c.ship_nodes) if n in SHIP_TREE.nodes)
+    c.ap += back
+    return back
+
+
 def ensure_free_ship_nodes(c) -> None:
     for nid in FREE_SHIP_NODES:
         if nid not in c.ship_nodes:
@@ -163,15 +153,55 @@ def earn_pp(c, pid: str, amount: float) -> str:
     return note
 
 
+def ship_ranks(node_id: str) -> int:
+    """How many times a License board node can be bought (ranked licenses: 5; everything else: 1)."""
+    return SHIP_TREE.nodes.get(node_id, {}).get("ranks", 1)
+
+
+def ship_rank(c, node_id: str) -> int:
+    """How many ranks of a node you hold (each rank is one more copy of it in c.ship_nodes)."""
+    return c.ship_nodes.count(node_id)
+
+
+def ship_price(c, node_id: str) -> int:
+    """LP for the next rank of a node (or the node itself); 0 once it's maxed."""
+    node = SHIP_TREE.nodes.get(node_id)
+    if not node:
+        return 0
+    have = ship_rank(c, node_id)
+    if "rank_cost" in node:
+        return node["rank_cost"][have] if have < len(node["rank_cost"]) else 0
+    return SHIP_TREE.cost(node_id)
+
+
+def ship_available(c) -> list[str]:
+    """Nodes you could buy next: new ones linked to yours, and ranked ones you haven't maxed. Cheapest first."""
+    owned = set(c.ship_nodes)
+    more = [n for n in owned if n in SHIP_TREE.nodes and ship_rank(c, n) < ship_ranks(n)]
+    return sorted(set(SHIP_TREE.available(owned)) | set(more), key=lambda n: (ship_price(c, n), n))
+
+
+def ship_rank_text(c, node_id: str) -> str:
+    """' (rank 2/5)' for a ranked node, else ''."""
+    ranks = ship_ranks(node_id)
+    return f" (rank {ship_rank(c, node_id)}/{ranks})" if ranks > 1 else ""
+
+
 def unlock_ship(c, node_id: str) -> tuple[bool, str]:
-    """Spend LP on a 🚀 License board node."""
-    ok, reason = SHIP_TREE.can_unlock(node_id, set(c.ship_nodes), c.ap)
-    if not ok:
-        return False, reason.replace("AP", "LP")
-    c.ap -= SHIP_TREE.cost(node_id)
+    """Spend LP on a 🚀 License board node, or on the next rank of a ranked one."""
+    owned = set(c.ship_nodes)
+    price = ship_price(c, node_id)
+    if node_id in owned and node_id in SHIP_TREE.nodes and ship_rank(c, node_id) < ship_ranks(node_id):
+        if c.ap < price:
+            return False, f"You need {price:,} LP (you have {c.ap:,})."
+    else:
+        ok, reason = SHIP_TREE.can_unlock(node_id, owned, c.ap, price)
+        if not ok:
+            return False, reason.replace("AP", "LP")
+    c.ap -= price
     c.ship_nodes.append(node_id)
     node = SHIP_TREE.nodes[node_id]
-    return True, f"Unlocked **{node['name']}**: {node.get('desc', '')}"
+    return True, f"Unlocked **{node['name']}**{ship_rank_text(c, node_id)}: {node.get('desc', '')}"
 
 
 def unlock_prof(c, pid: str, node_id: str) -> tuple[bool, str]:

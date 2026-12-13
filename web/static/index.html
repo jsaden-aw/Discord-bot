@@ -204,6 +204,11 @@ function placeLabels(scale) {
     const len = Math.hypot(dx, dy);
     if (len < 1) { LABELS[rid] = [c, c - 120]; continue; }  // the centre region: label above it
     dx /= len; dy /= len;
+    const arc = state.tree.regions[rid].arc;
+    if (arc) {  // a board cut into slices (the License board): the name goes out along the middle of its slice
+      const a = ((arc[0] + arc[1]) / 2 - 90) * Math.PI / 180;
+      dx = Math.cos(a); dy = Math.sin(a);
+    }
     // the farthest any of the region's nodes reaches in that direction, then a little beyond
     const reach = Math.max(...pts.map(([x, y]) => (x - c) * dx + (y - c) * dy));
     // push it further out until it clears every node (other regions' nodes stray into this side too)
@@ -320,6 +325,16 @@ function draw(t) {
     ctx.fillText(r.name.toUpperCase(), sx, sy);
   }
 
+  // slice borders (License board): a faint line between neighbouring regions, from near the centre outward
+  for (const r of Object.values(state.tree.regions)) {
+    if (!r.arc) continue;
+    const a = (r.arc[0] - 90) * Math.PI / 180, span = WORLD - 2 * MARGIN;
+    const [x0, y0] = toScreen(WORLD / 2 + Math.cos(a) * span * .07, WORLD / 2 + Math.sin(a) * span * .07);
+    const [x1, y1] = toScreen(WORLD / 2 + Math.cos(a) * span * .5, WORLD / 2 + Math.sin(a) * span * .5);
+    ctx.setLineDash([6, 8]); ctx.strokeStyle = "rgba(170,180,230,.35)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+  }
+
   // links
   for (const [a, b] of state.tree.links) {
     const [ax, ay] = toScreen(...worldPos(a)), [bx, by] = toScreen(...worldPos(b));
@@ -376,6 +391,16 @@ function draw(t) {
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillStyle = unlocked.has(id) ? "#0a0c18" : available.has(id) ? "#f0f4ff" : "#6e7491";
       ctx.fillText(n.short, x, y + 1);
+    }
+    const rk = rankOf(id);
+    if (rk && S > .3) {  // rank pips in an arc over a ranked node: filled for each rank you hold
+      const pr = Math.max(2, 3.2 * S), arc = r + 6 * S;
+      for (let i = 0; i < rk[1]; i++) {
+        const a = -Math.PI / 2 + (i - (rk[1] - 1) / 2) * 0.42;
+        ctx.beginPath(); ctx.arc(x + arc * Math.cos(a), y + arc * Math.sin(a), pr, 0, Math.PI * 2);
+        ctx.fillStyle = i < rk[0] ? "#ffe08a" : "#2a2f48"; ctx.fill();
+        ctx.strokeStyle = rgb(col, .8); ctx.lineWidth = 1; ctx.stroke();
+      }
     }
     if (id === selected) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(t / 900);
@@ -455,9 +480,18 @@ function costOf(id) {
   return p && p[id] != null ? p[id] : state.tree.nodes[id].cost;
 }
 
+// [ranks held, max ranks] for a ranked License board node (buy it up to 5 times), else undefined
+function rankOf(id) { return (state.me.ranks || {})[id]; }
+function moreRanks(id) { const k = rankOf(id); return !!k && k[0] < k[1]; }
+
 function statusText(id) {
   const n = state.tree.nodes[id];
-  if (unlocked.has(id)) return "Unlocked";
+  const k = rankOf(id);
+  if (unlocked.has(id) && moreRanks(id)) {
+    const u = state.me.unit, c = costOf(id).toLocaleString();
+    return `Rank ${k[0]}/${k[1]} · ` + (state.me.points >= costOf(id) ? `next rank ${c} ${u}` : `next rank needs ${c} ${u}`);
+  }
+  if (unlocked.has(id)) return k ? `Rank ${k[0]}/${k[1]} · fully trained` : "Unlocked";
   if (n.kind === "keystone" && state.me.capped) return `You already hold ${state.me.max_licenses} class licenses`;
   const u = state.me.unit;
   if (!available.has(id)) return `Locked · ${costOf(id).toLocaleString()} ${u} · not connected yet`;
@@ -465,6 +499,7 @@ function statusText(id) {
     : `Needs ${costOf(id).toLocaleString()} ${u} (you have ${state.me.points.toLocaleString()})`;
 }
 function statusColor(id) {
+  if (unlocked.has(id) && moreRanks(id)) return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";
   if (unlocked.has(id)) return "#a7f3d0";
   if (!available.has(id)) return "#8a92b2";
   return state.me.points >= costOf(id) ? "#ffe08a" : "#ff9a9a";
@@ -509,7 +544,8 @@ function renderUI() {
     el.innerHTML = `<canvas class="dot" width="28" height="28"></canvas>
       <div class="t"><div class="n"></div><div class="d"></div></div>
       <div class="c ${m.points >= costOf(id) ? "" : "no"}">${costOf(id).toLocaleString()} ${m.unit}</div>`;
-    el.querySelector(".n").textContent = n.name;
+    const k = rankOf(id);
+    el.querySelector(".n").textContent = n.name + (k ? ` · rank ${k[0] + 1}/${k[1]}` : "");
     el.querySelector(".d").textContent = n.desc;
     drawIcon(el.querySelector("canvas").getContext("2d"), n.kind, col);
     el.onclick = () => { select(id); focusNode(id); };
@@ -550,9 +586,11 @@ function renderCard() {
   const btn = $("cunlock");
   const can = available.has(selected) && state.me.points >= costOf(selected);
   const price = `${costOf(selected).toLocaleString()} ${state.me.unit}`;
-  btn.style.display = unlocked.has(selected) ? "none" : "";
+  const k = rankOf(selected);
+  btn.style.display = unlocked.has(selected) && !moreRanks(selected) ? "none" : "";
   btn.disabled = !can;
-  btn.textContent = can ? `Unlock for ${price}` : available.has(selected) ? `Need ${price}` : "Not connected yet";
+  const verb = k ? `Train rank ${k[0] + 1}` : "Unlock";
+  btn.textContent = can ? `${verb} for ${price}` : available.has(selected) ? `Need ${price}` : "Not connected yet";
 }
 
 function select(id) {

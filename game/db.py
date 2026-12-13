@@ -3,8 +3,8 @@ import json
 import sqlite3
 
 from .character import RESET_V3_SHARE, SP_VERSION, Character, xp_to_next
-from .data import CLASSES, ITEMS, LEGACY_TREE, SHIP_BOARD_V1, SYSTEMS
-from .professions import ensure_free_ship_nodes, migrate_ship_board
+from .data import CLASSES, ITEMS, LEGACY_TREE, LICENSE_PRICES_V3, SHIP_BOARD_V1, SYSTEMS
+from .professions import ensure_free_ship_nodes, migrate_ship_board, refund_license_prices
 LP_SCALE_V2 = 100  # unspent LP from before license costs were ×100
 from .skilltree import TREE
 
@@ -275,9 +275,17 @@ class Database:
                     f"🔄 **Skill board reset.** SP was paid out far too fast, so every board has been reset: you got "
                     f"back **{back:,} SP** (a third of the {spent:,} you'd spent) on top of what you had. Squads now pay "
                     "×1.25 to ×1.75 each, and nodes cost more the further they are from your class's start.")
+        bought_at_v3 = c.lp_v == 3  # older saves never paid v3 prices: their licenses were granted, not bought
         if c.lp_v < 3:  # the first ship board: per-hull and per-part licenses now
             migrate_ship_board(c, SHIP_BOARD_V1)
             c.lp_v = 3
+        if c.lp_v < 4:  # the License board got cheaper: refund what you overpaid
+            back = refund_license_prices(c, LICENSE_PRICES_V3) if bought_at_v3 else 0
+            c.lp_v = 4
+            if back:
+                c.flags["notice"] = (c.flags.get("notice", "") + (
+                    f"\n🚀 **License board revamp.** Licenses are cheaper now, so you got back **{back:,} LP** you'd "
+                    "overpaid. There are new ranked skills too (buy them up to 5 times).")).strip()
         ensure_free_ship_nodes(c)
         if c.mining:  # a timed mining run from before the mining mini-game: pay it out and drop it
             from . import universe as U  # imported here: universe is a heavy module

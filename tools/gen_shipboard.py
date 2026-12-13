@@ -27,12 +27,15 @@ SHIPS = json.loads((ROOT / "data" / "ships.json").read_text(encoding="utf-8"))
 HULLS, PARTS = SHIPS["hulls"], SHIPS["parts"]
 COSTS = {"stat": 150, "passive": 400, "ability": 800, "keystone": 0}  # defaults; most nodes set their own
 
-# hull LP cost by license tier
+# hull LP cost by license tier: cheap to start, and only the big hulls get really pricey
 HULL_COST = {"lancer": 0, "mule": 0, "prospector": 0, "wayfinder": 0,
-             "siphon": 300, "bedrock": 600, "packhorse": 600, "mistcaller": 600,
-             "maw": 1500, "atlas": 1500, "vortex": 1500}
-FACTION_COST = {1: 300, 2: 600, 3: 1200, 4: 2000, 5: 3000}  # by hull size
-PART_COST = {(1, "upgrade"): 100, (1, "rig"): 150, (2, "upgrade"): 400, (2, "rig"): 500, ("adv", "rig"): 700}
+             "siphon": 400, "bedrock": 500, "packhorse": 500, "ghostline": 900, "mistcaller": 900,
+             "maw": 1500, "atlas": 1500, "bulwark_courier": 1900, "vortex": 2500,
+             "mender": 1000, "whisper": 1000, "hollow_choir": 1000}
+FACTION_COST = {1: 300, 2: 1200, 3: 2500, 4: 4400, 5: 6500}  # by hull size: frigate .. titan
+PART_COST = {(1, "upgrade"): 100, (1, "rig"): 150, (2, "upgrade"): 400, (2, "rig"): 500, (3, "upgrade"): 1200,
+             ("adv", "rig"): 800}
+RANK_COST = [100, 200, 300, 400, 500]  # a ranked license: buy it up to 5 times, each rank dearer
 FACTION_NAME = {"concord": "Concord", "covenant": "Covenant", "compact": "Compact"}
 
 REGIONS = {  # id: (name, emoji, colour), clockwise; each wedge's width follows how many branch ends it has
@@ -53,6 +56,8 @@ INNER, OUTER = 11.0, 42.5  # radius of the first ring and of the deepest node in
 def N(nid, name, kind, cost, passive, desc, *children, short=None, free=False):
     node = {"id": nid, "name": name, "kind": kind, "cost": cost, "passive": passive, "desc": desc,
             "children": list(children)}
+    if cost is None:  # a ranked license
+        node.update(cost=RANK_COST[0], ranks=len(RANK_COST), rank_cost=RANK_COST)
     if short:
         node["short"] = short
     if free:
@@ -73,14 +78,49 @@ def hull(hid, *children):
              f"Fly the {h['name']} ({h['class']}). {where}".strip(), *children, free=cost == 0)
 
 
-def part(pid, *children):
+def _part(pid, *children):
     p = PARTS[pid]
     return N(f"lic_{pid}", p["name"], "ability", PART_COST[(p["tier"], p["type"])], {p["license"]: 1},
              f"Fit the {p['name']}: {p['desc']}", *children)
 
 
-def t1t2(pid):
-    return part(pid, part(pid + "_t2"))
+GROUPS = {  # licenses that cover a family of parts (each part's "license" names the group)
+    "drones": ("Combat Drones", "Fit a Combat Drone Bay: drones hit every turn, no guns needed",
+               "Combat Drones II", "Fit the Combat Drone Bay II"),
+    "capwar": ("Capacitor Warfare", "Fit Energy Neutralizers, Nosferatus and Stasis Webifiers",
+               "Capacitor Warfare II", "Fit the Tech II capacitor warfare modules and webs"),
+    "ewar": ("Electronic Warfare", "Fit ECM Jammers, Target Painters and Tracking Disruptors",
+             "Electronic Warfare II", "Fit the Tech II electronic warfare modules"),
+    "logistics": ("Logistics", "Fit Remote Shield Boosters and Remote Armor Repairers",
+                  "Logistics II", "Fit the Tech II remote repairers"),
+}
+
+
+def part(pid, *children):
+    if pid in PARTS:
+        return _part(pid, *children)
+    base, t2 = pid.removesuffix("_t2"), pid.endswith("_t2")
+    name, desc = GROUPS[base][2:] if t2 else GROUPS[base][:2]
+    return N(f"lic_{pid}", name, "ability", PART_COST[(2 if t2 else 1, "upgrade")], {f"part_{pid}": 1}, desc,
+             *children)
+
+
+def tech3(pid, part_id):
+    p = PARTS[part_id]
+    return N(f"lic_{pid}_t3", p["name"], "ability", PART_COST[(3, "upgrade")], {p["license"]: 1},
+             f"Fit the {p['name']}: {p['desc']}")
+
+
+def t1t2(pid, rank=None, *extra):
+    """T1 part -> (its ranked skill ->) T2 part (-> T3 part, if there is one) plus any extra children of the T2."""
+    t3 = next((k for k, v in PARTS.items() if v.get("license") == f"part_{pid}_t3"), None)
+    t2 = part(pid + "_t2", *([tech3(pid, t3)] if t3 else []), *extra)
+    return part(pid, rank(t2) if rank else t2)
+
+
+def R(nid, name, passive, desc, short):
+    """A ranked license (5 ranks, 100-500 LP); call the result with the nodes that hang off it."""
+    return lambda *children: N(nid, name, "stat", None, passive, f"{desc} per rank (5 ranks)", *children, short=short)
 
 
 def fac(f, key, value):
@@ -91,32 +131,36 @@ TREES = {
     "piloting": [
         hull("lancer",
              N("sk_gunnery1", "Gunnery I", "stat", 150, {"ship_dmg": 10}, "+10 ATK and TECH in ship fights",
-               N("sk_gunnery2", "Gunnery II", "stat", 250, {"ship_dmg": 20}, "+20 ATK and TECH in ship fights",
+               N("sk_gunnery2", "Gunnery II", "stat", 300, {"ship_dmg": 20}, "+20 ATK and TECH in ship fights",
                  N("sk_gunnery3", "Gunnery III", "passive", 600, {"ship_dmg": 40}, "+40 ATK and TECH in ship fights",
-                   N("sk_capital_gunnery", "Capital Gunnery", "passive", 1000, {"ship_combat": 0.08},
+                   N("sk_capital_gunnery", "Capital Gunnery", "passive", 1500, {"ship_combat": 0.08},
                      "+8% to all your ship's combat stats",
-                     N("sk_fleet_command", "Fleet Command", "passive", 1500, {"ship_combat": 0.12},
+                     N("sk_fleet_command", "Fleet Command", "passive", 2500, {"ship_combat": 0.12},
                        "+12% to all your ship's combat stats"))),
                  N("sk_surgical", "Surgical Strike", "stat", 400, {"ship_crit": 3, "ship_critdmg": 10},
                    "+3% CRIT and +10% CRIT DMG in ship fights", short="CRT"),
                  short="GUN"),
+               R("rk_gunnery_drills", "Gunnery Drills", {"ship_dmg": 8}, "+8 ATK and TECH in ship fights", "GUN+")(),
                short="GUN"),
              N("sk_motion", "Motion Prediction", "stat", 150, {"ship_acc": 4}, "+4% ACC in ship fights",
-               N("sk_sharpshooter", "Sharpshooter", "passive", 600, {"ship_acc": 6, "ship_crit": 2},
+               N("sk_sharpshooter", "Sharpshooter", "passive", 500, {"ship_acc": 6, "ship_crit": 2},
                  "+6% ACC and +2% CRIT in ship fights"), short="ACC"),
              N("sk_navigation", "Navigation", "stat", 150, {"ship_spd": 1}, "+1 SPD in ship fights (act sooner)",
-               N("sk_evasive", "Evasive Maneuvering", "stat", 250, {"ship_eva": 3}, "+3% EVA in ship fights",
+               N("sk_evasive", "Evasive Maneuvering", "stat", 300, {"ship_eva": 3}, "+3% EVA in ship fights",
                  N("sk_evasive2", "Evasive Maneuvering II", "passive", 600, {"ship_eva": 5, "ship_spd": 1},
                    "+5% EVA and +1 SPD in ship fights"), short="EVA"),
                N("sk_warp", "Warp Drive Tuning", "stat", 150, {"fuel_eff": 0.06}, "-6% fuel per jump", short="FUEL"),
+               R("rk_capacitor", "Capacitor Management", {"ship_cap": 10, "ship_cap_regen": 1},
+                 "+10 capacitor and +1 capacitor recharge in ship fights", "CAP")(),
                short="SPD"),
              N("sk_shield1", "Shield Operation", "stat", 150, {"ship_hp": 100}, "+100 HP in ship fights",
-               N("sk_shield2", "Shield Operation II", "stat", 250, {"ship_hp": 250}, "+250 HP in ship fights",
+               N("sk_shield2", "Shield Operation II", "stat", 300, {"ship_hp": 250}, "+250 HP in ship fights",
                  N("sk_hull_upgrades", "Hull Upgrades", "passive", 600, {"ship_hp": 500, "ship_def": 20},
                    "+500 HP and +20 DEF in ship fights"), short="HP"),
-               N("sk_armor", "Armor Layering", "stat", 250, {"ship_def": 15}, "+15 DEF in ship fights",
+               N("sk_armor", "Armor Layering", "stat", 300, {"ship_def": 15}, "+15 DEF in ship fights",
                  N("sk_resist", "Resistance Phasing", "passive", 600, {"ship_res": 4},
                    "+4% RES in ship fights (shrugs off debuffs)"), short="DEF"),
+               R("rk_hull_training", "Hull Training", {"ship_hp": 80}, "+80 HP in ship fights", "HP+")(),
                short="HP")),
     ],
     "concord": [
@@ -133,7 +177,8 @@ TREES = {
                   N("con_shield", "Shield Doctrine", "passive", 600, fac("concord", "ship_hp", 400),
                     "In Concord hulls: +400 HP"),
                   N("con_armor", "Armor Hardening", "stat", 400, fac("concord", "ship_def", 30),
-                    "In Concord hulls: +30 DEF", short="DEF")),
+                    "In Concord hulls: +30 DEF", short="DEF"),
+                  hull("mender")),
              N("con_drones", "Drone Interfacing", "passive", 500, fac("concord", "drones", 0.15),
                "In Concord hulls: launch combat drones. Each turn they hit a foe for 15% of your attack stat",
                N("con_drones2", "Drone Durability", "stat", 250, fac("concord", "drones", 0.05),
@@ -154,7 +199,8 @@ TREES = {
                     {**fac("covenant", "ship_crit", 5), **fac("covenant", "ship_acc", 4)},
                     "In Covenant hulls: +5% CRIT, +4% ACC"),
                   N("cov_zealot2", "Zealot Gunnery II", "stat", 400, fac("covenant", "ship_dmg", 30),
-                    "In Covenant hulls: +30 ATK and TECH", short="ATK")),
+                    "In Covenant hulls: +30 ATK and TECH", short="ATK"),
+                  hull("hollow_choir")),
              N("cov_zealot", "Zealot Gunnery", "passive", 500, fac("covenant", "ship_dmg", 40),
                "In Covenant hulls: +40 ATK and TECH",
                N("cov_heat", "Heat Sinks", "stat", 250, fac("covenant", "ship_crit", 2),
@@ -175,7 +221,8 @@ TREES = {
                     {**fac("compact", "ship_eva", 6), **fac("compact", "ship_spd", 1)},
                     "In Compact hulls: +6% EVA and +1 SPD"),
                   N("cmp_ab", "Afterburner Tuning", "stat", 400, fac("compact", "ship_spd", 1),
-                    "In Compact hulls: +1 SPD", short="SPD")),
+                    "In Compact hulls: +1 SPD", short="SPD"),
+                  hull("whisper")),
              N("cmp_rr1", "Remote Repair", "passive", 500, fac("compact", "remote_repair", 0.05),
                "In Compact hulls: each turn, repair the most damaged squadmate (or you) for 5% of their max HP",
                N("cmp_flight", "Flight Surgeon", "stat", 250, fac("compact", "ship_hp", 150),
@@ -184,22 +231,48 @@ TREES = {
     "modules": [
         N("sk_combat_mods", "Combat Module Fitting", "stat", 100, {"ship_hp": 50},
           "+50 HP in ship fights. Opens the combat modules.",
-          t1t2("pulse_laser"), t1t2("weapon_battery"), t1t2("targeting_uplink"), t1t2("shield_booster"), t1t2("armor_plates"),
-          t1t2("afterburner"),
+          t1t2("pulse_laser", R("rk_laser_spec", "Laser Specialization", {"laser_dmg": 0.1},
+                                "+10% damage from lasers", "LSR")),
+          t1t2("autocannon", R("rk_gun_spec", "Autocannon Specialization", {"gun_dmg": 0.1},
+                               "+10% damage from autocannons", "GUN")),
+          t1t2("missile_launcher", R("rk_missile_spec", "Missile Specialization", {"missile_dmg": 0.1},
+                                     "+10% damage from missiles", "MSL")),
+          t1t2("weapon_battery", R("rk_weapon_upgrades", "Weapon Upgrades", {"weapon_dmg": 0.03},
+                                   "+3% damage from every weapon", "WPN")),
+          t1t2("drones", R("rk_drone_spec", "Drone Specialization", {"drone_dmg": 0.1},
+                           "+10% drone damage", "DRN")),
+          t1t2("capwar"), t1t2("ewar"),
+          t1t2("targeting_uplink", R("rk_targeting", "Targeting Systems", {"ship_acc": 2, "ship_crit": 1},
+                                     "+2% ACC and +1% CRIT in ship fights", "TGT")),
+          t1t2("shield_booster", R("rk_shield_mgmt", "Shield Management", {"shield_pct": 0.05},
+                                   "+5% shield HP", "SHD"), t1t2("logistics")),
+          t1t2("armor_plates", R("rk_armor_comp", "Armor Compensation", {"armor_pct": 0.05},
+                                 "+5% armor HP", "ARM")),
+          t1t2("afterburner", R("rk_afterburner", "Afterburner Mastery", {"ship_eva": 2},
+                                "+2% EVA in ship fights", "EVA")),
           N("sk_fitting_mastery", "Fitting Mastery", "ability", 2000, {"extra_upgrade": 1},
             "+1 upgrade slot on every ship"), short="MOD"),
         N("sk_ind_mods", "Industrial Module Fitting", "stat", 100, {"cargo_bonus": 0.02},
           "+2% cargo space. Opens the industrial modules.",
-          t1t2("miner"), t1t2("mining_laser_ii"), t1t2("cargo_expander"), t1t2("survey_scanner"), t1t2("warp_accelerator"),
+          t1t2("miner"),
+          t1t2("mining_laser_ii", R("rk_mining_upgrades", "Mining Upgrades", {"mining_yield": 0.03},
+                                    "+3% mining yield", "MINE")),
+          t1t2("cargo_expander", R("rk_cargo_handling", "Cargo Handling", {"cargo_bonus": 0.03},
+                                   "+3% cargo space", "CRGO")),
+          t1t2("survey_scanner", R("rk_survey", "Survey Analysis", {"scan_strength": 0.04},
+                                   "+4% scan strength", "SCAN")),
+          part("warp_accelerator", part("warp_accelerator_t2"), t1t2("warp_stabilizer")),
           short="MOD"),
     ],
     "rigs": [
         N("sk_rigging", "Rigging", "stat", 100, {"ship_def": 5}, "+5 DEF in ship fights. Opens the rigs.",
-          t1t2("hull_reinforcer"), t1t2("mining_rig"), t1t2("cargo_rig"), t1t2("hyperspatial_rig"),
-          N("sk_adv_rigging", "Advanced Rigging", "passive", 500, {"ship_combat": 0.03},
+          t1t2("hull_reinforcer", R("rk_hull_rigging", "Hull Rigging", {"hull_pct": 0.05}, "+5% hull HP", "HUL")),
+          t1t2("shield_rig"), t1t2("armor_rig"), t1t2("cap_rig"), t1t2("targeting_rig"),
+          t1t2("mining_rig"), t1t2("cargo_rig"), t1t2("hyperspatial_rig"),
+          N("sk_adv_rigging", "Advanced Rigging", "passive", 600, {"ship_combat": 0.03},
             "+3% to all your ship's combat stats. Opens the advanced rigs.",
             part("fire_control_rig"), part("gravimetric_rig"), part("sleeper_core_rig"),
-            N("sk_rig_mastery", "Rigging Mastery", "ability", 2000, {"extra_rig": 1},
+            N("sk_rig_mastery", "Rigging Mastery", "ability", 3000, {"extra_rig": 1},
               "+1 rig slot on every ship")),
           short="RIG"),
     ],
@@ -210,7 +283,7 @@ TREES = {
                N("sk_mining2", "Mining Barge Ops", "passive", 600, {"mining_yield": 0.12}, "+12% mining yield"),
                short="MINE")),
         hull("mule",
-             hull("packhorse", hull("atlas")),
+             hull("packhorse", hull("atlas"), hull("ghostline", hull("bulwark_courier"))),
              N("sk_cargo", "Cargo Optimization", "stat", 150, {"cargo_bonus": 0.05}, "+5% cargo space",
                N("sk_cargo2", "Expanded Holds", "passive", 600, {"cargo_bonus": 0.12}, "+12% cargo space"),
                short="CRGO")),
@@ -253,6 +326,53 @@ def place(node, region, parent, level, a0, a1, nodes, links, step, stagger=0.0):
         start += span
 
 
+GAP = 5.2  # nodes closer than this (on the 0-100 board) get pushed apart
+EDGE = 3.0  # how far a node keeps from its region's wedge borders, in board units
+
+
+def spread(nodes, wedges, rounds=600):
+    """Push crowded nodes apart. Each node stays inside its own region's wedge, further from the centre than its
+    parent (so every branch runs outward) and on the board."""
+    ids = [n for n in nodes if n != "ship_root"]
+    pos = {n: list(nodes[n]["pos"]) for n in nodes}
+    for _ in range(rounds):
+        moved = 0.0
+        for i, a in enumerate(ids):
+            for b in ids[i + 1:]:
+                dx, dy = pos[b][0] - pos[a][0], pos[b][1] - pos[a][1]
+                d = math.hypot(dx, dy)
+                if d >= GAP:
+                    continue
+                if d < 1e-6:
+                    dx, dy, d = 0.01, 0.0, 0.01
+                push = (GAP - d) / 2 * 0.5
+                pos[a][0] -= dx / d * push
+                pos[a][1] -= dy / d * push
+                pos[b][0] += dx / d * push
+                pos[b][1] += dy / d * push
+                moved += push
+        for n in ids:  # keep every node in its wedge, outside its parent, and on the board
+            a0, a1 = wedges[nodes[n]["region"]]
+            x, y = pos[n][0] - 50, pos[n][1] - 50
+            r = math.hypot(x, y)
+            ang = (math.degrees(math.atan2(y, x)) + 90 - a0) % 360 + a0
+            pr = math.hypot(pos[nodes[n]["parent"]][0] - 50, pos[nodes[n]["parent"]][1] - 50)
+            r = max(r, pr + 3.0, 8.0)
+            pad = math.degrees(EDGE / max(r, 1))
+            lo, hi = a0 + pad, a1 - pad
+            if lo > hi:
+                lo = hi = (a0 + a1) / 2
+            ang = min(hi, max(lo, ang))
+            t = math.radians(ang - 90)
+            pos[n] = [50 + r * math.cos(t), 50 + r * math.sin(t)]
+            pos[n][0] = min(97.0, max(3.0, pos[n][0]))
+            pos[n][1] = min(97.0, max(3.0, pos[n][1]))
+        if moved < 0.01:
+            break
+    for n in ids:
+        nodes[n]["pos"] = [round(pos[n][0], 2), round(pos[n][1], 2)]
+
+
 def _free(roots):
     for n in roots:
         if n.get("free"):
@@ -266,7 +386,7 @@ def build() -> dict:
                            "desc": "Every capsuleer starts here. The free T1 hulls (Lancer, Mule, Prospector, "
                                    "Wayfinder) branch off it."}}
     links: list = []
-    regions = {}
+    regions, wedges = {}, {}
     per_leaf = 360 / sum(sum(weight(n) for n in TREES[rid]) + PAD.get(rid, 0) for rid in REGIONS)
     a0 = START_ANGLE
     for rid, (name, emoji, color) in REGIONS.items():
@@ -280,12 +400,14 @@ def build() -> dict:
             span = (a1 - a0 - per_leaf * PAD.get(rid, 0)) * weight(n) / total
             place(n, rid, "ship_root", 1, start, start + span, nodes, links, step, step * 0.4 if i % 2 else 0.0)
             start += span
+        wedges[rid] = (a0, a1)
         a = math.radians((a0 + a1) / 2 - 90)
         edge = 47 / max(abs(math.cos(a)), abs(math.sin(a)))  # out to the edge of the square, past the nodes
-        regions[rid] = {"name": name, "emoji": emoji, "color": color,
+        regions[rid] = {"name": name, "emoji": emoji, "color": color, "arc": [round(a0, 2), round(a1, 2)],
                         "label_pos": [round(min(86, max(14, 50 + edge * math.cos(a))), 2),
                                       round(min(95, max(5, 50 + edge * math.sin(a))), 2)]}
         a0 = a1
+    spread(nodes, wedges)
     free = ["ship_root"] + [nid for rid in TREES for nid in _free(TREES[rid])]
     return {"name": "License Board", "emoji": "🚀", "color": [120, 200, 255], "start": "ship_root", "free": free,
             "blurb": "Spend LP from ship fights on hulls, modules, rigs and piloting skills.",

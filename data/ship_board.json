@@ -30,9 +30,13 @@
     205,
     110
    ],
+   "arc": [
+    -70,
+    -21.35
+   ],
    "label_pos": [
     14,
-    6.93
+    5
    ]
   },
   "concord": {
@@ -43,8 +47,12 @@
     190,
     255
    ],
+   "arc": [
+    -21.35,
+    12.7
+   ],
    "label_pos": [
-    45.3,
+    46.45,
     5
    ]
   },
@@ -56,8 +64,12 @@
     140,
     70
    ],
+   "arc": [
+    12.7,
+    46.76
+   ],
    "label_pos": [
-    80.36,
+    76.84,
     5
    ]
   },
@@ -69,9 +81,13 @@
     120,
     200
    ],
+   "arc": [
+    46.76,
+    80.81
+   ],
    "label_pos": [
     86,
-    34.21
+    26.86
    ]
   },
   "modules": {
@@ -82,9 +98,13 @@
     230,
     160
    ],
+   "arc": [
+    80.81,
+    178.11
+   ],
    "label_pos": [
     86,
-    93.07
+    88.69
    ]
   },
   "rigs": {
@@ -95,8 +115,12 @@
     160,
     255
    ],
+   "arc": [
+    178.11,
+    236.49
+   ],
    "label_pos": [
-    32.89,
+    25.74,
     95
    ]
   },
@@ -108,9 +132,13 @@
     200,
     90
    ],
+   "arc": [
+    236.49,
+    268.11
+   ],
    "label_pos": [
     14,
-    73.54
+    65.0
    ]
   },
   "explore": {
@@ -121,9 +149,13 @@
     220,
     210
    ],
+   "arc": [
+    268.11,
+    290.0
+   ],
    "label_pos": [
     14,
-    45.44
+    42.51
    ]
   }
  },
@@ -160,8 +192,8 @@
    "region": "piloting",
    "parent": "ship_root",
    "pos": [
-    41.89,
-    42.57
+    44.01,
+    44.69
    ]
   },
   "sk_gunnery1": {
@@ -176,14 +208,14 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    34.51,
-    42.3
+    38.64,
+    42.7
    ]
   },
   "sk_gunnery2": {
    "name": "Gunnery II",
    "kind": "stat",
-   "cost": 250,
+   "cost": 300,
    "passive": {
     "ship_dmg": 20
    },
@@ -192,8 +224,8 @@
    "region": "piloting",
    "parent": "sk_gunnery1",
    "pos": [
-    28.8,
-    39.5
+    28.88,
+    39.13
    ]
   },
   "sk_gunnery3": {
@@ -207,14 +239,14 @@
    "region": "piloting",
    "parent": "sk_gunnery2",
    "pos": [
-    22.52,
-    38.21
+    19.59,
+    35.74
    ]
   },
   "sk_capital_gunnery": {
    "name": "Capital Gunnery",
    "kind": "passive",
-   "cost": 1000,
+   "cost": 1500,
    "passive": {
     "ship_combat": 0.08
    },
@@ -222,14 +254,14 @@
    "region": "piloting",
    "parent": "sk_gunnery3",
    "pos": [
-    16.73,
-    35.73
+    14.71,
+    33.96
    ]
   },
   "sk_fleet_command": {
    "name": "Fleet Command",
    "kind": "passive",
-   "cost": 1500,
+   "cost": 2500,
    "passive": {
     "ship_combat": 0.12
    },
@@ -237,8 +269,8 @@
    "region": "piloting",
    "parent": "sk_capital_gunnery",
    "pos": [
-    10.94,
-    33.25
+    9.82,
+    32.19
    ]
   },
   "sk_surgical": {
@@ -254,8 +286,32 @@
    "region": "piloting",
    "parent": "sk_gunnery2",
    "pos": [
-    24.01,
-    35.21
+    23.0,
+    31.04
+   ]
+  },
+  "rk_gunnery_drills": {
+   "name": "Gunnery Drills",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_dmg": 8
+   },
+   "desc": "+8 ATK and TECH in ship fights per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "GUN+",
+   "region": "piloting",
+   "parent": "sk_gunnery1",
+   "pos": [
+    24.79,
+    35.92
    ]
   },
   "sk_motion": {
@@ -270,14 +326,14 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    33.98,
-    38.33
+    33.76,
+    40.91
    ]
   },
   "sk_sharpshooter": {
    "name": "Sharpshooter",
    "kind": "passive",
-   "cost": 600,
+   "cost": 500,
    "passive": {
     "ship_acc": 6,
     "ship_crit": 2
@@ -286,8 +342,8 @@
    "region": "piloting",
    "parent": "sk_motion",
    "pos": [
-    30.4,
-    36.7
+    28.82,
+    32.64
    ]
   },
   "sk_navigation": {
@@ -302,14 +358,14 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    37.92,
-    37.62
+    37.87,
+    37.56
    ]
   },
   "sk_evasive": {
    "name": "Evasive Maneuvering",
    "kind": "stat",
-   "cost": 250,
+   "cost": 300,
    "passive": {
     "ship_eva": 3
    },
@@ -318,8 +374,8 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    32.4,
-    34.1
+    33.0,
+    35.72
    ]
   },
   "sk_evasive2": {
@@ -334,8 +390,8 @@
    "region": "piloting",
    "parent": "sk_evasive",
    "pos": [
-    27.96,
-    29.8
+    24.09,
+    25.95
    ]
   },
   "sk_warp": {
@@ -350,8 +406,33 @@
    "region": "piloting",
    "parent": "sk_navigation",
    "pos": [
-    34.5,
-    32.1
+    29.07,
+    27.45
+   ]
+  },
+  "rk_capacitor": {
+   "name": "Capacitor Management",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_cap": 10,
+    "ship_cap_regen": 1
+   },
+   "desc": "+10 capacitor and +1 capacitor recharge in ship fights per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "CAP",
+   "region": "piloting",
+   "parent": "sk_navigation",
+   "pos": [
+    33.52,
+    30.28
    ]
   },
   "sk_shield1": {
@@ -366,14 +447,14 @@
    "region": "piloting",
    "parent": "lic_lancer",
    "pos": [
-    39.67,
-    33.09
+    42.7,
+    39.48
    ]
   },
   "sk_shield2": {
    "name": "Shield Operation II",
    "kind": "stat",
-   "cost": 250,
+   "cost": 300,
    "passive": {
     "ship_hp": 250
    },
@@ -382,8 +463,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    36.8,
-    30.3
+    38.33,
+    32.38
    ]
   },
   "sk_hull_upgrades": {
@@ -398,14 +479,14 @@
    "region": "piloting",
    "parent": "sk_shield2",
    "pos": [
-    32.9,
-    25.5
+    29.86,
+    22.31
    ]
   },
   "sk_armor": {
    "name": "Armor Layering",
    "kind": "stat",
-   "cost": 250,
+   "cost": 300,
    "passive": {
     "ship_def": 15
    },
@@ -414,8 +495,8 @@
    "region": "piloting",
    "parent": "sk_shield1",
    "pos": [
-    39.3,
-    28.9
+    35.03,
+    22.84
    ]
   },
   "sk_resist": {
@@ -429,8 +510,32 @@
    "region": "piloting",
    "parent": "sk_armor",
    "pos": [
-    36.0,
-    23.6
+    34.16,
+    17.72
+   ]
+  },
+  "rk_hull_training": {
+   "name": "Hull Training",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_hp": 80
+   },
+   "desc": "+80 HP in ship fights per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "HP+",
+   "region": "piloting",
+   "parent": "sk_shield1",
+   "pos": [
+    37.87,
+    27.2
    ]
   },
   "lic_halberd": {
@@ -444,14 +549,14 @@
    "region": "concord",
    "parent": "ship_root",
    "pos": [
-    48.9,
-    39.05
+    49.17,
+    39.03
    ]
   },
   "lic_rampart": {
    "name": "Rampart",
    "kind": "ability",
-   "cost": 600,
+   "cost": 1200,
    "passive": {
     "hull_rampart": 1
    },
@@ -459,14 +564,14 @@
    "region": "concord",
    "parent": "lic_halberd",
    "pos": [
-    47.07,
-    31.35
+    46.04,
+    31.34
    ]
   },
   "lic_sovereign": {
    "name": "Sovereign",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 2500,
    "passive": {
     "hull_sovereign": 1
    },
@@ -475,13 +580,13 @@
    "parent": "lic_rampart",
    "pos": [
     42.92,
-    24.21
+    23.67
    ]
   },
   "lic_arbiter": {
    "name": "Arbiter",
    "kind": "ability",
-   "cost": 2000,
+   "cost": 4400,
    "passive": {
     "hull_arbiter": 1
    },
@@ -489,14 +594,14 @@
    "region": "concord",
    "parent": "lic_sovereign",
    "pos": [
-    38.97,
-    17.18
+    40.22,
+    16.75
    ]
   },
   "lic_aegis_throne": {
    "name": "Aegis Throne",
    "kind": "ability",
-   "cost": 3000,
+   "cost": 6500,
    "passive": {
     "hull_aegis_throne": 1
    },
@@ -504,8 +609,8 @@
    "region": "concord",
    "parent": "lic_arbiter",
    "pos": [
-    34.23,
-    10.54
+    37.31,
+    9.31
    ]
   },
   "con_bastion": {
@@ -520,8 +625,8 @@
    "region": "concord",
    "parent": "lic_arbiter",
    "pos": [
-    38.74,
-    9.02
+    42.36,
+    8.05
    ]
   },
   "con_heavy_drones": {
@@ -535,8 +640,8 @@
    "region": "concord",
    "parent": "lic_sovereign",
    "pos": [
-    44.63,
-    15.79
+    45.16,
+    15.13
    ]
   },
   "con_shield": {
@@ -550,8 +655,8 @@
    "region": "concord",
    "parent": "lic_rampart",
    "pos": [
-    48.7,
-    20.13
+    47.54,
+    19.75
    ]
   },
   "con_armor": {
@@ -566,8 +671,23 @@
    "region": "concord",
    "parent": "lic_rampart",
    "pos": [
-    51.83,
-    23.31
+    47.88,
+    25.24
+   ]
+  },
+  "lic_mender": {
+   "name": "Mender",
+   "kind": "ability",
+   "cost": 1000,
+   "passive": {
+    "hull_mender": 1
+   },
+   "desc": "Fly the Mender (Concord Logistics Cruiser). Concord shipyards sell it to friends (+2 standing).",
+   "region": "concord",
+   "parent": "lic_rampart",
+   "pos": [
+    52.81,
+    18.53
    ]
   },
   "con_drones": {
@@ -581,8 +701,8 @@
    "region": "concord",
    "parent": "lic_halberd",
    "pos": [
-    53.39,
-    31.43
+    51.23,
+    30.96
    ]
   },
   "con_drones2": {
@@ -597,8 +717,8 @@
    "region": "concord",
    "parent": "con_drones",
    "pos": [
-    54.81,
-    23.69
+    52.85,
+    23.73
    ]
   },
   "lic_cinder": {
@@ -612,14 +732,14 @@
    "region": "covenant",
    "parent": "ship_root",
    "pos": [
-    55.97,
-    40.76
+    55.46,
+    40.45
    ]
   },
   "lic_penitent": {
    "name": "Penitent",
    "kind": "ability",
-   "cost": 600,
+   "cost": 1200,
    "passive": {
     "hull_penitent": 1
    },
@@ -627,14 +747,14 @@
    "region": "covenant",
    "parent": "lic_cinder",
    "pos": [
-    59.34,
-    33.6
+    57.17,
+    32.32
    ]
   },
   "lic_reliquary": {
    "name": "Reliquary",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 2500,
    "passive": {
     "hull_reliquary": 1
    },
@@ -642,14 +762,14 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    60.54,
-    25.42
+    58.87,
+    24.26
    ]
   },
   "lic_pyre_saint": {
    "name": "Pyre Saint",
    "kind": "ability",
-   "cost": 2000,
+   "cost": 4400,
    "passive": {
     "hull_pyre_saint": 1
    },
@@ -657,14 +777,14 @@
    "region": "covenant",
    "parent": "lic_reliquary",
    "pos": [
-    61.84,
-    17.46
+    60.52,
+    16.97
    ]
   },
   "lic_last_rite": {
    "name": "Last Rite",
    "kind": "ability",
-   "cost": 3000,
+   "cost": 6500,
    "passive": {
     "hull_last_rite": 1
    },
@@ -672,8 +792,8 @@
    "region": "covenant",
    "parent": "lic_pyre_saint",
    "pos": [
-    62.27,
-    9.31
+    62.28,
+    9.16
    ]
   },
   "cov_martyr": {
@@ -688,8 +808,8 @@
    "region": "covenant",
    "parent": "lic_pyre_saint",
    "pos": [
-    66.75,
-    10.94
+    67.16,
+    10.97
    ]
   },
   "cov_burn": {
@@ -703,8 +823,8 @@
    "region": "covenant",
    "parent": "lic_reliquary",
    "pos": [
-    67.13,
-    19.91
+    65.52,
+    18.4
    ]
   },
   "cov_pyre": {
@@ -719,8 +839,8 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    67.6,
-    25.83
+    64.9,
+    23.57
    ]
   },
   "cov_zealot2": {
@@ -735,8 +855,23 @@
    "region": "covenant",
    "parent": "lic_penitent",
    "pos": [
-    68.07,
-    30.28
+    62.11,
+    28.33
+   ]
+  },
+  "lic_hollow_choir": {
+   "name": "Hollow Choir",
+   "kind": "ability",
+   "cost": 1000,
+   "passive": {
+    "hull_hollow_choir": 1
+   },
+   "desc": "Fly the Hollow Choir (Covenant Cap Warfare Cruiser). Covenant shipyards sell it to friends (+2 standing).",
+   "region": "covenant",
+   "parent": "lic_penitent",
+   "pos": [
+    69.95,
+    25.48
    ]
   },
   "cov_zealot": {
@@ -750,8 +885,8 @@
    "region": "covenant",
    "parent": "lic_cinder",
    "pos": [
-    64.23,
-    37.6
+    61.68,
+    34.92
    ]
   },
   "cov_heat": {
@@ -766,8 +901,8 @@
    "region": "covenant",
    "parent": "cov_zealot",
    "pos": [
-    70.17,
-    32.43
+    67.09,
+    29.82
    ]
   },
   "lic_gadfly": {
@@ -781,14 +916,14 @@
    "region": "compact",
    "parent": "ship_root",
    "pos": [
-    60.43,
-    46.5
+    59.87,
+    45.14
    ]
   },
   "lic_privateer": {
    "name": "Privateer",
    "kind": "ability",
-   "cost": 600,
+   "cost": 1200,
    "passive": {
     "hull_privateer": 1
    },
@@ -796,14 +931,14 @@
    "region": "compact",
    "parent": "lic_gadfly",
    "pos": [
-    67.53,
-    42.99
+    65.76,
+    39.64
    ]
   },
   "lic_free_admiral": {
    "name": "Free Admiral",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 2500,
    "passive": {
     "hull_free_admiral": 1
    },
@@ -811,14 +946,14 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    73.5,
-    37.3
+    71.73,
+    33.68
    ]
   },
   "lic_liberator": {
    "name": "Liberator",
    "kind": "ability",
-   "cost": 2000,
+   "cost": 4400,
    "passive": {
     "hull_liberator": 1
    },
@@ -826,14 +961,14 @@
    "region": "compact",
    "parent": "lic_free_admiral",
    "pos": [
-    79.55,
-    31.95
+    77.21,
+    28.53
    ]
   },
   "lic_open_sky": {
    "name": "Open Sky",
    "kind": "ability",
-   "cost": 3000,
+   "cost": 6500,
    "passive": {
     "hull_open_sky": 1
    },
@@ -841,8 +976,8 @@
    "region": "compact",
    "parent": "lic_liberator",
    "pos": [
-    84.97,
-    25.84
+    83.04,
+    23.04
    ]
   },
   "cmp_logistics": {
@@ -857,8 +992,8 @@
    "region": "compact",
    "parent": "lic_liberator",
    "pos": [
-    87.45,
-    29.91
+    86.07,
+    27.27
    ]
   },
   "cmp_rr2": {
@@ -872,8 +1007,8 @@
    "region": "compact",
    "parent": "lic_free_admiral",
    "pos": [
-    82.0,
-    37.1
+    80.53,
+    32.52
    ]
   },
   "cmp_evasive": {
@@ -888,8 +1023,8 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    79.1,
-    41.6
+    77.12,
+    36.45
    ]
   },
   "cmp_ab": {
@@ -904,8 +1039,23 @@
    "region": "compact",
    "parent": "lic_privateer",
    "pos": [
-    76.5,
-    45.8
+    72.18,
+    38.86
+   ]
+  },
+  "lic_whisper": {
+   "name": "Whisper",
+   "kind": "ability",
+   "cost": 1000,
+   "passive": {
+    "hull_whisper": 1
+   },
+   "desc": "Fly the Whisper (Compact ECM Cruiser). Compact shipyards sell it to friends (+2 standing).",
+   "region": "compact",
+   "parent": "lic_privateer",
+   "pos": [
+    80.32,
+    40.82
    ]
   },
   "cmp_rr1": {
@@ -919,8 +1069,8 @@
    "region": "compact",
    "parent": "lic_gadfly",
    "pos": [
-    68.86,
-    49.18
+    68.66,
+    43.95
    ]
   },
   "cmp_flight": {
@@ -935,8 +1085,8 @@
    "region": "compact",
    "parent": "cmp_rr1",
    "pos": [
-    76.72,
-    48.83
+    75.53,
+    42.84
    ]
   },
   "sk_combat_mods": {
@@ -951,8 +1101,8 @@
    "region": "modules",
    "parent": "ship_root",
    "pos": [
-    59.85,
-    54.9
+    57.02,
+    53.84
    ]
   },
   "lic_pulse_laser": {
@@ -962,12 +1112,36 @@
    "passive": {
     "part_pulse_laser": 1
    },
-   "desc": "Fit the Pulse Laser I: lasers, strong against shields, use capacitor. Opens guns and missiles",
+   "desc": "Fit the Pulse Laser I: Laser (high slot): strong against shields, weak against armor, accurate. Uses capacitor",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    76.54,
-    53.33
+    61.46,
+    51.15
+   ]
+  },
+  "rk_laser_spec": {
+   "name": "Laser Specialization",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "laser_dmg": 0.1
+   },
+   "desc": "+10% damage from lasers per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "LSR",
+   "region": "modules",
+   "parent": "lic_pulse_laser",
+   "pos": [
+    81.99,
+    47.86
    ]
   },
   "lic_pulse_laser_t2": {
@@ -977,12 +1151,165 @@
    "passive": {
     "part_pulse_laser_t2": 1
    },
-   "desc": "Fit the Pulse Laser II: Weapon: 130% damage from one of your hull's hardpoints",
+   "desc": "Fit the Pulse Laser II: Laser (high slot): 130% damage. Strong against shields, weak against armor. Uses capacitor",
    "region": "modules",
-   "parent": "lic_pulse_laser",
+   "parent": "rk_laser_spec",
    "pos": [
-    92.17,
-    55.28
+    87.12,
+    47.03
+   ]
+  },
+  "lic_pulse_laser_t3": {
+   "name": "Sleeper Pulse Array",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_pulse_laser_t3": 1
+   },
+   "desc": "Fit the Sleeper Pulse Array: Tech III laser (high slot): 160% damage. Strong against shields. Uses capacitor",
+   "region": "modules",
+   "parent": "lic_pulse_laser_t2",
+   "pos": [
+    92.25,
+    46.2
+   ]
+  },
+  "lic_autocannon": {
+   "name": "Autocannon I",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_autocannon": 1
+   },
+   "desc": "Fit the Autocannon I: Gun (high slot): strong against armor, weak against shields, more crits. No capacitor",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    71.72,
+    49.52
+   ]
+  },
+  "rk_gun_spec": {
+   "name": "Autocannon Specialization",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "gun_dmg": 0.1
+   },
+   "desc": "+10% damage from autocannons per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "GUN",
+   "region": "modules",
+   "parent": "lic_autocannon",
+   "pos": [
+    76.86,
+    48.69
+   ]
+  },
+  "lic_autocannon_t2": {
+   "name": "Autocannon II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_autocannon_t2": 1
+   },
+   "desc": "Fit the Autocannon II: Gun (high slot): 130% damage. Strong against armor, weak against shields. No capacitor",
+   "region": "modules",
+   "parent": "rk_gun_spec",
+   "pos": [
+    87.41,
+    52.25
+   ]
+  },
+  "lic_autocannon_t3": {
+   "name": "Sleeper Mass Driver",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_autocannon_t3": 1
+   },
+   "desc": "Fit the Sleeper Mass Driver: Tech III gun (high slot): 160% damage. Strong against armor",
+   "region": "modules",
+   "parent": "lic_autocannon_t2",
+   "pos": [
+    92.54,
+    51.42
+   ]
+  },
+  "lic_missile_launcher": {
+   "name": "Missile Launcher I",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_missile_launcher": 1
+   },
+   "desc": "Fit the Missile Launcher I: Missiles (high slot): can't be dodged, a bit lighter than lasers or guns, even against shields and armor. No capacitor",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    66.59,
+    50.34
+   ]
+  },
+  "rk_missile_spec": {
+   "name": "Missile Specialization",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "missile_dmg": 0.1
+   },
+   "desc": "+10% damage from missiles per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "MSL",
+   "region": "modules",
+   "parent": "lic_missile_launcher",
+   "pos": [
+    82.27,
+    53.08
+   ]
+  },
+  "lic_missile_launcher_t2": {
+   "name": "Missile Launcher II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_missile_launcher_t2": 1
+   },
+   "desc": "Fit the Missile Launcher II: Missiles (high slot): 130% damage. Can't be dodged. No capacitor",
+   "region": "modules",
+   "parent": "rk_missile_spec",
+   "pos": [
+    85.55,
+    57.15
+   ]
+  },
+  "lic_missile_launcher_t3": {
+   "name": "Sleeper Seeker Pod",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_missile_launcher_t3": 1
+   },
+   "desc": "Fit the Sleeper Seeker Pod: Tech III missiles (high slot): 160% damage, can't be dodged",
+   "region": "modules",
+   "parent": "lic_missile_launcher_t2",
+   "pos": [
+    90.68,
+    56.32
    ]
   },
   "lic_weapon_battery": {
@@ -992,12 +1319,36 @@
    "passive": {
     "part_weapon_battery": 1
    },
-   "desc": "Fit the Weapon Battery: In fights: +25 ATK and TECH",
+   "desc": "Fit the Weapon Battery: Damage (low slot): +25 ATK and TECH",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    82.13,
-    57.76
+    72.0,
+    54.71
+   ]
+  },
+  "rk_weapon_upgrades": {
+   "name": "Weapon Upgrades",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "weapon_dmg": 0.03
+   },
+   "desc": "+3% damage from every weapon per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "WPN",
+   "region": "modules",
+   "parent": "lic_weapon_battery",
+   "pos": [
+    77.14,
+    53.9
    ]
   },
   "lic_weapon_battery_t2": {
@@ -1007,102 +1358,364 @@
    "passive": {
     "part_weapon_battery_t2": 1
    },
-   "desc": "Fit the Weapon Battery II: In fights: +40 ATK and TECH",
+   "desc": "Fit the Weapon Battery II: Damage (low slot): +40 ATK and TECH",
    "region": "modules",
-   "parent": "lic_weapon_battery",
+   "parent": "rk_weapon_upgrades",
    "pos": [
-    91.31,
-    59.97
+    88.85,
+    61.26
+   ]
+  },
+  "lic_drones": {
+   "name": "Combat Drones",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_drones": 1
+   },
+   "desc": "Fit a Combat Drone Bay: drones hit every turn, no guns needed",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    61.71,
+    56.35
+   ]
+  },
+  "rk_drone_spec": {
+   "name": "Drone Specialization",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "drone_dmg": 0.1
+   },
+   "desc": "+10% drone damage per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "DRN",
+   "region": "modules",
+   "parent": "lic_drones",
+   "pos": [
+    80.42,
+    58.02
+   ]
+  },
+  "lic_drones_t2": {
+   "name": "Combat Drones II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_drones_t2": 1
+   },
+   "desc": "Fit the Combat Drone Bay II",
+   "region": "modules",
+   "parent": "rk_drone_spec",
+   "pos": [
+    83.74,
+    62.19
+   ]
+  },
+  "lic_capwar": {
+   "name": "Capacitor Warfare",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_capwar": 1
+   },
+   "desc": "Fit Energy Neutralizers, Nosferatus and Stasis Webifiers",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    66.87,
+    55.53
+   ]
+  },
+  "lic_capwar_t2": {
+   "name": "Capacitor Warfare II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_capwar_t2": 1
+   },
+   "desc": "Fit the Tech II capacitor warfare modules and webs",
+   "region": "modules",
+   "parent": "lic_capwar",
+   "pos": [
+    75.27,
+    58.75
+   ]
+  },
+  "lic_ewar": {
+   "name": "Electronic Warfare",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_ewar": 1
+   },
+   "desc": "Fit ECM Jammers, Target Painters and Tracking Disruptors",
+   "region": "modules",
+   "parent": "sk_combat_mods",
+   "pos": [
+    64.99,
+    60.38
+   ]
+  },
+  "lic_ewar_t2": {
+   "name": "Electronic Warfare II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_ewar_t2": 1
+   },
+   "desc": "Fit the Tech II electronic warfare modules",
+   "region": "modules",
+   "parent": "lic_ewar",
+   "pos": [
+    78.59,
+    62.89
    ]
   },
   "lic_targeting_uplink": {
-   "name": "Targeting & Capacitor",
+   "name": "Targeting Uplink",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_targeting_uplink": 1
    },
-   "desc": "Fit the Targeting Uplink and Capacitor Battery I",
+   "desc": "Fit the Targeting Uplink: In fights: +5% ACC, +2% CRIT (mid slot)",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    75.14,
-    59.15
+    70.14,
+    59.57
+   ]
+  },
+  "rk_targeting": {
+   "name": "Targeting Systems",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_acc": 2,
+    "ship_crit": 1
+   },
+   "desc": "+2% ACC and +1% CRIT in ship fights per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "TGT",
+   "region": "modules",
+   "parent": "lic_targeting_uplink",
+   "pos": [
+    73.44,
+    63.62
    ]
   },
   "lic_targeting_uplink_t2": {
-   "name": "Targeting & Capacitor II",
+   "name": "Targeting Uplink II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_targeting_uplink_t2": 1
    },
-   "desc": "Fit the Targeting Uplink and Capacitor Battery II",
+   "desc": "Fit the Targeting Uplink II: In fights: +8% ACC, +3% CRIT (mid slot)",
    "region": "modules",
-   "parent": "lic_targeting_uplink",
+   "parent": "rk_targeting",
    "pos": [
-    89.94,
-    64.54
+    81.58,
+    67.15
+   ]
+  },
+  "lic_targeting_uplink_t3": {
+   "name": "Sleeper Capacitor Core",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_targeting_uplink_t3": 1
+   },
+   "desc": "Fit the Sleeper Capacitor Core: Tech III capacitor (mid slot): +100 capacitor, +10 a turn, +10% electronic warfare chance",
+   "region": "modules",
+   "parent": "lic_targeting_uplink_t2",
+   "pos": [
+    86.73,
+    66.45
    ]
   },
   "lic_shield_booster": {
-   "name": "Shield Modules",
+   "name": "Shield Booster",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_shield_booster": 1
    },
-   "desc": "Fit the Shield Booster and Shield Extender I",
+   "desc": "Fit the Shield Booster: Shield (mid slot), active: repairs 25% of your shields every few turns. Uses capacitor",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    79.6,
-    64.71
+    63.17,
+    65.25
+   ]
+  },
+  "rk_shield_mgmt": {
+   "name": "Shield Management",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "shield_pct": 0.05
+   },
+   "desc": "+5% shield HP per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "SHD",
+   "region": "modules",
+   "parent": "lic_shield_booster",
+   "pos": [
+    76.43,
+    67.87
    ]
   },
   "lic_shield_booster_t2": {
-   "name": "Shield Modules II",
+   "name": "Shield Booster II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_shield_booster_t2": 1
    },
-   "desc": "Fit the Shield Booster and Shield Extender II",
+   "desc": "Fit the Shield Booster II: Shield (mid slot), active: repairs 32% of your shields every few turns. Uses capacitor",
    "region": "modules",
-   "parent": "lic_shield_booster",
+   "parent": "rk_shield_mgmt",
    "pos": [
-    88.06,
-    68.92
+    79.1,
+    72.33
+   ]
+  },
+  "lic_shield_booster_t3": {
+   "name": "Adaptive Shield Matrix",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_shield_booster_t3": 1
+   },
+   "desc": "Fit the Adaptive Shield Matrix: Tech III shield (mid slot): +600 shields and your shield boosts repair 20% more",
+   "region": "modules",
+   "parent": "lic_shield_booster_t2",
+   "pos": [
+    84.24,
+    71.61
+   ]
+  },
+  "lic_logistics": {
+   "name": "Logistics",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_logistics": 1
+   },
+   "desc": "Fit Remote Shield Boosters and Remote Armor Repairers",
+   "region": "modules",
+   "parent": "lic_shield_booster_t2",
+   "pos": [
+    79.8,
+    77.49
+   ]
+  },
+  "lic_logistics_t2": {
+   "name": "Logistics II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_logistics_t2": 1
+   },
+   "desc": "Fit the Tech II remote repairers",
+   "region": "modules",
+   "parent": "lic_logistics",
+   "pos": [
+    85.0,
+    77.57
    ]
   },
   "lic_armor_plates": {
-   "name": "Armor Modules",
+   "name": "Armor Plates",
    "kind": "ability",
    "cost": 100,
    "passive": {
     "part_armor_plates": 1
    },
-   "desc": "Fit the Armor Plates and Armor Repairer I",
+   "desc": "Fit the Armor Plates: Armor (low slot): +400 armor · -5% cargo space",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    72.47,
-    64.51
+    68.31,
+    64.44
+   ]
+  },
+  "rk_armor_comp": {
+   "name": "Armor Compensation",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "armor_pct": 0.05
+   },
+   "desc": "+5% armor HP per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "ARM",
+   "region": "modules",
+   "parent": "lic_armor_plates",
+   "pos": [
+    71.29,
+    68.69
    ]
   },
   "lic_armor_plates_t2": {
-   "name": "Armor Modules II",
+   "name": "Armor Plates II",
    "kind": "ability",
    "cost": 400,
    "passive": {
     "part_armor_plates_t2": 1
    },
-   "desc": "Fit the Armor Plates and Armor Repairer II",
+   "desc": "Fit the Armor Plates II: Armor (low slot): +640 armor · -5% cargo space",
    "region": "modules",
-   "parent": "lic_armor_plates",
+   "parent": "rk_armor_comp",
    "pos": [
-    85.7,
-    73.06
+    73.96,
+    73.15
+   ]
+  },
+  "lic_armor_plates_t3": {
+   "name": "Adaptive Armor Lattice",
+   "kind": "ability",
+   "cost": 1200,
+   "passive": {
+    "part_armor_plates_t3": 1
+   },
+   "desc": "Fit the Adaptive Armor Lattice: Tech III armor (low slot): +950 armor and your armor repairs mend 20% more. No cargo penalty",
+   "region": "modules",
+   "parent": "lic_armor_plates_t2",
+   "pos": [
+    76.01,
+    81.05
    ]
   },
   "lic_afterburner": {
@@ -1112,12 +1725,36 @@
    "passive": {
     "part_afterburner": 1
    },
-   "desc": "Fit the Afterburner: In fights: +1 SPD, +4% EVA",
+   "desc": "Fit the Afterburner: In fights: +1 SPD, +4% EVA (mid slot)",
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    75.58,
-    70.93
+    57.78,
+    59.75
+   ]
+  },
+  "rk_afterburner": {
+   "name": "Afterburner Mastery",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "ship_eva": 2
+   },
+   "desc": "+2% EVA in ship fights per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "EVA",
+   "region": "modules",
+   "parent": "lic_afterburner",
+   "pos": [
+    68.82,
+    73.97
    ]
   },
   "lic_afterburner_t2": {
@@ -1127,12 +1764,12 @@
    "passive": {
     "part_afterburner_t2": 1
    },
-   "desc": "Fit the Afterburner II: In fights: +2 SPD, +6% EVA",
+   "desc": "Fit the Afterburner II: In fights: +2 SPD, +6% EVA (mid slot)",
    "region": "modules",
-   "parent": "lic_afterburner",
+   "parent": "rk_afterburner",
    "pos": [
-    82.89,
-    76.91
+    71.54,
+    78.4
    ]
   },
   "sk_fitting_mastery": {
@@ -1146,8 +1783,8 @@
    "region": "modules",
    "parent": "sk_combat_mods",
    "pos": [
-    68.9,
-    68.9
+    66.16,
+    69.5
    ]
   },
   "sk_ind_mods": {
@@ -1162,8 +1799,8 @@
    "region": "modules",
    "parent": "ship_root",
    "pos": [
-    57.31,
-    65.68
+    53.17,
+    57.34
    ]
   },
   "lic_miner": {
@@ -1173,12 +1810,12 @@
    "passive": {
     "part_miner": 1
    },
-   "desc": "Fit the Miner I: Mining laser: the standard miner",
+   "desc": "Fit the Miner I: Mining laser (high slot): the standard miner",
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    66.2,
-    71.3
+    57.98,
+    64.98
    ]
   },
   "lic_miner_t2": {
@@ -1188,12 +1825,12 @@
    "passive": {
     "part_miner_t2": 1
    },
-   "desc": "Fit the Miner II: Mining laser: 40% more ore than a Miner I",
+   "desc": "Fit the Miner II: Mining laser (high slot): 40% more ore than a Miner I",
    "region": "modules",
    "parent": "lic_miner",
    "pos": [
-    76.08,
-    83.56
+    66.25,
+    78.48
    ]
   },
   "lic_mining_laser_ii": {
@@ -1203,12 +1840,36 @@
    "passive": {
     "part_mining_laser_ii": 1
    },
-   "desc": "Fit the Mining Laser Upgrade: +25% mining yield",
+   "desc": "Fit the Mining Laser Upgrade: +25% mining yield (low slot)",
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    67.23,
-    78.2
+    59.95,
+    69.79
+   ]
+  },
+  "rk_mining_upgrades": {
+   "name": "Mining Upgrades",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "mining_yield": 0.03
+   },
+   "desc": "+3% mining yield per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "MINE",
+   "region": "modules",
+   "parent": "lic_mining_laser_ii",
+   "pos": [
+    63.58,
+    74.02
    ]
   },
   "lic_mining_laser_ii_t2": {
@@ -1218,12 +1879,12 @@
    "passive": {
     "part_mining_laser_ii_t2": 1
    },
-   "desc": "Fit the Mining Laser Upgrade II: +40% mining yield",
+   "desc": "Fit the Mining Laser Upgrade II: +40% mining yield (low slot)",
    "region": "modules",
-   "parent": "lic_mining_laser_ii",
+   "parent": "rk_mining_upgrades",
    "pos": [
-    72.16,
-    86.26
+    69.44,
+    83.15
    ]
   },
   "lic_cargo_expander": {
@@ -1233,12 +1894,36 @@
    "passive": {
     "part_cargo_expander": 1
    },
-   "desc": "Fit the Cargo Expander: +25% cargo space",
+   "desc": "Fit the Cargo Expander: +25% cargo space (low slot)",
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    61.31,
-    74.24
+    53.39,
+    62.54
+   ]
+  },
+  "rk_cargo_handling": {
+   "name": "Cargo Handling",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "cargo_bonus": 0.03
+   },
+   "desc": "+3% cargo space per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "CRGO",
+   "region": "modules",
+   "parent": "lic_cargo_expander",
+   "pos": [
+    60.24,
+    79.96
    ]
   },
   "lic_cargo_expander_t2": {
@@ -1248,12 +1933,12 @@
    "passive": {
     "part_cargo_expander_t2": 1
    },
-   "desc": "Fit the Cargo Expander II: +40% cargo space",
+   "desc": "Fit the Cargo Expander II: +40% cargo space (low slot)",
    "region": "modules",
-   "parent": "lic_cargo_expander",
+   "parent": "rk_cargo_handling",
    "pos": [
-    67.96,
-    88.52
+    64.25,
+    83.28
    ]
   },
   "lic_survey_scanner": {
@@ -1263,12 +1948,36 @@
    "passive": {
     "part_survey_scanner": 1
    },
-   "desc": "Fit the Survey Scanner: +40% scan strength",
+   "desc": "Fit the Survey Scanner: +40% scan strength (mid slot)",
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    60.53,
-    81.33
+    53.75,
+    72.93
+   ]
+  },
+  "rk_survey": {
+   "name": "Survey Analysis",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "scan_strength": 0.04
+   },
+   "desc": "+4% scan strength per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "SCAN",
+   "region": "modules",
+   "parent": "lic_survey_scanner",
+   "pos": [
+    58.49,
+    75.07
    ]
   },
   "lic_survey_scanner_t2": {
@@ -1278,12 +1987,12 @@
    "passive": {
     "part_survey_scanner_t2": 1
    },
-   "desc": "Fit the Survey Scanner II: +64% scan strength",
+   "desc": "Fit the Survey Scanner II: +64% scan strength (mid slot)",
    "region": "modules",
-   "parent": "lic_survey_scanner",
+   "parent": "rk_survey",
    "pos": [
-    63.54,
-    90.29
+    59.74,
+    85.87
    ]
   },
   "lic_warp_accelerator": {
@@ -1293,12 +2002,12 @@
    "passive": {
     "part_warp_accelerator": 1
    },
-   "desc": "Fit the Warp Accelerator: Gate jumps take 15% less time",
+   "desc": "Fit the Warp Accelerator: Gate jumps take 15% less time (low slot)",
    "region": "modules",
    "parent": "sk_ind_mods",
    "pos": [
-    55.63,
-    76.15
+    53.57,
+    67.73
    ]
   },
   "lic_warp_accelerator_t2": {
@@ -1308,12 +2017,42 @@
    "passive": {
     "part_warp_accelerator_t2": 1
    },
-   "desc": "Fit the Warp Accelerator II: Gate jumps take 25% less time",
+   "desc": "Fit the Warp Accelerator II: Gate jumps take 25% less time (low slot)",
    "region": "modules",
    "parent": "lic_warp_accelerator",
    "pos": [
-    58.94,
-    91.55
+    55.31,
+    83.14
+   ]
+  },
+  "lic_warp_stabilizer": {
+   "name": "Warp Core Stabilizer",
+   "kind": "ability",
+   "cost": 100,
+   "passive": {
+    "part_warp_stabilizer": 1
+   },
+   "desc": "Fit the Warp Core Stabilizer: Cancels 1 warp scrambler point, so you can warp out of a fight or an ambush. -3% ACC (low slot)",
+   "region": "modules",
+   "parent": "lic_warp_accelerator",
+   "pos": [
+    53.93,
+    78.13
+   ]
+  },
+  "lic_warp_stabilizer_t2": {
+   "name": "Warp Core Stabilizer II",
+   "kind": "ability",
+   "cost": 400,
+   "passive": {
+    "part_warp_stabilizer_t2": 1
+   },
+   "desc": "Fit the Warp Core Stabilizer II: Cancels 2 warp scrambler points, so you can warp out of a fight or an ambush. -2% ACC (low slot)",
+   "region": "modules",
+   "parent": "lic_warp_stabilizer",
+   "pos": [
+    54.26,
+    88.23
    ]
   },
   "sk_rigging": {
@@ -1328,8 +2067,8 @@
    "region": "rigs",
    "parent": "ship_root",
    "pos": [
-    46.24,
-    60.34
+    44.96,
+    59.78
    ]
   },
   "lic_hull_reinforcer": {
@@ -1339,12 +2078,36 @@
    "passive": {
     "part_hull_reinforcer": 1
    },
-   "desc": "Fit the Hull Reinforcer Rig: In fights: +350 HP · -10% cargo space",
+   "desc": "Fit the Hull Reinforcer Rig: In fights: +350 hull · -10% cargo space",
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    51.17,
-    76.72
+    47.54,
+    65.88
+   ]
+  },
+  "rk_hull_rigging": {
+   "name": "Hull Rigging",
+   "kind": "stat",
+   "cost": 100,
+   "passive": {
+    "hull_pct": 0.05
+   },
+   "desc": "+5% hull HP per rank (5 ranks)",
+   "ranks": 5,
+   "rank_cost": [
+    100,
+    200,
+    300,
+    400,
+    500
+   ],
+   "short": "HUL",
+   "region": "rigs",
+   "parent": "lic_hull_reinforcer",
+   "pos": [
+    48.21,
+    86.49
    ]
   },
   "lic_hull_reinforcer_t2": {
@@ -1354,12 +2117,132 @@
    "passive": {
     "part_hull_reinforcer_t2": 1
    },
-   "desc": "Fit the Hull Reinforcer Rig II: In fights: +560 HP · -10% cargo space",
+   "desc": "Fit the Hull Reinforcer Rig II: In fights: +560 hull · -10% cargo space",
    "region": "rigs",
-   "parent": "lic_hull_reinforcer",
+   "parent": "rk_hull_rigging",
    "pos": [
-    51.85,
-    92.46
+    48.4,
+    92.47
+   ]
+  },
+  "lic_shield_rig": {
+   "name": "Shield Extender Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_shield_rig": 1
+   },
+   "desc": "Fit the Shield Extender Rig: In fights: +350 shield · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    47.87,
+    76.34
+   ]
+  },
+  "lic_shield_rig_t2": {
+   "name": "Shield Extender Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_shield_rig_t2": 1
+   },
+   "desc": "Fit the Shield Extender Rig II: In fights: +560 shield · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "lic_shield_rig",
+   "pos": [
+    46.92,
+    81.45
+   ]
+  },
+  "lic_armor_rig": {
+   "name": "Trimark Armor Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_armor_rig": 1
+   },
+   "desc": "Fit the Trimark Armor Rig: In fights: +350 armor · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    46.78,
+    71.25
+   ]
+  },
+  "lic_armor_rig_t2": {
+   "name": "Trimark Armor Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_armor_rig_t2": 1
+   },
+   "desc": "Fit the Trimark Armor Rig II: In fights: +560 armor · gate jumps take 8% longer",
+   "region": "rigs",
+   "parent": "lic_armor_rig",
+   "pos": [
+    43.08,
+    85.64
+   ]
+  },
+  "lic_cap_rig": {
+   "name": "Capacitor Control Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_cap_rig": 1
+   },
+   "desc": "Fit the Capacitor Control Rig: In fights: +40 capacitor, +4 capacitor per turn · -5% cargo space",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    42.74,
+    75.49
+   ]
+  },
+  "lic_cap_rig_t2": {
+   "name": "Capacitor Control Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_cap_rig_t2": 1
+   },
+   "desc": "Fit the Capacitor Control Rig II: In fights: +64 capacitor, +6 capacitor per turn · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_cap_rig",
+   "pos": [
+    41.79,
+    80.6
+   ]
+  },
+  "lic_targeting_rig": {
+   "name": "Targeting Ambit Rig",
+   "kind": "ability",
+   "cost": 150,
+   "passive": {
+    "part_targeting_rig": 1
+   },
+   "desc": "Fit the Targeting Ambit Rig: In fights: +4% ACC, +3% CRIT · -5% cargo space",
+   "region": "rigs",
+   "parent": "sk_rigging",
+   "pos": [
+    42.77,
+    67.95
+   ]
+  },
+  "lic_targeting_rig_t2": {
+   "name": "Targeting Ambit Rig II",
+   "kind": "ability",
+   "cost": 500,
+   "passive": {
+    "part_targeting_rig_t2": 1
+   },
+   "desc": "Fit the Targeting Ambit Rig II: In fights: +6% ACC, +5% CRIT · -5% cargo space",
+   "region": "rigs",
+   "parent": "lic_targeting_rig",
+   "pos": [
+    37.86,
+    84.0
    ]
   },
   "lic_mining_rig": {
@@ -1373,8 +2256,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    47.74,
-    82.97
+    38.46,
+    72.54
    ]
   },
   "lic_mining_rig_t2": {
@@ -1388,8 +2271,8 @@
    "region": "rigs",
    "parent": "lic_mining_rig",
    "pos": [
-    47.09,
-    92.4
+    37.51,
+    77.65
    ]
   },
   "lic_cargo_rig": {
@@ -1403,8 +2286,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    45.19,
-    76.31
+    37.6,
+    67.41
    ]
   },
   "lic_cargo_rig_t2": {
@@ -1418,8 +2301,8 @@
    "region": "rigs",
    "parent": "lic_cargo_rig",
    "pos": [
-    42.36,
-    91.81
+    32.92,
+    82.38
    ]
   },
   "lic_hyperspatial_rig": {
@@ -1433,8 +2316,8 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    40.46,
-    81.64
+    33.59,
+    70.73
    ]
   },
   "lic_hyperspatial_rig_t2": {
@@ -1448,14 +2331,14 @@
    "region": "rigs",
    "parent": "lic_hyperspatial_rig",
    "pos": [
-    37.73,
-    90.69
+    32.33,
+    77.21
    ]
   },
   "sk_adv_rigging": {
    "name": "Advanced Rigging",
    "kind": "passive",
-   "cost": 500,
+   "cost": 600,
    "passive": {
     "ship_combat": 0.03
    },
@@ -1463,14 +2346,14 @@
    "region": "rigs",
    "parent": "sk_rigging",
    "pos": [
-    35.49,
-    72.47
+    33.12,
+    64.77
    ]
   },
   "lic_fire_control_rig": {
    "name": "Fire Control Rig",
    "kind": "ability",
-   "cost": 700,
+   "cost": 800,
    "passive": {
     "part_fire_control_rig": 1
    },
@@ -1478,14 +2361,14 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    33.25,
-    89.06
+    29.02,
+    73.2
    ]
   },
   "lic_gravimetric_rig": {
    "name": "Gravimetric Rig",
    "kind": "ability",
-   "cost": 700,
+   "cost": 800,
    "passive": {
     "part_gravimetric_rig": 1
    },
@@ -1493,14 +2376,14 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    25.86,
-    92.41
+    24.67,
+    76.47
    ]
   },
   "lic_sleeper_core_rig": {
    "name": "Sleeper Core Rig",
    "kind": "ability",
-   "cost": 700,
+   "cost": 800,
    "passive": {
     "part_sleeper_core_rig": 1
    },
@@ -1508,14 +2391,14 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    24.98,
-    84.35
+    24.65,
+    70.38
    ]
   },
   "sk_rig_mastery": {
    "name": "Rigging Mastery",
    "kind": "ability",
-   "cost": 2000,
+   "cost": 3000,
    "passive": {
     "extra_rig": 1
    },
@@ -1523,8 +2406,8 @@
    "region": "rigs",
    "parent": "sk_adv_rigging",
    "pos": [
-    17.03,
-    85.98
+    20.32,
+    73.27
    ]
   },
   "lic_prospector": {
@@ -1538,14 +2421,14 @@
    "region": "industry",
    "parent": "ship_root",
    "pos": [
-    40.78,
-    56.0
+    40.6,
+    53.0
    ]
   },
   "lic_bedrock": {
    "name": "Bedrock",
    "kind": "ability",
-   "cost": 600,
+   "cost": 500,
    "passive": {
     "hull_bedrock": 1
    },
@@ -1553,8 +2436,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    28.6,
-    66.1
+    31.97,
+    58.35
    ]
   },
   "lic_maw": {
@@ -1568,8 +2451,8 @@
    "region": "industry",
    "parent": "lic_bedrock",
    "pos": [
-    15.73,
-    75.13
+    22.73,
+    64.47
    ]
   },
   "sk_mining": {
@@ -1584,8 +2467,8 @@
    "region": "industry",
    "parent": "lic_prospector",
    "pos": [
-    26.8,
-    63.5
+    26.87,
+    59.36
    ]
   },
   "sk_mining2": {
@@ -1599,8 +2482,8 @@
    "region": "industry",
    "parent": "sk_mining",
    "pos": [
-    13.13,
-    71.14
+    17.68,
+    63.22
    ]
   },
   "lic_mule": {
@@ -1614,14 +2497,14 @@
    "region": "industry",
    "parent": "ship_root",
    "pos": [
-    33.76,
-    55.97
+    35.41,
+    53.48
    ]
   },
   "lic_packhorse": {
    "name": "Packhorse",
    "kind": "ability",
-   "cost": 600,
+   "cost": 500,
    "passive": {
     "hull_packhorse": 1
    },
@@ -1629,8 +2512,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    25.3,
-    60.5
+    29.74,
+    53.66
    ]
   },
   "lic_atlas": {
@@ -1644,8 +2527,38 @@
    "region": "industry",
    "parent": "lic_packhorse",
    "pos": [
-    10.99,
-    66.87
+    21.1,
+    59.22
+   ]
+  },
+  "lic_ghostline": {
+   "name": "Ghostline",
+   "kind": "ability",
+   "cost": 900,
+   "passive": {
+    "hull_ghostline": 1
+   },
+   "desc": "Fly the Ghostline (Blockade Runner (Transport II)).",
+   "region": "industry",
+   "parent": "lic_packhorse",
+   "pos": [
+    15.93,
+    57.93
+   ]
+  },
+  "lic_bulwark_courier": {
+   "name": "Bulwark Courier",
+   "kind": "ability",
+   "cost": 1900,
+   "passive": {
+    "hull_bulwark_courier": 1
+   },
+   "desc": "Fly the Bulwark Courier (Armored Blockade Runner (Transport III)).",
+   "region": "industry",
+   "parent": "lic_ghostline",
+   "pos": [
+    8.56,
+    59.44
    ]
   },
   "sk_cargo": {
@@ -1660,8 +2573,8 @@
    "region": "industry",
    "parent": "lic_mule",
    "pos": [
-    24.3,
-    57.4
+    24.54,
+    53.84
    ]
   },
   "sk_cargo2": {
@@ -1675,8 +2588,8 @@
    "region": "industry",
    "parent": "sk_cargo",
    "pos": [
-    9.35,
-    62.4
+    19.35,
+    54.01
    ]
   },
   "lic_wayfinder": {
@@ -1690,14 +2603,14 @@
    "region": "explore",
    "parent": "ship_root",
    "pos": [
-    39.05,
-    48.94
+    38.63,
+    48.19
    ]
   },
   "lic_siphon": {
    "name": "Siphon",
    "kind": "ability",
-   "cost": 300,
+   "cost": 400,
    "passive": {
     "hull_siphon": 1
    },
@@ -1705,14 +2618,14 @@
    "region": "explore",
    "parent": "lic_wayfinder",
    "pos": [
-    28.52,
-    49.13
+    25.94,
+    47.8
    ]
   },
   "lic_mistcaller": {
    "name": "Mistcaller",
    "kind": "ability",
-   "cost": 600,
+   "cost": 900,
    "passive": {
     "hull_mistcaller": 1
    },
@@ -1720,14 +2633,14 @@
    "region": "explore",
    "parent": "lic_siphon",
    "pos": [
-    18.0,
-    50.5
+    19.24,
+    48.02
    ]
   },
   "lic_vortex": {
    "name": "Vortex",
    "kind": "ability",
-   "cost": 1500,
+   "cost": 2500,
    "passive": {
     "hull_vortex": 1
    },
@@ -1735,8 +2648,8 @@
    "region": "explore",
    "parent": "lic_mistcaller",
    "pos": [
-    7.51,
-    50.66
+    7.52,
+    47.69
    ]
   },
   "sk_gas": {
@@ -1751,8 +2664,8 @@
    "region": "explore",
    "parent": "lic_siphon",
    "pos": [
-    18.15,
-    46.91
+    15.06,
+    44.91
    ]
   },
   "sk_gas2": {
@@ -1766,8 +2679,8 @@
    "region": "explore",
    "parent": "sk_gas",
    "pos": [
-    7.7,
-    45.9
+    8.12,
+    42.52
    ]
   },
   "sk_scan": {
@@ -1782,8 +2695,8 @@
    "region": "explore",
    "parent": "lic_wayfinder",
    "pos": [
-    28.97,
-    45.54
+    30.89,
+    46.23
    ]
   },
   "sk_scan2": {
@@ -1797,503 +2710,8 @@
    "region": "explore",
    "parent": "sk_scan",
    "pos": [
-    18.7,
-    43.37
-   ]
-  },
-  "lic_autocannon": {
-   "name": "Autocannon",
-   "kind": "ability",
-   "cost": 100,
-   "passive": {
-    "part_autocannon": 1
-   },
-   "desc": "Fit the Autocannon I: guns, strong against armor, no capacitor",
-   "region": "modules",
-   "parent": "lic_pulse_laser",
-   "pos": [
-    84.5,
-    47.5
-   ]
-  },
-  "lic_autocannon_t2": {
-   "name": "Autocannon II",
-   "kind": "ability",
-   "cost": 400,
-   "passive": {
-    "part_autocannon_t2": 1
-   },
-   "desc": "Fit the Autocannon II: 130% gun damage",
-   "region": "modules",
-   "parent": "lic_autocannon",
-   "pos": [
-    91.5,
-    43.5
-   ]
-  },
-  "lic_missile_launcher": {
-   "name": "Missile Launcher",
-   "kind": "ability",
-   "cost": 100,
-   "passive": {
-    "part_missile_launcher": 1
-   },
-   "desc": "Fit the Missile Launcher I: missiles can't be dodged",
-   "region": "modules",
-   "parent": "lic_pulse_laser",
-   "pos": [
-    86.0,
-    52.0
-   ]
-  },
-  "lic_missile_launcher_t2": {
-   "name": "Missile Launcher II",
-   "kind": "ability",
-   "cost": 400,
-   "passive": {
-    "part_missile_launcher_t2": 1
-   },
-   "desc": "Fit the Missile Launcher II: 130% missile damage",
-   "region": "modules",
-   "parent": "lic_missile_launcher",
-   "pos": [
-    91.5,
-    49.0
-   ]
-  },
-  "lic_ewar": {
-   "name": "Electronic Warfare",
-   "kind": "ability",
-   "cost": 120,
-   "passive": {
-    "part_ewar": 1
-   },
-   "desc": "Fit ECM Jammers, Target Painters and Tracking Disruptors",
-   "region": "modules",
-   "parent": "lic_targeting_uplink",
-   "pos": [
-    69.5,
-    59.5
-   ]
-  },
-  "lic_ewar_t2": {
-   "name": "Electronic Warfare II",
-   "kind": "ability",
-   "cost": 450,
-   "passive": {
-    "part_ewar_t2": 1
-   },
-   "desc": "Fit the Tech II electronic warfare modules",
-   "region": "modules",
-   "parent": "lic_ewar",
-   "pos": [
-    64.0,
-    60.5
-   ]
-  },
-  "lic_capwar": {
-   "name": "Capacitor Warfare",
-   "kind": "ability",
-   "cost": 120,
-   "passive": {
-    "part_capwar": 1
-   },
-   "desc": "Fit Energy Neutralizers, Nosferatus and Stasis Webifiers",
-   "region": "modules",
-   "parent": "lic_pulse_laser",
-   "pos": [
-    80.5,
-    44.9
-   ]
-  },
-  "lic_capwar_t2": {
-   "name": "Capacitor Warfare II",
-   "kind": "ability",
-   "cost": 450,
-   "passive": {
-    "part_capwar_t2": 1
-   },
-   "desc": "Fit the Tech II capacitor warfare modules and webs",
-   "region": "modules",
-   "parent": "lic_capwar",
-   "pos": [
-    85.1,
-    39.1
-   ]
-  },
-  "lic_logistics": {
-   "name": "Logistics",
-   "kind": "ability",
-   "cost": 120,
-   "passive": {
-    "part_logistics": 1
-   },
-   "desc": "Fit Remote Shield Boosters and Remote Armor Repairers",
-   "region": "modules",
-   "parent": "lic_shield_booster_t2",
-   "pos": [
-    95.5,
-    61.0
-   ]
-  },
-  "lic_logistics_t2": {
-   "name": "Logistics II",
-   "kind": "ability",
-   "cost": 450,
-   "passive": {
-    "part_logistics_t2": 1
-   },
-   "desc": "Fit the Tech II remote repairers",
-   "region": "modules",
-   "parent": "lic_logistics",
-   "pos": [
-    97.0,
-    67.5
-   ]
-  },
-  "lic_drones": {
-   "name": "Combat Drones",
-   "kind": "ability",
-   "cost": 120,
-   "passive": {
-    "part_drones": 1
-   },
-   "desc": "Fit a Combat Drone Bay: drones hit every turn, no guns needed",
-   "region": "modules",
-   "parent": "lic_pulse_laser",
-   "pos": [
-    73.4,
-    47.0
-   ]
-  },
-  "lic_drones_t2": {
-   "name": "Combat Drones II",
-   "kind": "ability",
-   "cost": 450,
-   "passive": {
-    "part_drones_t2": 1
-   },
-   "desc": "Fit the Combat Drone Bay II",
-   "region": "modules",
-   "parent": "lic_drones",
-   "pos": [
-    75.7,
-    40.2
-   ]
-  },
-  "lic_pulse_laser_t3": {
-   "name": "Sleeper Lasers",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_pulse_laser_t3": 1
-   },
-   "desc": "Fit the Sleeper Pulse Array (Tech III laser)",
-   "region": "modules",
-   "parent": "lic_pulse_laser_t2",
-   "pos": [
-    97.17,
-    55.28
-   ]
-  },
-  "lic_autocannon_t3": {
-   "name": "Sleeper Guns",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_autocannon_t3": 1
-   },
-   "desc": "Fit the Sleeper Mass Driver (Tech III gun)",
-   "region": "modules",
-   "parent": "lic_autocannon_t2",
-   "pos": [
-    96.5,
-    43.5
-   ]
-  },
-  "lic_missile_launcher_t3": {
-   "name": "Sleeper Missiles",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_missile_launcher_t3": 1
-   },
-   "desc": "Fit the Sleeper Seeker Pod (Tech III missiles)",
-   "region": "modules",
-   "parent": "lic_missile_launcher_t2",
-   "pos": [
-    96.5,
-    49.0
-   ]
-  },
-  "lic_shield_booster_t3": {
-   "name": "Adaptive Shields",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_shield_booster_t3": 1
-   },
-   "desc": "Fit the Adaptive Shield Matrix (Tech III)",
-   "region": "modules",
-   "parent": "lic_shield_booster_t2",
-   "pos": [
-    92.89,
-    70.21
-   ]
-  },
-  "lic_armor_plates_t3": {
-   "name": "Adaptive Armor",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_armor_plates_t3": 1
-   },
-   "desc": "Fit the Adaptive Armor Lattice (Tech III)",
-   "region": "modules",
-   "parent": "lic_armor_plates_t2",
-   "pos": [
-    90.53,
-    74.35
-   ]
-  },
-  "lic_targeting_uplink_t3": {
-   "name": "Sleeper Capacitor",
-   "kind": "ability",
-   "cost": 1500,
-   "passive": {
-    "part_targeting_uplink_t3": 1
-   },
-   "desc": "Fit the Sleeper Capacitor Core (Tech III)",
-   "region": "modules",
-   "parent": "lic_targeting_uplink_t2",
-   "pos": [
-    85.11,
-    65.83
-   ]
-  },
-  "lic_mender": {
-   "name": "Mender",
-   "kind": "ability",
-   "cost": 1250,
-   "passive": {
-    "hull_mender": 1
-   },
-   "desc": "Fly the Mender (Concord Logistics Cruiser): remote repairs +50%. Built from plans, friends only.",
-   "region": "concord",
-   "parent": "lic_rampart",
-   "pos": [
-    50.61,
-    34.89
-   ]
-  },
-  "lic_whisper": {
-   "name": "Whisper",
-   "kind": "ability",
-   "cost": 1250,
-   "passive": {
-    "hull_whisper": 1
-   },
-   "desc": "Fly the Whisper (Compact ECM Cruiser): electronic warfare +25%, 5 mid slots. Built from plans, friends only.",
-   "region": "compact",
-   "parent": "lic_privateer",
-   "pos": [
-    65.03,
-    47.32
-   ]
-  },
-  "lic_hollow_choir": {
-   "name": "Hollow Choir",
-   "kind": "ability",
-   "cost": 1250,
-   "passive": {
-    "hull_hollow_choir": 1
-   },
-   "desc": "Fly the Hollow Choir (Covenant Cap Warfare Cruiser): neutralizers +100%, drones +50%. Built from plans, friends only.",
-   "region": "covenant",
-   "parent": "lic_penitent",
-   "pos": [
-    55.01,
-    36.1
-   ]
-  },
-  "lic_shield_rig": {
-   "name": "Shield Extender Rig",
-   "kind": "ability",
-   "cost": 150,
-   "passive": {
-    "part_shield_rig": 1
-   },
-   "desc": "Fit the Shield Extender Rig: In fights: +350 shield · gate jumps take 8% longer",
-   "region": "rigs",
-   "parent": "sk_rigging",
-   "pos": [
-    51.6,
-    68.2
-   ]
-  },
-  "lic_armor_rig": {
-   "name": "Trimark Armor Rig",
-   "kind": "ability",
-   "cost": 150,
-   "passive": {
-    "part_armor_rig": 1
-   },
-   "desc": "Fit the Trimark Armor Rig: In fights: +350 armor · gate jumps take 8% longer",
-   "region": "rigs",
-   "parent": "sk_rigging",
-   "pos": [
-    40.6,
-    66.0
-   ]
-  },
-  "lic_cap_rig": {
-   "name": "Capacitor Control Rig",
-   "kind": "ability",
-   "cost": 150,
-   "passive": {
-    "part_cap_rig": 1
-   },
-   "desc": "Fit the Capacitor Control Rig: In fights: +40 capacitor, +4 capacitor per turn · -5% cargo space",
-   "region": "rigs",
-   "parent": "lic_shield_rig",
-   "pos": [
-    56.0,
-    71.0
-   ]
-  },
-  "lic_targeting_rig": {
-   "name": "Targeting Ambit Rig",
-   "kind": "ability",
-   "cost": 150,
-   "passive": {
-    "part_targeting_rig": 1
-   },
-   "desc": "Fit the Targeting Ambit Rig: In fights: +4% ACC, +3% CRIT · -5% cargo space",
-   "region": "rigs",
-   "parent": "lic_armor_rig",
-   "pos": [
-    36.2,
-    61.6
-   ]
-  },
-  "lic_shield_rig_t2": {
-   "name": "Shield Extender Rig II",
-   "kind": "ability",
-   "cost": 500,
-   "passive": {
-    "part_shield_rig_t2": 1
-   },
-   "desc": "Fit the Shield Extender Rig II: In fights: +560 shield · gate jumps take 8% longer",
-   "region": "rigs",
-   "parent": "lic_shield_rig",
-   "pos": [
-    49.0,
-    71.5
-   ]
-  },
-  "lic_armor_rig_t2": {
-   "name": "Trimark Armor Rig II",
-   "kind": "ability",
-   "cost": 500,
-   "passive": {
-    "part_armor_rig_t2": 1
-   },
-   "desc": "Fit the Trimark Armor Rig II: In fights: +560 armor · gate jumps take 8% longer",
-   "region": "rigs",
-   "parent": "lic_armor_rig",
-   "pos": [
-    38.3,
-    69.3
-   ]
-  },
-  "lic_cap_rig_t2": {
-   "name": "Capacitor Control Rig II",
-   "kind": "ability",
-   "cost": 500,
-   "passive": {
-    "part_cap_rig_t2": 1
-   },
-   "desc": "Fit the Capacitor Control Rig II: In fights: +64 capacitor, +6 capacitor per turn · -5% cargo space",
-   "region": "rigs",
-   "parent": "lic_cap_rig",
-   "pos": [
-    59.5,
-    69.5
-   ]
-  },
-  "lic_targeting_rig_t2": {
-   "name": "Targeting Ambit Rig II",
-   "kind": "ability",
-   "cost": 500,
-   "passive": {
-    "part_targeting_rig_t2": 1
-   },
-   "desc": "Fit the Targeting Ambit Rig II: In fights: +6% ACC, +5% CRIT · -5% cargo space",
-   "region": "rigs",
-   "parent": "lic_targeting_rig",
-   "pos": [
-    33.0,
-    66.5
-   ]
-  },
-  "lic_warp_stabilizer": {
-   "name": "Warp Core Stabilizer",
-   "kind": "ability",
-   "cost": 120,
-   "passive": {
-    "part_warp_stabilizer": 1
-   },
-   "desc": "Fit the Warp Core Stabilizer: cancels 1 warp scrambler point",
-   "region": "modules",
-   "parent": "lic_warp_accelerator",
-   "pos": [
-    62,
-    78
-   ]
-  },
-  "lic_warp_stabilizer_t2": {
-   "name": "Warp Core Stabilizer II",
-   "kind": "ability",
-   "cost": 450,
-   "passive": {
-    "part_warp_stabilizer_t2": 1
-   },
-   "desc": "Fit the Warp Core Stabilizer II: cancels 2 warp scrambler points",
-   "region": "modules",
-   "parent": "lic_warp_stabilizer",
-   "pos": [
-    63.5,
-    86.0
-   ]
-  },
-  "lic_ghostline": {
-   "name": "Ghostline",
-   "kind": "ability",
-   "cost": 900,
-   "passive": {
-    "hull_ghostline": 1
-   },
-   "desc": "Fly the Ghostline (Blockade Runner): dodges gate camps, shrugs off 2 scram points.",
-   "region": "industry",
-   "parent": "lic_packhorse",
-   "pos": [
-    19,
-    56
-   ]
-  },
-  "lic_bulwark_courier": {
-   "name": "Bulwark Courier",
-   "kind": "ability",
-   "cost": 1800,
-   "passive": {
-    "hull_bulwark_courier": 1
-   },
-   "desc": "Fly the Bulwark Courier (Armored Blockade Runner): a tank with a big hold that punches through blockades.",
-   "region": "industry",
-   "parent": "lic_ghostline",
-   "pos": [
-    15,
-    53
+    19.41,
+    42.05
    ]
   }
  },
@@ -2376,11 +2794,15 @@
   ],
   [
    "lic_afterburner",
-   "lic_afterburner_t2"
+   "rk_afterburner"
   ],
   [
    "lic_afterburner",
    "sk_combat_mods"
+  ],
+  [
+   "lic_afterburner_t2",
+   "rk_afterburner"
   ],
   [
    "lic_arbiter",
@@ -2388,15 +2810,47 @@
   ],
   [
    "lic_armor_plates",
-   "lic_armor_plates_t2"
+   "rk_armor_comp"
   ],
   [
    "lic_armor_plates",
    "sk_combat_mods"
   ],
   [
+   "lic_armor_plates_t2",
+   "lic_armor_plates_t3"
+  ],
+  [
+   "lic_armor_plates_t2",
+   "rk_armor_comp"
+  ],
+  [
+   "lic_armor_rig",
+   "lic_armor_rig_t2"
+  ],
+  [
+   "lic_armor_rig",
+   "sk_rigging"
+  ],
+  [
    "lic_atlas",
    "lic_packhorse"
+  ],
+  [
+   "lic_autocannon",
+   "rk_gun_spec"
+  ],
+  [
+   "lic_autocannon",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_autocannon_t2",
+   "lic_autocannon_t3"
+  ],
+  [
+   "lic_autocannon_t2",
+   "rk_gun_spec"
   ],
   [
    "lic_bedrock",
@@ -2407,12 +2861,36 @@
    "lic_prospector"
   ],
   [
+   "lic_bulwark_courier",
+   "lic_ghostline"
+  ],
+  [
+   "lic_cap_rig",
+   "lic_cap_rig_t2"
+  ],
+  [
+   "lic_cap_rig",
+   "sk_rigging"
+  ],
+  [
+   "lic_capwar",
+   "lic_capwar_t2"
+  ],
+  [
+   "lic_capwar",
+   "sk_combat_mods"
+  ],
+  [
    "lic_cargo_expander",
-   "lic_cargo_expander_t2"
+   "rk_cargo_handling"
   ],
   [
    "lic_cargo_expander",
    "sk_ind_mods"
+  ],
+  [
+   "lic_cargo_expander_t2",
+   "rk_cargo_handling"
   ],
   [
    "lic_cargo_rig",
@@ -2429,6 +2907,26 @@
   [
    "lic_cinder",
    "ship_root"
+  ],
+  [
+   "lic_drones",
+   "rk_drone_spec"
+  ],
+  [
+   "lic_drones",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_drones_t2",
+   "rk_drone_spec"
+  ],
+  [
+   "lic_ewar",
+   "lic_ewar_t2"
+  ],
+  [
+   "lic_ewar",
+   "sk_combat_mods"
   ],
   [
    "lic_fire_control_rig",
@@ -2451,6 +2949,10 @@
    "ship_root"
   ],
   [
+   "lic_ghostline",
+   "lic_packhorse"
+  ],
+  [
    "lic_gravimetric_rig",
    "sk_adv_rigging"
   ],
@@ -2463,12 +2965,20 @@
    "ship_root"
   ],
   [
+   "lic_hollow_choir",
+   "lic_penitent"
+  ],
+  [
    "lic_hull_reinforcer",
-   "lic_hull_reinforcer_t2"
+   "rk_hull_rigging"
   ],
   [
    "lic_hull_reinforcer",
    "sk_rigging"
+  ],
+  [
+   "lic_hull_reinforcer_t2",
+   "rk_hull_rigging"
   ],
   [
    "lic_hyperspatial_rig",
@@ -2507,6 +3017,18 @@
    "lic_open_sky"
   ],
   [
+   "lic_logistics",
+   "lic_logistics_t2"
+  ],
+  [
+   "lic_logistics",
+   "lic_shield_booster_t2"
+  ],
+  [
+   "lic_mender",
+   "lic_rampart"
+  ],
+  [
    "lic_miner",
    "lic_miner_t2"
   ],
@@ -2516,11 +3038,15 @@
   ],
   [
    "lic_mining_laser_ii",
-   "lic_mining_laser_ii_t2"
+   "rk_mining_upgrades"
   ],
   [
    "lic_mining_laser_ii",
    "sk_ind_mods"
+  ],
+  [
+   "lic_mining_laser_ii_t2",
+   "rk_mining_upgrades"
   ],
   [
    "lic_mining_rig",
@@ -2529,6 +3055,22 @@
   [
    "lic_mining_rig",
    "sk_rigging"
+  ],
+  [
+   "lic_missile_launcher",
+   "rk_missile_spec"
+  ],
+  [
+   "lic_missile_launcher",
+   "sk_combat_mods"
+  ],
+  [
+   "lic_missile_launcher_t2",
+   "lic_missile_launcher_t3"
+  ],
+  [
+   "lic_missile_launcher_t2",
+   "rk_missile_spec"
   ],
   [
    "lic_mistcaller",
@@ -2555,6 +3097,10 @@
    "lic_reliquary"
   ],
   [
+   "lic_privateer",
+   "lic_whisper"
+  ],
+  [
    "lic_prospector",
    "ship_root"
   ],
@@ -2564,11 +3110,19 @@
   ],
   [
    "lic_pulse_laser",
-   "lic_pulse_laser_t2"
+   "rk_laser_spec"
   ],
   [
    "lic_pulse_laser",
    "sk_combat_mods"
+  ],
+  [
+   "lic_pulse_laser_t2",
+   "lic_pulse_laser_t3"
+  ],
+  [
+   "lic_pulse_laser_t2",
+   "rk_laser_spec"
   ],
   [
    "lic_pyre_saint",
@@ -2580,11 +3134,27 @@
   ],
   [
    "lic_shield_booster",
-   "lic_shield_booster_t2"
+   "rk_shield_mgmt"
   ],
   [
    "lic_shield_booster",
    "sk_combat_mods"
+  ],
+  [
+   "lic_shield_booster_t2",
+   "lic_shield_booster_t3"
+  ],
+  [
+   "lic_shield_booster_t2",
+   "rk_shield_mgmt"
+  ],
+  [
+   "lic_shield_rig",
+   "lic_shield_rig_t2"
+  ],
+  [
+   "lic_shield_rig",
+   "sk_rigging"
   ],
   [
    "lic_siphon",
@@ -2600,19 +3170,39 @@
   ],
   [
    "lic_survey_scanner",
-   "lic_survey_scanner_t2"
+   "rk_survey"
   ],
   [
    "lic_survey_scanner",
    "sk_ind_mods"
   ],
   [
+   "lic_survey_scanner_t2",
+   "rk_survey"
+  ],
+  [
+   "lic_targeting_rig",
+   "lic_targeting_rig_t2"
+  ],
+  [
+   "lic_targeting_rig",
+   "sk_rigging"
+  ],
+  [
    "lic_targeting_uplink",
-   "lic_targeting_uplink_t2"
+   "rk_targeting"
   ],
   [
    "lic_targeting_uplink",
    "sk_combat_mods"
+  ],
+  [
+   "lic_targeting_uplink_t2",
+   "lic_targeting_uplink_t3"
+  ],
+  [
+   "lic_targeting_uplink_t2",
+   "rk_targeting"
   ],
   [
    "lic_warp_accelerator",
@@ -2620,7 +3210,15 @@
   ],
   [
    "lic_warp_accelerator",
+   "lic_warp_stabilizer"
+  ],
+  [
+   "lic_warp_accelerator",
    "sk_ind_mods"
+  ],
+  [
+   "lic_warp_stabilizer",
+   "lic_warp_stabilizer_t2"
   ],
   [
    "lic_wayfinder",
@@ -2632,11 +3230,27 @@
   ],
   [
    "lic_weapon_battery",
-   "lic_weapon_battery_t2"
+   "rk_weapon_upgrades"
   ],
   [
    "lic_weapon_battery",
    "sk_combat_mods"
+  ],
+  [
+   "lic_weapon_battery_t2",
+   "rk_weapon_upgrades"
+  ],
+  [
+   "rk_capacitor",
+   "sk_navigation"
+  ],
+  [
+   "rk_gunnery_drills",
+   "sk_gunnery1"
+  ],
+  [
+   "rk_hull_training",
+   "sk_shield1"
   ],
   [
    "ship_root",
@@ -2729,138 +3343,6 @@
   [
    "sk_shield1",
    "sk_shield2"
-  ],
-  [
-   "lic_autocannon",
-   "lic_pulse_laser"
-  ],
-  [
-   "lic_autocannon",
-   "lic_autocannon_t2"
-  ],
-  [
-   "lic_missile_launcher",
-   "lic_pulse_laser"
-  ],
-  [
-   "lic_missile_launcher",
-   "lic_missile_launcher_t2"
-  ],
-  [
-   "lic_ewar",
-   "lic_targeting_uplink"
-  ],
-  [
-   "lic_ewar_t2",
-   "lic_ewar"
-  ],
-  [
-   "lic_capwar",
-   "lic_pulse_laser"
-  ],
-  [
-   "lic_capwar_t2",
-   "lic_capwar"
-  ],
-  [
-   "lic_logistics",
-   "lic_shield_booster_t2"
-  ],
-  [
-   "lic_logistics_t2",
-   "lic_logistics"
-  ],
-  [
-   "lic_drones",
-   "lic_pulse_laser"
-  ],
-  [
-   "lic_drones_t2",
-   "lic_drones"
-  ],
-  [
-   "lic_pulse_laser_t3",
-   "lic_pulse_laser_t2"
-  ],
-  [
-   "lic_autocannon_t3",
-   "lic_autocannon_t2"
-  ],
-  [
-   "lic_missile_launcher_t3",
-   "lic_missile_launcher_t2"
-  ],
-  [
-   "lic_shield_booster_t3",
-   "lic_shield_booster_t2"
-  ],
-  [
-   "lic_armor_plates_t3",
-   "lic_armor_plates_t2"
-  ],
-  [
-   "lic_targeting_uplink_t3",
-   "lic_targeting_uplink_t2"
-  ],
-  [
-   "lic_mender",
-   "lic_rampart"
-  ],
-  [
-   "lic_whisper",
-   "lic_privateer"
-  ],
-  [
-   "lic_hollow_choir",
-   "lic_penitent"
-  ],
-  [
-   "lic_shield_rig",
-   "sk_rigging"
-  ],
-  [
-   "lic_armor_rig",
-   "sk_rigging"
-  ],
-  [
-   "lic_cap_rig",
-   "lic_shield_rig"
-  ],
-  [
-   "lic_armor_rig",
-   "lic_targeting_rig"
-  ],
-  [
-   "lic_shield_rig",
-   "lic_shield_rig_t2"
-  ],
-  [
-   "lic_armor_rig",
-   "lic_armor_rig_t2"
-  ],
-  [
-   "lic_cap_rig",
-   "lic_cap_rig_t2"
-  ],
-  [
-   "lic_targeting_rig",
-   "lic_targeting_rig_t2"
-  ],
-  [
-   "lic_warp_accelerator",
-   "lic_warp_stabilizer"
-  ],
-  [
-   "lic_warp_stabilizer",
-   "lic_warp_stabilizer_t2"
-  ],
-  [
-   "lic_packhorse",
-   "lic_ghostline"
-  ],
-  [
-   "lic_ghostline",
-   "lic_bulwark_courier"
   ]
  ]
 }

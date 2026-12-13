@@ -10,7 +10,8 @@ from discord.ext import commands
 from cogs.common import NavButton, NavSelect, action, embed_screen, image_screen, nav_view, show
 from game.character import INSURANCE, Character
 from game.data import ABILITIES, BLUEPRINTS, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS, WORMHOLE
-from game.professions import PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, unlock_prof, unlock_ship
+from game.professions import (PROF_INFO, PROF_TREES, RANK_PP, SHIP_TREE, prof, ship_available, ship_price, ship_rank,
+                              ship_ranks, unlock_prof, unlock_ship)
 from game.render import render_grid
 from game.station_art import render_starmap
 from game import security as SEC
@@ -1036,25 +1037,26 @@ async def _hull_buy(interaction, arg):
 SHIP_REGIONS = ("🎯 **Piloting**: gunnery, accuracy, speed, evasion, HP and armour in ship fights · "
                 "🛡️ **Concord**: tanky hulls, combat drones · 🔥 **Covenant**: the hardest hitters, crits · "
                 "🪽 **Compact**: fast, evasive, remote-repairs the squad · 🔧 **Modules** and 🔩 **Rigs**: one node "
-                "per part, T1 then T2 · ⛏️ **Industry** and 🛰️ **Exploration**: barges, haulers, gas ships, scanning")
+                "per part, T1 → ranked skill → T2 → T3 · ⛏️ **Industry** and 🛰️ **Exploration**: barges, haulers, gas ships, scanning")
 KIND_ICON = {"ability": "✴️", "passive": "🌀", "stat": "📈", "keystone": "🏅"}
 
 
 def ship_board_screen(c: Character, note: str | None = None, full: bool = False) -> dict:
     owned = set(c.ship_nodes)
     opts = []
-    for n in sorted(SHIP_TREE.available(owned), key=lambda n: (SHIP_TREE.cost(n), SHIP_TREE.nodes[n]["name"]))[:25]:
+    for n in ship_available(c)[:25]:
         node = SHIP_TREE.nodes[n]
         region = SHIP_TREE.regions[node["region"]]
+        rank = f" {ship_rank(c, n) + 1}/{ship_ranks(n)}" if ship_ranks(n) > 1 else ""
         opts.append(discord.SelectOption(
-            label=f"{node['name']} · {SHIP_TREE.cost(n):,} LP"[:100], value=n,
+            label=f"{node['name']}{rank} · {ship_price(c, n):,} LP"[:100], value=n,
             description=f"{region['name']}: {node.get('desc', '')}"[:100],
-            emoji=KIND_ICON.get(node["kind"]) if c.ap >= SHIP_TREE.cost(n) else "🔒"))
+            emoji=KIND_ICON.get(node["kind"]) if c.ap >= ship_price(c, n) else "🔒"))
     flyable = [h["name"] for k, h in HULLS.items() if h.get("license") and U.can_fly(c, k)[0]]
     text = (f"🚀 **License board** · **{c.ap:,} LP** to spend · {len(owned)}/{len(SHIP_TREE.nodes)} nodes\n"
             f"-# LP comes from ship fights (combat sites, anomalies, ambushes, Sleepers). Every hull and every module "
-            f"and rig has its own node ✴️; skills 📈🌀 boost your ship in fights. Faction skills only work while you "
-            f"fly that faction's hulls.\n-# {SHIP_REGIONS}\n"
+            f"and rig has its own node ✴️; skills 📈🌀 boost your ship in fights, and ranked skills can be bought 5 "
+            f"times (100 to 500 LP a rank). Faction skills only work while you fly that faction's hulls.\n-# {SHIP_REGIONS}\n"
             f"✅ You can fly: {', '.join(flyable)}")
     items = [NavSelect("ship_node", opts or [discord.SelectOption(label="Nothing available", value="none")],
                        placeholder="Pick a node to see it and unlock it…", row=0),
@@ -1076,20 +1078,29 @@ def ship_node_screen(c: Character, node_id: str, note: str | None = None) -> dic
     node = SHIP_TREE.nodes[node_id]
     region = SHIP_TREE.regions[node["region"]]
     owned = set(c.ship_nodes)
-    cost = SHIP_TREE.cost(node_id)
-    lines = [f"{region['emoji']} {region['name']} · {KIND_ICON.get(node['kind'], '')} "
-             f"{'License' if node['kind'] == 'ability' else 'Skill'} · **{cost:,} LP**", "", node.get("desc", "")]
+    cost = ship_price(c, node_id)
+    ranks, have = ship_ranks(node_id), ship_rank(c, node_id)
+    kind = "License" if node["kind"] == "ability" else "Ranked skill" if ranks > 1 else "Skill"
+    lines = [f"{region['emoji']} {region['name']} · {KIND_ICON.get(node['kind'], '')} {kind}"
+             + (f" · rank **{have}/{ranks}**" if ranks > 1 else "") + (f" · **{cost:,} LP**" if cost else ""),
+             "", node.get("desc", "")]
+    if ranks > 1:
+        lines.append("-# Ranks cost " + " / ".join(f"{p:,}" for p in node["rank_cost"]) + " LP.")
     nxt = [SHIP_TREE.nodes[n]["name"] for n in SHIP_TREE.links[node_id]
            if SHIP_TREE.nodes[n].get("parent") == node_id]
     if nxt:
         lines += ["", "🔓 **Opens next:** " + ", ".join(nxt)]
-    if node_id in owned:
-        lines += ["", "✅ You own this node."]
+    if node_id in owned and have >= ranks:
+        lines += ["", "✅ You own this node." if ranks == 1 else "✅ Fully trained."]
         unlock = None
     else:
-        ok, why = SHIP_TREE.can_unlock(node_id, owned, c.ap)
+        if node_id in owned:
+            ok, why = c.ap >= cost, f"You need {cost:,} LP."
+        else:
+            ok, why = SHIP_TREE.can_unlock(node_id, owned, c.ap, cost)
         lines += ["", f"You have **{c.ap:,} LP**." + ("" if ok else f" {why.replace('AP', 'LP')}")]
-        unlock = NavButton("ship_unlock", node_id, label=f"Unlock · {cost:,} LP", emoji="🔓",
+        verb = f"Train rank {have + 1}" if ranks > 1 else "Unlock"
+        unlock = NavButton("ship_unlock", node_id, label=f"{verb} · {cost:,} LP", emoji="🔓",
                            style=discord.ButtonStyle.success, disabled=not ok)
     items = ([unlock] if unlock else []) + [NavButton("ship_board", label="Back to board", emoji="🚀"),
                                             NavButton("hub", **BACK)]

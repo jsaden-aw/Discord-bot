@@ -21,7 +21,8 @@ from game import universe as U
 from game.art import PCT_STATS, STAT_LABELS
 from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, ITEMS, PARTS, SYSTEMS
 from game.describe import ability_text
-from game.professions import PROF_INFO, PROF_TREES, SHIP_TREE, STARTING_PP, prof, unlock_prof, unlock_ship
+from game.professions import (PROF_INFO, PROF_TREES, SHIP_TREE, STARTING_PP, prof, ship_available, ship_price,
+                              ship_rank, ship_ranks, unlock_prof, unlock_ship)
 from game.skilltree import TREE
 
 log = logging.getLogger(__name__)
@@ -60,7 +61,8 @@ def _info(tree, nid: str) -> str:
 def tree_json(tree) -> dict:
     ship = tree is not TREE  # License and profession boards: each node says what it does in its desc
     return {
-        "regions": {rid: {"name": r["name"], "color": r.get("color", [200, 200, 200]), "label_pos": r.get("label_pos")}
+        "regions": {rid: {"name": r["name"], "color": r.get("color", [200, 200, 200]), "label_pos": r.get("label_pos"),
+                          "arc": r.get("arc")}
                     for rid, r in tree.regions.items()},
         "nodes": {nid: {"name": n["name"], "kind": n["kind"], "region": n["region"], "pos": n["pos"],
                         "cost": tree.cost(nid), "desc": n.get("desc", "") if ship else tree.describe(nid),
@@ -151,7 +153,9 @@ class WebServer:
         elif board == "licenses":
             owned = set(c.ship_nodes)
             ship = U.active_ship(c)
-            me = {"points": c.ap, "unit": "LP", "unlocked": sorted(owned), "available": SHIP_TREE.available(owned),
+            me = {"points": c.ap, "unit": "LP", "unlocked": sorted(owned), "available": ship_available(c),
+                  "prices": {nid: ship_price(c, nid) for nid in SHIP_TREE.nodes},
+                  "ranks": {nid: [ship_rank(c, nid), ship_ranks(nid)] for nid in SHIP_TREE.nodes if ship_ranks(nid) > 1},
                   "stats": _fmt_stats(U.ship_combat(c)), "capped": False, "max_licenses": 1,
                   "sub": f"Flying the {HULLS[ship['hull']]['name']}" if ship else "No ship yet",
                   "flyable": [h["name"] for k, h in HULLS.items() if U.can_fly(c, k)[0] and h.get("price")]}
@@ -262,7 +266,7 @@ class WebServer:
             "name": c.name, "title": c.title, "class_name": info["name"], "role": info["role"],
             "color": info["sprite"]["color"], "level": c.level, "sp": c.sp, "lp": c.ap, "gold": c.gold,
             "licenses": [CLASSES[k]["name"] for k in c.licenses],
-            "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(c.ship_nodes), len(SHIP_TREE.nodes)],
+            "board": {"skill": [len(c.unlocked), len(TREE.nodes)], "licenses": [len(set(c.ship_nodes)), len(SHIP_TREE.nodes)],
                       "professions": [sum(len((c.prof.get(k) or {}).get("unlocked", [1])) for k in PROF_TREES),
                                       sum(len(t.nodes) for t in PROF_TREES.values())]},
             "stats": _fmt_stats(c.stats()), "ship_stats": _fmt_stats(c.stats(True)) if U.active_ship(c) else None,

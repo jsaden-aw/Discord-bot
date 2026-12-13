@@ -41,6 +41,7 @@ WEAPON_VS = {"laser": {"s": 1.3, "a": 0.8, "h": 1.0},     # lasers burn shields,
 BLUEPRINTS: dict = _strip(_load("blueprints.json"))
 PROFESSIONS_RAW: dict = _load("professions.json")  # made by tools/gen_professions.py
 SHIP_BOARD_RAW: dict = _load("ship_board.json")  # made by tools/gen_shipboard.py
+LICENSE_PRICES_V3: dict = _load("license_prices_v3.json")  # License board prices before the v4 revamp (refunds)
 SHIP_BOARD_V1: dict = _load("ship_board_v1.json")  # the first ship board, kept to move old saves across
 SLOTS = ("weapon", "armor")  # gear you wear
 SHOP_TABS = ("weapon", "armor", "supply")  # supply = consumables, used between contract stages

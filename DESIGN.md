@@ -166,26 +166,40 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
 - **Reset board:** 250 Cr + 50 Cr × level refunds every SP spent and lets you pick a new starting class.
 
 ## License board (LP)
-- 101 nodes in trees around `ship_root` (`tools/gen_shipboard.py` → `data/ship_board.json`), one wedge per
-  region, each node with its own `cost` (64,150 LP for all of it):
-  - **Piloting**: Lancer (free), then Gunnery I-III (+ATK/TECH), Motion Prediction and Sharpshooter (ACC,
-    CRIT), Navigation and Evasive Maneuvering (SPD, EVA), Shield Operation, Armor Layering, Hull Upgrades,
-    Resistance Phasing, Capital Gunnery and Fleet Command (+8% / +12% to all ship stats).
-  - **Concord / Covenant / Compact**: frigate 300 → battlecruiser 600 → battleship 1,200 → marauder 2,000 →
-    titan 3,000 LP, with faction skills that count only in that faction's hulls (keys like
-    `concord.ship_hp`): Concord drones (each turn they hit a foe for a share of your attack stat) and tank,
-    Covenant damage, crits and Burn-Through (ignores DEF), Compact speed, evasion, Remote Repair (heals the
-    most damaged squadmate each turn) and Logistics Wing (squad damage reduction).
-  - **Modules / Rigs**: a gateway skill, then every T1 part (100 / 150 LP) with its T2 behind it (400 / 500),
-    the advanced rigs (700) and Fitting / Rigging Mastery (+1 slot, 2,000).
-  - **Industry / Exploration**: Prospector, Mule and Wayfinder (free) lead to the mining, transport and gas
-    tiers (300-1,500 LP) and yield, cargo and scan skills.
-  - Perks: `ship_hp/def/dmg/acc/crit/critdmg/spd/eva/res` add to your ship's fight stats
-    (`universe.ship_combat`); `drones`, `remote_repair`, `pierce`, `aura_guard` become fight passives in
-    ship fights (`universe.ship_passives`, `combat._ship_extras`).
-  - Free nodes (`"free"` in the board file) are owned by everyone. Saves from the first board (`lp_v` < 3) keep
-    their old licenses as the matching new nodes (a hull-class license gives all three factions' hulls of
-    that class), get the LP for every other old node back, and get the nodes for ships and parts they own.
+- 158 nodes in trees around `ship_root` (`tools/gen_shipboard.py` → `data/ship_board.json`; every position comes
+  from the generator, never by hand). Each region is a slice of the board (`arc` in the board file): its nodes
+  stay inside the slice and every branch runs outward from the centre. A spreading pass keeps nodes at least
+  5 board units apart. The web page draws the slice borders; both the web page and the Discord picture leave
+  out any name that would cover another name or node (zoom in to see it).
+- Prices are flat (no depth surcharge, 114,600 LP for the whole board): basic skills and T1 parts 100-150 LP,
+  T2 parts 400-500, T3 parts 1,200, piloting skills 150-600 (Capital Gunnery 1,500, Fleet Command 2,500), faction
+  hulls frigate 300 → battlecruiser 1,200 → battleship 2,500 → marauder 4,400 → titan 6,500, Fitting / Rigging
+  Mastery 2,000 / 3,000.
+- **Ranked skills** (`ranks`, `rank_cost` in the node): bought up to 5 times at 100 / 200 / 300 / 400 / 500 LP.
+  Each rank is one more copy of the node id in `c.ship_nodes`, so `perk()` counts it once per rank
+  (`professions.ship_rank / ship_price / ship_available / unlock_ship`). Most sit between a T1 part and its T2:
+  - Laser / Autocannon / Missile Specialization: +10% damage from that weapon family per rank (`laser_dmg`,
+    `gun_dmg`, `missile_dmg`, weighted by your weapon mix); Weapon Upgrades +3% for all weapons (`weapon_dmg`).
+  - Drone Specialization +10% drone damage (`drone_dmg`); Targeting Systems +2% ACC +1% CRIT; Shield
+    Management / Armor Compensation / Hull Rigging +5% to that HP layer (`shield_pct`, `armor_pct`, `hull_pct`);
+    Afterburner Mastery +2% EVA.
+  - Piloting: Gunnery Drills (+8 ATK/TECH), Hull Training (+80 HP), Capacitor Management (+10 capacitor, +1
+    recharge: `ship_cap`, `ship_cap_regen`). Industry: Mining Upgrades, Cargo Handling, Survey Analysis.
+- Regions:
+  - **Piloting**: Lancer (free), Gunnery I-III, Motion Prediction, Sharpshooter, Navigation, Evasive
+    Maneuvering, Shield Operation, Armor Layering, Hull Upgrades, Resistance Phasing, Capital Gunnery and Fleet
+    Command (+8% / +12% to all ship stats), plus the piloting ranks.
+  - **Concord / Covenant / Compact**: the faction hull line, the faction's role cruiser, and faction skills
+    that count only in that faction's hulls (keys like `concord.ship_hp`).
+  - **Modules / Rigs**: a gateway skill, then every T1 part, its ranked skill, T2 and T3; group licenses for
+    drones, capacitor warfare, electronic warfare and logistics; the advanced rigs; the Mastery slots.
+  - **Industry / Exploration**: Prospector, Mule and Wayfinder (free) lead to the mining, transport (blockade
+    runners included) and gas hulls, and yield, cargo and scan skills.
+- Perks: `ship_hp/def/dmg/acc/crit/critdmg/spd/eva/res/cap/cap_regen` add to your ship's fight stats
+  (`universe.ship_fight`); `drones`, `remote_repair`, `pierce`, `aura_guard` become fight passives.
+- Free nodes (`"free"` in the board file) are owned by everyone. Saves from the first board (`lp_v` < 3) keep
+  their old licenses as the matching new nodes and get the LP for every other old node back. Saves at `lp_v` 3
+  get back what they overpaid at the old prices (`data/license_prices_v3.json`) when they first load (`lp_v` 4).
 - The board is generated by `tools/gen_board.py` into `data/skill_tree.json`.
 - Characters from the old 37-node grid get their spent points back the first time they load.
 

@@ -1840,16 +1840,48 @@ def test_skill_board_pace():
     assert all(c.node_price(k) < THIRD_LICENSE_SP for k in TREE.keystones)  # no surcharge once you hold 3
 
 
-def test_license_sections_and_profession_boards_are_long_term():
-    import collections
-    from game.professions import LICENSE_SECTION_LP, LICENSE_SECTION_OVERRIDE, LICENSE_BASIC_LP, SHIP_TREE
-    totals = collections.Counter()
-    for n, node in SHIP_TREE.nodes.items():
-        totals[node.get("region")] += SHIP_TREE.cost(n)
-    for region, total in totals.items():  # about two weeks each; industrial and exploration hulls much less
-        assert abs(total - LICENSE_SECTION_OVERRIDE.get(region, LICENSE_SECTION_LP)) < 1000, region
-    assert SHIP_TREE.cost("lic_pulse_laser") <= LICENSE_BASIC_LP if "lic_pulse_laser" in SHIP_TREE.nodes else True
-    assert all(sum(t.cost(n) for n in t.nodes) >= 90 for t in PROF_TREES.values())
+def test_license_board_prices_layout_and_ranks():
+    import itertools
+    import math
+    from game.professions import SHIP_TREE as T, ship_available, ship_price, ship_rank, unlock_ship
+    # cheap to start: basic module licenses 100, Tech II 400; only the big hulls cost thousands
+    assert T.cost("lic_pulse_laser") == 100 and T.cost("lic_pulse_laser_t2") == 400
+    assert T.cost("sk_gunnery2") <= 300 and T.cost("lic_aegis_throne") >= 6000
+    # layout: every branch runs outward from the centre, and no two nodes sit on top of each other
+    r = {n: math.dist(v["pos"], (50, 50)) for n, v in T.nodes.items()}
+    assert all(r[n] > r[v["parent"]] for n, v in T.nodes.items() if v.get("parent"))
+    assert min(math.dist(T.nodes[a]["pos"], T.nodes[b]["pos"]) for a, b in itertools.combinations(T.nodes, 2)) > 5
+    for n, v in T.nodes.items():  # ...and each region stays in its own wedge
+        if v.get("parent") and v["parent"] != "ship_root":
+            assert T.nodes[v["parent"]]["region"] == v["region"], n
+    # a ranked license: 5 ranks at 100-500 LP, each +10% missile damage
+    c = pilot(5)
+    c.ap = 10_000
+    assert unlock_ship(c, "sk_combat_mods")[0] and unlock_ship(c, "lic_missile_launcher")[0]
+    ship = U.new_ship("lancer")
+    ship["upgrades"] = ["missile_launcher"]
+    c.ships, c.active_ship = [ship], 0
+    base = U.ship_combat(c)["str"]
+    paid = []
+    for _ in range(5):
+        price = ship_price(c, "rk_missile_spec")
+        ok, msg = unlock_ship(c, "rk_missile_spec")
+        assert ok, msg
+        paid.append(price)
+    assert paid == [100, 200, 300, 400, 500] and ship_rank(c, "rk_missile_spec") == 5
+    assert not unlock_ship(c, "rk_missile_spec")[0] and "rk_missile_spec" not in ship_available(c)
+    assert U.ship_combat(c)["str"] > base * 1.45
+    assert unlock_ship(c, "lic_missile_launcher_t2")[0]  # the ranked skill leads on to Tech II
+
+
+def test_license_revamp_refunds_overpaid_lp():
+    from game.data import LICENSE_PRICES_V3
+    from game.professions import refund_license_prices
+    c = pilot(5)
+    c.ship_nodes += ["sk_combat_mods", "lic_pulse_laser", "lic_pulse_laser_t2"]
+    c.ap = 0
+    back = refund_license_prices(c, LICENSE_PRICES_V3)
+    assert back == LICENSE_PRICES_V3["lic_pulse_laser_t2"] - 400 and c.ap == back
 
 
 def test_capitals_are_crafted_and_insurance_is_a_sink():
