@@ -46,7 +46,8 @@
           "market",
           "shipyard",
           "industry"
-        ]
+        ],
+        "blurb": "The Concord's fortress-yard. Every titan the Concord ever launched was laid down in these docks, and the queue for a berth is measured in years."
       },
       {
         "id": "halcyon_academy",
@@ -56,7 +57,8 @@
           "guild",
           "market",
           "clone"
-        ]
+        ],
+        "blurb": "Where the Concord teaches its pilots to fly by the book. The book is long. Cadets who fail out tend to turn up in Compact space."
       }
     ],
     "sites": [],
@@ -118,7 +120,8 @@
           "market",
           "shipyard",
           "industry"
-        ]
+        ],
+        "blurb": "The loudest trading floor in the Reach. Prices change faster than the screens can draw them, and every corporation has a desk here."
       },
       {
         "id": "aurel_consulate",
@@ -127,7 +130,8 @@
         "services": [
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "The Compact's embassy in Concord space: half diplomats, half smugglers, and nobody's quite sure which half is which."
       }
     ],
     "sites": [
@@ -203,7 +207,8 @@
           "outfit",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "A rusted freight hub hanging off a gas giant's moon. Mercs sign on here, haulers refuel here, and nobody asks where your ship came from."
       },
       {
         "id": "teshra_customs",
@@ -212,7 +217,8 @@
         "services": [
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "A Concord customs post that inspects every third ship. Which third depends on who's on shift and what they were paid."
       }
     ],
     "sites": [],
@@ -269,7 +275,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "The Concord's memory. Every contract, every clone record and every debt in the Reach is filed here, twice."
       },
       {
         "id": "verity_dig",
@@ -279,7 +286,8 @@
           "merc",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "An excavation into a buried colony nobody can date. The diggers say the walls hum at night. The Concord says they don't."
       }
     ],
     "sites": [
@@ -355,7 +363,8 @@
           "refinery",
           "industry",
           "shipyard"
-        ]
+        ],
+        "blurb": "A refinery the size of a moon, run by the Concord and fed by anyone with ore. The furnaces have not gone cold in three hundred years."
       },
       {
         "id": "kessra_smelters",
@@ -364,7 +373,8 @@
         "services": [
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "Independent smelters working in the Complex's shadow, cheaper and faster, and much less careful about where the ore came from."
       }
     ],
     "sites": [
@@ -433,7 +443,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "A border post on the ice field, flying no flag. Both sides drink here, and both sides pretend not to see each other."
       }
     ],
     "sites": [
@@ -504,7 +515,8 @@
           "clone",
           "market",
           "industry"
-        ]
+        ],
+        "blurb": "The unfinished spire itself. Whole decks are still sealed, and some of the old AI cores still answer when you knock."
       },
       {
         "id": "hollow_yard",
@@ -514,7 +526,8 @@
           "guild",
           "market",
           "outfit"
-        ]
+        ],
+        "blurb": "A Compact salvage yard stripping the spire one deck at a time. They pay well for parts and better for silence."
       }
     ],
     "sites": [
@@ -583,7 +596,8 @@
           "guild",
           "clone",
           "market"
-        ]
+        ],
+        "blurb": "Habitat rings full of orchards and greenhouses, built over a smugglers' warehouse district three decks deep."
       },
       {
         "id": "rosemark_docks",
@@ -592,7 +606,8 @@
         "services": [
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "No-questions docks where cargo changes hands and labels. The Concord has raided them four times and found nothing each time."
       }
     ],
     "sites": [
@@ -663,7 +678,8 @@
           "market",
           "shipyard",
           "industry"
-        ]
+        ],
+        "blurb": "The Free Compact's great market. Any flag can trade here, any price is a starting offer, and every deal is final."
       },
       {
         "id": "rose_court",
@@ -672,7 +688,8 @@
         "services": [
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "The captains' council meets here, when it meets. A captain with a ship and a vote is a king; without the ship, just a voter."
       }
     ],
     "sites": [],
@@ -731,7 +748,8 @@
           "clone",
           "market",
           "industry"
-        ]
+        ],
+        "blurb": "The last lit beacon before the border. Convoys gather here to run the gap together, and not every convoy that leaves comes back."
       },
       {
         "id": "convoy_yard",
@@ -740,7 +758,8 @@
         "services": [
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "Where the convoys are made up: haulers, escorts and a lot of arguing about who pays for the escorts."
       }
     ],
     "sites": [
@@ -813,7 +832,8 @@
           "outfit",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "The homesteaders' meeting hall. They came out here for freedom; now they mostly argue about tariffs and the Compact's cut."
       }
     ],
     "sites": [
@@ -887,7 +907,8 @@
           "outfit",
           "market",
           "industry"
-        ]
+        ],
+        "blurb": "The Free Port at the edge of law. Reaver crews refit here between raids, and the harbourmaster only checks that your docking fee clears."
       },
       {
         "id": "black_rose",
@@ -896,7 +917,8 @@
         "services": [
           "market",
           "merc"
-        ]
+        ],
+        "blurb": "A bar with a station attached. Contracts here are written on napkins, paid in cash, and never, ever discussed."
       }
     ],
     "sites": [
@@ -964,7 +986,8 @@
           "guild",
           "clone",
           "market"
-        ]
+        ],
+        "blurb": "A forward outpost on the Compact-Covenant front. The hull has been patched so often that no original plate is left."
       }
     ],
     "sites": [
@@ -1037,7 +1060,8 @@
           "market",
           "refinery",
           "industry"
-        ]
+        ],
+        "blurb": "Covenant foundries pouring armour plate day and night. Workers here are paid in scrip and absolution."
       },
       {
         "id": "cinder_camp",
@@ -1047,7 +1071,8 @@
           "merc",
           "clone",
           "market"
-        ]
+        ],
+        "blurb": "The slag heaps' camp, where foundry hands, deserters and drifters live off what the furnaces throw away."
       }
     ],
     "sites": [
@@ -1121,7 +1146,8 @@
           "market",
           "industry",
           "shipyard"
-        ]
+        ],
+        "blurb": "The greatest of the cathedral-ships, permanently in orbit over the burned world. Its choir has sung the same hymn for three centuries."
       },
       {
         "id": "pilgrims_rest",
@@ -1130,7 +1156,8 @@
         "services": [
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "A waystation for pilgrims come to see the fire. They pay in prayer and coin; the Covenant accepts both."
       }
     ],
     "sites": [
@@ -1198,7 +1225,8 @@
           "market",
           "shipyard",
           "industry"
-        ]
+        ],
+        "blurb": "The Covenant's inner sanctum. No clone vat has ever been allowed aboard, and every pilot who docks here gets only one life."
       },
       {
         "id": "ash_hospice",
@@ -1207,7 +1235,8 @@
         "services": [
           "clone",
           "market"
-        ]
+        ],
+        "blurb": "A hospice that keeps a clone vat in the basement, against every Covenant law. The Covenant pretends not to know. Everyone else is grateful."
       }
     ],
     "sites": [],
@@ -1266,7 +1295,8 @@
           "merc",
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "A watchtower bristling with sensors, all pointed at Concord space. The Covenant's long war is planned in its war room."
       },
       {
         "id": "vigil_refuge",
@@ -1276,7 +1306,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "A refuge for travellers caught between the watchtowers. It keeps a clone bay running for the ones who don't make it."
       }
     ],
     "sites": [
@@ -1349,7 +1380,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "Miners who outstayed their contracts and stayed for good. The rock is rich, the patrols are thin and the coffee is terrible."
       },
       {
         "id": "morrow_mission",
@@ -1358,7 +1390,8 @@
         "services": [
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "A Covenant mission come to save the miners' souls. The miners mostly want them to stop blocking the ore chutes."
       },
       {
         "id": "morrow_survey",
@@ -1367,7 +1400,8 @@
         "services": [
           "guild",
           "clone"
-        ]
+        ],
+        "blurb": "A Concord survey outpost charting the belts, and quietly filing claims on all of them."
       }
     ],
     "sites": [
@@ -1435,7 +1469,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "The station the truce was signed on. Concord and Covenant officers share its bar, and a gun on the table ends the drink."
       }
     ],
     "sites": [
@@ -1506,7 +1541,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "The wreck of a colony ship, pressurised again by squatters. It drifts around a dead star, and nobody owns it for long."
       }
     ],
     "sites": [
@@ -1579,7 +1615,8 @@
           "clone",
           "market",
           "refinery"
-        ]
+        ],
+        "blurb": "The last relay before the dark. Pilots leave their names on its hull before flying on, and the hull is very full."
       }
     ],
     "sites": [
@@ -1645,7 +1682,8 @@
           "merc",
           "guild",
           "market"
-        ]
+        ],
+        "blurb": "A den carved into black glass. The Sleeper drones drift past its windows every night, and the regulars have stopped looking up."
       }
     ],
     "sites": [

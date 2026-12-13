@@ -39,6 +39,7 @@ from game import pos as P
 from game import security as SEC
 from game import juno as JR
 from game import beacon as BC
+from game import lore as LORE
 from game import colony as COL
 from game import incursion as INC
 from game import invasion as INV
@@ -221,6 +222,7 @@ def alerts(now: float) -> list[str]:
         out.append(inc["news"][0]["text"])
     for e in sorted(MK.events(now), key=lambda e: -e["start"])[:4]:
         out.append(("📈 " if e["kind"] == "shortage" else "📉 ") + e["headline"])
+    out.append("🗨️ " + LORE.rumour(random.Random(int(now // 600))))  # a new rumour every 10 minutes
     return out
 
 
@@ -482,7 +484,8 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
     help_g = [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
               NavButton("earn", label="How to earn", emoji="💰"),
               NavButton("how", label="How to play", emoji="📖"),
-              NavButton("prof_howto", "", label="Profession guides", emoji="📘")]
+              NavButton("prof_howto", "", label="Profession guides", emoji="📘"),
+              NavButton("codex", label="Codex of the Reach", emoji="📜")]
     out = {"missions": missions, "trade": trade, "industry": industry, "ships": ships, "pilot": pilot_g,
            "help": help_g}
     return {k: v for k, v in out.items() if v}
@@ -637,6 +640,8 @@ def _space_screen(bot, user, c, note):
     else:
         ctl = U.controller(bot.db.influence(c.location))
         head = [f"## {s['name']}", f"-# In space · security {U.sec_label(s['sec'])} · held by {U.owner_name(ctl)}"]
+        if s.get("blurb"):
+            head.append(f"> {s['blurb']}")
         if U.territory_note(c):
             head.append(U.territory_note(c))
     head.append(f"📍 You're at **{at['name']}**." if at else "📍 You're drifting between sites.")
@@ -1428,3 +1433,24 @@ async def _log(interaction, arg):
     if not c:
         return await show(interaction, lambda: hub_screen(bot, interaction.user))
     await show(interaction, lambda: mission_log_screen(bot, c))
+
+
+def codex_screen(key: str | None = None) -> dict:
+    """📜 The Codex of the Reach: the setting's history, one entry at a time."""
+    entries = LORE.entries()
+    key = key if key in LORE.CODEX else entries[0][0]
+    emoji, title, text = LORE.CODEX[key]
+    opts = [discord.SelectOption(label=t, value=k, emoji=e, default=k == key) for k, e, t, _ in entries]
+    view = nav_view(NavSelect("codex", opts, placeholder="Read another entry…", row=0),
+                    NavButton("grp", "help", label="Help", emoji="🗺️", row=1),
+                    NavButton("hub", label="Back", emoji="⬅️", row=1))
+    footer = f"-# Codex of the Reach · {list(LORE.CODEX).index(key) + 1}/{len(entries)}"
+    return embed_screen(f"{emoji} {title}", text + "\n\n" + footer, view, None, LORE_COLOR)
+
+
+LORE_COLOR = discord.Color.from_rgb(200, 170, 110)
+
+
+@action("codex")
+async def _codex(interaction: discord.Interaction, arg: str):
+    await show(interaction, lambda: codex_screen(arg or None))

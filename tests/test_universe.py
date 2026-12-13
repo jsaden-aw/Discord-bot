@@ -3859,3 +3859,15 @@ def test_landing_party_members_join_from_space_not_a_station():
     in_space(mate, "redline")
     lead.site = "colony:x"
     assert PARTY.catch_up(mate, lead, foot=False) is None and mate.site == "colony:x" and not mate.docked
+
+
+def test_codex_and_station_lore():
+    import cogs.menu as M
+    from game import lore as LORE
+    from game.data import STATIONS
+    assert all(st.get("blurb") for st in STATIONS.values() if not st.get("pos_id")), "every station has a description"
+    for key in LORE.CODEX:
+        s = M.codex_screen(key)
+        assert len(s["embed"].description) < 4000 and len(s["view"].children) == 3
+    assert M.codex_screen("nope")["embed"].title == M.codex_screen(None)["embed"].title
+    assert any(a.startswith("🗨️ Rumour") for a in M.alerts(0))

@@ -276,3 +276,9 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
   catch up at the site, not a station) against the invasion's Xeno and the Brood Queen (toughness 1.2).
   Dying there is a death on foot: the ship is flown to the clone.
 - The queen's killers: 25,000 Cr, then 45% a Xeno exotic plan, else 50% a blueprint at level +10.
+
+## Lore (`game/lore.py`)
+- The 📜 **Codex of the Reach** (Help group → Codex): 12 entries on the setting (the Gate, the three powers,
+  clones, gates, Reavers, rogue drones, Sleepers, the Xeno, wormhole space, Port Calder).
+- Every station has a description (`blurb` in universe.json), shown when docked; systems' descriptions now show
+  in space too. The 📰 ticker carries a rotating rumour (a new one every 10 minutes).
