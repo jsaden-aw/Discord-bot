@@ -1328,6 +1328,8 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
     path = route(c.location, dest)
     if not path:
         return False, "You're already there." if path == [] else "No gate route there."
+    if afk_ganked(c, now):
+        return False, GANK_MSG
     cost = jump_cost(c) * len(path)
     if c.gold < cost:
         return False, f"Fuel for {len(path)} jump{'s' if len(path) > 1 else ''} costs **{cost} Cr**; you have {c.gold}."
@@ -1679,6 +1681,8 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
         return False, "Nothing there any more."
     if c.site == site_id:
         return False, f"You're already at {target['name']}."
+    if afk_ganked(c, now):
+        return False, GANK_MSG
     note = stop_afk(c, now, random.Random())
     if c.ambush:  # pirates found your rig: no warping off until you've fought them
         return True, note
@@ -2101,6 +2105,38 @@ WH_PP = 0.25  # Exploration PP per wormhole jumped
 AFK_GAME_MINUTES = 7.5  # auto-mining earns one played mining game's worth every this many minutes...
 AFK_GAME_POINTS = 11  # ...a decent player's game: about 11 richness points (x laser unit) over 8 cycles
 AFK_MAX_HOURS = 4  # the lasers shut down after this long: come back and restart them
+GANK_MIN_MINUTES = 20  # outside high-sec, gankers can find an auto-mining rig, but never in its first 20 minutes
+GANK_MSG = ("🚨 **Pirates have your mining rig tackled!** You can't warp, jump or dock until you deal with them: "
+            "press ⚔️ **Fight the gankers** when you're ready.")
+
+
+def gank_at(c, start: float, rng: random.Random) -> float | None:
+    """When gankers will jump an auto-mining run started now, or None if they won't (high-sec, or not before the
+    lasers shut down). Pirates find an unattended rig at the same rate they'd find you playing the mining game,
+    but never sooner than GANK_MIN_MINUTES."""
+    sec = system(c).get("sec", 1.0)
+    if not in_wormhole(c) and sec >= 0.5:
+        return None
+    step = AMBUSH_RATE if in_wormhole(c) else threat_step(c)
+    if step <= 0:
+        return None
+    survive_game = 1.0
+    for k in range(1, (c.game or {}).get("cycles", 8) + 1):
+        survive_game *= max(0.0, 1 - k * step)
+    if survive_game <= 0:
+        minutes = GANK_MIN_MINUTES
+    else:
+        per_minute = survive_game ** (1 / AFK_GAME_MINUTES)  # chance the rig goes unnoticed for another minute
+        minutes = max(GANK_MIN_MINUTES, math.log(max(1e-12, rng.random())) / math.log(per_minute))
+    if minutes >= AFK_MAX_HOURS * 60:
+        return None
+    return start + minutes * 60
+
+
+def afk_ganked(c, now: float) -> bool:
+    """Gankers have tackled this pilot's auto-mining rig (the lasers are stopped and they can't leave)."""
+    run = c.mining
+    return bool(run and run.get("afk") and run.get("gank_at") and now >= run["gank_at"])
 
 
 def afk_units(c, now: float) -> int:
@@ -2108,7 +2144,8 @@ def afk_units(c, now: float) -> int:
     run = c.mining
     if not run or not run.get("afk"):
         return 0
-    minutes = min(max(0.0, now - run["start"]) / 60, AFK_MAX_HOURS * 60)
+    end = min(now, run["gank_at"]) if run.get("gank_at") else now  # the lasers stop when gankers tackle you
+    minutes = min(max(0.0, end - run["start"]) / 60, AFK_MAX_HOURS * 60)
     return int(minutes / AFK_GAME_MINUTES * AFK_GAME_POINTS * run["cycles"] / 8 * run["unit"])
 
 
@@ -2130,6 +2167,7 @@ def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
     if not run or not run.get("afk"):
         return ""
     want = afk_units(c, now)
+    ganked = afk_ganked(c, now)
     c.mining = None
     if c.location != run["system"] or not active_ship(c):
         return ""
@@ -2141,7 +2179,10 @@ def stop_afk(c, now: float, rng: random.Random | None = None) -> str:
     ore = COMMODITIES[run["ore"]]
     note = (f"⛏️ Auto-mining stopped: **{got:,} {ore['name']}** went into your hold"
             + (" (it's full)" if got < want else "") + ".")
-    if rng and afk_ambushed(c, run, now, rng):
+    if ganked:  # they've been sitting on you: the fight starts now, no slipping away first
+        c.ambush = dict(ambush_site(c, "ambush"), name="Gankers on your mining rig", gank=True)
+        note += "\n🚨 **You turn to face the gankers.**"
+    elif "gank_at" not in run and rng and afk_ambushed(c, run, now, rng):  # high-sec (and runs from before gankers)
         c.ambush = ambush_site(c, "ambush")
         note += "\n🚨 **Pirates found your unattended rig!** You're tackled: fight your way out."
     return note

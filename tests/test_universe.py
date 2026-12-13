@@ -3893,3 +3893,38 @@ def test_bot_starts_and_loads_every_extension(tmp_path, monkeypatch):
         finally:
             await b.web.stop()
     assert asyncio.run(boot()) == set(B.EXTENSIONS)
+
+
+def test_gankers_tackle_afk_miners_outside_highsec(tmp_path):
+    import time as _t
+    from cogs.raids import gank_alerts
+    from game import minigames as G
+    db = Database(str(tmp_path / "gank.db"))
+    now = _t.time()
+    hi = pilot(30, ship=True)
+    in_space(hi, "teshra", "belt:veldite")
+    G.start_afk(hi, U.here(hi, now), now, random.Random(1))
+    assert hi.mining["gank_at"] is None, "no gankers in high-sec"
+    c = pilot(30, ship=True)
+    c.user_id = 7
+    belt = "scordane"  # no Mining license needed
+    in_space(c, "morrows_rest", f"belt:{belt}")
+    seen = [U.gank_at(c, now, random.Random(i)) for i in range(200)]
+    hits = [t for t in seen if t]
+    assert hits and min(hits) >= now + U.GANK_MIN_MINUTES * 60, "never in the first 20 minutes"
+    ok, msg = G.start_afk(c, U.here(c, now), now, random.Random(1))
+    assert ok and "Gankers" in msg
+    c.mining["gank_at"] = gank = now + 1800
+    assert not U.afk_ganked(c, gank - 1) and U.afk_ganked(c, gank + 1)
+    assert U.afk_units(c, gank + 3600) == U.afk_units(c, gank), "the lasers stop when they tackle you"
+    ok, msg = U.warp(c, f"gate:{SYSTEMS['morrows_rest']['gates'][0]}", gank + 60)
+    assert not ok and "tackled" in msg and c.mining, "no warping off"
+    assert not U.travel(c, "teshra", gank + 60)[0]
+    db.save(c)
+    alerts = gank_alerts(db, gank + 60)
+    assert [uid for uid, _ in alerts] == [7] and "Fight the gankers" in alerts[0][1]
+    assert not gank_alerts(db, gank + 120), "one message per rig"
+    c = db.get(7)
+    note = U.stop_afk(c, gank + 600, random.Random(1))  # the Fight button
+    assert c.mining is None and c.cargo.get(belt, 0) > 0
+    assert c.ambush and c.ambush["gank"] and c.ambush["ambush"] and "gankers" in note

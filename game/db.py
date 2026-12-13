@@ -555,6 +555,12 @@ class Database:
         return t if t and t["owner"] == c.user_id and online(t) else None
 
     # ---------------------------------------------------------------- who's where
+    def afk_miners(self) -> list[Character]:
+        """Every pilot with lasers on auto-mine (for the gank alerts)."""
+        rows = self.conn.execute("SELECT user_id FROM characters WHERE state LIKE ?", ('%"afk": true%',)).fetchall()
+        out = [self.get(uid) for (uid,) in rows]
+        return [c for c in out if c and c.mining and c.mining.get("afk")]
+
     def pilots_in(self, location: str, exclude: int | None = None) -> list[Character]:
         """Everyone in a system (docked or in space)."""
         rows = self.conn.execute("SELECT user_id FROM characters WHERE state LIKE ?",

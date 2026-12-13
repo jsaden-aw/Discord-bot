@@ -99,7 +99,7 @@ class LobbyView(discord.ui.View):
         self.tried_escape = False
         self.party_note: str | None = None  # who came along from the leader's party, and who couldn't
         self.remove_item(self.join)  # squads are parties now (👥 Party): fights start straight away
-        if not (site and site.get("ambush")):
+        if not (site and site.get("ambush")) or site.get("gank"):  # gankers: no slipping away first
             self.remove_item(self.warp_off)
             self.remove_item(self.start)
 
@@ -119,7 +119,9 @@ class LobbyView(discord.ui.View):
         elif self.site and self.site.get("ambush"):
             lc = self.cog.bot.db.get(self.leader.id)
             odds = U.escape_chance(lc, self.site) if lc else 0
-            run = ("-# The escape attempt failed: the fight is on.\n" if self.tried_escape else
+            run = ("-# They've had you tackled for a while: no slipping away now. 💨 **Warp out** during the fight "
+                   "if they're not scrambling you.\n" if self.site.get("gank") else
+                   "-# The escape attempt failed: the fight is on.\n" if self.tried_escape else
                    f"-# {self.leader.display_name} can press 💨 **Warp off** to try to escape: **{odds:.0%}** chance "
                    "(small hulls, an afterburner, a warp accelerator and Navigation training help). Fail and the "
                    "fight starts at once.\n")
@@ -436,7 +438,8 @@ class BattleCog(commands.Cog):
         except discord.HTTPException:
             self.busy.discard(user.id)
             return False, "I can't post in this channel. Check my permissions (Send Messages, Attach Files)."
-        if site and site.get("ambush"):  # a few seconds to try to warp off
+        if site and site.get("ambush") and not site.get("gank"):  # a few seconds to try to warp off (gankers
+            # have been sitting on a tackled rig: you chose when to fight, so it starts now)
             view.launch_at = int(time.time()) + AMBUSH_SECONDS
             view.start_timer()
         else:  # no lobby: the fight starts now, with whoever from your party has caught up
@@ -606,6 +609,8 @@ class BattleCog(commands.Cog):
         """Pirates jumped this player: post a short distress lobby that launches by itself. Returns a note."""
         ok, msg = await self.open_lobby(interaction.channel, interaction.user, interaction, menu=True, site=site,
                                         seconds=AMBUSH_SECONDS)
+        if ok and site.get("gank"):
+            return f"⚔️ **{site['name']}:** the fight is on in the channel, with any party members in the system."
         if ok:
             return (f"🚨 **{site['name']}!** The fight is in the channel and starts in {AMBUSH_SECONDS} seconds: "
                     "squadmates in this system can still join, or press 💨 **Warp off** there to try to escape.")

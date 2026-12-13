@@ -208,14 +208,17 @@ def start_afk(c, site: dict, now: float, rng: random.Random) -> tuple[bool, str]
     ok, msg = start_mine(c, site, rng)  # same checks and the same laser strength as playing
     if not ok:
         return False, msg
+    gank = U.gank_at(c, now, rng)  # outside high-sec, when gankers will find the rig (None: they won't)
     g, c.game = c.game, None
     c.mining = {"afk": True, "site": g["site"], "system": c.location, "ore": g["ore"], "start": now,
-                "unit": g["unit"], "cycles": g["cycles"], "belt": g["belt"]}
+                "unit": g["unit"], "cycles": g["cycles"], "belt": g["belt"], "gank_at": gank}
     rate = round(60 / U.AFK_GAME_MINUTES * U.AFK_GAME_POINTS * g["cycles"] / 8 * g["unit"])
     return True, (f"🤖 Lasers on auto-mine at **{g['name']}**: about **{rate:,} {COMMODITIES[g['ore']]['name']}** an hour "
                   f"(playing the mining game is several times faster). They run up to {U.AFK_MAX_HOURS} hours; stop "
-                  "them or warp off to bank the ore." + (" ⚠️ Pirates can find an unattended rig out here."
-                                                       if U.threat_step(c) > 0 else ""))
+                  "them or warp off to bank the ore." + (
+                      " ⚠️ **Gankers hunt unattended rigs out here.** If they find you, the lasers stop, you're "
+                      "tackled, and you'll get a message: come back and fight them." if gank or U.sec_band(U.system(c)) != "high"
+                      else " ⚠️ Pirates can find an unattended rig out here." if U.threat_step(c) > 0 else ""))
 
 
 def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:

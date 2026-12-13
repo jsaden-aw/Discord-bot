@@ -282,3 +282,11 @@ tacklers' scram points (`universe.SCRAMBLERS`) beat your Warp Core Stabilizers (
   clones, gates, Reavers, rogue drones, Sleepers, the Xeno, wormhole space, Port Calder).
 - Every station has a description (`blurb` in universe.json), shown when docked; systems' descriptions now show
   in space too. The 📰 ticker carries a rotating rumour (a new one every 10 minutes).
+
+## Gankers on auto-miners (`universe.gank_at`, `cogs/raids.gank_watch`)
+- Outside high-sec (and in wormholes), starting auto-mining rolls `gank_at`: when pirates find the rig, at the
+  mining-game ambush rate, never before 20 minutes, or never if past the 4-hour shutdown.
+- From `gank_at` the lasers stop (`afk_units` is capped there) and the pilot can't warp, jump or travel
+  (`afk_ganked`). A once-a-minute loop DMs them once. The belt button becomes ⚔️ **Fight the gankers**: it banks
+  the ore cut before the gank and starts the fight (`gank` site: no pre-fight warp-off, starts at once, party joins).
+- High-sec auto-mining keeps the old rule (a chance of pirates when you stop).

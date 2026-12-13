@@ -652,7 +652,11 @@ def _space_screen(bot, user, c, note):
                     f"level {U.ship_level(c)}: {dot} **{word}** for it solo (squads make it easier).")
         head += U.site_intel(c, at, at["level"], s)
     run = c.mining if c.mining and c.mining.get("afk") else None
-    if run and at and run["site"] == at["id"]:
+    if run and U.afk_ganked(c, now):
+        head.append(f"{U.GANK_MSG} Your lasers stopped when they jumped you, with **{U.afk_units(c, now):,} "
+                    f"{COMMODITIES[run['ore']]['name']}** cut: it goes into your hold when you turn to fight. "
+                    "Bring your 👥 party if you can: members in the system join the fight.")
+    elif run and at and run["site"] == at["id"]:
         ends = int(run["start"] + U.AFK_MAX_HOURS * 3600)
         head.append(f"🤖 **Auto-mining** {COMMODITIES[run['ore']]['name']}: about **{U.afk_units(c, now):,}** cut so far "
                     f"(banked when you stop or warp off; the lasers shut down <t:{ends}:R>).")
@@ -747,7 +751,10 @@ def _space_screen(bot, user, c, note):
                                    emoji="🌀", style=discord.ButtonStyle.success, row=1))
         elif k in ("belt", "ore"):
             playing = bool(c.game) and c.game["site"] == at["id"]
-            if run and run["site"] == at["id"]:
+            if run and run["site"] == at["id"] and U.afk_ganked(c, now):
+                items.append(NavButton("afk_stop", label="Fight the gankers", emoji="⚔️",
+                                       style=discord.ButtonStyle.danger, row=1))
+            elif run and run["site"] == at["id"]:
                 items.append(NavButton("afk_stop", label="Stop auto-mining and bank the ore", emoji="🤖",
                                        style=discord.ButtonStyle.success, row=1))
             else:
