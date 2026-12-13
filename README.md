@@ -53,8 +53,10 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 🚀 **License board** (on the station screen next to the Skill board): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
      speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:
-     🛡️ Concord tanks and launches combat drones, 🔥 Covenant hits hardest, 🪽 Compact is fast and
-     remote-repairs the squad. Pick a node to see what it does and unlock it.
+     🛡️ Concord has lasers, armor and remote repair, 🔥 Covenant autocannons, drones and the hardest hits,
+     🪽 Compact missiles, shields and speed. Each faction also has a ranked skill per hull size (Concord
+     Frigate, Concord Cruiser ... Concord Titan) that boosts those specialities in those hulls. Ranked skills
+     can be bought 5 times. Pick a node to see what it does and unlock it.
    - **Three kinds of points:** 🧠 **SP** (skill points) from **ground missions** buys 🧠 **Skill board** nodes
      (every SP spent there also raises your level); ✨ **LP** from **ship fights** buys 🚀 **License board**
      nodes; 🛠️ **PP** (profession points) from **corp jobs** buys profession board nodes.

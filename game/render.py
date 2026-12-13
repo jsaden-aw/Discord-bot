@@ -463,7 +463,7 @@ def _region_label_xy(tree, rid: str, d: ImageDraw.ImageDraw, f) -> tuple[float, 
             x, y = mid + dx * dist - dy * nudge, mid + dy * dist + dx * nudge
             box = d.textbbox((x, y), text, font=f, anchor="mm")
             shift_x = max(0, 10 - box[0]) - max(0, box[2] - (BOARD - 10))  # keep it on the board
-            shift_y = max(0, 70 - box[1]) - max(0, box[3] - (BOARD - 60))
+            shift_y = max(0, 125 - box[1]) - max(0, box[3] - (BOARD - 90))  # clear of the title and legend bars
             x, y = x + shift_x, y + shift_y
             box = (box[0] + shift_x, box[1] + shift_y, box[2] + shift_x, box[3] + shift_y)
             hits = sum(_hits(box, b) for b in boxes)

@@ -1053,8 +1053,8 @@ def _in_hull(c, hull):
 
 
 def test_each_faction_has_its_own_ship_style():
-    """Concord tanks and runs drones, Covenant hits hardest, Compact is fast and repairs the squad. Their perks
-    count only in that faction's hulls."""
+    """Concord: lasers, armor and remote repair. Covenant: autocannons, drones, the hardest hits. Compact: missiles,
+    shields and speed. Their perks count only in that faction's hulls."""
     from game.professions import SHIP_TREE, grant_ship_node
 
     def fighter(hull, region):
@@ -1066,11 +1066,12 @@ def test_each_faction_has_its_own_ship_style():
         return before, (U.ship_combat(c), U.ship_passives(c))
 
     (s0, p0), (s1, p1) = fighter("halberd", "concord")
-    assert p1["drones"] > 0 and s1["hp"] > s0["hp"] and s1["def"] > s0["def"]
+    assert p1["remote_repair"] > 0 and s1["armor"] > s0["armor"] * 1.15 and s1["def"] > s0["def"]
+    assert s1["str"] > s0["str"]  # lasers
     (s0, p0), (s1, p1) = fighter("cinder", "covenant")
-    assert s1["str"] > s0["str"] and s1["crit"] > s0["crit"] and p1["pierce"] > 0
+    assert s1["str"] > s0["str"] and s1["crit"] > s0["crit"] and p1["pierce"] > 0 and p1["drones"] > 0
     (s0, p0), (s1, p1) = fighter("gadfly", "compact")
-    assert p1["remote_repair"] > 0 and s1["spd"] > s0["spd"] and s1["eva"] > s0["eva"]
+    assert s1["shield"] > s0["shield"] * 1.15 and s1["spd"] > s0["spd"] and s1["eva"] > s0["eva"]
     (s0, p0), (s1, p1) = fighter("cinder", "concord")  # Concord perks in a Covenant hull: nothing
     assert p1 == p0 and s1 == s0
 
@@ -1091,14 +1092,16 @@ def test_drones_and_remote_repair_work_in_ship_fights():
     from game import combat as C
     from game.data import ENEMIES
     from game.professions import grant_ship_node
-    c = _in_hull(pilot(12, ship=True), "gadfly")
-    for n in ("con_drones2", "cmp_rr1"):
+    c = _in_hull(pilot(12, ship=True), "penitent")
+    for n in ("cov_zealot2", "con_drones"):  # Covenant drones, Concord remote repair
         grant_ship_node(c, n)
     me = C.Fighter.from_character(c, in_ship=True)
-    assert "drones" not in me.passives and me.passives["remote_repair"] > 0  # Concord drones: not in a Gadfly
+    assert me.passives["drones"] > 0 and "remote_repair" not in me.passives  # Concord repair: not in a Penitent
     _in_hull(c, "halberd")
     me = C.Fighter.from_character(c, in_ship=True)
-    assert me.passives["drones"] > 0 and "remote_repair" not in me.passives
+    assert me.passives["remote_repair"] > 0 and "drones" not in me.passives
+    _in_hull(c, "penitent")
+    me = C.Fighter.from_character(c, in_ship=True)
     foe = C.Fighter.from_enemy(ENEMIES[0])
     log = []
     C._ship_extras(me, [me], [foe], log, random.Random(1), {})
@@ -1872,6 +1875,23 @@ def test_license_board_prices_layout_and_ranks():
     assert not unlock_ship(c, "rk_missile_spec")[0] and "rk_missile_spec" not in ship_available(c)
     assert U.ship_combat(c)["str"] > base * 1.45
     assert unlock_ship(c, "lic_missile_launcher_t2")[0]  # the ranked skill leads on to Tech II
+
+
+def test_faction_hull_skills_boost_only_that_faction_and_size():
+    from game.professions import grant_ship_node, unlock_ship
+    c = _in_hull(pilot(20, ship=True), "halberd")
+    grant_ship_node(c, "lic_rampart")
+    c.ap = 100_000
+    base = U.ship_combat(c)
+    for _ in range(5):
+        assert unlock_ship(c, "hs_concord_1")[0]
+    after = U.ship_combat(c)
+    assert after["str"] > base["str"] * 1.2 and after["armor"] > base["armor"] * 1.2  # +25% lasers and armor
+    _in_hull(c, "rampart")  # a Concord battlecruiser: the frigate skill doesn't count there
+    cruiser = U.ship_combat(c)
+    for _ in range(5):
+        assert unlock_ship(c, "hs_concord_2")[0]
+    assert U.ship_combat(c)["str"] > cruiser["str"] * 1.2
 
 
 def test_license_revamp_refunds_overpaid_lp():

@@ -4,9 +4,11 @@ Run from the project folder:  .venv\\Scripts\\python.exe tools\\gen_shipboard.py
 
 The board is a set of trees growing out of the centre, one wedge per region:
   Piloting     gunnery (damage, accuracy, crits), navigation (speed, evasion) and defence (HP, DEF, RES)
-  Concord      their hulls, frigate to titan, plus drones and tanking (only in Concord hulls)
-  Covenant     their hulls plus raw damage and crits (only in Covenant hulls)
-  Compact      their hulls plus speed, evasion and remote repair for the squad (only in Compact hulls)
+  Concord      their hulls, frigate to titan: lasers, armor, remote repair (only in Concord hulls)
+  Covenant     their hulls: autocannons, drones, raw damage and crits (only in Covenant hulls)
+  Compact      their hulls: missiles, shields, speed and evasion (only in Compact hulls)
+               Each faction hull has a ranked hull skill (hs_<faction>_<size>) that boosts that faction's
+               specialities in its hulls of that size, like EVE's racial ship skills.
   Modules      a node for every upgrade module, T1 then T2, and an extra upgrade slot
   Rigs         a node for every rig, T1 then T2, the advanced rigs, and an extra rig slot
   Industry     mining barges and haulers, with yield and cargo skills
@@ -56,8 +58,9 @@ INNER, OUTER = 11.0, 42.5  # radius of the first ring and of the deepest node in
 def N(nid, name, kind, cost, passive, desc, *children, short=None, free=False):
     node = {"id": nid, "name": name, "kind": kind, "cost": cost, "passive": passive, "desc": desc,
             "children": list(children)}
-    if cost is None:  # a ranked license
-        node.update(cost=RANK_COST[0], ranks=len(RANK_COST), rank_cost=RANK_COST)
+    if cost is None or isinstance(cost, list):  # a ranked license (a list: its own price per rank)
+        costs = cost or RANK_COST
+        node.update(cost=costs[0], ranks=len(costs), rank_cost=costs)
     if short:
         node["short"] = short
     if free:
@@ -123,6 +126,26 @@ def R(nid, name, passive, desc, short):
     return lambda *children: N(nid, name, "stat", None, passive, f"{desc} per rank (5 ranks)", *children, short=short)
 
 
+# Faction hull skills: one ranked skill per faction and hull size, behind that size's hull license. Each rank
+# boosts that faction's specialities, but only in its hulls of that size (perk keys like "concord.s2.laser_dmg").
+SIZE_NAME = {1: "Frigate", 2: "Cruiser", 3: "Battleship", 4: "Marauder", 5: "Titan"}
+SIZE_WHAT = {1: "frigates", 2: "battlecruisers and cruisers", 3: "battleships", 4: "marauders", 5: "titans"}
+SIZE_COST = {1: [100, 200, 300, 400, 500], 2: [200, 400, 600, 800, 1000], 3: [300, 600, 900, 1200, 1500],
+             4: [500, 1000, 1500, 2000, 2500], 5: [800, 1600, 2400, 3200, 4000]}
+SPECIALITY = {  # per rank, in that faction's hulls of that size
+    "concord": ({"laser_dmg": 0.05, "armor_pct": 0.05}, "+5% laser damage and +5% armor HP"),
+    "compact": ({"missile_dmg": 0.05, "shield_pct": 0.05}, "+5% missile damage and +5% shield HP"),
+    "covenant": ({"gun_dmg": 0.05, "drone_dmg": 0.05}, "+5% autocannon damage and +5% drone damage"),
+}
+
+
+def hull_skill(f, size):
+    perks, what = SPECIALITY[f]
+    name = f"{FACTION_NAME[f]} {SIZE_NAME[size]}"
+    return N(f"hs_{f}_{size}", name, "stat", SIZE_COST[size], {f"{f}.s{size}.{k}": v for k, v in perks.items()},
+             f"{what} per rank, in {FACTION_NAME[f]} {SIZE_WHAT[size]} (5 ranks)", short=SIZE_NAME[size][:3].upper())
+
+
 def fac(f, key, value):
     return {f"{f}.{key}": value}
 
@@ -163,33 +186,33 @@ TREES = {
                R("rk_hull_training", "Hull Training", {"ship_hp": 80}, "+80 HP in ship fights", "HP+")(),
                short="HP")),
     ],
-    "concord": [
-        hull("halberd",
-             hull("rampart",
-                  hull("sovereign",
-                       hull("arbiter",
-                            hull("aegis_throne"),
+    "concord": [  # lasers, armor, remote repair
+        hull("halberd", hull_skill("concord", 1),
+             hull("rampart", hull_skill("concord", 2),
+                  hull("sovereign", hull_skill("concord", 3),
+                       hull("arbiter", hull_skill("concord", 4),
+                            hull("aegis_throne", hull_skill("concord", 5)),
                             N("con_bastion", "Bastion Protocols", "passive", 1500,
                               {**fac("concord", "ship_res", 6), **fac("concord", "ship_hp", 800)},
                               "In Concord hulls: +800 HP and +6% RES")),
-                       N("con_heavy_drones", "Heavy Drone Ops", "passive", 1000, fac("concord", "drones", 0.2),
-                         "In Concord hulls: your drones hit harder (+20% of your attack stat)")),
-                  N("con_shield", "Shield Doctrine", "passive", 600, fac("concord", "ship_hp", 400),
+                       N("con_heavy_drones", "Laser Focusing", "passive", 1000, fac("concord", "laser_dmg", 0.15),
+                         "In Concord hulls: +15% laser damage")),
+                  N("con_shield", "Armor Doctrine", "passive", 600, fac("concord", "ship_hp", 400),
                     "In Concord hulls: +400 HP"),
                   N("con_armor", "Armor Hardening", "stat", 400, fac("concord", "ship_def", 30),
                     "In Concord hulls: +30 DEF", short="DEF"),
                   hull("mender")),
-             N("con_drones", "Drone Interfacing", "passive", 500, fac("concord", "drones", 0.15),
-               "In Concord hulls: launch combat drones. Each turn they hit a foe for 15% of your attack stat",
-               N("con_drones2", "Drone Durability", "stat", 250, fac("concord", "drones", 0.05),
-                 "In Concord hulls: drones +5% of your attack stat", short="DRN"))),
+             N("con_drones", "Remote Armor Repair", "passive", 500, fac("concord", "remote_repair", 0.05),
+               "In Concord hulls: each turn, repair the most damaged squadmate (or you) for 5% of their max HP",
+               N("con_drones2", "Armor Honeycombing", "stat", 250, fac("concord", "armor_pct", 0.06),
+                 "In Concord hulls: +6% armor HP", short="ARM"))),
     ],
-    "covenant": [
-        hull("cinder",
-             hull("penitent",
-                  hull("reliquary",
-                       hull("pyre_saint",
-                            hull("last_rite"),
+    "covenant": [  # autocannons, drones, capacitor warfare, raw damage
+        hull("cinder", hull_skill("covenant", 1),
+             hull("penitent", hull_skill("covenant", 2),
+                  hull("reliquary", hull_skill("covenant", 3),
+                       hull("pyre_saint", hull_skill("covenant", 4),
+                            hull("last_rite", hull_skill("covenant", 5)),
                             N("cov_martyr", "Martyr's Fury", "passive", 1500,
                               {**fac("covenant", "ship_dmg", 120), **fac("covenant", "ship_critdmg", 25)},
                               "In Covenant hulls: +120 ATK and TECH, +25% CRIT DMG")),
@@ -198,33 +221,33 @@ TREES = {
                   N("cov_pyre", "Pyre Targeting", "passive", 600,
                     {**fac("covenant", "ship_crit", 5), **fac("covenant", "ship_acc", 4)},
                     "In Covenant hulls: +5% CRIT, +4% ACC"),
-                  N("cov_zealot2", "Zealot Gunnery II", "stat", 400, fac("covenant", "ship_dmg", 30),
-                    "In Covenant hulls: +30 ATK and TECH", short="ATK"),
+                  N("cov_zealot2", "Drone Swarm", "passive", 400, fac("covenant", "drones", 0.15),
+                    "In Covenant hulls: launch combat drones. Each turn they hit a foe for 15% of your attack stat"),
                   hull("hollow_choir")),
              N("cov_zealot", "Zealot Gunnery", "passive", 500, fac("covenant", "ship_dmg", 40),
                "In Covenant hulls: +40 ATK and TECH",
                N("cov_heat", "Heat Sinks", "stat", 250, fac("covenant", "ship_crit", 2),
                  "In Covenant hulls: +2% CRIT", short="CRT"))),
     ],
-    "compact": [
-        hull("gadfly",
-             hull("privateer",
-                  hull("free_admiral",
-                       hull("liberator",
-                            hull("open_sky"),
-                            N("cmp_logistics", "Logistics Wing", "passive", 1500,
-                              {**fac("compact", "remote_repair", 0.04), **fac("compact", "aura_guard", 0.08)},
-                              "In Compact hulls: repairs heal 4% more, and your squad takes 8% less damage")),
-                       N("cmp_rr2", "Remote Repair II", "passive", 1000, fac("compact", "remote_repair", 0.04),
-                         "In Compact hulls: remote repairs heal 4% more of max HP")),
+    "compact": [  # missiles, shields, electronic warfare, speed
+        hull("gadfly", hull_skill("compact", 1),
+             hull("privateer", hull_skill("compact", 2),
+                  hull("free_admiral", hull_skill("compact", 3),
+                       hull("liberator", hull_skill("compact", 4),
+                            hull("open_sky", hull_skill("compact", 5)),
+                            N("cmp_logistics", "Fleet Shield Wing", "passive", 1500,
+                              {**fac("compact", "shield_pct", 0.06), **fac("compact", "aura_guard", 0.08)},
+                              "In Compact hulls: +6% shield HP, and your squad takes 8% less damage")),
+                       N("cmp_rr2", "Guided Missile Precision", "passive", 1000, fac("compact", "missile_dmg", 0.15),
+                         "In Compact hulls: +15% missile damage")),
                   N("cmp_evasive", "Evasive Doctrine", "passive", 600,
                     {**fac("compact", "ship_eva", 6), **fac("compact", "ship_spd", 1)},
                     "In Compact hulls: +6% EVA and +1 SPD"),
                   N("cmp_ab", "Afterburner Tuning", "stat", 400, fac("compact", "ship_spd", 1),
                     "In Compact hulls: +1 SPD", short="SPD"),
                   hull("whisper")),
-             N("cmp_rr1", "Remote Repair", "passive", 500, fac("compact", "remote_repair", 0.05),
-               "In Compact hulls: each turn, repair the most damaged squadmate (or you) for 5% of their max HP",
+             N("cmp_rr1", "Shield Harmonics", "passive", 500, fac("compact", "shield_pct", 0.06),
+               "In Compact hulls: +6% shield HP",
                N("cmp_flight", "Flight Surgeon", "stat", 250, fac("compact", "ship_hp", 150),
                  "In Compact hulls: +150 HP", short="HP"))),
     ],

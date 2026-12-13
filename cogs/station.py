@@ -1035,9 +1035,11 @@ async def _hull_buy(interaction, arg):
 
 # ================================================================ License board (LP)
 SHIP_REGIONS = ("🎯 **Piloting**: gunnery, accuracy, speed, evasion, HP and armour in ship fights · "
-                "🛡️ **Concord**: tanky hulls, combat drones · 🔥 **Covenant**: the hardest hitters, crits · "
-                "🪽 **Compact**: fast, evasive, remote-repairs the squad · 🔧 **Modules** and 🔩 **Rigs**: one node "
-                "per part, T1 → ranked skill → T2 → T3 · ⛏️ **Industry** and 🛰️ **Exploration**: barges, haulers, gas ships, scanning")
+                "🛡️ **Concord**: lasers, armor and remote repair · 🔥 **Covenant**: autocannons, drones, raw damage "
+                "and crits · 🪽 **Compact**: missiles, shields and speed · each faction also has a ranked skill per "
+                "hull size (Frigate to Titan) that boosts its specialities in those hulls · 🔧 **Modules** and 🔩 "
+                "**Rigs**: one node per part, T1 → ranked skill → T2 → T3 · ⛏️ **Industry** and 🛰️ **Exploration**: "
+                "barges, haulers, gas ships, scanning")
 KIND_ICON = {"ability": "✴️", "passive": "🌀", "stat": "📈", "keystone": "🏅"}
 
 

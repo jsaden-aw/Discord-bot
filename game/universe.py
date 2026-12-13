@@ -551,8 +551,12 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
         s[st] += v
     fac = h.get("faction")
     flat = dict(ship_bonus(ship)["combat"])
+
+    def pk(key: str) -> float:  # a License board perk: everywhere, in this faction's hulls, in its hulls of this size
+        return perk(c, key) + (perk(c, f"{fac}.{key}") + perk(c, f"{fac}.s{h.get('size', 1)}.{key}") if fac else 0)
+
     for key, stats in SHIP_STATS.items():  # License board piloting skills, plus faction ones in that faction's hull
-        v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
+        v = pk(key)
         for st in stats:
             flat[st] = flat.get(st, 0) + v
     layer_add = {L: 0.0 for L in "sah"}
@@ -573,13 +577,13 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     fire, mix, vs = weapon_mix(ship)
     stats = {st: round(v * mult) if st in ("hp", "def") else round(v) for st, v in s.items()}
     shares = LAYER_PROFILE.get(look, LAYER_PROFILE["frigate"])
-    layer_pct = {L: 1 + perk(c, key) for L, key in zip("sah", ("shield_pct", "armor_pct", "hull_pct"))}
+    layer_pct = {L: 1 + pk(key) for L, key in zip("sah", ("shield_pct", "armor_pct", "hull_pct"))}
     layers = {L: max(1 if L == "h" else 0, round((s["hp"] * share + layer_add[L]) * mult * layer_pct[L]))
               for L, share in zip("sah", shares)}
     stats.update(shield=layers["s"], armor=layers["a"], hull=layers["h"], hp=sum(layers.values()))
     stats["cap"] = round(CAP_BASE + extras["cap"])
     stats["cap_regen"] = round(CAP_REGEN + extras["cap_regen"])
-    gun_skill = 1 + perk(c, "weapon_dmg") + sum(m * perk(c, f"{f}_dmg") for f, m in mix.items())  # ranked licenses
+    gun_skill = 1 + pk("weapon_dmg") + sum(m * pk(f"{f}_dmg") for f, m in mix.items())  # ranked licenses
     stats["str"] = round(systems * (GUN_FLOOR + (1 - GUN_FLOOR) * fire) * gun_skill) if fire else 0
     stats["mag"] = round(systems)
     stats["acc"] = round(stats.get("acc", 0) + LASER_ACC * mix.get("laser", 0))
@@ -595,14 +599,14 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if fac and h.get("size", 1) >= 5 and fire:
         abilities.append("sh_doomsday")
     passives = ship_passives(c)
-    for e, pk in (("shield_rep", "s_rep"), ("armor_rep", "a_rep"), ("ewar", "ewar"), ("capwar", "capwar"), ("rr", "rr")):
+    for e, key in (("shield_rep", "s_rep"), ("armor_rep", "a_rep"), ("ewar", "ewar"), ("capwar", "capwar"), ("rr", "rr")):
         if extras[e]:
-            passives[pk] = passives.get(pk, 0) + extras[e]
+            passives[key] = passives.get(key, 0) + extras[e]
     drones = sum(PARTS[p].get("drones", 0) for p in ship["upgrades"] if p in PARTS)
     if drones:
         passives["drones"] = passives.get("drones", 0) + drones
     if passives.get("drones"):
-        passives["drones"] = round(passives["drones"] * (1 + perk(c, "drone_dmg")), 3)
+        passives["drones"] = round(passives["drones"] * (1 + pk("drone_dmg")), 3)
     fb = FACTION_SHIP_BONUS.get(fac)
     if fb:
         if fire:
@@ -748,10 +752,11 @@ def ship_passives(c) -> dict[str, float]:
     ship = active_ship(c)
     if not ship:
         return {}
-    fac = HULLS[ship["hull"]].get("faction")
+    h = HULLS[ship["hull"]]
+    fac, size = h.get("faction"), h.get("size", 1)
     out = {}
     for key in SHIP_PASSIVES:
-        v = perk(c, key) + (perk(c, f"{fac}.{key}") if fac else 0)
+        v = perk(c, key) + (perk(c, f"{fac}.{key}") + perk(c, f"{fac}.s{size}.{key}") if fac else 0)
         if v:
             out[key] = v
     return out

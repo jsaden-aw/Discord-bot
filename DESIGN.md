@@ -166,7 +166,7 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
 - **Reset board:** 250 Cr + 50 Cr × level refunds every SP spent and lets you pick a new starting class.
 
 ## License board (LP)
-- 158 nodes in trees around `ship_root` (`tools/gen_shipboard.py` → `data/ship_board.json`; every position comes
+- 173 nodes in trees around `ship_root` (`tools/gen_shipboard.py` → `data/ship_board.json`; every position comes
   from the generator, never by hand). Each region is a slice of the board (`arc` in the board file): its nodes
   stay inside the slice and every branch runs outward from the centre. A spreading pass keeps nodes at least
   5 board units apart. The web page draws the slice borders; both the web page and the Discord picture leave
@@ -190,7 +190,13 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
     Maneuvering, Shield Operation, Armor Layering, Hull Upgrades, Resistance Phasing, Capital Gunnery and Fleet
     Command (+8% / +12% to all ship stats), plus the piloting ranks.
   - **Concord / Covenant / Compact**: the faction hull line, the faction's role cruiser, and faction skills
-    that count only in that faction's hulls (keys like `concord.ship_hp`).
+    that count only in that faction's hulls (keys like `concord.ship_hp`). Concord: lasers, armor, remote
+    repair. Covenant: autocannons, drones, raw damage, crits. Compact: missiles, shields, speed.
+  - **Faction hull skills** (`hs_<faction>_<size>`, behind each hull license): ranked, 5 ranks, priced by size
+    (frigate 100-500 per rank up to titan 800-4,000). Each rank gives +5% to the faction's two specialities
+    (Concord laser damage and armor HP, Compact missile damage and shield HP, Covenant autocannon and drone
+    damage), only in that faction's hulls of that size (keys like `concord.s2.laser_dmg`; size 2 covers
+    battlecruisers and the role cruisers).
   - **Modules / Rigs**: a gateway skill, then every T1 part, its ranked skill, T2 and T3; group licenses for
     drones, capacitor warfare, electronic warfare and logistics; the advanced rigs; the Mastery slots.
   - **Industry / Exploration**: Prospector, Mule and Wayfinder (free) lead to the mining, transport (blockade
