@@ -62,7 +62,7 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
     items = []
     if not s:
         why = Q.locked_reason(c, arc_id)
-        lines.append(f"**{n} steps.** Reward at the end: {reward_text(arc.get('reward', {}))}.")
+        lines.append(f"**{n} steps.** Reward at the end: {reward_text(arc.get('reward', {}), arc_id)}.")
         lines.append(f"📍 {Q.where_to_start(arc_id)}.")
         if why:
             lines.append(f"🔒 {why}.")
@@ -70,7 +70,7 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
         items.append(NavButton("quest_start", arc_id, label="Start this story" if here else "Dock at the giver to start",
                                emoji="📖", style=discord.ButtonStyle.success, disabled=bool(why) or not here))
     elif s.get("done"):
-        lines.append(f"✅ **Complete.** You earned: {reward_text(arc.get('reward', {}))}.")
+        lines.append(f"✅ **Complete.** You earned: {reward_text(arc.get('reward', {}), arc_id)}.")
         if arc.get("outro"):
             lines += ["", f"> {arc['outro']}"]
     else:
@@ -95,7 +95,8 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
     return embed_screen(title, "\n".join(lines)[:4000], nav_view(*items), note, COLOR)
 
 
-def reward_text(r: dict) -> str:
+def reward_text(r: dict, arc_id: str | None = None) -> str:
+    from game import universe  # noqa: F401  (settles story ships' licenses)
     from game.data import COMMODITIES, HULLS
     parts = [f"{r[k]:,} {k.upper()}" for k in ("sp", "lp", "pp") if r.get(k)]
     if r.get("cr"):
@@ -104,8 +105,10 @@ def reward_text(r: dict) -> str:
     if r.get("blueprints"):
         parts.append(f"{len(r['blueprints'])} blueprint{'s' if len(r['blueprints']) > 1 else ''}")
     if r.get("ship"):
+        q = HULLS.get(f"q_{arc_id}") if arc_id else None
         parts.append(f"a **{r.get('ship_name') or HULLS[r['ship']]['name']}** (a unique {HULLS[r['ship']]['name']}, "
-                     "+10% stats, no license needed: you can buy it again once the arc is done)")
+                     f"+10% stats{'' if q and q.get('license') else ', no license needed'}: you can buy it again "
+                     "once the arc is done)")
     if r.get("standing"):
         parts.append("standing")
     if r.get("title"):

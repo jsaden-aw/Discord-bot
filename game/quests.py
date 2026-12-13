@@ -7,8 +7,9 @@ has some story text and one goal:
   talk        nothing to do: read it and carry on
   dock        dock at a station                        {"station"}
   visit       fly into a system                        {"system"}
-  fight_ship  a fight that shows up in your warp list   {"system", "name", "level", "pool"?, "boss"?, "toughness"?}
-  fight_foot  a fight on foot from a station            {"station", "name", "level", "enemies", "boss"?, "toughness"?}
+  fight_ship  a fight that shows up in your warp list   {"system", "name", "level", "pool"?, "boss"?, "guards"?, "toughness"?}
+  fight_foot  a fight on foot from a station            {"station", "name", "level", "enemies", "boss"?, "guards"?, "toughness"?}
+             a boss comes with `guards` (default 1) from the pool/enemies, each sized for one pilot
   practice    do a profession's work (rank practice)   {"prof", "amount"}
   rank        reach a profession rank                  {"prof", "rank"}
   have        hand goods in at a station               {"item", "qty", "station"}
@@ -277,7 +278,8 @@ def _site(c, arc_id: str, st: dict) -> dict:
             "level": fight_level(c, g), "pay": SITE_PAY, "kind": "combat"}
     if g.get("boss"):
         base["boss"] = g["boss"]
-        base["escort_from"] = 99  # the boss alone, scaled to the party: escorts made trios lose what duos won
+        base["escort_from"] = 99  # no squad-sized escorts (they made trios lose fights duos won)...
+        base["guards"] = g.get("guards", 1)  # ...just its guards, each sized for one pilot
     if g.get("toughness"):  # a finale can hit harder than its level alone
         base["toughness"] = g["toughness"]
     if g["type"] == "fight_ship":

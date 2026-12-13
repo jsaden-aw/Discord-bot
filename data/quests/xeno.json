@@ -197,7 +197,7 @@
           "xeno_spitter"
         ],
         "boss": "xeno_brood_queen",
-        "toughness": 0.75
+        "toughness": 0.85
       },
       "reward": {
         "sp": 500,

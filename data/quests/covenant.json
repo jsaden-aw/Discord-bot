@@ -24,7 +24,7 @@
       "covenant": 0.8
     },
     "ship": "penitent",
-    "ship_name": "Litany of Cinders",
+    "ship_name": "Ashen Inquisitor",
     "blueprints": [
       "bp_autocannon_t2",
       "bp_drone_bay_t2",
@@ -32,7 +32,7 @@
     ],
     "title": "Flame of Pyre"
   },
-  "outro": "Varrow brands your name into the Cathedral's wall of the faithful, beneath the names of the burned fleet, and hands you the keys to a Penitent with the crusade's dead engraved along its spine. \"You will die once,\" he says. \"Make it cost them. Until then, burn bright.\"",
+  "outro": "Varrow brands your name into the Cathedral's wall of the faithful, beneath the names of the burned fleet, and hands you the keys to the *Ashen Inquisitor*, a Penitent with the crusade's dead engraved along its spine. \"You will die once,\" he says. \"Make it cost them. Until then, burn bright.\"",
   "steps": [
     {
       "title": "The Confessor's Summons",
@@ -208,19 +208,19 @@
     },
     {
       "title": "The Grand Purge",
-      "text": "The heretic fleet gathers above Pyre itself, daring the Covenant to fire on its own sky. Varrow's host answers with battle hymns on every open channel and autocannons on every hardpoint. Their escorts are hired Reavers, a drone carrier and a battlecruiser full of the twice-born. Let none of them reach the vats again.",
+      "text": "The heretic fleet gathers above Pyre itself, daring the Covenant to fire on its own sky. Varrow's host answers with battle hymns on every open channel and autocannons on every hardpoint. Their line is hired Reavers: cruisers, a logistics wing, a drone carrier and battlecruisers crewed by the twice-born. Let none of them reach the vats again.",
       "goal": {
         "type": "fight_ship",
         "system": "pyre",
         "name": "The Grand Purge",
         "level": 15,
-        "toughness": 1.1,
+        "toughness": 1.0,
         "pool": [
           "reaver_cruiser",
           "reaver_logi",
-          "drone_hive"
-        ],
-        "boss": "reaver_bc"
+          "drone_hive",
+          "reaver_bc"
+        ]
       },
       "reward": {
         "lp": 350,

@@ -225,6 +225,21 @@ for _h in HULLS:
     HULLS[_h]["slots"]["upgrade"] = sum(HULLS[_h]["slots"][k] for k in SLOT_KINDS)
 
 
+QUEST_FREE_LICENSE = 1000  # LP: a story ship needs no license if its base hull's node costs this or less
+
+
+def _quest_hull_licenses() -> None:
+    from .professions import SHIP_TREE
+    for h in HULLS.values():
+        if h.get("quest") and h.get("license"):
+            node = next((k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get(h["license"])), None)
+            if node is None or SHIP_TREE.cost(node) <= QUEST_FREE_LICENSE:
+                h["license"] = None
+
+
+_quest_hull_licenses()
+
+
 def part_slot(pid: str) -> str:
     p = PARTS[pid]
     return p.get("slot") or ("rig" if p["type"] == "rig" else "low")

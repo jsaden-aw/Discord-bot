@@ -1067,9 +1067,9 @@ def test_every_hull_license_is_on_the_ship_board():
         assert mine == {"Frigate", "Cruiser", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f  # Cruiser: the role hull
     licenses = ([h["license"] for h in HULLS.values() if h.get("license")]
                 + [p["license"] for p in PARTS.values() if p.get("license")])
-    hull_lic = [h["license"] for h in HULLS.values() if h.get("license")]
+    hull_lic = [h["license"] for h in HULLS.values() if h.get("license") and not h.get("quest")]
     assert len(hull_lic) == len(set(hull_lic))  # a node of its own for every ship (modules of a kind share one)
-    assert all(h.get("license") for h in HULLS.values() if h.get("price") and not h.get("quest"))  # story ships need none
+    assert all(h.get("license") for h in HULLS.values() if h.get("price") and not h.get("quest"))  # cheap story ships need none
     for pid, p in PARTS.items():  # every T1 module and rig has a T2 (charges have their own T2 kinds)
         assert p["tier"] != 1 or p["type"] == "charge" or f"{pid}_t2" in PARTS, pid
 

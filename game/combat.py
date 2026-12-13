@@ -1427,17 +1427,26 @@ def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: rando
     return fighters
 
 
+GUARD_TOUGHNESS = 0.45  # a story boss's guards, each this tough next to a solo pilot's ordinary enemy
+GUARDED_BOSS = 0.8  # and the boss itself is this much softer when it brings guards
+
+
 def boss_group(boss_id: str, escorts: list[str], levels: list[int], rng: random.Random,
-               level_floor: int = 0, toughness: float = 1.0, escort_from: int = 3) -> list[Fighter]:
+               level_floor: int = 0, toughness: float = 1.0, escort_from: int = 3,
+               guards: int = 0) -> list[Fighter]:
     """A boss fight outside a guild job (an invasion's queen): the boss, scaled to the squad, plus escorts for
-    squads of `escort_from` or more (story quests turn the escorts off: they made trios lose fights duos won)."""
+    squads of `escort_from` or more. Story quests use `guards` instead: that many escorts whatever the squad's size,
+    each sized for one pilot (escorts scaled to the squad made trios lose fights duos won)."""
     party_level = max(level_floor, sum(levels) / len(levels))
     size = len(levels)
     boss = next(e for e in ENEMIES if e["id"] == boss_id)
     gap = party_level - boss["level"]
     scale = (max(0.6, 1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (size - 1))
-             * (BOSS_SCALE + BOSS_SCALE_PER_CREW * (size - 1))) * toughness
+             * (BOSS_SCALE + BOSS_SCALE_PER_CREW * (size - 1))) * toughness * (GUARDED_BOSS if guards else 1)
     fighters = [Fighter.from_enemy(boss, boss["name"], scale=round(scale, 2))]
+    for _ in range(guards):  # light guards: the boss stays the fight
+        fighters += pick_enemies(party_level, 1, rng, [round(party_level)], pool_ids=escorts,
+                                 toughness=toughness * GUARD_TOUGHNESS)[:1]
     if size >= escort_from:  # trios and bigger also face an escort
         fighters += pick_enemies(party_level, size, rng, levels, pool_ids=escorts, budget_scale=0.35 * toughness,
                                  squad_bonus=CONTRACT_SQUAD_BONUS)[:(size - 1) // 2]

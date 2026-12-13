@@ -37,6 +37,7 @@ PARTS: dict = _SHIPS["parts"]  # ship modules (high, mid and low slots), rigs an
 
 # 📖 Story arcs end with a unique ship: a named, slightly better copy of a standard hull ("q_<arc>"). Finishing the
 # arc gives you one and unlocks it at shipyards (that sell its base hull), so you can buy it again if it's lost.
+# It skips its base hull's License board node if that costs QUEST_FREE_LICENSE LP or less (game/universe.py).
 QUEST_HULL_BOOST = 1.1  # its fighting stats and cargo
 QUEST_HULL_PRICE = 1.5  # × its base hull's price
 
@@ -51,10 +52,10 @@ def _quest_hulls() -> None:
             continue
         h = copy.deepcopy(base)
         h.update(name=r.get("ship_name") or base["name"], base=r["ship"], quest=arc["id"], quest_name=arc["name"],
-                 license=None, price=int(round(base.get("price", 20000) * QUEST_HULL_PRICE, -2)), shipyard=True,
+                 price=int(round(base.get("price", 20000) * QUEST_HULL_PRICE, -2)), shipyard=True,
                  cargo=round(base.get("cargo", 0) * QUEST_HULL_BOOST),
                  desc=f"Unique: earned in {arc['name']}. A {base['name']} built better: +10% to its fighting stats "
-                      f"and cargo, and no License board node needed. {base.get('desc', '')}".strip())
+                      f"and cargo. {base.get('desc', '')}".strip())
         h.pop("crafted", None)
         for k in ("hp", "def", "str", "mag"):
             if k in h.get("combat", {}):

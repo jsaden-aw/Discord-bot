@@ -110,7 +110,9 @@ def test_quest_bosses_come_alone_so_bigger_parties_do_better():
 def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     from game.data import HULLS
     h = HULLS["q_covenant"]
-    assert h["base"] == "penitent" and h["license"] is None and h["name"] == "Litany of Cinders"
+    assert h["base"] == "penitent" and h["name"] == "Ashen Inquisitor"
+    assert h["license"] == "hull_penitent"  # its base needs 1,200 LP: over the free-license limit
+    assert HULLS["q_wren"]["license"] is None  # cheap ones need no license
     assert h["combat"]["hp"] > HULLS["penitent"]["combat"]["hp"] and h["price"] > HULLS["penitent"]["price"]
     c = pilot(level=20, ship=True)
     c.gold = 10_000_000
@@ -122,6 +124,8 @@ def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     Q._begin_step(c, "covenant")
     Q.advance(c, "covenant")  # the last step: the arc is done and pays its reward
     assert Q.done(c, "covenant") and any(s["hull"] == "q_covenant" for s in c.ships)
+    from game.professions import SHIP_TREE, grant_ship_node
+    grant_ship_node(c, next(k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get("hull_penitent")))
     assert U.sold_here(c, "q_covenant") and U.can_fly(c, "q_covenant")[0]
     n = len(c.ships)
     ok, why = U.buy_hull(c, "q_covenant")
