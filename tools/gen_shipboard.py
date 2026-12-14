@@ -34,7 +34,7 @@ HULL_COST = {"lancer": 0, "mule": 0, "prospector": 0, "wayfinder": 0,
              "siphon": 400, "bedrock": 500, "packhorse": 500, "ghostline": 900, "mistcaller": 900,
              "maw": 1500, "atlas": 1500, "bulwark_courier": 1900, "vortex": 2500,
              "mender": 1000, "whisper": 1000, "hollow_choir": 1000}
-FACTION_COST = {1: 300, 2: 1200, 3: 2500, 4: 4400, 5: 6500}  # by hull size: frigate .. titan
+FACTION_COST = {1: 300, 2: 4000, 3: 8000, 4: 12000, 5: 16000}  # by hull size: frigate .. titan (warships are the long grind)
 PART_COST = {(1, "upgrade"): 100, (1, "rig"): 150, (2, "upgrade"): 400, (2, "rig"): 500, (3, "upgrade"): 1200,
              ("adv", "rig"): 800}
 RANK_COST = [100, 200, 300, 400, 500]  # a ranked license: buy it up to 5 times, each rank dearer

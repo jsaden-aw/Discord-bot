@@ -175,9 +175,9 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   stay inside the slice and every branch runs outward from the centre. A spreading pass keeps nodes at least
   5 board units apart. The web page draws the slice borders; both the web page and the Discord picture leave
   out any name that would cover another name or node (zoom in to see it).
-- Prices are flat (no depth surcharge, 114,600 LP for the whole board): basic skills and T1 parts 100-150 LP,
+- Prices are flat (no depth surcharge, 196,500 LP for the whole board): basic skills and T1 parts 100-150 LP,
   T2 parts 400-500, T3 parts 1,200, piloting skills 150-600 (Capital Gunnery 1,500, Fleet Command 2,500), faction
-  hulls frigate 300 → battlecruiser 1,200 → battleship 2,500 → marauder 4,400 → titan 6,500, Fitting / Rigging
+  hulls frigate 300 → battlecruiser 4,000 → battleship 8,000 → marauder 12,000 → titan 16,000, Fitting / Rigging
   Mastery 2,000 / 3,000.
 - **Ranked skills** (`ranks`, `rank_cost` in the node): bought up to 5 times at 100 / 200 / 300 / 400 / 500 LP.
   Each rank is one more copy of the node id in `c.ship_nodes`, so `perk()` counts it once per rank

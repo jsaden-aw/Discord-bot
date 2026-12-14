@@ -1049,10 +1049,42 @@ SHIP_REGIONS = ("🎯 **Piloting**: gunnery, accuracy, speed, evasion, HP and ar
 KIND_ICON = {"ability": "✴️", "passive": "🌀", "stat": "📈", "keystone": "🏅"}
 
 
-def ship_board_screen(c: Character, note: str | None = None, full: bool = False) -> dict:
+def pick_nodes(nodes: list[str], tree, region: str | None, limit: int = 25) -> list[str]:
+    """What a node dropdown shows (Discord allows 25): one branch's nodes, or with no branch picked a fair mix, the
+    cheapest few of every branch in turn, so expensive hulls never fall off the end."""
+    if region:
+        return [n for n in nodes if tree.nodes[n]["region"] == region][:limit]
+    by = {}
+    for n in nodes:  # already cheapest first
+        by.setdefault(tree.nodes[n]["region"], []).append(n)
+    out, i = [], 0
+    while len(out) < limit and any(i < len(v) for v in by.values()):
+        out += [v[i] for v in by.values() if i < len(v)][:limit - len(out)]
+        i += 1
+    return out
+
+
+def region_select(action_name: str, nodes: list[str], tree, region: str | None, names=None, row: int = 1):
+    """A dropdown of the board's branches, with how many nodes you can unlock in each."""
+    count = {}
+    for n in nodes:
+        count[tree.nodes[n]["region"]] = count.get(tree.nodes[n]["region"], 0) + 1
+    opts = [discord.SelectOption(label=f"All branches ({len(nodes)} to unlock)", value="all", emoji="🗂️",
+                                 default=region is None)]
+    for rid, r in tree.regions.items():
+        name, emoji = (names or {}).get(rid, (r.get("name", rid), r.get("emoji")))
+        opts.append(discord.SelectOption(label=f"{name} ({count.get(rid, 0)} to unlock)"[:100], value=rid,
+                                         emoji=emoji, default=region == rid))
+    return NavSelect(action_name, opts[:25], placeholder="Show one branch…", row=row)
+
+
+def ship_board_screen(c: Character, note: str | None = None, full: bool = False, region: str | None = None) -> dict:
     owned = set(c.ship_nodes)
+    avail = ship_available(c)
+    if region not in SHIP_TREE.regions:
+        region = None
     opts = []
-    for n in ship_available(c)[:25]:
+    for n in pick_nodes(avail, SHIP_TREE, region):
         node = SHIP_TREE.nodes[n]
         region = SHIP_TREE.regions[node["region"]]
         rank = f" {ship_rank(c, n) + 1}/{ship_ranks(n)}" if ship_ranks(n) > 1 else ""
@@ -1066,15 +1098,18 @@ def ship_board_screen(c: Character, note: str | None = None, full: bool = False)
             f"and rig has its own node ✴️; skills 📈🌀 boost your ship in fights, and ranked skills can be bought 5 "
             f"times (100 to 500 LP a rank). Faction skills only work while you fly that faction's hulls.\n-# {SHIP_REGIONS}\n"
             f"✅ You can fly: {', '.join(flyable)}")
+    if len(avail) > len(opts) and not region:
+        text += f"\n-# {len(avail)} nodes to unlock: the list shows a few from each branch. Pick a branch to see all of it."
     items = [NavSelect("ship_node", opts or [discord.SelectOption(label="Nothing available", value="none")],
                        placeholder="Pick a node to see it and unlock it…", row=0),
+             region_select("ship_region", avail, SHIP_TREE, region, row=1),
              NavButton("ship_board", "zoom" if full else "full", label="Zoom in" if full else "Whole board",
-                       emoji="🔍" if full else "🗺️", row=1),
-             NavButton("grid", label="Skill board", emoji="🧠", row=1),
-             NavButton("web", "licenses", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=2)]
+                       emoji="🔍" if full else "🗺️", row=2),
+             NavButton("grid", label="Skill board", emoji="🧠", row=2),
+             NavButton("web", "licenses", label="Open in browser", emoji="🌐", style=discord.ButtonStyle.primary, row=3)]
     if c.ships:
-        items.append(NavButton("hangar", label="Hangar", emoji="🛸", row=1))
-    items.append(NavButton("hub", row=1, **BACK))
+        items.append(NavButton("hangar", label="Hangar", emoji="🛸", row=2))
+    items.append(NavButton("hub", row=2, **BACK))
     png = render_grid(owned, f"{c.name} · License board", full=full, tree=SHIP_TREE)
     return image_screen(png, nav_view(*items), note=note, text=text[:2000], filename="licenses.png")
 
@@ -1121,6 +1156,11 @@ async def _ship_board(interaction, arg):
     await with_char(interaction, lambda c, n: ship_board_screen(c, n, full=arg == "full"))
 
 
+@action("ship_region")
+async def _ship_region(interaction, arg):
+    await with_char(interaction, lambda c, n: ship_board_screen(c, n, full=True, region=None if arg == "all" else arg))
+
+
 @action("ship_node")
 async def _ship_node(interaction, arg):
     await with_char(interaction, lambda c, n: ship_node_screen(c, arg, n))
@@ -1141,11 +1181,14 @@ async def _ship_buy(interaction, arg):
 PROF_KIND_ICON = {"ability": "✴️", "passive": "🌀", "stat": "📈", "keystone": "🏅"}
 
 
-def prof_screen(c: Character, note: str | None = None, full: bool = True) -> dict:
+def prof_screen(c: Character, note: str | None = None, full: bool = True, region: str | None = None) -> dict:
     """The 🛠️ Profession board: one board, a slice per profession, one PP pool."""
     owned = set(c.prof_nodes)
+    avail = prof_available(c)
+    if region not in PROF_TREE.regions:
+        region = None
     opts = []
-    for n in prof_available(c)[:25]:
+    for n in pick_nodes(avail, PROF_TREE, region):
         node = PROF_TREE.nodes[n]
         info = PROF_INFO[node["region"]]
         ranks = prof_ranks(n)
@@ -1164,14 +1207,18 @@ def prof_screen(c: Character, note: str | None = None, full: bool = True) -> dic
             "and 🪐 distress calls. Doing the work yourself (mining, building, trading, hacking, scanning, hauling, "
             "salvaging) raises your **rank** in it instead, and the big skills and unlocks need a rank. Ranked skills "
             "📈 can be bought 5 times (100 to 500 PP).")
+    if len(avail) > len(opts) and not region:
+        text += f"\n-# {len(avail)} nodes to unlock: the list shows a few from each profession. Pick one to see all of it."
+    names = {pid: (i["name"], i["emoji"]) for pid, i in PROF_INFO.items()}
     items = [NavSelect("prof_node", opts or [discord.SelectOption(label="Nothing available", value="none")],
                        placeholder="Pick a node to see it and unlock it…", row=0),
+             region_select("prof_region", avail, PROF_TREE, region, names, row=1),
              NavButton("prof_howto", "", label="How professions work", emoji="📘",
-                       style=discord.ButtonStyle.success, row=1),
-             NavButton("prof_ranks", label="Ranks", emoji="🎖️", row=1),
+                       style=discord.ButtonStyle.success, row=2),
+             NavButton("prof_ranks", label="Ranks", emoji="🎖️", row=2),
              NavButton("web", "professions", label="Open in browser", emoji="🌐",
-                       style=discord.ButtonStyle.primary, row=1),
-             NavButton("hub", row=1, **BACK)]
+                       style=discord.ButtonStyle.primary, row=2),
+             NavButton("hub", row=2, **BACK)]
     png = render_grid(owned, f"{c.name} · Profession board", full=full, tree=PROF_TREE)
     return image_screen(png, nav_view(*items), note=join(needs_ship(c), note), text=text[:2000],
                         filename="professions.png")
@@ -1235,6 +1282,11 @@ async def _prof_board(interaction, arg):
 @action("prof_ranks")
 async def _prof_ranks(interaction, arg):
     await with_char(interaction, prof_ranks_screen)
+
+
+@action("prof_region")
+async def _prof_region(interaction, arg):
+    await with_char(interaction, lambda c, n: prof_screen(c, n, region=None if arg == "all" else arg))
 
 
 @action("prof_node")

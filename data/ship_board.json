@@ -581,7 +581,7 @@
   "lic_rampart": {
    "name": "Rampart",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 4000,
    "passive": {
     "hull_rampart": 1
    },
@@ -621,7 +621,7 @@
   "lic_sovereign": {
    "name": "Sovereign",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 8000,
    "passive": {
     "hull_sovereign": 1
    },
@@ -661,7 +661,7 @@
   "lic_arbiter": {
    "name": "Arbiter",
    "kind": "ability",
-   "cost": 4400,
+   "cost": 12000,
    "passive": {
     "hull_arbiter": 1
    },
@@ -701,7 +701,7 @@
   "lic_aegis_throne": {
    "name": "Aegis Throne",
    "kind": "ability",
-   "cost": 6500,
+   "cost": 16000,
    "passive": {
     "hull_aegis_throne": 1
    },
@@ -889,7 +889,7 @@
   "lic_penitent": {
    "name": "Penitent",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 4000,
    "passive": {
     "hull_penitent": 1
    },
@@ -929,7 +929,7 @@
   "lic_reliquary": {
    "name": "Reliquary",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 8000,
    "passive": {
     "hull_reliquary": 1
    },
@@ -969,7 +969,7 @@
   "lic_pyre_saint": {
    "name": "Pyre Saint",
    "kind": "ability",
-   "cost": 4400,
+   "cost": 12000,
    "passive": {
     "hull_pyre_saint": 1
    },
@@ -1009,7 +1009,7 @@
   "lic_last_rite": {
    "name": "Last Rite",
    "kind": "ability",
-   "cost": 6500,
+   "cost": 16000,
    "passive": {
     "hull_last_rite": 1
    },
@@ -1197,7 +1197,7 @@
   "lic_privateer": {
    "name": "Privateer",
    "kind": "ability",
-   "cost": 1200,
+   "cost": 4000,
    "passive": {
     "hull_privateer": 1
    },
@@ -1237,7 +1237,7 @@
   "lic_free_admiral": {
    "name": "Free Admiral",
    "kind": "ability",
-   "cost": 2500,
+   "cost": 8000,
    "passive": {
     "hull_free_admiral": 1
    },
@@ -1277,7 +1277,7 @@
   "lic_liberator": {
    "name": "Liberator",
    "kind": "ability",
-   "cost": 4400,
+   "cost": 12000,
    "passive": {
     "hull_liberator": 1
    },
@@ -1317,7 +1317,7 @@
   "lic_open_sky": {
    "name": "Open Sky",
    "kind": "ability",
-   "cost": 6500,
+   "cost": 16000,
    "passive": {
     "hull_open_sky": 1
    },

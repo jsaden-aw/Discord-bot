@@ -4145,3 +4145,24 @@ def test_menu_groups_are_tidy():
     assert "neb:crew" in ids["pilot"] and "neb:grid" in ids["pilot"] and len(ids["pilot"]) <= 6
     assert "neb:ship_board" in ids["ships"] and "neb:prof" in ids["industry"]
     assert "neb:statguide" in ids["help"] and "neb:shipguide" in ids["help"]
+
+
+def test_license_dropdown_reaches_every_branch():
+    """More than 25 nodes to unlock: the list still shows hulls from every branch, and a branch shows all of it."""
+    from cogs.station import pick_nodes, ship_board_screen
+    from game.professions import SHIP_TREE, ship_available
+    c = pilot(30, ship=True)
+    for n in list(SHIP_TREE.nodes):
+        if SHIP_TREE.nodes[n]["region"] in ("modules", "rigs", "piloting") and len(c.ship_nodes) < 60:
+            c.ship_nodes.append(n)
+    c.ship_nodes.append("lic_halberd")
+    avail = ship_available(c)
+    assert len(avail) > 25
+    shown = pick_nodes(avail, SHIP_TREE, None)
+    assert len(shown) <= 25 and "lic_rampart" in shown
+    assert {SHIP_TREE.nodes[n]["region"] for n in shown} == {SHIP_TREE.nodes[n]["region"] for n in avail}
+    concord = pick_nodes(avail, SHIP_TREE, "concord")
+    assert concord and all(SHIP_TREE.nodes[n]["region"] == "concord" for n in concord)
+    screen = ship_board_screen(c, region="concord", full=True)
+    assert any(getattr(i, "custom_id", "") == "neb:sel:ship_region" for i in screen["view"].children)
+    assert SHIP_TREE.cost("lic_rampart") == 4000 and SHIP_TREE.cost("lic_aegis_throne") == 16000
