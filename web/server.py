@@ -385,7 +385,16 @@ class WebServer:
 
     # ------------------------------------------------------------ lifecycle
     def app(self) -> web.Application:
-        app = web.Application()
+        @web.middleware
+        async def fresh_static(request: web.Request, handler):
+            """Browsers check scripts and styles for changes on every visit, so an update shows up right away (an
+            unchanged file is a quick 'not modified')."""
+            resp = await handler(request)
+            if request.path.startswith("/static/"):
+                resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
+        app = web.Application(middlewares=[fresh_static])
         app.add_routes([
             web.get("/", self._page("index.html")),
             web.get("/licenses", self._page("index.html")),

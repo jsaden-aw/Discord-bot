@@ -52,7 +52,7 @@ const until = ts => {
   .err { text-align: center; color: var(--muted); padding: 120px 20px; font-size: 18px; line-height: 1.6; }
   .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; margin: 2px 4px 2px 0;
          background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
-  @media (max-width: 700px) { main { padding: 24px 10px 90px; } .head h1 { font-size: 26px; } th, td { padding: 7px 6px; } }`;
+  @media (max-width: 700px) { main { padding: 24px 10px 140px; } .head h1 { font-size: 26px; } th, td { padding: 7px 6px; } }`;
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);

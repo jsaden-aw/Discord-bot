@@ -11,7 +11,7 @@
     ["/map", "🌌", "Map"],
     ["/profile", "🪪", "Profile"],
     ["/ships", "📖", "Ships"],
-    ["/trade", "📈", "Trade"],
+    ["/trade", "💹", "Trade"],
     ["/crafting", "🏭", "Crafting"],
     ["/structures", "🏰", "Structures"],
     ["/leaders", "🏆", "Leaders"],
@@ -28,7 +28,8 @@
     @media (max-width: 1560px) { #nebnav { top: auto; bottom: 12px; } #nebnav a span.t { display: none; }
       #nebnav a { font-size: 18px; padding: 8px 12px; } }
     #nebnav { max-width: 96vw; overflow-x: auto; scrollbar-width: none; }
-    @media (max-width: 520px) { #nebnav a { font-size: 16px; padding: 6px 7px; } }`;
+    @media (max-width: 760px) { #nebnav { flex-wrap: wrap; justify-content: center; border-radius: 20px; width: max-content;
+      max-width: 94vw; overflow: visible; } #nebnav a { font-size: 17px; padding: 6px 8px; } }`;
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -39,6 +40,7 @@
     const a = document.createElement("a");
     a.href = href;
     a.innerHTML = `${icon} <span class="t">${label}</span>`;
+    a.title = label;
     if ((href === "/" ? "/" : href) === here) a.className = "on";
     nav.appendChild(a);
   }
