@@ -40,8 +40,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
 ## How players use it
 1. An admin runs **`/setup_panel`** once in a channel. That posts a permanent title card with a
    🎮 **Play** button. Pin it!
-   Optionally, run **`/set_loot_channel`** in a channel to have the bot post everyone's rare finds there
-   (Tech II and better blueprints, Tech II modules, rare gear, hacking jackpots).
+   Rare finds (Tech II and better blueprints, Tech II modules, rare gear, hacking jackpots) are announced in
+   the channel the finder is playing in.
 2. A player presses **Play** and gets a private screen only they can see:
    - ✨ **Create Character**: the class picker shows all four classes. Press a class to inspect it, then **Confirm & name**.
    - The **station screen** lists what this station offers, one line per service, with your level, credits,

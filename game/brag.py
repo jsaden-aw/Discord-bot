@@ -1,6 +1,6 @@
 """📣 Rare-drop shout-outs: when someone finds something special (a Tech II, Tech III or exotic blueprint, a
 marauder or titan plan, a blueprint original of a good tier, a Tech II module, a rare piece of gear, a hacking
-jackpot), a line goes into PENDING. cogs/brag.py posts them to the server's loot channel (/set_loot_channel)."""
+jackpot), a line goes into PENDING. cogs/brag.py posts them in the channel the finder is playing in."""
 PENDING: list[tuple[int, str, str]] = []  # (user id, pilot name, what they found)
 
 

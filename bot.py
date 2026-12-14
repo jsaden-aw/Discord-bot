@@ -23,6 +23,7 @@ class RPGBot(commands.Bot):
     def __init__(self):
         super().__init__(command_prefix="!", intents=discord.Intents.default())
         self.db = Database(os.getenv("DB_PATH", "game.db"))
+        self.play_channel: dict[int, int] = {}  # user id -> the channel they last played in
         self.db.register_towers()  # player Citadels and Fortresses are stations you can dock at
         # The clickable skill grid web page. Listens on this PC only unless WEB_HOST says otherwise.
         self.web = WebServer(self.db, host=os.getenv("WEB_HOST", "127.0.0.1"), port=int(os.getenv("WEB_PORT", "8080")),
@@ -49,6 +50,9 @@ class RPGBot(commands.Bot):
         # One line per click, to make "didn't respond" problems easy to track down.
         cid = (interaction.data or {}).get("custom_id") or (interaction.data or {}).get("name")
         logging.info("Interaction from %s: %s %s", interaction.user, interaction.type.name, cid)
+        ch = interaction.channel  # 📣 rare finds are announced where the player is playing (a fight thread's parent)
+        if ch is not None:
+            self.play_channel[interaction.user.id] = getattr(ch, "parent_id", None) or ch.id
         try:  # 🕒 for the "Who's active" list
             self.db.touch(interaction.user.id, time.time())
         except Exception:  # noqa: BLE001 - never let bookkeeping break a click

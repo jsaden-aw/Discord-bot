@@ -1,8 +1,7 @@
-"""📣 Posts rare drops (game/brag.py) to the server's loot channel. An admin picks it with /set_loot_channel."""
+"""📣 Posts rare drops (game/brag.py) in the channel the finder is playing in (bot.on_interaction records it)."""
 import logging
 
 import discord
-from discord import app_commands
 from discord.ext import commands, tasks
 
 from game import brag as BRAG
@@ -19,20 +18,19 @@ class BragCog(commands.Cog):
     def cog_unload(self):
         self.post.cancel()
 
-    def channels(self) -> list[int]:
-        return list((self.bot.db.world("loot_channels") or {}).values())
-
     @tasks.loop(seconds=15)
     async def post(self):
-        found = BRAG.drain()
-        if not found:
-            return
-        for cid in self.channels():
+        by_channel: dict[int, list[tuple[str, str]]] = {}
+        for uid, name, text in BRAG.drain():
+            cid = getattr(self.bot, "play_channel", {}).get(uid)
+            if cid:
+                by_channel.setdefault(cid, []).append((name, text))
+        for cid, found in by_channel.items():
             ch = self.bot.get_channel(cid)
             if ch is None:
                 continue
             for i in range(0, len(found), 10):  # one embed per find, up to 10 a message
-                embeds = [discord.Embed(description=f"🌟 **{name}** {text}!", color=GOLD) for _, name, text in found[i:i + 10]]
+                embeds = [discord.Embed(description=f"🌟 **{name}** {text}!", color=GOLD) for name, text in found[i:i + 10]]
                 try:
                     await ch.send(embeds=embeds, allowed_mentions=discord.AllowedMentions.none())
                 except discord.HTTPException:
@@ -41,17 +39,6 @@ class BragCog(commands.Cog):
     @post.before_loop
     async def _ready(self):
         await self.bot.wait_until_ready()
-
-    @app_commands.command(name="set_loot_channel", description="(Admin) Post everyone's rare drops in this channel")
-    @app_commands.default_permissions(manage_guild=True)
-    @app_commands.guild_only()
-    async def set_loot_channel(self, interaction: discord.Interaction):
-        chans = self.bot.db.world("loot_channels") or {}
-        chans[str(interaction.guild_id)] = interaction.channel_id
-        self.bot.db.set_world("loot_channels", chans)
-        await interaction.response.send_message(
-            "📣 Rare drops (Tech II and better blueprints, Tech II modules, rare gear, hacking jackpots) will be "
-            "posted here.", ephemeral=True)
 
 
 async def setup(bot):
