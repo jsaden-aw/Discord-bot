@@ -40,7 +40,7 @@
   "moon_ichor":       {"name": "Moon Ichor",       "cat": "moon", "price": 90,  "vol": 1, "color": [230, 60, 120]},
 
   "probes":           {"name": "Scanner Probes",   "cat": "equipment", "price": 25,    "vol": 0.5,  "color": [120, 220, 255]},
-  "fuel_blocks":      {"name": "Fuel Blocks",      "cat": "equipment", "price": 15,    "vol": 1,    "color": [255, 190, 80]},
+  "fuel_blocks":      {"name": "Fuel Blocks",      "cat": "equipment", "price": 160,    "vol": 1,    "color": [255, 190, 80]},
   "tower_kit":        {"name": "Control Tower Kit","cat": "equipment", "price": 30000, "vol": 1000, "color": [150, 160, 180]},
   "citadel_kit": {"name": "Citadel Kit", "cat": "structure", "price": 900000, "vol": 6000, "color": [120, 200, 230]},
   "fortress_kit": {"name": "Fortress Kit", "cat": "structure", "price": 5000000, "vol": 30000, "color": [90, 160, 255]},

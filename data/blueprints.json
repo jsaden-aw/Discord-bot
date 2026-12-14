@@ -22,7 +22,7 @@
 
   "bp_isogen_ingots":  {"makes": ["goods", "refined_isogen", 5], "price": 800, "minutes": 15, "fee": 20,  "mats": {"isogen": 60}},
   "bp_probes":         {"makes": ["goods", "probes", 10],        "price": 500, "minutes": 10, "fee": 10,  "mats": {"tritan": 60, "mexal": 15}},
-  "bp_fuel_blocks":    {"makes": ["goods", "fuel_blocks", 20],   "price": 900, "minutes": 15, "fee": 15,  "mats": {"pyron": 70, "isogen": 10, "lunar_silicates": 4}},
+  "bp_fuel_blocks":    {"makes": ["goods", "fuel_blocks", 2],   "price": 900, "minutes": 15, "fee": 15,  "mats": {"pyron": 70, "isogen": 10, "lunar_silicates": 4}},
   "bp_gravimetric_rig":{"makes": ["part", "gravimetric_rig", 1], "price": 3000,"minutes": 40, "fee": 100, "mats": {"veil_mist": 10, "cobaltine": 15, "fullerene": 20}, "needs": "bp_tier2"},
   "bp_fire_control":   {"makes": ["part", "fire_control_rig", 1],"price": 3500,"minutes": 45, "fee": 120, "mats": {"ember_haze": 15, "moon_ichor": 10, "zydrine": 15}, "needs": "bp_tier2"},
   "bp_mule":           {"makes": ["hull", "mule", 1],           "price": 2500, "minutes": 60, "fee": 200, "mats": {"tritan": 900, "pyron": 300, "mexal": 80}, "needs": "bp_ships"},

@@ -676,7 +676,8 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
 SHIP_BOUNTY = (150, 1.24)  # credits for a won ship fight: 150 x 1.24^level (about 290 at 3, 4,700 at 16)
 
 
-BOUNTY_KNEE, BOUNTY_LATE = 21, 1.12  # above level 21, bounties grow 12% a level instead of 24%
+BOUNTY_KNEE, BOUNTY_LATE = 21, 1.06  # above level 21, bounties grow 6% a level instead of 24%, so a titan
+# (~17.6M) takes about 160 nullsec fights rather than 60
 
 
 def ship_bounty(level: float) -> int:

@@ -151,7 +151,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      Inside: Sleepers (level 40+, ×3 pay), Sleeper relic sites, and things known space doesn't have: **gas clouds**
      (Hollow Gas, Ember Haze, Veil Mist; need the Gas Harvesting node) and **moons**.
    - 🏰 **Control towers** (`game/pos.py`): only in wormhole space, one per pilot and one per moon. Haul in a
-     Control Tower Kit (30,000 Cr, 1,000 m³: Mule or Prospector) and fuel blocks (3/h). While fueled the moon
+     Control Tower Kit (30,000 Cr, 1,000 m³: Mule or Prospector) and fuel blocks (160 Cr each; an Outpost burns 3/h, a Citadel 6/h, a Fortress 12/h, +1/h per add-on: about
+     35k Cr a day for a full Citadel, 70k for a full Fortress). While fueled the moon
      drill mines its moon's material into the tower hangar (Lunar Silicates 10/h, Cobaltine 6/h, Moon Ichor 4/h),
      the hangar keeps your goods safe, and the clone bay can hold your clone so you wake up there when you die.
      Out of fuel, it's offline: no drill, and you wake in known space. Gas and moon materials sell in the Reach
