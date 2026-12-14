@@ -53,8 +53,8 @@ def ship_screen(c, hull: str, note: str | None = None, buying: bool = False) -> 
              f"ATK {sp['atk']:,} · DEF {sp['def']:,} (bare hull with weapons; modules and skills add more)")
     lines = [f"*{h['desc']}*", "",
              f"**Class:** {h['class']} ({SIZE.get(h.get('size', 1), 'frigate')})",
-             (f"**⚔️ Fight level:** ⭐ {U.flagship_level(c, hull)} for you ({U.FLAGSHIP_LEVEL[0]} to start, up to "
-              f"{U.FLAGSHIP_LEVEL[1]}: +1 for every few ranks of your {h['faction'].title()} hull skills)"
+             (f"**⚔️ Fight level:** ⭐ {U.flagship_level(c, hull)} for you ({h['grow'][0]} to start, up to "
+              f"{h['grow'][1]}: +1 for every few ranks of {U.grow_text(hull)})"
               if h.get("flagship") else
               f"**⚔️ Fight level:** {U.hull_level(hull)} (space fights are at least this tough)"),
              f"**Combat:** {stats}",
@@ -64,7 +64,7 @@ def ship_screen(c, hull: str, note: str | None = None, buying: bool = False) -> 
              *([f"**🏳️ Hull bonuses:** {U.FACTION_SHIP_BONUS[h['faction']]['text']}"]
                if h.get("faction") in U.FACTION_SHIP_BONUS else []),
              *([f"**🎖️ Role bonus:** {h['role_text']}"] if h.get("role_text") else []),
-             *([f"**⭐ Flagship:** {h['signature_text']}"] if h.get("signature_text") else []),
+             *([f"**⭐ {'Signature' if h.get('flagship') else 'Gear'}:** {h['signature_text']}"] if h.get("signature_text") else []),
              f"**🚀 License:** {_license(c, hull)[1]}",
              "", "**How to get one**", how_to_get(hull)]
     if any(s["hull"] == hull for s in c.ships):

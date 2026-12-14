@@ -112,9 +112,9 @@ def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     h = HULLS["q_covenant"]
     assert h["base"] == "penitent" and h["name"] == "Ashen Inquisitor"
     assert h["license"] == "hull_cinder"  # a flagship needs only its faction's frigate license
-    assert HULLS["q_xeno"]["license"] == "hull_privateer"  # other story battlecruisers: their base's license
+    assert HULLS["q_xeno"]["license"] == "hull_gadfly"  # relic ships too: their base faction's frigate license
     assert HULLS["q_wren"]["license"] is None  # cheap ones need no license
-    assert h["combat"]["hp"] > HULLS["penitent"]["combat"]["hp"] and h["price"] > HULLS["penitent"]["price"]
+    assert h["price"] > HULLS["penitent"]["price"]
     c = pilot(level=20, ship=True)
     c.gold = 10_000_000
     c.standing["covenant"] = 5
@@ -233,3 +233,32 @@ def test_faction_flagships_are_built_to_the_same_rules():
                                   if e["id"] == "reaver_cruiser"))
     log = run_battle([Fighter.from_ship(c)], [foe], seed=1).log
     assert any("Thornstorm" in line for line in log)
+
+
+def test_relic_and_profession_ships_have_something_of_their_own():
+    """🛸 The alien arcs' ships follow the flagship rules but grow with your best faction's hull skills; WREN's frigate
+    too, from a lower start. 🛠️ Profession ships carry a bonus that grows with your rank in that profession."""
+    from game.data import HULLS
+    from game.professions import perk, prof
+    relics = {a: HULLS[f"q_{a}"] for a in ("xeno", "sleepers", "spores")}
+    assert all(h.get("flagship") and not h.get("grow_from") for h in relics.values())
+    assert len({(h["size"], h["slots"]["rig"], h["grow"], h["price"]) for h in relics.values()}) == 1
+    assert len({h["signature"] for h in relics.values()} | {HULLS["q_wren"]["signature"]}) == 4
+    c = pilot(level=20, ship=True)
+    s = U.new_ship("q_sleepers")
+    s["upgrades"] = ["pulse_laser"] * 3
+    c.ships, c.active_ship = [s], 0
+    start = U.flagship_level(c, "q_sleepers")
+    c.ship_nodes += ["hs_covenant_1"] * 5 + ["hs_covenant_2"] * 5  # any faction's hull skills count
+    assert start == HULLS["q_sleepers"]["grow"][0] < U.flagship_level(c, "q_sleepers")
+    assert "rl_sleepers" in U.ship_fight(c)[1]
+    assert U.hull_level("q_wren") > U.hull_level("halberd")
+    for a in ("mining", "industry", "trade", "salvaging", "exploration", "hacking", "navigation", "research",
+              "diplomacy"):
+        assert HULLS[f"q_prof_{a}"]["prof"] == a and HULLS[f"q_prof_{a}"]["prof_perks"]
+    c.ships.append(U.new_ship("q_prof_salvaging"))
+    before = perk(c, "salvage_yield")
+    c.active_ship = len(c.ships) - 1
+    low = perk(c, "salvage_yield")
+    prof(c, "salvaging")["level"] = 10
+    assert before < low < perk(c, "salvage_yield")

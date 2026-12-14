@@ -35,10 +35,11 @@ HULLS: dict = _SHIPS["hulls"]
 PARTS: dict = _SHIPS["parts"]  # ship modules (high, mid and low slots), rigs and charges
 
 
-# 📖 Story arcs end with a unique ship: a named, slightly better copy of a standard hull ("q_<arc>"). Finishing the
-# arc gives you one and unlocks it at shipyards (that sell its base hull), so you can buy it again if it's lost.
+# 📖 Story arcs end with a unique ship built on a standard hull ("q_<arc>"): a faction flagship, a relic ship (alien
+# arcs and WREN) or a profession ship (see below). Finishing the arc gives you one and unlocks it at shipyards (that
+# sell its base hull), so you can buy it again if it's lost.
 # It skips its base hull's License board node if that costs QUEST_FREE_LICENSE LP or less (game/universe.py).
-QUEST_HULL_BOOST = 1.1  # its fighting stats and cargo
+QUEST_HULL_BOOST = 1.1  # its cargo
 QUEST_HULL_PRICE = 1.5  # × its base hull's price
 # ⭐ Faction flagships: the faction arcs' ships, built to the same rules for every faction. They start a step above a
 # battlecruiser, grow with your hull skills in that faction up to a marauder's level (universe.flagship_level), have
@@ -60,6 +61,57 @@ FLAGSHIPS = {
 
 FACTION_SHORT = {"concord": "Concord", "covenant": "Covenant", "compact": "Compact"}
 
+# 🛸 Relic ships: the alien arcs' ships (and WREN's), built to the flagship rules: a signature ability and passive, one
+# more rig slot, and a fight level that grows with your hull skills. They grow with your BEST faction's hull skills,
+# so any pilot can raise one. The alien three start where a flagship does and reach a marauder's level; WREN's
+# frigate starts above a faction frigate and grows past a flagship's starting level. Tuned like the flagships: about a
+# third more wins than the plain hull they're built on.
+GROW_FLAGSHIP = (13, 21)
+GROW_WREN = (10, 16)
+RELICS = {
+    "xeno": {"ability": "rl_xeno", "passive": {"lifesteal": 0.22}, "class": "Xeno Relic Ship", "grow": GROW_FLAGSHIP,
+             "text": "⭐ **Brood Spit** (every 4 turns): acid across every enemy that Poisons them (3 stacks). "
+                     "**Living Carapace:** heals you for 22% of the damage you deal."},
+    "sleepers": {"ability": "rl_sleepers", "passive": {"regen": 0.018}, "class": "Sleeper Relic Ship", "grow": GROW_FLAGSHIP,
+                 "text": "⭐ **Null Lattice** (every 4 turns): a lattice of light across every enemy that Jams them "
+                         "(-25% ATK and TECH). **Glass Mending:** your hull knits itself back, about 2% each turn."},
+    "spores": {"ability": "rl_spores", "passive": {"thorns": 0.32}, "class": "Spore Relic Ship", "grow": GROW_FLAGSHIP,
+               "text": "⭐ **Spore Bloom** (every 4 turns): a spore cloud across every enemy that Blinds them (-15% hit "
+                       "chance). **Choir Thorns:** anything that hits you takes 32% of it back."},
+    "wren": {"ability": "rl_wren", "passive": {"drones": 0.3}, "class": "Legacy Frigate", "grow": GROW_WREN,
+             "text": "⭐ **Ghost Protocol** (every 4 turns): WREN paints every enemy with your old target data, "
+                     "Exposing them (+12% damage taken). **Juno's Wingmen:** a drone flight that hits a foe for 30% of "
+                     "your attack each turn."},
+}
+
+
+# 🛠️ Profession ships: each profession arc's ship carries gear for that profession. While it's your active ship, each
+# bonus below is multiplied by your rank in that profession (1-10), so the ship keeps getting better as you do the
+# work: at rank 10 it's worth about one fully trained Profession board skill.
+PROF_SHIPS = {
+    "prof_mining": {"prof": "mining", "perks": {"mining_yield": 0.02, "refine_yield": 0.01},
+                    "text": "⛏️ **Prospector's Rig:** +2% mining yield and +1% refining yield per Mining rank."},
+    "prof_industry": {"prof": "industry", "perks": {"time_eff": 0.015, "material_eff": 0.005},
+                      "text": "🏭 **Shop Floor:** jobs you start while it's active run 1.5% faster and use 0.5% less "
+                              "material per Industry rank."},
+    "prof_trade": {"prof": "trade", "perks": {"sell_bonus": 0.004, "sales_tax": 0.001},
+                   "text": "📈 **Ledger Office:** +0.4% on what you sell and -0.1% sales tax per Trade rank."},
+    "prof_salvaging": {"prof": "salvaging", "perks": {"salvage_yield": 0.025},
+                       "text": "🔧 **Breaker Arms:** +2.5% salvage per Salvaging rank."},
+    "prof_exploration": {"prof": "exploration", "perks": {"scan_strength": 0.03},
+                         "text": "🛰️ **Deep Array:** +0.03 scan strength per Exploration rank."},
+    "prof_hacking": {"prof": "hacking", "perks": {"hack_hp": 3, "hack_loot": 0.015},
+                     "text": "🔐 **Ghost Codec:** +3 virus strength and +1.5% loot per Hacking rank."},
+    "prof_navigation": {"prof": "navigation", "perks": {"camp_dodge": 0.015, "warp_speed": 0.01},
+                        "text": "🧭 **Lantern Charts:** +1.5% to slip past gate camps and +1% warp speed per "
+                                "Navigation rank."},
+    "prof_research": {"prof": "research", "perks": {"research_speed": 0.02},
+                      "text": "🔬 **Field Lab:** research jobs you start while it's active run 2% faster per "
+                              "Research rank."},
+    "prof_diplomacy": {"prof": "diplomacy", "perks": {"standing_gain": 0.02},
+                       "text": "🤝 **Envoy's Pennant:** +2% standing gained per Diplomacy rank."},
+}
+
 
 def _quest_hulls() -> None:
     import copy
@@ -72,22 +124,32 @@ def _quest_hulls() -> None:
         h = copy.deepcopy(base)
         h.update(name=r.get("ship_name") or base["name"], base=r["ship"], quest=arc["id"], quest_name=arc["name"],
                  price=int(round(base.get("price", 20000) * QUEST_HULL_PRICE, -2)), shipyard=True,
-                 cargo=round(base.get("cargo", 0) * QUEST_HULL_BOOST),
-                 desc=f"Unique: earned in {arc['name']}. A {base['name']} built better: +10% to its fighting stats "
-                      f"and cargo. {base.get('desc', '')}".strip())
+                 cargo=round(base.get("cargo", 0) * QUEST_HULL_BOOST))
         h.pop("crafted", None)
+        rigs = dict(base.get("slots", {}), rig=base.get("slots", {}).get("rig", 0) + 1)
         fl = FLAGSHIPS.get(base.get("faction")) if arc.get("group") == "faction" else None
+        rl = RELICS.get(arc["id"])
+        pr = PROF_SHIPS.get(arc["id"])
         if fl:  # ⭐ a faction flagship
-            h.update(flagship=True, signature=fl["ability"], signature_passive=dict(fl["passive"]),
-                     signature_text=fl["text"], **{"class": f"{FACTION_SHORT.get(base['faction'], '')} Flagship".strip()},
-                     slots=dict(base.get("slots", {}), rig=base.get("slots", {}).get("rig", 0) + 1),
+            h.update(flagship=True, grow=GROW_FLAGSHIP, grow_from=base["faction"], signature=fl["ability"],
+                     signature_passive=dict(fl["passive"]), signature_text=fl["text"], slots=rigs,
+                     **{"class": f"{FACTION_SHORT.get(base['faction'], '')} Flagship".strip()},
                      desc=f"Unique: the flagship from {arc['name']}. Starts a step above a battlecruiser and grows "
                           f"with every rank of your {FACTION_SHORT.get(base['faction'], '')} hull skills (any size), up "
                           f"to a marauder's level. One more rig slot than a {base['name']}, and a signature ability "
                           f"and passive no other ship has.")
-        for k in ("hp", "def", "str", "mag"):
-            if k in h.get("combat", {}):
-                h["combat"][k] = round(h["combat"][k] * QUEST_HULL_BOOST)
+        elif rl:  # 🛸 a relic ship
+            h.update(flagship=True, grow=rl["grow"], grow_from=None, signature=rl["ability"],
+                     signature_passive=dict(rl["passive"]), signature_text=rl["text"], slots=rigs,
+                     **{"class": rl["class"]},
+                     desc=f"Unique: earned in {arc['name']}. Built on a {base['name']}, it grows with every rank of "
+                          f"your best faction's hull skills (any size), from fight level {rl['grow'][0]} up to "
+                          f"{rl['grow'][1]}. One more rig slot, and a signature ability and passive no other ship has.")
+        elif pr:  # 🛠️ a profession ship
+            h.update(prof=pr["prof"], prof_perks=dict(pr["perks"]), signature_text=pr["text"],
+                     desc=f"Unique: earned in {arc['name']}. A {base['name']} with 10% more cargo and gear that gets "
+                          f"better as your {pr['prof'].title()} rank rises (while it's your active ship). "
+                          f"{base.get('desc', '')}".strip())
         HULLS[f"q_{arc['id']}"] = h
 
 

@@ -145,7 +145,19 @@ def perk(c, key: str) -> float:
     from . import crew  # 👥 crew at their ship posts
     total = sum(SHIP_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.ship_nodes)
     return (total + sum(PROF_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.prof_nodes)
-            + crew.perk(c, key))
+            + crew.perk(c, key) + ship_perk(c, key))
+
+
+def ship_perk(c, key: str) -> float:
+    """🛠️ A profession story ship's gear, while it's your active ship: its bonus × your rank in that profession."""
+    from .data import HULLS
+    ships = getattr(c, "ships", None) or []
+    i = getattr(c, "active_ship", -1)
+    if not 0 <= i < len(ships):
+        return 0.0
+    h = HULLS.get(ships[i]["hull"], {})
+    per = h.get("prof_perks", {}).get(key)
+    return per * prof(c, h["prof"])["level"] if per else 0.0
 
 
 def earn_pp(c, pid: str, amount: float) -> str:

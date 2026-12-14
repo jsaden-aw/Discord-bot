@@ -233,8 +233,8 @@ def _quest_hull_licenses() -> None:
     frigate = {h["faction"]: h["license"] for h in HULLS.values()
                if h.get("faction") and h.get("size") == 1 and not h.get("quest") and h.get("license")}
     for h in HULLS.values():
-        if h.get("flagship"):  # ⭐ a flagship needs only its faction's frigate license: it's the arc's reward
-            h["license"] = frigate.get(h["faction"])
+        if h.get("flagship"):  # ⭐ a flagship or relic ship needs only its faction's frigate license (none: WREN's)
+            h["license"] = frigate.get(h.get("faction"))
             continue
         if h.get("quest") and h.get("license"):
             node = next((k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get(h["license"])), None)
@@ -502,8 +502,8 @@ SHIP_STYLES = {
 def hull_level(hull: str) -> int:
     """How strong a hull is in a fight, on the same scale as enemy levels. Space fights are at least this tough."""
     h = HULLS[hull]
-    if h.get("flagship"):  # ⭐ where a flagship starts (flagship_level: how far it has grown for you)
-        return FLAGSHIP_LEVEL[0]
+    if h.get("flagship"):  # ⭐ where a flagship or relic ship starts (flagship_level: how far it has grown for you)
+        return h.get("grow", FLAGSHIP_LEVEL)[0]
     if h.get("faction"):
         return FACTION_HULL_LEVEL.get(h.get("size", 1), 7)
     return HULL_LEVEL.get(h.get("base", hull), 2 + 4 * (h.get("size", 1) - 1))
@@ -528,13 +528,24 @@ FLAGSHIP_PER_RANK = 0.4  # levels per rank of that faction's hull skills (any si
 
 
 def flagship_level(c, hull: str) -> int:
-    """A hull's fight level for this pilot: a faction flagship grows with their hull skills in its faction."""
+    """A hull's fight level for this pilot: a faction flagship grows with their hull skills in its faction, a relic
+    ship (alien arcs, WREN) with their best faction's."""
     h = HULLS[hull]
-    if not h.get("flagship") or c is None:
-        return hull_level(hull) if not h.get("flagship") else FLAGSHIP_LEVEL[0]
+    if not h.get("flagship"):
+        return hull_level(hull)
+    start, top = h.get("grow", FLAGSHIP_LEVEL)
+    if c is None:
+        return start
     from .professions import ship_rank
-    ranks = sum(ship_rank(c, f"hs_{h['faction']}_{s}") for s in range(1, 6))
-    return min(FLAGSHIP_LEVEL[1], FLAGSHIP_LEVEL[0] + round(FLAGSHIP_PER_RANK * ranks))
+    facs = [h["grow_from"]] if h.get("grow_from") else list(FACTION_SHIP_BONUS)
+    ranks = max(sum(ship_rank(c, f"hs_{f}_{s}") for s in range(1, 6)) for f in facs)
+    return min(top, start + round(FLAGSHIP_PER_RANK * ranks))
+
+
+def grow_text(hull: str) -> str:
+    """Whose hull skills make this flagship or relic ship grow."""
+    h = HULLS[hull]
+    return f"your {h['grow_from'].title()} hull skills" if h.get("grow_from") else "your best faction's hull skills"
 
 
 def hull_specs(hull: str) -> dict:

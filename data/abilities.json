@@ -1169,6 +1169,10 @@
       }
     ]
   },
+  "rl_xeno": {"name": "Brood Spit", "kind": "damage", "target": "all", "stat": "str", "power": 1.1, "cooldown": 4, "apply": [{"status": "poison", "stacks": 3}]},
+  "rl_sleepers": {"name": "Null Lattice", "kind": "damage", "target": "all", "stat": "str", "power": 1.1, "cooldown": 4, "apply": [{"status": "jammed"}]},
+  "rl_spores": {"name": "Spore Bloom", "kind": "damage", "target": "all", "stat": "str", "power": 1.1, "cooldown": 4, "apply": [{"status": "blind", "stacks": 15}]},
+  "rl_wren": {"name": "Ghost Protocol", "kind": "damage", "target": "all", "stat": "str", "power": 1.1, "cooldown": 4, "apply": [{"status": "exposed", "stacks": 3}]},
   "fl_compact": {
     "name": "Thornstorm",
     "kind": "damage",

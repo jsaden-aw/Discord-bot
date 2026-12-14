@@ -7,7 +7,7 @@
   "giver": {"name": "Archivist Selin Var, keeper of the gate records", "station": "verity_archive"},
   "unlock": {"after": "juno", "level": 20},
   "blurb": "For three hundred years the Sleepers stayed behind their wormholes. Now smooth hulls with glowing seams are drifting through known space, mapping it. Archivist Var wants to know what they're looking for before they find it.",
-  "reward": {"sp": 4500, "lp": 3000, "cr": 110000, "ship": "whisper", "ship_name": "Glass Seam", "blueprints": ["bp_crystal_sleeper", "bp_sleeper_core", "bp_shield_matrix_t3"], "title": "Sleepwatcher"},
+  "reward": {"sp": 4500, "lp": 3000, "cr": 110000, "ship": "rampart", "ship_name": "Glass Seam", "blueprints": ["bp_crystal_sleeper", "bp_sleeper_core", "bp_shield_matrix_t3"], "title": "Sleepwatcher"},
   "outro": "Var files the vault key in a drawer that only opens to her voice. \"They'll sleep again,\" she says. \"Maybe a century, maybe a week. When they wake next time, they'll remember a pilot who said no.\" She writes your name in the gate records, in the margin, in ink.",
   "steps": [
     {"title": "Seams in the Dark",
