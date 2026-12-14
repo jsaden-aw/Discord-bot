@@ -140,7 +140,7 @@
   <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p>
 </div></div>
 
-<script src="/static/nav.js?v=2"></script>
+<script src="/static/nav.js?v=3"></script>
 <script>
 "use strict";
 const MARGIN = 60, WORLD = 2000;
@@ -630,7 +630,7 @@ async function load() {
   const res = await fetch(`/api/state?board=${BOARD}`, { credentials: "same-origin" });
   if (res.status === 401) {
     $("gatemsg").innerHTML = (params.has("expired") ? "That link has expired or was already used.<br>" : "") +
-      "Open this page from Discord: on the 🧠 Skill board, 🚀 License board or a 🛠️ Profession board press <b>Open in browser</b>.";
+      "Open this page from Discord: press 🌐 <b>Browser</b> on the station or space screen for a fresh link.";
     $("gate").style.display = "flex"; return;
   }
   if (res.status === 404) {

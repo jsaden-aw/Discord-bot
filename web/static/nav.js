@@ -5,6 +5,7 @@
     ["/station", "🛰️", "Station"],
     ["/market", "📈", "Market"],
     ["/fitting", "🔧", "Fitting"],
+    ["/crew", "👥", "Crew"],
     ["/", "🧠", "Skills"],
     ["/licenses", "🚀", "Licenses"],
     ["/professions", "🛠️", "Professions"],

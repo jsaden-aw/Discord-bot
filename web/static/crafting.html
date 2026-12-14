@@ -37,15 +37,30 @@
   .src { margin: 6px 0 0 62px; font-size: 13px; color: #cfd6f5; line-height: 1.6; }
   .ore { margin: 6px 0 0 62px; font-size: 12px; color: var(--muted); }
   .uses { margin-top: 20px; }
+  .mine { padding: 18px 20px; margin-top: 16px; }
+  .mine h2 { margin: 0 0 4px; font-size: 20px; } .mine .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .bpcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .bpc { padding: 11px 13px; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+         border-left: 3px solid var(--hue); transition: all .15s; }
+  .bpc:hover { border-color: rgba(124,140,255,.5); } .bpc.on { background: rgba(124,140,255,.18); border-color: var(--accent); }
+  .bpc b { display: block; font-size: 14px; } .bpc small { color: var(--muted); font-size: 12px; display: block; margin-top: 3px; line-height: 1.4; }
+  .kind { font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 99px; border: 1px solid; margin-left: 4px; vertical-align: 1px; }
+  .plan { margin-top: 16px; padding: 18px 20px; border-radius: 14px; background: rgba(5,6,15,.5); border: 1px solid var(--edge); }
+  .plan h3 { margin: 0 0 10px; font-size: 15px; }
+  .plan .cols { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; }
+  .steps { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 14px; color: #d7ddf7; }
+  .cheap td { background: rgba(110,231,183,.07); }
+  @media (max-width: 900px) { .plan .cols { grid-template-columns: 1fr; } }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #list { position: static; max-height: 40vh; } .src, .ore { margin-left: 0; } }
 </style>
 </head>
 <body>
 <main id="main"><div class="err">Loading blueprints…</div></main>
-<script src="/static/nav.js?v=2"></script>
-<script src="/static/page.js?v=2"></script>
+<script src="/static/nav.js?v=3"></script>
+<script src="/static/page.js?v=3"></script>
+<script src="/static/play.js?v=3"></script>
 <script>
-let D = null, sel = null, q = "", matSel = null;
+let D = null, sel = null, q = "", matSel = null, mySel = null;
 
 function render() {
   $("main").innerHTML = `
@@ -53,11 +68,90 @@ function render() {
       <p>Every blueprint in the game: what it makes, what it takes, and where each material comes from. Pick a blueprint;
       click a material to see everything else that uses it.</p></div>
       <span class="chip">📜 You own ${D.owned.length} blueprint${D.owned.length === 1 ? "" : "s"}</span></section>
+    <section class="panel mine" id="mine"></section>
     <div class="layout"><div><input class="search" id="q" placeholder="Search blueprints or materials…" style="width:100%;margin-bottom:10px" value="${esc(q)}">
       <div id="list" class="panel"></div></div>
       <section id="detail" class="panel"></section></div>`;
   $("q").oninput = e => { q = e.target.value.toLowerCase(); list(); };
-  list(); detail();
+  list(); detail(); mine();
+}
+
+// ---------------------------------------------------------------- your blueprints
+const hrs = m => m >= 60 ? `${fmt(m / 60, 1)} h` : `${m} min`;
+
+function mine() {
+  const M = D.mine || [];
+  if (!M.length) {
+    $("mine").innerHTML = `<h2>📜 Your blueprints</h2><div class="sub">You don't own any yet. Buy originals at an
+      🏭 Industry office, or find them in ship fights, hacking sites and derelicts.</div>`;
+    return;
+  }
+  const b = M.find(x => x.uid === mySel);
+  $("mine").innerHTML = `<h2>📜 Your blueprints <span class="muted" style="font-size:14px">${M.length}</span></h2>
+    <div class="sub">Tap one to see what it takes, what it costs you and where to build it.</div>
+    <div class="bpcards">${M.map(x => {
+      const col = x.kind === "bpo" ? [124, 140, 255] : [110, 231, 183];
+      return `<div class="bpc ${x.uid === mySel ? "on" : ""}" data-uid="${x.uid}" style="--hue:${rgb(col)}">
+        <b>${esc(x.name)}<span class="kind" style="color:${rgb(col)}">${x.kind === "bpo" ? "ORIGINAL" : `COPY · ${x.runs} run${x.runs === 1 ? "" : "s"}`}</span></b>
+        <small>${x.aboard ? "🚀 in your hold" : `📍 ${esc(x.at)} · ${esc(x.at_system)}`}${x.lvl ? ` · 🔬 level ${x.lvl}` : ""}${x.busy ? " · ⏳ in a lab job" : ""}</small></div>`;
+    }).join("")}</div>${b ? plan(b) : ""}`;
+}
+
+function howTo(b) {
+  const steps = [];
+  if (b.needs) steps.push(`🔒 Unlock <b>${esc(b.needs)}</b> on the 🛠️ Profession board (Industry) first.`);
+  if (b.kind === "bpo") steps.push(`This is an <b>original</b>: it can't build. At ${b.at ? esc(b.at) : "a station with industry"}, open 🏭 Industry → <b>Copy</b> to make a copy with a few runs (researching the original first makes every copy cheaper and faster).`);
+  if (b.aboard) steps.push("It's in your hold: dock at the station you want to build at and it's stored there.");
+  else steps.push(`It's stored at <b>${esc(b.at)}</b>. Build there, or carry it to a cheaper station below (it rides in your hold, and is lost if your ship is destroyed on the way).`);
+  steps.push("Get the materials into that station's storage or your ship's hold: buy them on its 📈 Market, refine ore at a refinery, or haul them in.");
+  steps.push(`In Discord: 🏭 Industry → pick the copy → <b>Build</b>. The station fee is ${fmt(b.fee)} Cr, and it takes about ${hrs(b.minutes)}.`);
+  steps.push("The product appears in that station's storage when it's done (🏭 Industry shows your jobs).");
+  if (b.capital) steps.push("🏰 Titans can't be built at NPC stations: build at your own Citadel or Fortress with a Manufacturing Array.");
+  return steps;
+}
+
+function plan(b) {
+  const best = b.stations.reduce((m, p) => !p.unsold.length && (m == null || p.total < m.total) ? p : m, null);
+  return `<div class="plan">
+    <h3 style="font-size:20px">${esc(b.name)} ${b.qty > 1 ? `<span class="muted">· ×${b.qty} per run</span>` : ""}</h3>
+    <div class="facts" style="margin-top:6px">
+      <div class="fact"><div class="k">Where it is</div><div class="v" style="font-size:15px">${b.aboard ? "🚀 Your hold" : `📍 ${esc(b.at)}`}</div></div>
+      <div class="fact"><div class="k">Materials ≈</div><div class="v">${fmt(b.value)} Cr</div></div>
+      <div class="fact"><div class="k">Job fee</div><div class="v">${fmt(b.fee)} Cr</div></div>
+      <div class="fact"><div class="k">Build time</div><div class="v">${hrs(b.minutes)}</div></div>
+      ${b.kind === "bpc" ? `<div class="fact"><div class="k">Runs left</div><div class="v">${b.runs}</div></div>` : ""}
+    </div>
+    ${b.needs ? `<p class="warn" style="font-size:13px">🔒 Needs ${esc(b.needs)} (Industry, 🛠️ Profession board).</p>` : ""}
+    <div class="cols" style="margin-top:16px">
+      <div><h3>🧱 Materials per run <span class="muted" style="font-weight:600">(your research and skills included)</span></h3>
+        <table><tr><th>Material</th><th class="num">Need</th><th class="num">At ${b.aboard ? "—" : "its station"}</th><th class="num">≈ Cr</th></tr>
+        ${b.mats.map(m => `<tr><td>${esc(m.name)}${m.buyable ? "" : ` <span class="muted" title="Not sold outright: mine it, refine it or place a buy order">⛏️</span>`}</td>
+          <td class="num">${fmt(m.qty)}</td><td class="num ${m.have >= m.qty ? "good" : ""}">${m.have ? fmt(m.have) : ""}</td>
+          <td class="num muted">${fmt(m.qty * m.price)}</td></tr>`).join("")}</table>
+        <p class="muted" style="font-size:12px">⛏️ = not sold outright: mine or refine it, or place a buy order.</p></div>
+      <div><h3>🏭 Where you can build it <span class="muted" style="font-weight:600">(cost to you: fee + buying what you don't have there)</span></h3>
+        <div class="scroll"><table><tr><th>Station</th><th class="num">Jumps</th><th class="num">Buy mats</th><th class="num">Total ≈</th></tr>
+        ${b.stations.map(p => `<tr class="${p === best ? "cheap" : ""}"><td><b>${esc(p.name)}</b>${p.bp_here ? " 📍" : ""}${p === best ? " 💚" : ""}
+            <div class="muted" style="font-size:12px">${esc(p.system)} · <span class="${secClass(p.sec)}">${esc(p.sec_label)}</span>${p.market ? "" : " · no market"}
+            ${p.unsold.length ? `<br>⛏️ bring: ${p.unsold.map(esc).join(", ")}` : ""}</div></td>
+          <td class="num">${p.jumps == null ? "—" : p.jumps === 0 ? "here" : p.jumps}</td>
+          <td class="num">${fmt(p.buy)}${p.unsold_value ? `<div class="muted" style="font-size:11px">+ ${fmt(p.unsold_value)} ⛏️</div>` : ""}</td>
+          <td class="num"><b>${fmt(p.total)}</b></td></tr>`).join("")}</table></div>
+        <p class="muted" style="font-size:12px">📍 where the blueprint is now · 💚 cheapest with everything for sale · prices are today's and move over time.</p>
+        ${b.docked_here && !b.busy ? `<button class="btn" onclick="carry(${b.uid})">🚀 Carry this blueprint in my hold</button>` : ""}</div>
+    </div>
+    <h3 style="margin-top:18px">🗒️ How to build it</h3><ol class="steps">${howTo(b).map(s => `<li>${s}</li>`).join("")}</ol>
+  </div>`;
+}
+
+async function carry(uid) {
+  if (!confirm("Carry this blueprint in your hold? It's stored at the next station you dock at, and lost if your ship is destroyed before then.")) return;
+  await act({ do: "carry_bp", uid }, reload);
+}
+
+async function reload() {
+  const j = await loadJSON("/api/crafting", "🌐 Browser");
+  if (j) { D = j; mine(); }
 }
 
 function matches(b) {
@@ -118,6 +212,8 @@ function detail() {
 }
 
 document.addEventListener("click", e => {
+  const u = e.target.closest("[data-uid]");
+  if (u) { const n = +u.dataset.uid; mySel = mySel === n ? null : n; mine(); return; }
   const t = e.target.closest("[data-bp],[data-mat]");
   if (!t) return;
   if (t.dataset.bp) { sel = t.dataset.bp; matSel = null; list(); detail(); scrollTo({ top: 0, behavior: "smooth" }); }

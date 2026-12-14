@@ -38,7 +38,7 @@ COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
-         "fitting": "/fitting"}  # Discord button -> page
+         "fitting": "/fitting", "crew": "/crew"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -326,6 +326,8 @@ class WebServer:
         from game.webdata import crafting
         data = crafting()
         data["owned"] = sorted({b["bp"] for b in c.bps})
+        from web import play as P
+        data["mine"] = P.blueprints(self.db, c)
         return web.json_response(data)
 
     async def pins_state(self, request: web.Request) -> web.Response:
@@ -420,6 +422,8 @@ class WebServer:
             web.get("/station", self._page("station.html")),
             web.get("/market", self._page("market.html")),
             web.get("/fitting", self._page("fitting.html")),
+            web.get("/crew", self._page("crew.html")),
+            web.get("/api/crew", self._play_page("crew")),
             web.get("/api/station", self._play_page("station")),
             web.get("/api/market", self._play_page("market")),
             web.get("/api/fitting", self._play_page("fitting")),

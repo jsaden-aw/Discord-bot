@@ -4,6 +4,7 @@ Every action runs the same game function the Discord buttons do (game/universe.p
 are identical; this module only turns a character into page data and a request into a call.
 """
 import time
+from functools import lru_cache
 from types import SimpleNamespace
 
 from game import universe as U
@@ -227,6 +228,7 @@ ACTIONS = {
     "style": lambda c, b, db: _style(c, str(b.get("style") or "")),
     "store": lambda c, b, db: U.store_cargo(c, _item(b.get("item")) or None),
     "load": lambda c, b, db: U.load_cargo(c, _item(b.get("item")) or None),
+    "carry_bp": lambda c, b, db: U.carry_bp(c, b.get("uid")),
 }
 
 
@@ -253,3 +255,144 @@ def act(db, user_id: int, body: dict) -> dict:
         story = Q.auto(c)
         db.save(c)
     return {"ok": ok, "message": "\n".join(x for x in (notes, msg, story) if x)}
+
+
+# ================================================================ 🏭 your blueprints (top of the Crafting page)
+NEEDS_NODE = {"bp_tier2": "Advanced Industry", "bp_ships": "Ship Construction"}  # Industry nodes (Profession board)
+SHOW_STATIONS = 6  # cheapest places to build, plus always the one the blueprint is at
+
+
+@lru_cache(maxsize=4096)
+def _jumps(a: str | None, b: str) -> int | None:
+    if not a:
+        return None
+    path = U.route(a, b)
+    return None if path is None else len(path)
+
+
+def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool) -> dict:
+    """What building at this station costs you: the fee plus buying what you don't already have there."""
+    from game import market as M
+    have_box = dict(c.stash.get(st["id"], {}))
+    if here:  # your hold counts where you're docked
+        for m, n in c.cargo.items():
+            have_box[m] = have_box.get(m, 0) + n
+    disc = U.price_discount(c, st)
+    buy, unsold, missing, unsold_value = 0.0, [], 0, 0.0
+    for m, n in mats.items():
+        short = max(0, n - have_box.get(m, 0))
+        if not short:
+            continue
+        missing += 1
+        if "market" in st["services"] and U.can_buy(m) and M.traded(m):
+            unit = M.ask(st["system"], m, now, db.book.get(st["system"], m, now)) * (1 - U.perk(c, "broker")) * (1 - disc)
+            buy += unit * short
+        else:  # ore, gas, moon materials: mined, or bought with a buy order; valued at the usual price
+            unsold.append(COMMODITIES[m]["name"])
+            unsold_value += COMMODITIES[m]["price"] * short
+    return {"buy": round(buy), "unsold": unsold, "missing": missing, "unsold_value": round(unsold_value)}
+
+
+def blueprints(db, c) -> list[dict]:
+    """Each blueprint you own: what it takes, where it is, where you could build it and what that costs you."""
+    from game.data import BLUEPRINTS, STATIONS, SYSTEMS
+    now = time.time()
+    me = c.location if c.location in SYSTEMS else None
+    industry = [st for st in STATIONS.values() if "industry" in st.get("services", []) and not st.get("player")
+                and st.get("system") in SYSTEMS]
+    out = []
+    for b in c.bps:
+        bp = BLUEPRINTS.get(b["bp"])
+        if not bp:
+            continue
+        kind, pid, qty = bp["makes"]
+        mats = U.job_mats(c, b["bp"], b.get("lvl") or 0)
+        at = STATIONS.get(b.get("at") or "")
+        here_box = c.stash.get(b.get("at") or "", {})
+        value = sum(COMMODITIES[m]["price"] * n for m, n in mats.items() if m in COMMODITIES)
+        places = []
+        for st in industry:
+            cost = _build_cost_at(c, db, st, mats, now, here=c.docked == st["id"])
+            places.append({"id": st["id"], "name": st["name"], "system": SYSTEMS[st["system"]]["name"],
+                           "sec": round(SYSTEMS[st["system"]]["sec"], 1),
+                           "sec_label": U.sec_label(SYSTEMS[st["system"]]["sec"]),
+                           "market": "market" in st["services"], "fee": bp["fee"], **cost,
+                           "total": bp["fee"] + cost["buy"] + cost["unsold_value"], "jumps": _jumps(me, st["system"]),
+                           "bp_jumps": _jumps(at["system"], st["system"]) if at else None,
+                           "bp_here": bool(at) and st["id"] == at["id"]})
+        places.sort(key=lambda p: (len(p["unsold"]), p["total"], p["jumps"] if p["jumps"] is not None else 99))
+        show = places[:SHOW_STATIONS]
+        if at and not any(p["bp_here"] for p in show):
+            show += [p for p in places if p["bp_here"]]
+        need = bp.get("needs")
+        made = HULLS.get(pid) if kind == "hull" else None
+        out.append({
+            "uid": b["uid"], "bp": b["bp"], "name": U.product_name(b["bp"]), "kind": b["kind"],
+            "runs": b.get("runs"), "lvl": b.get("lvl") or 0, "qty": qty, "busy": U.bp_busy(c, b["uid"]),
+            "at": at["name"] if at else None, "at_id": at["id"] if at else None,
+            "at_system": SYSTEMS[at["system"]]["name"] if at else None,
+            "aboard": not at, "docked_here": bool(at) and c.docked == at["id"],
+            "minutes": round(U.job_minutes(c, b["bp"], b.get("lvl") or 0)), "fee": bp["fee"],
+            "mats": [{"id": m, "name": COMMODITIES[m]["name"], "qty": n, "have": here_box.get(m, 0),
+                      "price": COMMODITIES[m]["price"], "buyable": U.can_buy(m)}
+                     for m, n in sorted(mats.items(), key=lambda kv: -COMMODITIES[kv[0]]["price"] * kv[1])],
+            "value": round(value),
+            "needs": NEEDS_NODE.get(need, need) if need and not U.perk(c, need) else None,
+            "capital": bool(made and made.get("size", 1) >= 5),
+            "stations": show,
+        })
+    out.sort(key=lambda x: (x["aboard"], x["at"] or "", x["name"]))
+    return out
+
+
+# ================================================================ 👥 crew
+def _crew_board() -> dict:
+    from game import crew as CREW
+    t = CREW.CREW_TREE
+    return {"regions": {rid: {"name": r["name"], "emoji": r.get("emoji", ""), "color": r.get("color", [200, 200, 200]),
+                              "label_pos": r.get("label_pos"), "foot": bool(r.get("foot"))} for rid, r in t.regions.items()},
+            "nodes": {nid: {"name": n["name"], "kind": n["kind"], "region": n["region"], "pos": n["pos"],
+                            "short": n.get("short") or n.get("glyph") or "", "desc": n.get("desc", ""),
+                            "ranks": CREW.ranks_of(nid), "parent": n.get("parent")} for nid, n in t.nodes.items()},
+            "root": CREW.ROOT}
+
+
+def crew(db, c, notes: str | None) -> dict:
+    from cogs.crew import _bonus_text
+    from game import crew as CREW
+    from game import quests as Q
+    you = c.stats()
+    ms = []
+    for m in CREW.members(c):
+        st = CREW.foot_stats(you, m)
+        post = m.get("post")
+        ms.append({
+            "id": m["id"], "name": m["name"], "color": list(m.get("look") or CREW.LOOKS[0]), "level": CREW.level(m),
+            "max_level": CREW.MAX_LEVEL, "next": CREW.next_level_in(m), "xp_per_level": CREW.XP_PER_LEVEL,
+            "post": post, "post_text": _bonus_text(CREW.post_bonus(m)) if post else None,
+            "stats": {k: st.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
+            "ranks": {n: CREW.rank(m, n) for n in CREW.NODES if CREW.rank(m, n)},
+            "open": {n: CREW.train_cost(m, n) for n in CREW.open_nodes(m)},
+        })
+    cost = CREW.hire_cost(c)
+    return {**_head(c), "notes": notes, "pool": CREW.pool(c), "share": CREW.XP_SHARE, "members": ms,
+            "max_crew": CREW.MAX_CREW, "hire_cost": cost, "can_hire": CREW.can_hire(c),
+            "story_started": bool(Q.state(c, CREW.QUEST)),
+            "posts": {k: {"name": v[0], "emoji": v[1], "what": v[3]} for k, v in CREW.POSTS.items()},
+            "you": {k: you.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
+            "board": _crew_board()}
+
+
+def _crew_act(name: str):
+    def run(c, b, db):
+        from game import crew as CREW
+        if name == "train":
+            return CREW.train(c, b.get("id"), str(b.get("node") or ""))
+        if name == "post":
+            post = b.get("post")
+            return CREW.set_post(c, b.get("id"), str(post) if post else None)
+        return CREW.hire(c)
+    return run
+
+
+ACTIONS.update({"crew_train": _crew_act("train"), "crew_post": _crew_act("post"), "crew_hire": _crew_act("hire")})

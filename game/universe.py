@@ -157,9 +157,10 @@ def territory_note(c, system_id: str | None = None) -> str:
     return ""
 
 
-def price_discount(c) -> float:
-    """Faction stations sell cheaper to friends: 1% per standing point above 0, up to 10%."""
-    st = station(c)
+def price_discount(c, st: dict | None = None) -> float:
+    """Faction stations sell cheaper to friends: 1% per standing point above 0, up to 10%. st: that station
+    (default: the one you're docked at)."""
+    st = st or station(c)
     if not st:
         return 0.0
     if not st["owner"]:
@@ -2451,6 +2452,24 @@ def bps_here(c, kind: str | None = None) -> list[dict]:
 
 def bp_busy(c, uid: int) -> bool:
     return any(j.get("uid") == uid for j in c.jobs)
+
+
+def carry_bp(c, uid) -> tuple[bool, str]:
+    """Take a blueprint from this station's storage into your hold, to build or research it somewhere else. It
+    rides like a blueprint found in a fight: stored at the next station you dock at, lost if your ship is destroyed
+    first."""
+    b = bp_get(c, uid)
+    if not b:
+        return False, "You don't have that blueprint."
+    if not c.docked or b.get("at") != c.docked:
+        return False, "Dock at the station where that blueprint is stored first."
+    if not active_ship(c):
+        return False, "You need a ship to carry it."
+    if bp_busy(c, b["uid"]):
+        return False, "That blueprint is busy in a lab job."
+    b["at"] = None
+    return True, (f"📜 **{bp_label(b)}** is in your hold. Dock at another station and it's stored there, ready to "
+                  "use. It's lost if your ship is destroyed before you dock.")
 
 
 def bp_label(b: dict) -> str:

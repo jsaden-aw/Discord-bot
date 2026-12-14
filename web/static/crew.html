@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Crew</title>
+<style>
+  .pool { font-size: 26px; font-weight: 800; } .pool small { font-size: 12px; color: var(--muted); display: block; letter-spacing: 1px; }
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 16px 0; }
+  .mem { padding: 12px 14px; border-radius: 14px; cursor: pointer; background: var(--panel); border: 1px solid var(--edge);
+         border-left: 4px solid var(--hue); transition: all .15s; }
+  .mem:hover { border-color: var(--accent); } .mem.on { background: rgba(124,140,255,.18); border-color: var(--accent); }
+  .mem b { font-size: 16px; display: block; } .mem small { color: var(--muted); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  .face { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; font-weight: 800;
+          color: #0a0c18; background: var(--hue); }
+  .who { display: flex; gap: 14px; align-items: center; }
+  .who h2 { margin: 0; font-size: 22px; }
+  .st { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 12px; font-size: 14px; }
+  .st div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.05); padding: 4px 0; }
+  .st span { color: var(--muted); } .st em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
+  .posts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .post { padding: 9px 10px; border-radius: 12px; cursor: pointer; font-family: var(--font); color: var(--text); text-align: left; font-size: 13px;
+          background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); line-height: 1.35; }
+  .post small { color: var(--muted); display: block; font-size: 11px; }
+  .post.on { border-color: var(--accent); background: rgba(124,140,255,.18); }
+  .post.taken small { color: var(--warn); }
+  #board { width: 100%; height: auto; display: block; touch-action: manipulation; }
+  .node { cursor: pointer; } .node circle, .node polygon { transition: all .15s; }
+  .node:hover circle { stroke-width: 3; }
+  .card { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(5,6,15,.6); border: 1px solid var(--edge); }
+  .card h3 { margin: 0; font-size: 18px; } .card p { margin: 6px 0 10px; color: #cfd6f5; font-size: 14px; line-height: 1.5; }
+  .pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 8px; }
+  .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--hue); display: inline-block; }
+  .pips i.f { background: var(--hue); }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Mustering the crew…</div></main>
+<script src="/static/nav.js?v=3"></script>
+<script src="/static/page.js?v=3"></script>
+<script src="/static/play.js?v=3"></script>
+<script>
+window.PAGE_GLOW = [150, 220, 160];
+let D = null, sel = null, nodeSel = null;
+const STATS = [["hp", "HP"], ["str", "ATK"], ["mag", "TECH"], ["def", "DEF"], ["spd", "SPD"], ["crit", "CRIT", "%"], ["acc", "ACC", "%"], ["eva", "EVA", "%"]];
+
+function header() {
+  const full = D.hire_cost == null;
+  let hire = "";
+  if (!D.can_hire && !full) hire = `<div class="muted" style="font-size:13px;max-width:360px">🔒 ${D.members.length ? "Hiring more crew" : "Your first crew member"} comes from the 👥 <b>Hands on Deck</b> story: talk to Hollis Brandt at Port Calder (after Juno's Last Run)${D.story_started ? ". You've started it: keep going!" : "."}</div>`;
+  else if (!full) hire = `<button class="btn go" ${!D.docked || D.gold < D.hire_cost ? "disabled" : ""} onclick="act({do:'crew_hire'},load)">➕ Hire crew · ${cr(D.hire_cost)}</button>${D.docked ? "" : `<div class="muted" style="font-size:12px">Dock to hire.</div>`}`;
+  else hire = `<span class="tag">Crew full (${D.max_crew})</span>`;
+  return `<div class="panel head"><div><h1>👥 Crew</h1>
+      <p>Crew fight beside you on foot (they fill empty party slots: real players come first) and each can hold one post on your ship.
+      They never die. ${Math.round(D.share * 100)}% extra of every SP, LP and PP you earn becomes crew XP: spend it on their Crew boards.</p></div>
+    <div class="row" style="gap:18px"><div class="pool"><small>CREW XP POOL</small>🎓 ${fmt(D.pool)}</div><div>${hire}</div></div></div>`;
+}
+
+function roster() {
+  return `<div class="roster">${D.members.map(m => `<div class="mem ${m.id === sel ? "on" : ""}" style="--hue:${rgb(m.color)}" onclick="sel=${m.id};nodeSel=null;draw()">
+    <b>👤 ${esc(m.name)}</b><small>Level ${m.level} · ${m.post ? `${D.posts[m.post].emoji} ${esc(D.posts[m.post].name)}` : "no ship post"}</small></div>`).join("")}</div>`;
+}
+
+function info(m) {
+  const lvPct = m.next == null ? 100 : Math.round(100 * (1 - m.next / m.xp_per_level));
+  return `<div class="panel sect" style="margin-top:0;--hue:${rgb(m.color)}">
+    <div class="who"><div class="face">${esc(m.name[0])}</div><div><h2>${esc(m.name)}</h2>
+      <div class="muted" style="font-size:13px">Level ${m.level}/${m.max_level}${m.next != null ? ` · next level in ${fmt(m.next)} XP` : " · top level"}</div></div></div>
+    <div class="bar-out" style="margin-top:10px"><div class="bar-in" style="width:${lvPct}%;background:${rgb(m.color)}"></div></div>
+    <h2 style="font-size:15px;margin-top:18px">⚔️ On foot <span>(your stats in grey)</span></h2>
+    <div class="st">${STATS.map(([k, l, u]) => `<div><span>${l}</span><b>${fmt(m.stats[k])}${u || ""}<em>${fmt(D.you[k])}${u || ""}</em></b></div>`).join("")}</div>
+    <h2 style="font-size:15px;margin-top:18px">🛸 Ship post</h2>
+    ${m.post ? `<div class="info" style="font-size:13px;color:var(--good)">${D.posts[m.post].emoji} ${esc(m.post_text)}</div>` : ""}
+    <div class="posts">${Object.entries(D.posts).map(([k, p]) => {
+      const other = D.members.find(o => o.id !== m.id && o.post === k);
+      return `<button class="post ${m.post === k ? "on" : ""} ${other ? "taken" : ""}" ${D.locked ? "disabled" : ""}
+        onclick="act({do:'crew_post',id:${m.id},post:${m.post === k ? "null" : `'${k}'`}},load)">${p.emoji} <b>${esc(p.name)}</b>
+        <small>${other ? `held by ${esc(other.name)}: swap` : esc(p.what)}</small></button>`;
+    }).join("")}</div>
+    <div class="muted" style="font-size:12px;margin-top:8px">One crew member per post. Tap their post again to step them down.</div></div>`;
+}
+
+function boardSVG(m) {
+  const B = D.board, W = 100;
+  const owned = n => n === B.root || (m.ranks[n] || 0) > 0;
+  let out = "";
+  for (const [id, n] of Object.entries(B.nodes)) {
+    if (!n.parent) continue;
+    const p = B.nodes[n.parent], col = B.regions[n.region].color, lit = owned(id);
+    out += `<line x1="${p.pos[0]}" y1="${p.pos[1]}" x2="${n.pos[0]}" y2="${n.pos[1]}" stroke="${rgb(col, lit ? .9 : .22)}" stroke-width="${lit ? .7 : .4}"/>`;
+  }
+  for (const [rid, r] of Object.entries(B.regions)) {
+    if (!r.label_pos) continue;
+    const lx = r.label_pos[0], side = lx > 85 ? "start" : lx < 15 ? "end" : "middle", nx = side === "start" ? lx - 1 : side === "end" ? lx + 1 : lx;
+    const ly = side === "middle" ? r.label_pos[1] : r.label_pos[1] - 4.5;
+    out += `<text x="${nx}" y="${ly}" text-anchor="${side}" font-size="2.6" font-weight="800" fill="${rgb(r.color, .85)}">${esc(r.name.toUpperCase())}</text>`;
+  }
+  for (const [id, n] of Object.entries(B.nodes)) {
+    const col = B.regions[n.region].color, rk = m.ranks[id] || 0, open = id in m.open, root = id === B.root;
+    const r = root ? 4.2 : n.kind === "passive" ? 3.1 : 2.5, lit = owned(id), on = id === nodeSel;
+    const fill = root ? rgb(m.color) : lit ? rgb(col, .85) : open ? rgb(col, .18) : "rgba(20,24,44,.9)";
+    const stroke = on ? "#fff" : lit || open ? rgb(col) : "rgba(120,130,170,.35)";
+    const shape = n.kind === "passive"
+      ? `<polygon points="${[0, 1, 2, 3, 4, 5].map(i => `${n.pos[0] + r * Math.cos(Math.PI / 3 * i - Math.PI / 6)},${n.pos[1] + r * Math.sin(Math.PI / 3 * i - Math.PI / 6)}`).join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${on ? .8 : .45}"/>`
+      : `<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${on ? .8 : .45}"/>`;
+    const glow = open && !lit ? `<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r + 1.2}" fill="none" stroke="${rgb(col, .45)}" stroke-width=".35"><animate attributeName="r" values="${r + .6};${r + 1.6};${r + .6}" dur="2.4s" repeatCount="indefinite"/></circle>` : "";
+    const label = root ? esc(m.name[0]) : n.ranks > 1 ? `${rk}/${n.ranks}` : (rk ? "★" : "☆");
+    out += `<g class="node" onclick="nodeSel='${id}';draw()">${glow}${shape}
+      <text x="${n.pos[0]}" y="${n.pos[1] + (root ? 1.4 : .9)}" text-anchor="middle" font-size="${root ? 3.6 : 2.1}" font-weight="800" fill="${lit ? "#0a0c18" : "#cfd6f5"}">${label}</text></g>`;
+  }
+  return `<svg id="board" viewBox="-9 -2 ${W + 18} ${W + 4}" font-family="Bahnschrift, Segoe UI, system-ui, sans-serif">${out}</svg>`;
+}
+
+function nodeCard(m) {
+  const B = D.board, n = B.nodes[nodeSel];
+  if (!n) return `<div class="card"><p style="margin:0">Tap a node on the board. Glowing nodes are ready to train; each branch goes skill → advanced skill → capstone.</p></div>`;
+  const col = B.regions[n.region].color, rk = m.ranks[nodeSel] || 0, cost = m.open[nodeSel];
+  const parent = n.parent && n.parent !== B.root ? B.nodes[n.parent] : null;
+  const why = nodeSel === B.root ? "Where every crew member starts."
+    : rk >= n.ranks ? "Fully trained." : cost == null ? `Train ${esc(parent ? parent.name : "the node before it")} first.` : D.pool < cost ? `Needs ${fmt(cost)} crew XP; you have ${fmt(D.pool)}.` : "";
+  return `<div class="card" style="--hue:${rgb(col)}"><h3>${esc(B.regions[n.region].emoji)} ${esc(n.name)}
+      ${n.ranks > 1 ? `<span class="pips">${Array.from({ length: n.ranks }, (_, i) => `<i class="${i < rk ? "f" : ""}"></i>`).join("")}</span>` : ""}</h3>
+    <p>${esc(n.desc)}</p>
+    <div class="row">${cost != null && rk < n.ranks ? `<button class="btn go" ${D.pool < cost || D.locked ? "disabled" : ""} onclick="act({do:'crew_train',id:${m.id},node:'${nodeSel}'},load)">
+      🎓 ${n.ranks > 1 ? `Train rank ${rk + 1}` : "Train capstone"} · ${fmt(cost)} XP</button>` : ""}
+      ${why ? `<span class="muted" style="font-size:13px">${why}</span>` : ""}</div></div>`;
+}
+
+function draw() {
+  if (!D.members.length) {
+    $("main").innerHTML = statusBar(D) + header() + `<div class="panel sect"><div class="empty">No crew yet.</div></div>`;
+    return;
+  }
+  if (!D.members.some(m => m.id === sel)) sel = D.members[0].id;
+  const m = D.members.find(x => x.id === sel);
+  $("main").innerHTML = statusBar(D) + header() + roster() + `<div class="layout">${info(m)}
+    <div class="panel sect" style="margin-top:0"><h2>🗺️ ${esc(m.name)}'s Crew board <span>top right: on foot · bottom left: ship posts</span></h2>
+      ${boardSVG(m)}${nodeCard(m)}</div></div>`;
+}
+
+async function load() {
+  const d = await loadJSON("/api/crew", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

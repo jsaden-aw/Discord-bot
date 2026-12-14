@@ -149,3 +149,55 @@ def test_logins_last_a_week_and_survive_a_restart(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+def test_crew_page_hire_train_and_post(tmp_path):
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                return await (await client.post("/api/act", json=body, headers=HDR)).json()
+            assert (await client.get("/crew")).status == 200
+            d = await (await client.get("/api/crew")).json()
+            assert d["members"] == [] and not d["can_hire"] and d["board"]["nodes"]
+            assert not (await act(do="crew_hire"))["ok"]  # needs the Hands on Deck charter
+            c = db.get(7)
+            c.flags["crew_charter"] = True
+            c.flags.setdefault("crew", {})["xp"] = 1000
+            db.save(c)
+            assert (await act(do="crew_hire"))["ok"]
+            d = await (await client.get("/api/crew")).json()
+            m = d["members"][0]
+            node, cost = next(iter(m["open"].items()))
+            assert (await act(do="crew_train", id=m["id"], node=node))["ok"]
+            assert (await act(do="crew_post", id=m["id"], post="gunner"))["ok"]
+            d = await (await client.get("/api/crew")).json()
+            m = d["members"][0]
+            assert m["ranks"][node] == 1 and m["post"] == "gunner" and d["pool"] == 1000 - cost
+            assert (await act(do="crew_post", id=m["id"], post=None))["ok"]
+            assert (await (await client.get("/api/crew")).json())["members"][0]["post"] is None
+        finally:
+            await client.close()
+    run(go())
+
+
+def test_crafting_lists_owned_blueprints_with_a_build_plan(tmp_path):
+    async def go():
+        from game import universe as U
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            c = db.get(7)
+            U.grant_blueprint(c, ("bp_fuel_blocks", "bpc", 3), shout=False)
+            db.save(c)
+            d = await (await client.get("/api/crafting")).json()
+            bp = next(b for b in d["mine"] if b["bp"] == "bp_fuel_blocks")
+            assert bp["runs"] == 3 and bp["mats"] and bp["at_id"] == "halcyon_bastion"
+            assert bp["stations"] and all(s["total"] >= s["fee"] for s in bp["stations"])
+            assert any(s["bp_here"] for s in bp["stations"])
+            r = await (await client.post("/api/act", json={"do": "carry_bp", "uid": bp["uid"]}, headers=HDR)).json()
+            assert r["ok"]
+            bp = next(b for b in (await (await client.get("/api/crafting")).json())["mine"] if b["bp"] == "bp_fuel_blocks")
+            assert bp["aboard"]
+        finally:
+            await client.close()
+    run(go())
