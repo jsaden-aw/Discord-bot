@@ -188,7 +188,7 @@ PAGES = {
     "diplomacy": (
         "Three factions (🔷 Halcyon Concord, 🌹 Vashti Free Compact, 🔥 Ashen Covenant) are at war in a triangle. "
         "Work for one and your **standing** with it rises, while its enemy likes you less. Good standing opens perks "
-        "and better jobs; bad standing gets you refused at the docks. ⚖️ **Factions** (🧑 Pilot) shows where you "
+        "and better jobs; bad standing gets you refused at the docks. ⚖️ **Factions** (🧑 Character) shows where you "
         "stand.\n\n"
         "**PP:** answering 🪐 **distress calls** on planets (more for each fight), and corp jobs.\n"
         "**Rank:** standing you gain, from 🏛️ **guild jobs** and 🎯 **security missions**.\n"

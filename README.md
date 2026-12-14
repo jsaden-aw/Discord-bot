@@ -43,14 +43,35 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
 2. A player presses **Play** and gets a private screen only they can see:
    - ✨ **Create Character**: the class picker shows all four classes. Press a class to inspect it, then **Confirm & name**.
    - The **station screen** lists what this station offers, one line per service, with your level, credits,
-     LP and pending SP underneath.
+     LP and pending SP underneath. Its buttons: the green 📖 story you're on, 🚀 Undock and 🌌 Star map, then five
+     groups and a help row:
+
+     | Group | Inside |
+     |---|---|
+     | ⚔️ Missions | Story & quests, merc contracts, guild jobs, security missions, corp jobs, relic hunts, training simulator, mission log, duels, Juno/WREN |
+     | 📈 Trade | market, 🏪 Exchange, Outfitter, trade with a pilot, trade routes |
+     | 🏭 Industry | industry jobs, mining & refinery, 🛠️ Profession board, ship & structure plans, crafting tree |
+     | 🛸 Ships | Hangar, cargo, 🚀 License board, station storage, ship catalog |
+     | 🧑 Character | 🧠 Skill board, 🎒 My gear, 👥 Crew, profile, factions, party |
+     | 🗺️ Help | What can I do?, How to earn, How to play, combat on foot, ship combat, profession and blueprint guides, the Codex, leaderboards |
+
+     The 🧬 Cloning bay and 👥 Party are on the station screen itself. In space, the 🛸 Ships, 🧑 Character and
+     🗺️ Help groups are on the space screen.
    - Your **character card** shows your hero, stats, SP, LP, credits and loadout.
    - ⚔️ **Deploy**: starts the fight in the channel straight away, with any party members who've caught up.
      The battle then plays out as a picture that redraws every round (HP bars, buffs, debuffs, combat log).
    - 🧠 **Skill board**: a zoomed picture around your part of the board (🗺️ **Whole board**
      shows all of it). Pick a glowing node from the menu to unlock it. 📘 **Stats & statuses** explains everything.
    - 👥 **Parties**: invite up to 3 players. They fly to you, follow your jumps and join your fights automatically.
-   - 🚀 **License board** (on the station screen next to the Skill board): spend LP on a node for every hull,
+   - 📖 **Story & quests**: 16 arcs of 10-15 steps (WREN, each faction, alien threats, every profession), each
+     ending with a unique ship you can rebuy afterwards. Steps finish by themselves when you arrive, dock or do the
+     work, and every step says where to go (`data/quests/*.json`, `game/quests.py`).
+   - 👥 **Crew** (🧑 Character): hire up to 3 NPCs. They fill empty party slots on foot (real players first,
+     then the highest-level crew), each holds one ship post (gunner, engineer, pilot, scanner, quartermaster),
+     and they never die. 20% extra of every SP, LP and PP you earn goes into a crew XP pool for their training
+     (`game/crew.py`).
+   - 🎮 **Training simulator** (⚔️ Missions): AFK at a station for slow SP or LP, up to 1,000 a day.
+   - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
      speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:
      🛡️ Concord has lasers, armor and remote repair, 🔥 Covenant autocannons, drones and the hardest hits,
@@ -76,7 +97,9 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      (beyond your insurance), but your level and board nodes never are. In a ship fight your ship is destroyed with its
      cargo (die on foot and the ship is flown back to your clone instead); each cargo stack has a 50% chance to survive in part in a **wreck** that floats for 2 hours and that
      anyone can loot. Lose your last ship and the clone vats issue a free **Calder Skiff**.
-   - 🛒 **Outfitter** and 🎒 **My Gear**: buy weapons, armor and supplies with credits (`data/items.json`).
+   - 🛒 **Outfitter** and 🎒 **My Gear**: buy weapons, armor, clothing and supplies with credits
+     (`data/items.json`). Rare head, hands and feet pieces and their blueprints drop only from wins on foot
+     (`data/wardrobe.json`, built by `tools/gen_wardrobe.py`; `game/wardrobe.py`).
    - **Juno's Last Run.** From level 1, talk to 🚀 **Juno** at Port Calder (scaled to your level): three story fights on foot with Juno
      fighting beside your squad (her briefing changes each chapter). In the third she's killed taking down
      Kaelen Voss, and each crew member on that chapter gets her ship, the Rustwing, which opens the rest:
@@ -141,9 +164,10 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      **Rank** (1-10 per profession) comes from doing the work (mining, hacking, hauling, trading, scanning,
      salvaging, lab jobs, standing), and the deeper nodes need a rank. `tools/gen_profboard.py` builds
      `data/prof_board.json`; the old nine boards (`data/professions.json`) are kept only to refund old saves.
-3. **Squads** of 2-4 face more and tougher enemies, but the total payout grows much faster than the squad:
-   ×1 solo, ×3 for two, ×9 for three, ×16 for four, split evenly (so each player gets ×1, ×1.5, ×3 or ×4).
-4. Lobbies stay open for 2 minutes. During a fight the picture redraws each round, and a live log window
+3. **Squads** of 2-4 face more and tougher enemies, and each player is paid more than alone: ×1 solo, ×1.25
+   each in a pair, ×1.5 in a trio, ×1.75 in a full squad of four. NPC crew fill empty slots on foot but don't
+   take a share; each one makes the enemy group 15% bigger.
+4. Fights start straight away (no lobbies). During a fight the picture redraws each round, and a live log window
    right under it shows the current round. 📜 **Full battle log** shows every round afterwards.
 
 Fights play out in a **private thread** holding only the pilots in them, so nobody else gets an alert. Give the

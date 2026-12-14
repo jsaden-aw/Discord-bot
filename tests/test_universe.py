@@ -3450,7 +3450,7 @@ def test_news_ticker_cycles_through_alerts():
 def test_how_to_earn_fits_discord():
     import cogs.menu as M
     e = M.earn_screen()["embed"]
-    assert len(e.fields) == 4 and all(len(v) <= 1024 and len(n) <= 256 for n, v in M.EARN)
+    assert len(e.fields) == 5 and all(len(v) <= 1024 and len(n) <= 256 for n, v in M.EARN)
     assert len(e) <= 6000
     assert any(getattr(i, "custom_id", "") == "neb:earn" for i in M.guide_screen()["view"].children)
 
@@ -4130,3 +4130,18 @@ def test_training_simulator_pays_slowly_up_to_a_daily_cap():
     assert c.ap == lp + SIM.DAILY_CAP - 2 * SIM.RATE and SIM.left_today(c, day0 + 22 * 3600) == 0
     assert not SIM.start(c, "sp", day0 + 22 * 3600)[0]  # capped until midnight UTC
     assert SIM.start(c, "sp", day0 + 24 * 3600)[0]  # a new day
+
+
+def test_menu_groups_are_tidy():
+    """Each group stays short, nothing is listed twice in a group, and the boards live where they belong."""
+    import cogs.menu as M
+    c = pilot(10, ship=True)
+    dock_at(c, "port_calder")
+    st = U.station(c)
+    groups = M._station_groups(c, st, set(st["services"]), True)
+    ids = {k: [getattr(b, "item", b).custom_id for b in v] for k, v in groups.items()}
+    for k, v in ids.items():
+        assert len(v) <= 12 and len(v) == len(set(v)), k
+    assert "neb:crew" in ids["pilot"] and "neb:grid" in ids["pilot"] and len(ids["pilot"]) <= 6
+    assert "neb:ship_board" in ids["ships"] and "neb:prof" in ids["industry"]
+    assert "neb:statguide" in ids["help"] and "neb:shipguide" in ids["help"]
