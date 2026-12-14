@@ -518,6 +518,9 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
             arc = QUESTS.ARCS[offered[0]]
             items.append(NavButton("quest", offered[0], label=f"New story: {arc['giver']['name']}"[:80],
                                    emoji="📖", style=discord.ButtonStyle.success, row=0))
+        elif QUESTS.active(c):  # your current story: one press to its page
+            a = QUESTS.active(c)[0]
+            items.append(NavButton("quest", a, label=f"Story: {QUESTS.ARCS[a]['name']}"[:80], emoji="📖", row=0))
     if has_ship:
         items += [NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=0),
                   NavButton("map", label="Star map", emoji="🌌", row=0)]
@@ -610,6 +613,8 @@ def _docked_screen(bot, user, c, note):
         head.append(f"🎮 **In the training simulator** ({SIM.MODES[run['mode']]['name']}): "
                     f"**{SIM.pending(c, time.time()):,} {SIM.MODES[run['mode']]['unit']}** waiting. "
                     "⚔️ Missions → Training simulator to bank it.")
+    from game import quests as QUESTS  # imported here: keeps the menu's imports lean
+    head += QUESTS.banner(c)
     tick = ticker_line()
     if tick:
         head.append(tick)
@@ -700,6 +705,9 @@ def _space_screen(bot, user, c, note):
     for m in SEC.active(c):
         if m["system"] == c.location:
             head.append(f"🎯 Your mission **{m['name']}** is here: warp to **🎯 {m['name']}** and engage.")
+    from game import quests as QUESTS  # imported here: keeps the menu's imports lean
+    head += QUESTS.banner(c)
+    story_gates = QUESTS.gates_toward(c)
     tick = ticker_line()
     if tick:
         head.append(tick)
@@ -723,6 +731,10 @@ def _space_screen(bot, user, c, note):
                 name += f" · {U.fight_odds(c, x['level'])[0]} Lv {x['level']}"
             if kind == "gate" and x["to"] in toward:
                 name += " 🎯"
+            if kind == "gate" and x["to"] in story_gates:
+                name += " 📖"
+            if x.get("quest"):
+                name = "📖 " + name
             names.append(f"**{name}**" if at and x["id"] == at["id"] else name)
         if inside and kind == "belt":
             label = "Gas clouds"
@@ -735,7 +747,9 @@ def _space_screen(bot, user, c, note):
     text = "\n".join(head) + "\n\n" + _status_line(c)
 
     items: list[discord.ui.Item] = []
-    opts = [discord.SelectOption(label=(x["name"] + (" 🎯" if x.get("to") in toward else ""))[:100], value=x["id"],
+    opts = [discord.SelectOption(label=(("📖 " if x.get("quest") else "") + x["name"]
+                                        + (" 🎯" if x.get("to") in toward else "")
+                                        + (" 📖" if x.get("to") in story_gates else ""))[:100], value=x["id"],
                                  emoji=SITE_ICON[x["kind"]],
                                  description={"station": "Dock, trade, take jobs",
                                               "gate": "Toward your security mission: " + ", ".join(
@@ -847,6 +861,9 @@ def _space_screen(bot, user, c, note):
               NavButton("grp", "pilot", label="Pilot", emoji="🧑", row=4),
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
               NavButton("hub", label="Refresh", emoji="🔄", row=4)]
+    if QUESTS.active(c):  # your current story: one press to its page
+        a = QUESTS.active(c)[0]
+        items.append(NavButton("quest", a, label="Story", emoji="📖", row=4))
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),

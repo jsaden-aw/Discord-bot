@@ -224,8 +224,85 @@ def advance(c, arc_id: str) -> str:
     else:
         _begin_step(c, arc_id)
         nxt = arc["steps"][s["step"]]
-        lines.append(f"📖 Next ({s['step'] + 1}/{len(arc['steps'])}): **{nxt['title']}**")
+        lines.append(f"📖 **Next ({s['step'] + 1}/{len(arc['steps'])}): {nxt['title']}**")
+        lines.append(f"> {nxt['text']}")
+        lines.append(f"🎯 {directions(c, arc_id)}")
     return "\n".join(lines)
+
+
+AUTO = ("dock", "visit", "practice", "rank")  # goals that finish themselves: no button to press
+
+
+def auto(c) -> str | None:
+    """Move on every story step that's done and needs no button (you reached the place, did the work). Called each
+    time your menu loads, so arriving in the right system is enough. Returns what happened, or None."""
+    out = []
+    for arc_id in active(c):
+        for _ in range(len(ARCS[arc_id]["steps"])):
+            st = step(c, arc_id)
+            if not st or st["goal"]["type"] not in AUTO or not progress(c, arc_id)[0]:
+                break
+            out.append(f"📖 **{ARCS[arc_id]['name']}**\n" + advance(c, arc_id))
+    return "\n\n".join(out) or None
+
+
+def directions(c, arc_id: str) -> str:
+    """The current goal and how to get there from where you are: which gate, how many jumps, which button."""
+    from . import universe as U
+    st = step(c, arc_id)
+    if not st:
+        return ""
+    g = st["goal"]
+    ready, line = progress(c, arc_id)
+    if g["type"] == "talk":
+        return "Press ➡️ **Continue** on the 📖 Story page to read on."
+    if ready and g["type"] == "have":
+        return line + " Press ✅ **Turn in** on the 📖 Story page."
+    system = g.get("system") or (STATIONS[g["station"]]["system"] if g.get("station") else None)
+    if system and system != c.location and c.location in SYSTEMS:
+        path = U.route(c.location, system)
+        if path:
+            n = len(path)
+            line += (f" It's **{n} jump{'s' if n != 1 else ''}** away: take the **{SYSTEMS[path[0]]['name']} gate** "
+                     "(marked 📖), or press 🚀 **Fly there** on the 📖 Story page.")
+    elif system == c.location:
+        if g["type"] == "fight_ship":
+            line += " You're in the right system: it's in your warp list, marked 📖."
+        elif g["type"] in ("dock", "fight_foot", "have") and c.docked != g["station"]:
+            line += f" You're in the right system: warp to **{STATIONS[g['station']]['name']}** and dock."
+    return line
+
+
+def destination(c, arc_id: str) -> str | None:
+    """The system the current goal is in, if it's somewhere else you can fly to."""
+    from . import universe as U
+    g = (step(c, arc_id) or {}).get("goal", {})
+    system = g.get("system") or (STATIONS[g["station"]]["system"] if g.get("station") else None)
+    if system and system != c.location and c.location in SYSTEMS and U.route(c.location, system):
+        return system
+    return None
+
+
+def gates_toward(c) -> dict[str, str]:
+    """{gate system id: arc name} for story goals in other systems (the space screen marks those gates)."""
+    from . import universe as U
+    out = {}
+    if c.location not in SYSTEMS:
+        return out
+    for arc_id in active(c):
+        g = (step(c, arc_id) or {}).get("goal", {})
+        system = g.get("system") or (STATIONS[g["station"]]["system"] if g.get("station") else None)
+        if system and system != c.location:
+            path = U.route(c.location, system)
+            if path:
+                out.setdefault(path[0], ARCS[arc_id]["name"])
+    return out
+
+
+def banner(c, limit: int = 2) -> list[str]:
+    """A line per active arc for the station and space screens: where it's at and where to go."""
+    return [f"📖 **{ARCS[a]['name']}** ({state(c, a)['step'] + 1}/{len(ARCS[a]['steps'])}) · "
+            f"**{step(c, a)['title']}**: {directions(c, a)}" for a in active(c)[:limit]]
 
 
 def pay(c, r: dict, arc_id: str | None = None) -> str:

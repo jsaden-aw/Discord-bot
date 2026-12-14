@@ -37,6 +37,8 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     notes = [c.flags.pop("notice", None), U.check_collapse(c, now)] + U.settle_orders(c, now) + MS.expire(c, now)
     if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
         notes.append(U.transit_tick(c, now, camps=False))
+    from game import quests as QUESTS  # 📖 story steps you've already done (got there, did the work) move on now
+    notes.append(QUESTS.auto(c))
     note = join(*notes)
     if note:
         bot.db.save(c)
@@ -66,9 +68,12 @@ def act(interaction: discord.Interaction, fn, screen):
         if not c:
             return await with_char(interaction, lambda c, n: None)
         ok, msg = fn(c)
+        story = None
         if ok:
+            from game import quests as QUESTS  # 📖 e.g. this jump or dock was a story step
+            story = QUESTS.auto(c)
             bot.db.save(c)
-        await show(interaction, lambda: screen(c, join(note, ("✅ " if ok else "❌ ") + msg)))
+        await show(interaction, lambda: screen(c, join(note, ("✅ " if ok else "❌ ") + msg, story)))
     return run()
 
 

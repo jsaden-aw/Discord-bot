@@ -4,6 +4,7 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, show
 from game import quests as Q
+from game.data import SYSTEMS
 
 COLOR = discord.Color.from_rgb(240, 190, 90)
 
@@ -78,7 +79,7 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
         ready, goal = Q.progress(c, arc_id)
         bar = "🟨" * s["step"] + "🟧" + "⬛" * (n - s["step"] - 1)
         lines += [f"{bar}  step **{s['step'] + 1}/{n}**", "", f"### {st['title']}", st["text"], "",
-                  f"🎯 {goal}" + (" ✅" if ready else "")]
+                  f"🎯 {Q.directions(c, arc_id)}" + (" ✅" if ready else "")]
         if st.get("reward"):
             lines.append(f"-# Pays {reward_text(st['reward'])}.")
         t = st["goal"]["type"]
@@ -90,6 +91,10 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
             items.append(NavButton("quest_turn", arc_id, label="Continue" if t == "talk" else "Turn in",
                                    emoji="➡️" if t == "talk" else "✅", style=discord.ButtonStyle.success,
                                    disabled=not ready))
+    if s and not s.get("done") and Q.destination(c, arc_id):
+        dest = Q.destination(c, arc_id)
+        items.append(NavButton("travel", dest, label=f"Fly there: {SYSTEMS[dest]['name']} (autopilot)"[:80],
+                               emoji="🚀", style=discord.ButtonStyle.primary))
     items += [NavButton("quests", label="All stories", emoji="📖"), NavButton("hub", label="Back", emoji="⬅️")]
     title = f"{arc['emoji']} {arc['name']}"
     return embed_screen(title, "\n".join(lines)[:4000], nav_view(*items), note, COLOR)

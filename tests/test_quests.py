@@ -131,3 +131,68 @@ def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     ok, why = U.buy_hull(c, "q_covenant")
     assert ok, why
     assert len(c.ships) == n + 1
+
+
+def test_reaching_a_story_place_moves_the_story_on_by_itself():
+    """WREN step 6 is "fly to Kessra": arriving is enough, no button to find, and the next goal says where to go."""
+    c = pilot(level=12, ship=True)
+    dock_at(c, "port_calder")
+    Q.start(c, "wren")
+    i = next(i for i, st in enumerate(Q.ARCS["wren"]["steps"]) if st["goal"]["type"] == "visit")
+    Q.book(c)["wren"]["step"] = i
+    Q._begin_step(c, "wren")
+    target = Q.ARCS["wren"]["steps"][i]["goal"]["system"]
+    in_space(c, "teshra")
+    assert Q.auto(c) is None  # not there yet
+    d = Q.directions(c, "wren")
+    assert "jump" in d and "gate" in d and Q.destination(c, "wren") == target
+    assert any(c_ for c_ in Q.gates_toward(c))
+    in_space(c, target)
+    msg = Q.auto(c)
+    assert msg and Q.state(c, "wren")["step"] > i and "Next" in msg and "🎯" in msg
+    assert Q.banner(c)
+
+
+def test_a_won_story_fight_says_where_to_go_next():
+    c = pilot(level=12, ship=True)
+    dock_at(c, "port_calder")
+    Q.start(c, "wren")
+    i = next(i for i, st in enumerate(Q.ARCS["wren"]["steps"]) if st["goal"]["type"] == "fight_ship")
+    Q.book(c)["wren"]["step"] = i
+    Q._begin_step(c, "wren")
+    st = Q.ARCS["wren"]["steps"][i]
+    in_space(c, st["goal"]["system"])
+    site = next(x for x in Q.sites_here(c))
+    msg = Q.fight_won(c, site)
+    assert "Next" in msg and "🎯" in msg
+
+
+def test_story_banner_fits_on_the_station_and_space_screens(tmp_path):
+    import cogs.menu as M
+    from game.db import Database
+
+    class Bot:
+        db = Database(str(tmp_path / "t.db"))
+
+    class User:
+        id, guild = 1, None
+
+    bot = Bot()
+    c = pilot(level=12, ship=True)
+    dock_at(c, "port_calder")
+    Q.start(c, "wren")
+    Q.book(c)["wren"]["step"] = 2  # a ship fight in another system
+    Q._begin_step(c, "wren")
+    bot.db.save(c)
+    screen = M.hub_screen(bot, User())
+    assert "📖 **WREN's Memory**" in screen["content"]
+    U.undock(c)
+    for site in U.sites(c, time.time()):
+        c.site = site["id"]
+        bot.db.save(c)
+        screen = M.hub_screen(bot, User())
+        assert "📖 **WREN's Memory**" in screen["content"] and len(screen["content"]) <= 2000
+        rows = {}
+        for it in screen["view"].children:
+            rows[it.row] = rows.get(it.row, 0) + (5 if hasattr(it, "options") else 1)
+        assert all(n <= 5 for n in rows.values()), rows
