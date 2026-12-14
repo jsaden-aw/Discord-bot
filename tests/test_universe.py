@@ -1751,7 +1751,7 @@ def test_security_missions_levels_pay_and_standing():
     assert SEC.office("port_calder") is None and SEC.offers("port_calder", now) == []
     high = SEC.offers("teshra_customs", now)
     assert [m["level"] for m in high] == [1, 1, 1, 2, 2, 3] and all(m["faction"] == "concord" for m in high)
-    assert {m["level"] for m in SEC.offers("vashti_port", now)} <= {3, 4}
+    assert {m["level"] for m in SEC.offers("vashti_port", now)} == {4, 5, 6, 7, 8, 9}
     c = pilot(12, ship=True)
     dock_at(c, "teshra_customs")
     l1 = high[0]
@@ -4166,3 +4166,14 @@ def test_license_dropdown_reaches_every_branch():
     screen = ship_board_screen(c, region="concord", full=True)
     assert any(getattr(i, "custom_id", "") == "neb:sel:ship_region" for i in screen["view"].children)
     assert SHIP_TREE.cost("lic_rampart") == 4000 and SHIP_TREE.cost("lic_aegis_throne") == 16000
+
+
+def test_low_sec_offices_post_levels_4_to_9_and_7_plus_fly_in_null_sec():
+    from game import security as SEC
+    board = SEC.offers("vashti_port", NOW)
+    for m in board:
+        band = U.sec_band(SYSTEMS[m["system"]])
+        assert band == ("null" if m["level"] >= SEC.DEEP_LEVEL else "low"), m
+        assert SEC.fight_level(m) >= SEC.ENEMY_LEVEL[m["level"]]
+    pay = {m["level"]: m["credits"] for m in board}
+    assert pay[9] > pay[7] > pay[6] > pay[4]

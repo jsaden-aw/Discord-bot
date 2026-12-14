@@ -59,7 +59,8 @@ HOW_TO_PLAY = (
     "**2. Merc contracts** 🪖 are ground missions on station decks and planets: one fight on foot (no ship), pays "
     "**credits and SP**. Your 👥 party and 👥 crew fight with you. Out in space, fights are **ship against ship**: your ship is the "
     "fighter (hull, fitted modules and 🚀 License board; your level, class and gear only count on foot). "
-    "🎯 **Security missions** from faction stations come in levels 1-4 (level 1: a Rustwing will do), and combat "
+    "🎯 **Security missions** from faction stations come in levels 1-9: 1-3 in high-sec (level 1: a Rustwing will do), "
+    "4-6 in low-sec, and 7-9 that low-sec offices send into null-sec. Combat "
     "anomalies and sites each have their own level. Harder fights pay more **credits and LP**. The warp list marks "
     "each one 🟢 fair, 🟡 tough or 🔴 deadly for the ship you're flying (your 🛸 Hangar shows its rating).\n"
     "**3. Guild jobs** 🏛️ are 3-5 fights in a row that pay **SP**. HP and status effects "
@@ -555,6 +556,7 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
     items.append(NavButton("clone", label="Cloning bay", emoji="🧬", row=2) if "clone" in svc
                  else NavButton("clone_near", label="Find a cloning bay", emoji="🧬", row=2))
     items.append(_party_button(bot, user, 2))
+    items.append(NavButton("web", "profile", label="Browser", emoji="🌐", row=2))
     items.append(NavButton("hub", label="Refresh", emoji="🔄", row=2))
     return items
 
@@ -876,6 +878,7 @@ def _space_screen(bot, user, c, note):
               NavButton("mlog", label="Mission log", emoji="📜", row=3),
               NavButton("grp", "pilot", label="Character", emoji="🧑", row=4),
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
+              NavButton("web", "profile", label="Browser", emoji="🌐", row=4),
               NavButton("hub", label="Refresh", emoji="🔄", row=4)]
     if QUESTS.active(c):  # your current story: one press to its page
         a = QUESTS.current(c)

@@ -1,7 +1,8 @@
 """Security missions: ship fights for the factions, offered at their stations.
 
 Each faction station posts a few missions every BOARD_HOURS hours, the same for every pilot. A mission has a level:
-high-sec stations post levels 1-3, low and null-sec stations levels 3-4. Accepting one puts a personal combat site
+high-sec stations post levels 1-3; low-sec stations post levels 4-6 there, and levels 7-9 that send you into a
+null-sec system a few jumps away (no faction keeps an office in null-sec). Accepting one puts a personal combat site
 (your "mission pocket") in that system or a neighbouring one. Warp there and engage it like any combat site:
 squadmates in the system can join the fight.
 
@@ -11,7 +12,7 @@ turn over. Win, and the faction pays credits and LP on top of the fight's own pa
 and your standing with them goes up (and down with their enemy, see universe.work_for).
 
 Level 1 is for any armed ship (the Rustwing included), level 2 for a frigate, level 3 for a battlecruiser or a squad
-of frigates, level 4 for a battleship. Everything here works on a Character and the time, so it can be tested
+of frigates, level 4 for a battleship; levels 5-9 climb from there (8 and 9 want marauders or a party). Everything here works on a Character and the time, so it can be tested
 without Discord.
 """
 import random
@@ -23,14 +24,16 @@ BOARD_HOURS = 4
 OFFERS = 6
 MAX_ACTIVE = 2
 DEADLINE_HOURS = 48
-ENEMY_LEVEL = {1: 3, 2: 9, 3: 15, 4: 21}  # enemy ship level for each mission level
+ENEMY_LEVEL = {1: 3, 2: 9, 3: 15, 4: 21, 5: 24, 6: 27, 7: 30, 8: 34, 9: 38}  # enemy ship level for each mission level
 TOUGHNESS = {1: 1.04}  # level 1 hostiles hit and soak a little harder than open-space ones (about 3 wins in 4
 # for a bare starter ship; their fast Reaver Scouts get ⚡ extra turns)
 RECOMMENDED = {1: "any armed ship (a Rustwing will do)", 2: "a frigate", 3: "a battlecruiser, or frigates in a squad",
-               4: "a battleship, or a squad"}
-CREDITS = {1: 1200, 2: 3500, 3: 11000, 4: 28000}
-BONUS_LP = {1: 20, 2: 35, 3: 70, 4: 120}
-STANDING = {1: 0.08, 2: 0.15, 3: 0.25, 4: 0.4}
+               4: "a battleship, or a squad", 5: "a battleship, or a squad", 6: "a battleship squad",
+               7: "a battleship squad or a marauder", 8: "a marauder, or a battleship squad",
+               9: "marauders or titans in a squad"}
+CREDITS = {1: 1200, 2: 3500, 3: 11000, 4: 28000, 5: 45000, 6: 65000, 7: 60000, 8: 90000, 9: 135000}  # × band pay
+BONUS_LP = {1: 20, 2: 35, 3: 70, 4: 120, 5: 170, 6: 230, 7: 300, 8: 380, 9: 480}
+STANDING = {1: 0.08, 2: 0.15, 3: 0.25, 4: 0.4, 5: 0.5, 6: 0.6, 7: 0.7, 8: 0.8, 9: 0.9}
 NAMES = {
     "pirate": ["Reaver Spotters", "Smuggler Interception", "Pirate Nest", "Stolen Freighter", "Raider Staging Post",
                "Blockade Runner", "Reaver Hideaway"],
@@ -72,7 +75,10 @@ def _near(home: str) -> list[str]:
 
 def _mission(rng: random.Random, mid: str, station_id: str, level: int) -> dict:
     theme = rng.choice(["pirate", "pirate", "drone"])
-    system = rng.choice(_near(STATIONS[station_id]["system"]))
+    home = STATIONS[station_id]["system"]
+    deep = [n for n in sorted(SYSTEMS) if SYSTEMS[n]["sec"] <= 0 and not SYSTEMS[n].get("wh_class")
+            and len(U.route(home, n) or [0] * 99) <= DEEP_JUMPS] if level >= DEEP_LEVEL else []
+    system = rng.choice(deep or _near(home))
     pay = U.band_pay(SYSTEMS[system])  # low-sec ×2, null-sec ×3
     return {"id": mid, "faction": office(station_id), "station": station_id,
             "system": system, "level": level, "theme": theme, "name": rng.choice(NAMES[theme]),
@@ -105,7 +111,13 @@ def office(station_id: str) -> str | None:
 
 def levels_at(station_id: str) -> list[int]:
     sec = SYSTEMS[STATIONS[station_id]["system"]]["sec"]
-    return [1, 1, 1, 2, 2, 3] if sec >= 0.5 else [3, 3, 4, 4, 4]
+    if sec >= 0.5:
+        return [1, 1, 1, 2, 2, 3]
+    return [4, 5, 6, 7, 8, 9] if sec > 0 else [7, 7, 8, 8, 9]
+
+
+DEEP_LEVEL = 7  # missions from here up are flown in null-sec
+DEEP_JUMPS = 3  # ...in a null-sec system at most this many jumps from the office
 
 
 def board_slot(now: float) -> int:
