@@ -45,7 +45,17 @@ POSTS = {
     "scanner": ("Scanner", "📡", {"scan_strength": 0.03}, "scan strength (signatures, relics)"),
     "quartermaster": ("Quartermaster", "⛏️", {"mining_yield": 0.03, "cargo_bonus": 0.03}, "mining yield and cargo space"),
 }
-NODES = {**{k: v[:3] for k, v in FOOT.items()}, **{f"post_{k}": v[:3] for k, v in POSTS.items()}}
+# 👥 The Crew board (tools/gen_crewboard.py): one shared layout, ranks per crew member. Each branch is a skill, its
+# advanced skill and a capstone; a node opens once the node before it has a rank.
+from .data import DATA_DIR  # noqa: E402
+from .skilltree import SkillTree  # noqa: E402
+import json as _json  # noqa: E402
+
+CREW_TREE = SkillTree(_json.loads((DATA_DIR / "crew_board.json").read_text(encoding="utf-8")))
+ROOT = "crew_root"
+NODES = {nid: (n["name"], CREW_TREE.regions[n["region"]]["emoji"], n.get("passive", {}))
+         for nid, n in CREW_TREE.nodes.items() if nid != ROOT}
+POST_CAP_RANKS = 3  # a post's capstone counts as this many ranks of the post
 
 FIRST = ("Ada", "Bram", "Cass", "Dov", "Esk", "Fen", "Gil", "Hale", "Ines", "Jory", "Kael", "Lio", "Mara", "Nox",
          "Odo", "Pell", "Quill", "Rhea", "Sol", "Tamsin", "Ulla", "Vex", "Wynn", "Yara", "Zed")
@@ -163,9 +173,27 @@ def pool(c) -> int:
     return int((getattr(c, "flags", None) or {}).get("crew", {}).get("xp", 0))
 
 
+def ranks_of(node: str) -> int:
+    return CREW_TREE.nodes[node].get("ranks", 1)
+
+
+def owned(m: dict) -> set[str]:
+    """Crew board nodes this crew member has at least one rank in (and the start)."""
+    return {ROOT} | {n for n, r in m.get("ranks", {}).items() if r > 0 and n in CREW_TREE.nodes}
+
+
+def open_nodes(m: dict) -> list[str]:
+    """Nodes this crew member can train next: ranks left, and the node before it trained."""
+    have = owned(m)
+    return [n for n in NODES if rank(m, n) < ranks_of(n)
+            and (n in have or CREW_TREE.links[n] & have and CREW_TREE.nodes[n].get("parent") in have)]
+
+
 def train_cost(m: dict, node: str) -> int | None:
+    if node not in NODES:
+        return None
     r = rank(m, node)
-    return None if r >= MAX_RANK else RANK_COST * (r + 1)
+    return None if r >= ranks_of(node) else CREW_TREE.nodes[node]["rank_cost"][r]
 
 
 def train(c, crew_id, node: str) -> tuple[bool, str]:
@@ -175,6 +203,9 @@ def train(c, crew_id, node: str) -> tuple[bool, str]:
     cost = train_cost(m, node)
     if cost is None:
         return False, f"{NODES[node][0]} is maxed out."
+    if node not in open_nodes(m):
+        before_it = CREW_TREE.nodes[CREW_TREE.nodes[node]["parent"]]["name"]
+        return False, f"Train **{before_it}** first: {NODES[node][0]} branches off it."
     d = data(c)
     if d["xp"] < cost:
         return False, f"That costs **{cost:,} crew XP**; you have {d['xp']:,}."
@@ -210,7 +241,8 @@ def post_bonus(m: dict) -> dict[str, float]:
     post = m.get("post")
     if post not in POSTS:
         return {}
-    r = rank(m, f"post_{post}")
+    b = f"post_{post}"
+    r = rank(m, b) + rank(m, f"{b}_2") + POST_CAP_RANKS * rank(m, f"{b}_cap")
     boost = 1 + LEVEL_BOOST * (level(m) - 1)
     base = 0.5 if r == 0 else r  # an untrained crew member at a post still helps a little
     return {k: v * base * boost for k, v in POSTS[post][2].items()}
@@ -225,7 +257,7 @@ def foot_stats(owner_stats: dict, m: dict) -> dict:
     """A crew member's stats on foot: a share of yours, plus their crew board."""
     lv = level(m) - 1
     bonus = {}
-    for node, (_, _, per) in FOOT.items():
+    for node, (_, _, per) in NODES.items():  # foot branches carry the passives (post nodes have none)
         for k, v in per.items():
             bonus[k] = bonus.get(k, 0) + v * rank(m, node)
     base = SHARE_BASE + SHARE_PER_LEVEL * lv

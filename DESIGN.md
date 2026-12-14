@@ -340,7 +340,7 @@ alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never 
 
 ## Crew (🧑 Character → 👥 Crew)
 - Up to 3 NPC crew. The first joins free in the 👥 Hands on Deck story (`data/quests/crew.json`, Hollis Brandt at Port Calder, after Juno); finishing it gives a hiring charter (`flags.crew_charter`), and then you hire the rest at any station (15k, then 60k Cr). They never die.
-- Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Spend it on any crew member: ranks cost 100×n, and every 500 XP spent is a crew level.
+- Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Spend it on any crew member's **Crew board** (data/crew_board.json, made by tools/gen_crewboard.py): 10 branches around a centre node, 5 on foot (Vitality, Weapon drills, Guard, Reflexes, Precision) and 5 ship posts. Each branch is a skill (5 ranks, 100-500 XP), an advanced skill (5 ranks, 300-1,500 XP) and a capstone (2,500 XP); each step needs the one before it. A post's strength counts skill + advanced ranks + 3 per capstone. Every 500 XP spent is a crew level.
 - On foot: crew fill empty party slots (real players first; with too many, the highest-level crew go). A crew member has 30% of your HP/ATK/TECH/DEF plus their level and training, and your abilities. Each crew member in a fight makes the enemy group 15% bigger. Not in Juno's chapters or ship fights.
 - On your ship: each crew member can hold one post (one per post): Gunner, Engineer, Pilot, Scanner, Quartermaster. Post ranks add License-board-style perks; crew level makes them up to 76% stronger.
 

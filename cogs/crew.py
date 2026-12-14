@@ -2,8 +2,9 @@
 import discord
 from discord.ext import commands
 
-from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, show
+from cogs.common import NavButton, image_screen, NavSelect, action, embed_screen, nav_view, show
 from game import crew as CREW
+from game.render import render_grid
 
 COLOR = discord.Color.from_rgb(120, 200, 160)
 
@@ -80,32 +81,35 @@ def member_screen(c, crew_id, note: str | None = None) -> dict:
         lines.append(f"**Ship post:** {emo} {name} ({what}): {_bonus_text(CREW.post_bonus(m))}")
     else:
         lines.append("**Ship post:** none. Give them one below.")
-    lines += ["", "**Training** (rank n costs " + f"{CREW.RANK_COST}×n crew XP; levels make post bonuses stronger):"]
-    for node, (name, emo, _) in CREW.NODES.items():
-        r = CREW.rank(m, node)
-        lines.append(f"{emo} {name}: {'●' * r}{'○' * (CREW.MAX_RANK - r)}")
+    lines += ["", "**🗺️ Crew board** (top right: on foot · bottom left: ship posts). Each branch: skill → advanced skill → "
+                  "capstone. A post's capstone counts as 3 ranks of that post."]
+    for bid, reg in CREW.CREW_TREE.regions.items():
+        chain = [bid, f"{bid}_2", f"{bid}_cap"]
+        dots = " ".join(("★" if CREW.rank(m, n) else "☆") if CREW.ranks_of(n) == 1 else
+                        f"{CREW.rank(m, n)}/{CREW.ranks_of(n)}" for n in chain)
+        lines.append(f"{reg['emoji']} {reg['name']}: {dots}")
     train = []
-    for node, (name, emo, _) in CREW.NODES.items():
+    for node in CREW.open_nodes(m):
+        n = CREW.CREW_TREE.nodes[node]
         cost = CREW.train_cost(m, node)
-        if cost is None:
-            continue
-        what = (_bonus_text(CREW.POSTS[node[5:]][2]) + " per rank") if node.startswith("post_") else \
-            ", ".join(f"{_pct(v) if k.startswith('share') else f'+{v}'} {k.replace('share_', '').upper()}"
-                      for k, v in CREW.FOOT[node][2].items()) + " per rank"
-        train.append(discord.SelectOption(label=f"{name} → rank {CREW.rank(m, node) + 1} ({cost:,} XP)"[:100],
-                                          value=f"{m['id']}.{node}", description=what[:100], emoji=emo))
+        nxt = CREW.rank(m, node) + 1
+        label = n["name"] + (f" → rank {nxt}" if CREW.ranks_of(node) > 1 else " (capstone)")
+        train.append(discord.SelectOption(label=f"{label} ({cost:,} XP)"[:100], value=f"{m['id']}.{node}",
+                                          description=n["desc"][:100], emoji=CREW.NODES[node][1]))
     posts = [discord.SelectOption(label=f"{v[0]}: {v[3]}"[:100], value=f"{m['id']}.{k}", emoji=v[1],
                                   description=("now" if post == k else
                                                next((f"replaces {o['name']}" for o in CREW.members(c)
                                                      if o.get("post") == k), "free"))[:100])
              for k, v in CREW.POSTS.items()]
     posts.append(discord.SelectOption(label="No post", value=f"{m['id']}.none", emoji="➖"))
-    items = [NavSelect("crew_train", train, placeholder="Train…", row=0) if train else None,
+    items = [NavSelect("crew_train", train[:25], placeholder="Train on the crew board…", row=0) if train else None,
              NavSelect("crew_post", posts, placeholder="Ship post…", row=1),
              NavButton("crew", label="All crew", emoji="👥", row=2),
              NavButton("crew_dismiss", str(m["id"]), label="Dismiss", emoji="👋", row=2,
                        style=discord.ButtonStyle.danger)]
-    return embed_screen(f"👤 {m['name']}", "\n".join(lines), nav_view(*[i for i in items if i]), note, COLOR)
+    png = render_grid(CREW.owned(m), f"{m['name']} · Crew board", full=True, tree=CREW.CREW_TREE)
+    return image_screen(png, nav_view(*[i for i in items if i]), note=note,
+                        text=(f"## 👤 {m['name']}\n" + "\n".join(lines))[:2000], filename="crew.png")
 
 
 def _crew_go(interaction, build):

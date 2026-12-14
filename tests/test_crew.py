@@ -84,7 +84,7 @@ def test_crew_screens_build():
     m = CREW.members(c)[0]
     CREW.set_post(c, m["id"], "gunner")
     s = member_screen(c, m["id"])
-    assert len(s["embed"].description) < 4000
+    assert s["attachments"] and len(s["content"]) < 2000  # the Crew board picture plus its text
     for item in s["view"].children:
         assert len(getattr(item, "options", [])) <= 25
 

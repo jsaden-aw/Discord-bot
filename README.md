@@ -71,7 +71,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 👥 **Crew** (🧑 Character): up to 3 NPCs. The first joins free in the **Hands on Deck** story (Hollis Brandt,
      Port Calder, after Juno's Last Run); finishing it unlocks hiring two more (15,000 and 60,000 Cr). They fill empty party slots on foot (real players first,
      then the highest-level crew), each holds one ship post (gunner, engineer, pilot, scanner, quartermaster),
-     and they never die. 20% extra of every SP, LP and PP you earn goes into a crew XP pool for their training
+     and they never die. 20% extra of every SP, LP and PP you earn goes into a crew XP pool, spent on each crew member's own Crew board (on-foot and ship-post branches, each with an advanced skill and a capstone)
      (`game/crew.py`).
    - 🎮 **Training simulator** (⚔️ Missions): AFK at a station for slow SP or LP, up to 1,000 a day.
    - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
