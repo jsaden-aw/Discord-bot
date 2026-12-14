@@ -106,6 +106,8 @@ class Database:
         # Characters you're not playing right now (up to MAX_CHARACTERS per Discord account, counting the
         # active one in `characters`). Switching moves rows between the two tables, so everything else in the
         # game keeps finding "your" character by your Discord id.
+        self.conn.execute(  # 🕒 when each player last pressed anything (bot.on_interaction)
+            "CREATE TABLE IF NOT EXISTS activity (user_id INTEGER PRIMARY KEY, at REAL NOT NULL)")
         self.conn.execute(
             """CREATE TABLE IF NOT EXISTS character_slots (
                 id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -144,6 +146,18 @@ class Database:
         BC.attach(self)  # lit Xeno beacons, visible to everyone in their system
         from . import colony as COL
         COL.attach(self)  # open Xeno colonies
+
+    # ---------------------------------------------------------------- 🕒 who was last active when
+    def touch(self, user_id: int, now: float) -> None:
+        self.conn.execute("INSERT INTO activity (user_id, at) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at",
+                          (user_id, now))
+        self.conn.commit()
+
+    def roster(self) -> list[tuple[int, str, int, float | None]]:
+        """(user_id, character name, level, last active or None) for every player, most recent first."""
+        rows = self.conn.execute("SELECT c.user_id, c.name, c.level, a.at FROM characters c "
+                                 "LEFT JOIN activity a ON a.user_id = c.user_id").fetchall()
+        return sorted(rows, key=lambda r: -(r[3] or 0))
 
     # ---------------------------------------------------------------- shared belt stock (see universe.belt_left)
     def world(self, key: str) -> dict | None:

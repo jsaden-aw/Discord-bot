@@ -444,7 +444,8 @@ def character_buttons() -> list:
             NavButton("gear", label="My gear", emoji="🎒", style=discord.ButtonStyle.primary),
             NavButton("crew", label="Crew", emoji="👥", style=discord.ButtonStyle.primary),
             NavButton("card", label="Profile", emoji="🪪"),
-            NavButton("standings", label="Factions", emoji="⚖️")]
+            NavButton("standings", label="Factions", emoji="⚖️"),
+            NavButton("roster", label="Who's active", emoji="🕒")]
 
 
 def help_buttons() -> list:
@@ -1199,6 +1200,45 @@ async def _char_switch(interaction: discord.Interaction, arg: str):
         return await show(interaction, lambda: characters_screen(bot, interaction.user, "❌ That character is gone."))
     c = bot.db.get(interaction.user.id)
     await show(interaction, lambda: hub_screen(bot, interaction.user, f"👥 Now playing **{c.name}**."))
+
+
+def ago(seconds: float) -> str:
+    """'just now', '12 min ago', '3 h ago', '2 days ago'."""
+    if seconds < 90:
+        return "just now"
+    if seconds < 3600:
+        return f"{round(seconds / 60)} min ago"
+    if seconds < 86400:
+        return f"{round(seconds / 3600)} h ago"
+    days = round(seconds / 86400)
+    return f"{days} day{'s' if days != 1 else ''} ago"
+
+
+def roster_screen(bot, c, now: float | None = None) -> dict:
+    """🕒 Every pilot and when they last pressed anything in the game."""
+    now = time.time() if now is None else now
+    rows = bot.db.roster()
+    lines = []
+    for uid, name, level, at in rows[:40]:
+        dot = "⚪" if at is None else "🟢" if now - at < 600 else "🟡" if now - at < 86400 else "⚪"
+        when = "not since this list started" if at is None else ago(now - at)
+        you = " (you)" if uid == c.user_id else ""
+        lines.append(f"{dot} **{name}**{you} · Lv {level} · {when}")
+    if len(rows) > 40:
+        lines.append(f"…and {len(rows) - 40} more.")
+    online = sum(1 for r in rows if r[3] and now - r[3] < 600)
+    view = nav_view(NavButton("roster", label="Refresh", emoji="🔄"), NavButton("grp", "pilot", label="Back", emoji="⬅️"))
+    return embed_screen("🕒 Who's active", "\n".join(lines) or "Nobody yet.", view,
+                        f"🟢 active in the last 10 minutes ({online}) · 🟡 today · ⚪ longer ago. Counts any button press.")
+
+
+@action("roster")
+async def _roster(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    await show(interaction, lambda: roster_screen(bot, c))
 
 
 @action("standings")

@@ -68,3 +68,17 @@ def test_low_and_null_sec_drop_better_goods_that_refine():
     got_null = U.band_loot(c, 6, random.Random(1))
     assert "plundered_alloys" in got_low and "capital_wreckage" in got_null
     assert COMMODITIES["capital_wreckage"]["refine"] and COMMODITIES["black_box_cores"]["price"] > 500
+
+
+def test_whos_active_lists_everyone_by_last_click(tmp_path):
+    from game.db import Database
+    from cogs.menu import roster_screen
+    db = Database(str(tmp_path / "t.db"))
+    a, b = pilot(level=5), pilot(level=9)
+    b.user_id, b.name = 2, "Mancake"
+    db.save(a)
+    db.save(b)
+    db.touch(2, 1000.0)
+    bot = type("B", (), {"db": db})()
+    text = roster_screen(bot, a, now=1300.0)["embed"].description
+    assert text.index("Mancake") < text.index("Test") and "5 min ago" in text and "not since" in text

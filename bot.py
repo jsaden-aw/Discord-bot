@@ -1,5 +1,6 @@
 """Starts the bot. Run with:  python bot.py"""
 import asyncio
+import time
 import logging
 import os
 
@@ -48,6 +49,10 @@ class RPGBot(commands.Bot):
         # One line per click, to make "didn't respond" problems easy to track down.
         cid = (interaction.data or {}).get("custom_id") or (interaction.data or {}).get("name")
         logging.info("Interaction from %s: %s %s", interaction.user, interaction.type.name, cid)
+        try:  # 🕒 for the "Who's active" list
+            self.db.touch(interaction.user.id, time.time())
+        except Exception:  # noqa: BLE001 - never let bookkeeping break a click
+            logging.exception("Couldn't record activity")
         if interaction.type == discord.InteractionType.component:
             asyncio.create_task(self._answer_if_unhandled(interaction))
 
