@@ -8,7 +8,7 @@
   "unlock": {"after": "juno", "level": 8, "standing": {"concord": 1}},
   "blurb": "The Concord doesn't conquer; it invoices. Adjudicator Orla Pennick has a debt nobody else will collect, a debtor who keeps hiring guns, and a feeling the money isn't the interesting part.",
   "reward": {"sp": 2800, "lp": 1800, "cr": 55000, "standing": {"concord": 0.8}, "ship": "rampart", "ship_name": "Paid in Full", "blueprints": ["bp_pulse_laser_t2", "bp_armor_plates_t2", "bp_remote_armor"], "title": "Collector of the Long Invoice"},
-  "outro": "Pennick stamps the last page herself, with an old brass seal nobody uses any more. \"Every debt gets paid, pilot. Even the ones owed by the people who write the ledgers.\" She slides the Rampart's registry across the desk. \"Consider it a refund.\"",
+  "outro": "Pennick stamps the last page herself, with an old brass seal nobody uses any more. \"Every debt gets paid, pilot. Even the ones owed by the people who write the ledgers.\" She slides a registry across the desk: *Paid in Full*, a Concord flagship built on a Rampart frame, with audit drones in its bays and a writ cannon nobody else is licensed to carry. \"Consider it a refund.\"",
   "steps": [
     {"title": "A Debt Past Due",
      "text": "Pennick's office smells of toner and cold tea. \"Harlan Quist. Ore hauler, forty thousand in arrears, three missed hearings and one very rude message.\" She taps a holo of a battered freighter. \"Find him, collect, and try not to make him a martyr. Martyrs don't pay.\"",

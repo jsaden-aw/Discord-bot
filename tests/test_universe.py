@@ -1063,7 +1063,7 @@ def test_every_hull_license_is_on_the_ship_board():
     for pid, p in PARTS.items():
         assert not p.get("license") or p["license"] in keys, pid
     for f in ("concord", "compact", "covenant"):
-        mine = {h["class"].split()[-1] for h in HULLS.values() if h.get("faction") == f}
+        mine = {h["class"].split()[-1] for h in HULLS.values() if h.get("faction") == f and not h.get("flagship")}
         assert mine == {"Frigate", "Cruiser", "Battlecruiser", "Battleship", "Marauder", "Titan"}, f  # Cruiser: the role hull
     licenses = ([h["license"] for h in HULLS.values() if h.get("license")]
                 + [p["license"] for p in PARTS.values() if p.get("license")])

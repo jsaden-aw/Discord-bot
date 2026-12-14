@@ -230,7 +230,12 @@ QUEST_FREE_LICENSE = 1000  # LP: a story ship needs no license if its base hull'
 
 def _quest_hull_licenses() -> None:
     from .professions import SHIP_TREE
+    frigate = {h["faction"]: h["license"] for h in HULLS.values()
+               if h.get("faction") and h.get("size") == 1 and not h.get("quest") and h.get("license")}
     for h in HULLS.values():
+        if h.get("flagship"):  # ⭐ a flagship needs only its faction's frigate license: it's the arc's reward
+            h["license"] = frigate.get(h["faction"])
+            continue
         if h.get("quest") and h.get("license"):
             node = next((k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get(h["license"])), None)
             if node is None or SHIP_TREE.cost(node) <= QUEST_FREE_LICENSE:
@@ -497,6 +502,8 @@ SHIP_STYLES = {
 def hull_level(hull: str) -> int:
     """How strong a hull is in a fight, on the same scale as enemy levels. Space fights are at least this tough."""
     h = HULLS[hull]
+    if h.get("flagship"):  # ⭐ where a flagship starts (flagship_level: how far it has grown for you)
+        return FLAGSHIP_LEVEL[0]
     if h.get("faction"):
         return FACTION_HULL_LEVEL.get(h.get("size", 1), 7)
     return HULL_LEVEL.get(h.get("base", hull), 2 + 4 * (h.get("size", 1) - 1))
@@ -514,6 +521,20 @@ def ship_level(c, ship: dict | None = None) -> int:
         lv += 1
     bias = LEVEL_BIAS - max(0, lv - 10) // 4  # big ships: less (their stats match their fights more closely)
     return min(30, lv + bias)
+
+
+FLAGSHIP_LEVEL = (13, 21)  # ⭐ a faction flagship: a step above a battlecruiser (12), up to a marauder's
+FLAGSHIP_PER_RANK = 0.4  # levels per rank of that faction's hull skills (any size): all 25 ranks reach the top
+
+
+def flagship_level(c, hull: str) -> int:
+    """A hull's fight level for this pilot: a faction flagship grows with their hull skills in its faction."""
+    h = HULLS[hull]
+    if not h.get("flagship") or c is None:
+        return hull_level(hull) if not h.get("flagship") else FLAGSHIP_LEVEL[0]
+    from .professions import ship_rank
+    ranks = sum(ship_rank(c, f"hs_{h['faction']}_{s}") for s in range(1, 6))
+    return min(FLAGSHIP_LEVEL[1], FLAGSHIP_LEVEL[0] + round(FLAGSHIP_PER_RANK * ranks))
 
 
 def hull_specs(hull: str) -> dict:
@@ -556,7 +577,7 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
     if not ship:
         return {}, [], {}
     h = HULLS[ship["hull"]]
-    lv = hull_level(ship["hull"])
+    lv = flagship_level(c, ship["hull"])  # ⭐ flagships grow with you; every other hull has a fixed level
     look = h.get("faction") or h.get("shape")
     hp_m, dmg_m, def_m, pct = HULL_PROFILE.get(look, HULL_PROFILE["frigate"])
     k = _curve("hp", lv) / _curve("hp", FLAT_REF_LEVEL)  # flat module and skill numbers grow with the hull
@@ -631,6 +652,11 @@ def ship_fight(c, ship: dict | None = None) -> tuple[dict, list[str], dict]:
                 passives[k] = passives.get(k, 0) + v
     for k, v in h.get("role_bonus", {}).items():  # role hulls (Mender, Whisper, Hollow Choir)
         passives[k] = passives.get(k, 0) + v
+    if h.get("flagship"):  # ⭐ the flagship's signature ability and passive
+        if fire and h["signature"] not in abilities:
+            abilities.append(h["signature"])
+        for k, v in h.get("signature_passive", {}).items():
+            passives[k] = passives.get(k, 0) + v
     if not fire:
         passives["unarmed"] = 1
     return stats, abilities, passives

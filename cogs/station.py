@@ -802,6 +802,8 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
                      f"{U.FACTION_SHIP_BONUS[HULLS[ship['hull']]['faction']]['text']}"]
                     if HULLS[ship["hull"]].get("faction") in U.FACTION_SHIP_BONUS else []),
                   *([f"🎖️ Role bonus: {HULLS[ship['hull']]['role_text']}"] if HULLS[ship["hull"]].get("role_text") else []),
+                  *([f"⭐ Flagship (fight level {U.flagship_level(c, ship['hull'])}/{U.FLAGSHIP_LEVEL[1]}): "
+                     f"{HULLS[ship['hull']]['signature_text']}"] if HULLS[ship["hull"]].get("flagship") else []),
                   slot_line("high"), slot_line("mid"), slot_line("low"),
                   f"🔩 Rigs ({len(ship['rigs'])}/{U.slot_count(c, ship, 'rig')}): "
                   + (", ".join(PARTS[p]["name"] for p in ship["rigs"]) or "none"),

@@ -111,7 +111,8 @@ def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     from game.data import HULLS
     h = HULLS["q_covenant"]
     assert h["base"] == "penitent" and h["name"] == "Ashen Inquisitor"
-    assert h["license"] == "hull_penitent"  # its base needs 1,200 LP: over the free-license limit
+    assert h["license"] == "hull_cinder"  # a flagship needs only its faction's frigate license
+    assert HULLS["q_xeno"]["license"] == "hull_privateer"  # other story battlecruisers: their base's license
     assert HULLS["q_wren"]["license"] is None  # cheap ones need no license
     assert h["combat"]["hp"] > HULLS["penitent"]["combat"]["hp"] and h["price"] > HULLS["penitent"]["price"]
     c = pilot(level=20, ship=True)
@@ -125,7 +126,7 @@ def test_story_ships_are_unique_and_can_be_bought_again_once_the_arc_is_done():
     Q.advance(c, "covenant")  # the last step: the arc is done and pays its reward
     assert Q.done(c, "covenant") and any(s["hull"] == "q_covenant" for s in c.ships)
     from game.professions import SHIP_TREE, grant_ship_node
-    grant_ship_node(c, next(k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get("hull_penitent")))
+    grant_ship_node(c, next(k for k, n in SHIP_TREE.nodes.items() if n.get("passive", {}).get("hull_cinder")))
     assert U.sold_here(c, "q_covenant") and U.can_fly(c, "q_covenant")[0]
     n = len(c.ships)
     ok, why = U.buy_hull(c, "q_covenant")
@@ -202,3 +203,33 @@ def test_story_banner_fits_on_the_station_and_space_screens(tmp_path):
         for it in screen["view"].children:
             rows[it.row] = rows.get(it.row, 0) + (5 if hasattr(it, "options") else 1)
         assert all(n <= 5 for n in rows.values()), rows
+
+
+def test_faction_flagships_are_built_to_the_same_rules():
+    """⭐ Each faction arc ends with a flagship: same size, slots, growth and price for every faction, with its own
+    signature ability (used in fights) and passive."""
+    from game.data import HULLS
+    from game.combat import Fighter, run_battle
+    from game.professions import grant_ship_node
+    ships = {f: HULLS[f"q_{f}"] for f in ("concord", "covenant", "compact")}
+    assert all(h.get("flagship") for h in ships.values())
+    same = {(h["size"], h["slots"]["rig"], h["slots"]["high"] + h["slots"]["mid"] + h["slots"]["low"], h["price"])
+            for h in ships.values()}
+    assert len(same) == 1
+    assert len({h["signature"] for h in ships.values()}) == 3
+    c = pilot(level=20, ship=True)
+    hull = "q_compact"
+    s = U.new_ship(hull)
+    s["upgrades"] = ["missile_launcher"] * 3
+    c.ships, c.active_ship = [s], 0
+    start = U.flagship_level(c, hull)
+    for _ in range(5):
+        grant_ship_node(c, "hs_compact_1")
+        grant_ship_node(c, "hs_compact_2")
+    assert U.FLAGSHIP_LEVEL[0] == start < U.flagship_level(c, hull) <= U.FLAGSHIP_LEVEL[1]
+    stats, abilities, passives = U.ship_fight(c)
+    assert "fl_compact" in abilities and passives.get("aura_guard")
+    foe = Fighter.from_enemy(next(e for e in __import__("game.data", fromlist=["ENEMIES"]).ENEMIES
+                                  if e["id"] == "reaver_cruiser"))
+    log = run_battle([Fighter.from_ship(c)], [foe], seed=1).log
+    assert any("Thornstorm" in line for line in log)

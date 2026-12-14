@@ -926,6 +926,8 @@ def _ship_choice(actor: Fighter, by_kind, foes: list[Fighter], pickable: list[Fi
         if aoe and len(foes) >= 2:
             return max(aoe, key=lambda a: ABILITIES[a]["power"]), None
         single = [a for a in dmg if ABILITIES[a]["target"] == "single"]
+        if len(foes) == 1:  # one enemy left: an area attack is just another hit on it
+            single += aoe
         if single:
             t = _ship_focus(actor, pickable)
             return max(single, key=lambda a: ABILITIES[a]["power"]), t

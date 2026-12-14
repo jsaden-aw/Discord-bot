@@ -329,6 +329,10 @@ checks every reference, and the tests require it to be empty.
 Every arc has a giver: you start it by docking at the giver's station, and the journal says where. Quest bosses come
 alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never does worse than a duo.
 
+## ⭐ Faction flagships (the three faction arcs)
+- The ship at the end of each faction arc is a flagship built to the same rules for all three (`FLAGSHIPS` in `game/data.py`): a battlecruiser frame with one more rig slot, fight level 13 to start, +1 level per ~2.5 ranks of that faction's hull skills (any size) up to 21, a marauder's level (`universe.flagship_level`). Flying it needs only that faction's frigate license.
+- Signatures (each AoE, power 1.1, every 4 turns): Concord **Final Invoice** (Corroded) + Audit Drones (2% squad repair a turn); Covenant **Purging Fire** (Burn) + Censer Drones (35% drones); Compact **Thornstorm** (Webbed) + Lantern Screen (squad takes 13% less damage). Tuned so each wins about a third more fights than its base hull.
+
 ## Crew (🧑 Character → 👥 Crew)
 - Up to 3 NPC crew. The first joins free in the 👥 Hands on Deck story (`data/quests/crew.json`, Hollis Brandt at Port Calder, after Juno); finishing it gives a hiring charter (`flags.crew_charter`), and then you hire the rest at any station (15k, then 60k Cr). They never die.
 - Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Spend it on any crew member: ranks cost 100×n, and every 500 XP spent is a crew level.

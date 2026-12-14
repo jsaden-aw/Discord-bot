@@ -40,6 +40,25 @@ PARTS: dict = _SHIPS["parts"]  # ship modules (high, mid and low slots), rigs an
 # It skips its base hull's License board node if that costs QUEST_FREE_LICENSE LP or less (game/universe.py).
 QUEST_HULL_BOOST = 1.1  # its fighting stats and cargo
 QUEST_HULL_PRICE = 1.5  # × its base hull's price
+# ⭐ Faction flagships: the faction arcs' ships, built to the same rules for every faction. They start a step above a
+# battlecruiser, grow with your hull skills in that faction up to a marauder's level (universe.flagship_level), have
+# one more rig slot, and carry a signature ability and passive no other ship has. The passives are tuned so each
+# flagship wins about a third more fights than its base battlecruiser (tools: a sim of the same fit in each).
+FLAGSHIPS = {
+    "concord": {"ability": "fl_concord", "passive": {"remote_repair": 0.02},
+                "text": "⭐ **Final Invoice** (every 4 turns): a laser sweep across every enemy that leaves them "
+                        "Corroded (-12% DEF). **Audit Drones:** repairs the most damaged squadmate (or you) for 2% each turn."},
+    "covenant": {"ability": "fl_covenant", "passive": {"drones": 0.35},
+                 "text": "⭐ **Purging Fire** (every 4 turns): an autocannon barrage across every enemy that sets "
+                         "them Burning. **Censer Drones:** a drone flight that hits a foe for 35% of your attack "
+                         "each turn."},
+    "compact": {"ability": "fl_compact", "passive": {"aura_guard": 0.13},
+                "text": "⭐ **Thornstorm** (every 4 turns): a missile storm across every enemy that leaves them "
+                        "Webbed (-30% SPD, -15 EVA). **Lantern Screen:** your whole squad takes 13% less damage."},
+}
+
+
+FACTION_SHORT = {"concord": "Concord", "covenant": "Covenant", "compact": "Compact"}
 
 
 def _quest_hulls() -> None:
@@ -57,6 +76,15 @@ def _quest_hulls() -> None:
                  desc=f"Unique: earned in {arc['name']}. A {base['name']} built better: +10% to its fighting stats "
                       f"and cargo. {base.get('desc', '')}".strip())
         h.pop("crafted", None)
+        fl = FLAGSHIPS.get(base.get("faction")) if arc.get("group") == "faction" else None
+        if fl:  # ⭐ a faction flagship
+            h.update(flagship=True, signature=fl["ability"], signature_passive=dict(fl["passive"]),
+                     signature_text=fl["text"], **{"class": f"{FACTION_SHORT.get(base['faction'], '')} Flagship".strip()},
+                     slots=dict(base.get("slots", {}), rig=base.get("slots", {}).get("rig", 0) + 1),
+                     desc=f"Unique: the flagship from {arc['name']}. Starts a step above a battlecruiser and grows "
+                          f"with every rank of your {FACTION_SHORT.get(base['faction'], '')} hull skills (any size), up "
+                          f"to a marauder's level. One more rig slot than a {base['name']}, and a signature ability "
+                          f"and passive no other ship has.")
         for k in ("hp", "def", "str", "mag"):
             if k in h.get("combat", {}):
                 h["combat"][k] = round(h["combat"][k] * QUEST_HULL_BOOST)
