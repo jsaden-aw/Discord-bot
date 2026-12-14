@@ -13,3 +13,7 @@ End the reply with a short, friendly update the owner can paste straight into th
 - A heading like `🚀 Nebulizer update` and a few bullet points of what players will notice.
 - Player-facing language only: no file names, code or test counts. Keep it under ~10 lines.
 - Put it in a code block so it copies cleanly.
+
+## Web pages
+- Shared scripts are loaded as `/static/nav.js?v=N` (also page.js, play.js). When you change one, bump `v` in every
+  `web/static/*.html`, so phones that cached the old file fetch the new one.
