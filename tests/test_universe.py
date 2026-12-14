@@ -4044,12 +4044,25 @@ def test_fights_play_out_in_a_private_thread_for_the_party_only(tmp_path):
     chan = MagicMock(spec=discord.TextChannel)
     chan.create_thread = AsyncMock(return_value=thread)
 
+    chan.id = 500
+    thread.id, thread.archived = 900, False
+    chan.guild = MagicMock()
+    chan.guild.get_thread = MagicMock(return_value=None)
     room = asyncio.run(cog.fight_room(chan, view, c))
     assert room is thread and view.thread is thread
     assert chan.create_thread.await_args.kwargs["type"] == discord.ChannelType.private_thread
     assert [a.args[0].id for a in thread.add_user.await_args_list] == [c.user_id, 77]
     asyncio.run(cog.close_room(view, 0))
     thread.edit.assert_awaited_with(archived=True)
+
+    # the next fight reuses the same thread (opened again), instead of filling the server's list with new ones
+    thread.archived = True
+    chan.guild.get_thread = MagicMock(return_value=thread)
+    chan.create_thread.reset_mock()
+    view3 = LobbyView(cog, user)
+    assert asyncio.run(cog.fight_room(chan, view3, bot.db.get(c.user_id))) is thread
+    chan.create_thread.assert_not_awaited()
+    thread.edit.assert_awaited_with(archived=False)
 
     chan.create_thread = AsyncMock(side_effect=discord.Forbidden(MagicMock(status=403), "no"))
     view2 = LobbyView(cog, user)

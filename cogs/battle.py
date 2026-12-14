@@ -34,7 +34,7 @@ TURN_THINK = 1.2  # seconds showing whose turn it is, before revealing what they
 TURN_RESULT = 1.4  # seconds showing what happened, before the next fighter's turn
 MAX_ANIMATED_ROUNDS = 15  # after this many, skip straight to the end
 ORANGE = discord.Color.from_rgb(255, 170, 90)
-ROOM_LINGER = 180  # seconds a finished fight's private thread stays open before it's archived
+ROOM_LINGER = 180  # seconds a finished fight thread stays open before it's archived (the next fight reopens it)
 HOME_DELAY = 4  # seconds on the result screen before everyone is sent back to the port
 KEEP_LOGS = 50  # finished battles whose full log can still be opened
 
@@ -420,6 +420,7 @@ class BattleCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.busy: set[int] = set()  # players currently in a lobby or battle
+        self.in_use: dict[int, int] = {}  # fight thread id -> fights running in it (don't archive it under them)
         self.rooms: dict[int, OnlyYou] = {}  # fight message id -> its only-you room (no private thread possible)
         self.logs: dict[int, list[str]] = {}  # battle message id -> full log, for the "Full log" button
         self.orders: dict[int, dict[int, set[str]]] = {}  # battle message id -> pilot -> orders for the next round
@@ -495,23 +496,27 @@ class BattleCog(commands.Cog):
 
     async def fight_room(self, channel, view: "LobbyView", leader,
                          interaction: discord.Interaction | None = None) -> discord.abc.Messageable:
-        """Where a fight plays out: a private thread holding only the pilots in it (leader and party), so nobody
-        else in the server gets a post or an alert for every fight in the universe. Falls back to the channel if
-        the bot can't make private threads there (it needs Create Private Threads and Send Messages in Threads)."""
+        """Where a fight plays out: the leader's own private fight thread, holding only the pilots in it, so nobody
+        else in the server gets a post or an alert for every fight in the universe. Each pilot has ONE such thread
+        per channel, reused fight after fight (archived in between, so it drops out of the sidebar), instead of a new
+        thread every time. If the bot can't make private threads there (it needs Create Private Threads and Send
+        Messages in Threads), the fight goes to the leader's own screen only."""
         base = channel.parent if isinstance(channel, discord.Thread) else channel  # "Deploy again" from a fight
         if not isinstance(base, discord.TextChannel):
             return OnlyYou(interaction) if interaction else channel
-        what = (CONTRACTS[view.contract]["name"] if view.contract else (view.site or {}).get("name")
-                or "Merc contract")
-        try:
-            thread = await base.create_thread(name=f"⚔️ {leader.name} · {what}"[:100],
-                                              type=discord.ChannelType.private_thread, invitable=False,
-                                              auto_archive_duration=60)
-        except (discord.HTTPException, AttributeError):
-            log.warning("Couldn't open a private fight thread in #%s (give the bot Create Private Threads and Send "
-                        "Messages in Threads): the fight goes to its leader's screen only", base)
-            return OnlyYou(interaction) if interaction else channel
+        thread = await self._own_thread(base, leader)
+        if thread is None:
+            try:
+                thread = await base.create_thread(name=f"⚔️ {leader.name}'s fights"[:100],
+                                                  type=discord.ChannelType.private_thread, invitable=False,
+                                                  auto_archive_duration=60)
+            except (discord.HTTPException, AttributeError):
+                log.warning("Couldn't open a private fight thread in #%s (give the bot Create Private Threads and "
+                            "Send Messages in Threads): the fight goes to its leader's screen only", base)
+                return OnlyYou(interaction) if interaction else channel
+            self._remember_thread(leader.user_id, base.id, thread.id)
         view.thread = thread
+        self.in_use[thread.id] = self.in_use.get(thread.id, 0) + 1
         for uid in view.members:
             try:
                 await thread.add_user(discord.Object(uid))
@@ -519,13 +524,45 @@ class BattleCog(commands.Cog):
                 log.info("Couldn't add %s to fight thread %s", uid, thread.id)
         return thread
 
+    async def _own_thread(self, base: discord.TextChannel, leader) -> discord.Thread | None:
+        """The leader's fight thread in this channel from earlier fights, opened again; None if there isn't one."""
+        tid = (leader.flags.get("fight_rooms") or {}).get(str(base.id))
+        if not tid:
+            return None
+        thread = None
+        guild = getattr(base, "guild", None)
+        if guild is not None:
+            thread = guild.get_thread(tid)
+        if thread is None:
+            try:
+                thread = await self.bot.fetch_channel(tid)
+            except (discord.HTTPException, AttributeError):
+                return None
+        if not isinstance(thread, discord.Thread):
+            return None
+        if thread.archived:
+            try:
+                await thread.edit(archived=False)
+            except discord.HTTPException:
+                return None
+        return thread
+
+    def _remember_thread(self, user_id: int, channel_id: int, thread_id: int) -> None:
+        c = self.bot.db.get(user_id)
+        if c:
+            c.flags.setdefault("fight_rooms", {})[str(channel_id)] = thread_id
+            self.bot.db.save(c)
+
     async def close_room(self, view: "LobbyView", delay: float = ROOM_LINGER) -> None:
-        """Archive a fight's private thread once everyone has had a look, so it drops out of the sidebar.
-        (Archived, not deleted: the pilots in it can still open it from the channel's thread list.)"""
+        """Archive the fight thread once everyone has had a look, so it drops out of the sidebar. The leader's next
+        fight opens the same thread again (it isn't deleted: its pilots can still scroll back through it)."""
         thread = getattr(view, "thread", None)
         if not thread:
             return
+        self.in_use[thread.id] = self.in_use.get(thread.id, 1) - 1
         await asyncio.sleep(delay)
+        if self.in_use.get(thread.id, 0) > 0:  # the next fight already started in it: leave it open
+            return
         try:
             await thread.edit(archived=True)
         except discord.HTTPException:
