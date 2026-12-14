@@ -282,6 +282,9 @@ def hack_credits(c, rng: random.Random) -> str:
     jackpot = rng.random() < HACK_JACKPOT[0]
     cr = round((HACK_JACKPOT[1] if jackpot else rng.randint(*HACK_CR)) * mult, -2)
     c.gold += cr
+    if jackpot:
+        from .brag import brag
+        brag(c, f"hit a hacking **JACKPOT**: **{cr:,} Cr** from a cracked core in {U.system(c)['name']}")
     return (f"🎰💰 **JACKPOT!** The core held a dormant corporate account: **{cr:,} Cr** transferred."
             if jackpot else f"💰 The core held account codes: **{cr:,} Cr** transferred.")
 

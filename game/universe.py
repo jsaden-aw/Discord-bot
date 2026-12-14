@@ -2606,12 +2606,19 @@ def roll_t2_module(c, rng: random.Random, chance: float = T2_DROP) -> str:
         held = c.flags.setdefault("aboard_parts", {})
         held[pid] = held.get(pid, 0) + 1
         where = "aboard: it's stored at the next station you dock at"
+    from .brag import brag
+    brag(c, f"pulled a Tech II module out of a wreck: **{PARTS[pid]['name']}**")
     return f"🌟🔧 **Tech II module found: {PARTS[pid]['name']}!** It's {where}."
 
 
-def grant_blueprint(c, drop: tuple[str, str, int | None]) -> str:
-    """Puts a dropped blueprint aboard your ship (stored when you dock). Returns a line for the player."""
+def grant_blueprint(c, drop: tuple[str, str, int | None], shout: bool = True) -> str:
+    """Puts a dropped blueprint aboard your ship (stored when you dock). Returns a line for the player. A rare one
+    is announced in the loot channel (shout=False for rewards and purchases, which aren't finds)."""
     bp_id, kind, runs = drop
+    from .brag import brag, cool_blueprint
+    if shout and cool_blueprint(bp_id, kind):
+        brag(c, f"found a blueprint {'original' if kind == 'bpo' else 'copy'}: **{product_name(bp_id)}** "
+                f"({TIER_NAMES[bp_tier(bp_id)]})")
     b = new_bp(c, bp_id, kind, c.docked, runs=runs)  # docked: straight into storage; in space: aboard
     c.bps.append(b)
     star = "🌟 " if kind == "bpo" or bp_tier(bp_id) >= 4 else ""

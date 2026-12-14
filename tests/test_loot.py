@@ -82,3 +82,22 @@ def test_whos_active_lists_everyone_by_last_click(tmp_path):
     bot = type("B", (), {"db": db})()
     text = roster_screen(bot, a, now=1300.0)["embed"].description
     assert text.index("Mancake") < text.index("Test") and "5 min ago" in text and "not since" in text
+
+
+def test_rare_finds_are_announced_but_rewards_and_basics_are_not():
+    from game import brag as BRAG
+    BRAG.drain()
+    c = pilot(level=20, ship=True)
+    dock_at(c, "port_calder")
+    basic = next(b for b in __import__("game.data", fromlist=["BLUEPRINTS"]).BLUEPRINTS if U.bp_tier(b) == 1)
+    U.grant_blueprint(c, (basic, "bpc", 3))
+    t2 = RH.exchange_plans()[0]
+    U.grant_blueprint(c, (t2, "bpc", 2), shout=False)  # a purchase or reward: not a find
+    assert BRAG.drain() == []
+    U.grant_blueprint(c, (t2, "bpc", 2))
+    U.roll_t2_module(c, random.Random(1), chance=1.0)
+    WARDROBE.give(c, "brood_talon")
+    c.flags["relic_marks"] = 20
+    RH.buy_plan(c, t2)
+    found = BRAG.drain()
+    assert len(found) == 3 and all(name == c.name for _, name, _ in found)

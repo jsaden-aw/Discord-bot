@@ -245,7 +245,7 @@ def buy_plan(c, bp_id: str) -> tuple[bool, str]:
     if marks(c) < MARK_PRICE:
         return False, f"That takes **{MARK_PRICE} Relic Marks** (you have {marks(c)}). Deliver relics to earn more."
     c.flags["relic_marks"] = marks(c) - MARK_PRICE
-    line = U.grant_blueprint(c, (bp_id, "bpc", invent_runs(bp_id) * MARK_RUNS))
+    line = U.grant_blueprint(c, (bp_id, "bpc", invent_runs(bp_id) * MARK_RUNS), shout=False)
     return True, f"🏺 **-{MARK_PRICE} Relic Marks** ({marks(c)} left).\n{line}"
 
 

@@ -45,6 +45,8 @@ def give(c, piece: str) -> str:
     """A dropped piece: into your gear, or a spare into this station's storage (sell it on the 🏪 Exchange)."""
     from . import universe as U
     it = ITEMS[piece]
+    from .brag import brag
+    brag(c, f"found rare gear on a body: **{it['name']}** ({it['slot']})")
     if piece not in c.gear:
         c.gear.append(piece)
         return (f"👕🌟 **Rare find: {it['name']}!** It's in 🎒 **My Gear**: equip it on your {it['slot']} "

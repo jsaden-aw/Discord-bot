@@ -349,7 +349,7 @@ def pay(c, r: dict, arc_id: str | None = None) -> str:
             U.store_add(c, home, item, n - aboard)
         parts.append(f"{n:,} {COMMODITIES[item]['name']}")
     for bp in r.get("blueprints", []):
-        parts.append(U.grant_blueprint(c, (bp, "bpc", 5)).strip())
+        parts.append(U.grant_blueprint(c, (bp, "bpc", 5), shout=False).strip())
     if r.get("ship"):
         hull = f"q_{arc_id}" if f"q_{arc_id}" in HULLS else r["ship"]  # an arc's end reward: its unique ship
         ship = U.new_ship(hull, r.get("ship_name"))
