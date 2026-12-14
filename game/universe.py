@@ -1072,9 +1072,9 @@ INSURE_PAYOUT = 0.60  # ...and this much of its value back when it's destroyed. 
 
 def hull_worth(ship: dict) -> int:
     h = HULLS[ship["hull"]]
-    if h.get("price"):
+    if h.get("price") and not h.get("crafted"):
         return h["price"]
-    from .exchange import value  # crafted hulls (marauders, titans): what one is worth to build
+    from .exchange import value  # crafted hulls (marauders, titans): what one is worth to build, not a shop price
     worth = value("ship", ship["hull"])
     return worth if worth >= 100 else 0
 

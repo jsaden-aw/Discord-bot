@@ -68,7 +68,9 @@ def how_to_get(hull: str) -> str:
         where = "at an industry office" + (f" ({FACTIONS[h['faction']]['name']} friends only)" if h.get("faction") else "")
         bits.append(f"🏭 build it: blueprint **{bp['price']:,} Cr** {where}, or found in fights and hacking sites")
     if h.get("crafted"):
-        bits.append("🏪 or buy one from another pilot on the Exchange")
+        from .exchange import build_cost, value
+        bits.append(f"🏪 or buy one from another pilot on the Exchange: materials and fee come to about "
+                    f"**{round(build_cost('hull', hull), -3):,.0f} Cr**, and one is worth about **{round(value('ship', hull), -3):,.0f} Cr**")
     if h.get("size", 1) >= 5:
         bits.append("🏰 titans are only built at a Citadel or Fortress with a Manufacturing Array")
     return "\n".join(bits) or "Not sold anywhere."
