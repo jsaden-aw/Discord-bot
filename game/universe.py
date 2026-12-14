@@ -2508,7 +2508,8 @@ def roll_blueprint(level: float, rng: random.Random, chance: float) -> tuple[str
     odds = next(o for top, o in BP_TIER_ODDS if level <= top)
     tiers = [t for t in odds if any(bp_tier(b) == t for b in BLUEPRINTS)]
     tier = rng.choices(tiers, weights=[odds[t] for t in tiers])[0]
-    bp_id = rng.choice(sorted(b for b in BLUEPRINTS if bp_tier(b) == tier))
+    bp_id = rng.choice(sorted(b for b in BLUEPRINTS if bp_tier(b) == tier
+                              and not BLUEPRINTS[b].get("wardrobe")))  # clothing plans: fights on foot only
     if rng.random() < BPO_SHARE and not (BLUEPRINTS[bp_id].get("invented_from") or BLUEPRINTS[bp_id].get("drop_only")):
         # no Tech II or Tech III originals exist
         return bp_id, "bpo", None

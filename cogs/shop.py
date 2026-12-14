@@ -5,10 +5,11 @@ from discord.ext import commands
 from cogs.common import NavButton, NavSelect, action, class_color, image_screen, nav_view, show
 from game.character import MAX_SUPPLY, Character
 from game.data import ITEMS, SHOP_TABS, SLOTS
-from game.shop_art import item_text, render_gear, render_shop
+from game.shop_art import item_text, render_gear, render_shop, tab_items, tab_of
 
-SLOT_EMOJI = {"weapon": "🔫", "armor": "🦺", "supply": "🧪"}
-TAB_LABEL = {"weapon": "Weapons", "armor": "Armor", "supply": "Supplies"}
+SLOT_EMOJI = {"weapon": "🔫", "armor": "🦺", "supply": "🧪", "clothing": "👕", "head": "🪖", "hands": "🧤",
+              "feet": "🥾"}
+TAB_LABEL = {"weapon": "Weapons", "armor": "Armor", "clothing": "Clothing", "supply": "Supplies"}
 
 
 def _option(c: Character, item_id: str, price: bool) -> discord.SelectOption:
@@ -26,12 +27,12 @@ def _option(c: Character, item_id: str, price: bool) -> discord.SelectOption:
 
 def shop_screen(c: Character, tab: str = "weapon", selected: str | None = None, note: str | None = None) -> dict:
     if selected in ITEMS:
-        tab = ITEMS[selected]["slot"]
+        tab = tab_of(selected)
     else:
         selected = None
     if tab not in SHOP_TABS:
         tab = "weapon"
-    in_tab = [i for i, it in ITEMS.items() if it["slot"] == tab]
+    in_tab = tab_items(c, tab)[:25]
     items: list[discord.ui.Item] = [
         NavSelect("shop_pick", [_option(c, i, price=True) for i in in_tab], placeholder="Look at an item…", row=0)]
     for slot in SHOP_TABS:
@@ -52,7 +53,8 @@ def shop_screen(c: Character, tab: str = "weapon", selected: str | None = None, 
             items.append(NavButton("equip", f"{selected}-shop", label=f"Equip {it['name']}", emoji="🧰", row=2,
                                    style=discord.ButtonStyle.success))
         elif it.get("crafted"):
-            items.append(NavButton("noop", label="Crafted only: 🏪 Exchange or 🏭 Industry", emoji="🔒", row=2,
+            items.append(NavButton("noop", label=("Rare: found in fights on foot" if it.get("wardrobe") else
+                                                  "Crafted only: 🏪 Exchange or 🏭 Industry"), emoji="🔒", row=2,
                                    disabled=True))
         else:
             items.append(NavButton("buy", selected, label=f"Buy for {it['price']} cr", emoji="🛒", row=2,
@@ -63,6 +65,10 @@ def shop_screen(c: Character, tab: str = "weapon", selected: str | None = None, 
         from cogs.station import market_tabs  # imported here to avoid a circular import
         items += market_tabs(c, "shop", row=3)
     text = f"🛒 **Outfitter** · you have **{c.gold:,} Cr**. Pick an item from the menu to look at it."
+    if tab == "clothing":
+        text += ("\n👕 **Clothing** goes on your 🪖 head, 🧤 hands and 🥾 feet, on top of your weapon and armor. "
+                 "The Outfitter stocks the basics. The rest are rare finds from winning fights on foot: a blueprint "
+                 "(build it in 🏭 Industry) or, rarer, the piece itself. Trade them on the 🏪 Exchange.")
     return image_screen(render_shop(c, tab, selected), nav_view(*items), note=note, text=text,
                         color=class_color(c.class_info), filename="shop.png")
 

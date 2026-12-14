@@ -5,7 +5,7 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFilter
 
 from .art import MUTED, PCT_STATS, STAT_LABELS, stat_str, WHITE, chip, fit, font, glow, mix, panel, paste_sprite, shade, sprite, to_png
-from .data import ITEMS, SHOP_TABS, SLOTS
+from .data import CLOTHING, ITEMS, SHOP_TABS, SLOTS
 from .render import H, W, _color, _title
 
 TRADER_SPRITE = {"shape": "trader", "color": [255, 120, 80]}
@@ -139,10 +139,49 @@ def _icon_cell(d, c):
     d.ellipse(_r([42, 42, 58, 58]), fill=(255, 255, 255))
 
 
+def _icon_helmet(d, c):
+    d.chord(_r([20, 16, 80, 76]), 180, 360, fill=c)
+    d.rectangle(_r([20, 44, 80, 60]), fill=c)
+    d.rounded_rectangle(_r([28, 40, 72, 54]), radius=5 * SS, fill=mix(c, (255, 255, 255), 0.45))
+    d.rectangle(_r([16, 58, 84, 66]), fill=shade(c, 0.6))
+
+
+def _icon_gloves(d, c):
+    for ox in (-17, 17):
+        d.rounded_rectangle(_r([36 + ox, 40, 64 + ox, 80]), radius=6 * SS, fill=c)
+        for i in range(4):
+            x = 37 + ox + i * 7
+            d.rounded_rectangle(_r([x, 22, x + 6, 44]), radius=3 * SS, fill=c)
+        d.rectangle(_r([36 + ox, 74, 64 + ox, 86]), fill=shade(c, 0.65))
+
+
+def _icon_boots(d, c):
+    for ox in (-16, 16):
+        d.rectangle(_r([38 + ox, 18, 54 + ox, 70]), fill=c)
+        d.rounded_rectangle(_r([30 + ox, 62, 66 + ox, 80]), radius=6 * SS, fill=c)
+        d.rectangle(_r([30 + ox, 78, 66 + ox, 86]), fill=shade(c, 0.5))
+        d.line(_p([(40 + ox, 34), (52 + ox, 34)]), fill=shade(c, 0.7), width=2 * SS)
+
+
 ICONS = {"gel": _icon_gel, "kit": _icon_kit, "shot": _icon_shot, "stim": _icon_stim, "cell": _icon_cell,
          "pistol": _icon_pistol, "blade": _icon_blade, "spike": _icon_spike, "rifle": _icon_rifle,
          "emitter": _icon_emitter, "cannon": _icon_cannon, "jacket": _icon_jacket, "vest": _icon_vest,
-         "weave": _icon_weave, "plate": _icon_plate}
+         "weave": _icon_weave, "plate": _icon_plate, "helmet": _icon_helmet, "gloves": _icon_gloves,
+         "boots": _icon_boots}
+
+
+def tab_of(item_id: str) -> str:
+    slot = ITEMS[item_id]["slot"]
+    return "clothing" if slot in CLOTHING else slot
+
+
+def tab_items(c, tab: str) -> list[str]:
+    """What a shop tab lists. Clothing: the Outfitter's own pieces, then the rare finds you own, then the rest."""
+    items = [i for i in ITEMS if tab_of(i) == tab]
+    if tab == "clothing":
+        items.sort(key=lambda i: (bool(ITEMS[i].get("crafted")) and i not in c.gear, CLOTHING.index(ITEMS[i]["slot"]),
+                                  ITEMS[i].get("wardrobe", 0)))
+    return items
 
 
 @lru_cache(maxsize=64)
@@ -236,24 +275,33 @@ def render_shop(c, tab: str, selected: str | None = None) -> io.BytesIO:
     tx = 340
     for slot in SHOP_TABS:
         on = slot == tab
-        label = {"weapon": "WEAPONS", "armor": "ARMOR", "supply": "SUPPLIES"}[slot]
-        w = d.textlength(label, font=font(18, bold=True, display=True)) + 32
+        label = {"weapon": "WEAPONS", "armor": "ARMOR", "clothing": "CLOTHING", "supply": "SUPPLIES"}[slot]
+        w = d.textlength(label, font=font(16, bold=True, display=True)) + 24
         d.rounded_rectangle([tx, 18, tx + w, 52], radius=10, fill=(255, 170, 90) if on else (40, 34, 44),
                             outline=(255, 170, 90), width=2)
-        d.text((tx + w / 2, 35), label, font=font(18, bold=True, display=True), anchor="mm",
+        d.text((tx + w / 2, 35), label, font=font(16, bold=True, display=True), anchor="mm",
                fill=(30, 20, 20) if on else (230, 200, 180))
-        tx += w + 10
-    d.text((940, 35), f"{c.gold:,} CR", font=font(20, bold=True, display=True), anchor="rm", fill=(120, 220, 255))
-    items = [i for i, it in ITEMS.items() if it["slot"] == tab]
+        tx += w + 8
+    d.text((940, 61), f"{c.gold:,} CR", font=font(15, bold=True, display=True), anchor="rm", fill=(120, 220, 255))
+    items = tab_items(c, tab)
+    if selected in items and items.index(selected) >= 6:  # keep the one you're looking at in the picture
+        items = items[:5] + [selected] + items[5:]
+    hidden = max(0, len(items) - 6)
+    items = items[:6]
     row_h = min(64, (418 - 70) // max(1, len(items)) - 6)
     y = 70
     for item_id in items:
         tag, tag_col = _owned_tag(c, item_id)
-        if tag is None and c.gold < ITEMS[item_id]["price"]:
+        if tag is None and ITEMS[item_id].get("wardrobe") and ITEMS[item_id].get("crafted"):
+            tag, tag_col = "RARE FIND", (190, 140, 255)
+        elif tag is None and c.gold < ITEMS[item_id]["price"]:
             tag, tag_col = "CAN'T AFFORD", (230, 110, 110)
         d = _item_row(img, d, [336, y, 944, y + row_h], item_id, tag, tag_col, item_id == selected,
-                      f"{ITEMS[item_id]['price']} CR")
+                      "" if tag == "RARE FIND" else f"{ITEMS[item_id]['price']} CR")
         y += row_h + 6
+    if hidden:
+        d.text((340, min(y + 6, 430)), f"+{hidden} more in the menu (rare finds from fights on foot)",
+               font=font(13), anchor="lm", fill=MUTED)
     # speech / detail box
     panel(img, [20, 440, 944, 524], accent=(255, 170, 90), alpha=220)
     d = ImageDraw.Draw(img)
@@ -279,24 +327,24 @@ def render_gear(c, selected: str | None = None) -> io.BytesIO:
     _title(d, "MY GEAR", (24, 32), size=32, anchor="lm", color=(255, 226, 190))
     d.text((940, 35), f"{c.gold:,} CR", font=font(20, bold=True, display=True), anchor="rm", fill=(120, 220, 255))
     # equipped slots
-    y = 70
+    y = 66
+    slot_h = 40  # five slots: weapon, armor, head, hands, feet
     for slot in SLOTS:
         item_id = c.equipped.get(slot)
-        label = "WEAPON" if slot == "weapon" else "ARMOR"
-        panel(img, [336, y, 944, y + 64], accent=tuple(ITEMS[item_id]["color"]) if item_id else (70, 64, 84),
-              alpha=215, radius=10)
+        label = slot.upper()
+        panel(img, [336, y, 944, y + slot_h], accent=tuple(ITEMS[item_id]["color"]) if item_id else (70, 64, 84),
+              alpha=215, radius=8)
         d = ImageDraw.Draw(img)
-        d.text((350, y + 32), label, font=font(14, bold=True, display=True), anchor="lm", fill=MUTED)
+        d.text((350, y + slot_h / 2), label, font=font(13, bold=True, display=True), anchor="lm", fill=MUTED)
         if item_id:
-            img.alpha_composite(icon(item_id, 56), (430, y + 4))
-            d.text((496, y + 20), ITEMS[item_id]["name"].upper(), font=font(18, bold=True, display=True),
+            img.alpha_composite(icon(item_id, 34), (424, y + 3))
+            d.text((466, y + slot_h / 2), ITEMS[item_id]["name"].upper(), font=font(16, bold=True, display=True),
                    anchor="lm", fill=WHITE)
-            d.text((496, y + 44), stat_text(ITEMS[item_id]["stats"]), font=font(14, bold=True), anchor="lm",
-                   fill=tuple(ITEMS[item_id]["color"]))
+            d.text((700, y + slot_h / 2), stat_text(ITEMS[item_id]["stats"]), font=font(13, bold=True),
+                   anchor="lm", fill=tuple(ITEMS[item_id]["color"]))
         else:
-            d.text((430, y + 32), "Empty. Pick something you own from the menu.", font=font(16), anchor="lm",
-                   fill=MUTED)
-        y += 72
+            d.text((466, y + slot_h / 2), "Empty", font=font(15), anchor="lm", fill=MUTED)
+        y += slot_h + 5
     # everything owned
     d.text((340, y + 10), f"BACKPACK ({len(c.gear)})", font=font(15, bold=True, display=True), anchor="lm",
            fill=MUTED)
@@ -304,8 +352,8 @@ def render_gear(c, selected: str | None = None) -> io.BytesIO:
     if not c.gear:
         d.text((340, y + 20), "Nothing yet. The Outfitter sells weapons and armor.", font=font(16),
                anchor="lm", fill=MUTED)
-    rows = c.gear[:5]
-    row_h = 46
+    rows = c.gear[:2]
+    row_h = 40
     for item_id in rows:
         tag, tag_col = _owned_tag(c, item_id)
         x0, x1 = 336, 944

@@ -860,6 +860,9 @@ class BattleCog(commands.Cog):
                     plan = U.roll_structure_plan(site, rng)
                     if plan:
                         loot = "\n".join(x for x in (loot, U.grant_blueprint(c, plan)) if x)
+                else:  # 👕 on foot: a rare piece of clothing, or its blueprint
+                    from game import wardrobe as WARDROBE
+                    loot = "\n".join(x for x in (loot, WARDROBE.roll(c, avg_level, rng)) if x)
                 if site:  # cleared: it leaves your warp list until it respawns
                     U.mark_cleared(c, site, time.time())
                 mission = SEC.complete(c, site["mission"]) if site and site.get("mission") else ""

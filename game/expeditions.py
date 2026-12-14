@@ -312,8 +312,10 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
     for k, n in drops.items():
         e["haul"][k] = e["haul"].get(k, 0) + n
     loot = ", ".join(f"{n} {COMMODITIES[k]['name']}" for k, n in drops.items() if k in COMMODITIES)
+    from . import wardrobe as WARDROBE  # 👕 a rare piece of clothing, or its blueprint
+    found = WARDROBE.roll(c, lvl, rng)
     return True, [f"⚔️ {what}: **{names}**. Won in {res.rounds} rounds, -{max(0, lost):,} HP. "
-                  f"+{sp} SP, +{gold} Cr" + (f", {loot}" if loot else "") + "."]
+                  f"+{sp} SP, +{gold} Cr" + (f", {loot}" if loot else "") + "."] + ([found] if found else [])
 
 
 def choose(c, door: int, rng: random.Random | None = None) -> tuple[bool, str]:

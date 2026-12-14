@@ -393,13 +393,16 @@ class ContractRun:
                 c.gain_sp(sp)
                 cr = job_cr(c, self.cid, len(self.fighters))
                 c.gold += cr
+                from game import wardrobe as WARDROBE  # 👕 a rare piece of clothing, or its blueprint
+                found = WARDROBE.roll(c, job_level(c, self.cid), random.Random())
                 stand = U.work_for(c, faction, 0.3 + self.con["ap"] * 0.1) if faction else []
                 story = self.cid in J.CHAPTERS and J.clear(c, self.cid)
                 got_ship = story and J.number(self.cid) == len(J.CHAPTERS)
                 self.bot.db.save(c)
                 report[uid] = (f"🏛️ **Guild job complete: {name}!** You earned **+{sp:,} SP** (🧠 {c.sp:,} to spend "
                                "on the 🧠 Skill board)" + (f" and **{cr:,} Cr**." if cr else ".")
-                               + ("\n" + " · ".join(stand) if stand else "") + politics)
+                               + ("\n" + " · ".join(stand) if stand else "") + politics
+                               + (f"\n{found}" if found else ""))
                 if got_ship:
                     self.story_done.append(uid)
                     report[uid] += "\n🛸 **The Rustwing is yours.** The Reach is open: check the 🌌 Star map."

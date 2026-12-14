@@ -1,0 +1,841 @@
+{
+ "_doc": "Made by tools/gen_wardrobe.py: edit that and re-run it.",
+ "items": {
+  "spacer_cap": {
+   "name": "Spacer Cap",
+   "slot": "head",
+   "price": 60,
+   "stats": {
+    "hp": 40,
+    "acc": 2
+   },
+   "color": [
+    150,
+    160,
+    180
+   ],
+   "icon": "helmet",
+   "description": "A knit cap with a comm bead sewn in. Every dockhand has one.",
+   "wardrobe": 0,
+   "base_price": 60
+  },
+  "salvager_goggles": {
+   "name": "Salvager Goggles",
+   "slot": "head",
+   "price": 440,
+   "stats": {
+    "acc": 5,
+    "crit": 2
+   },
+   "color": [
+    230,
+    190,
+    90
+   ],
+   "icon": "helmet",
+   "description": "Cracked lenses, perfect focus. Smells of cutting torches.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "reaver_skullmask": {
+   "name": "Reaver Skullmask",
+   "slot": "head",
+   "price": 440,
+   "stats": {
+    "str": 12,
+    "crit": 3
+   },
+   "color": [
+    220,
+    60,
+    60
+   ],
+   "icon": "helmet",
+   "description": "Painted bone-white over a riot visor. Makes people hesitate. That's the point.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "tac_visor": {
+   "name": "Tac Visor",
+   "slot": "head",
+   "price": 1200,
+   "stats": {
+    "acc": 8,
+    "crit": 4,
+    "def": 10
+   },
+   "color": [
+    110,
+    200,
+    255
+   ],
+   "icon": "helmet",
+   "description": "Threat markers, range finders and a tiny map. Concord marines swear by it.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "ashen_hood": {
+   "name": "Ashen Hood",
+   "slot": "head",
+   "price": 1200,
+   "stats": {
+    "res": 10,
+    "hp": 120,
+    "mag": 15
+   },
+   "color": [
+    200,
+    120,
+    70
+   ],
+   "icon": "helmet",
+   "description": "Sewn from a pilgrim's shroud. Smells faintly of smoke, always.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "neural_crown": {
+   "name": "Neural Crown",
+   "slot": "head",
+   "price": 3000,
+   "stats": {
+    "mag": 35,
+    "acc": 8,
+    "spd": 1
+   },
+   "color": [
+    190,
+    120,
+    255
+   ],
+   "icon": "helmet",
+   "description": "A circlet of contacts that talks to your nerves before you do.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "sleeper_halo": {
+   "name": "Sleeper Halo",
+   "slot": "head",
+   "price": 3000,
+   "stats": {
+    "res": 18,
+    "def": 25,
+    "crit": 5
+   },
+   "color": [
+    140,
+    240,
+    255
+   ],
+   "icon": "helmet",
+   "description": "A ring of Sleeper glass that hums when danger is near. Nobody knows who wore it first.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "brood_crest": {
+   "name": "Brood Crest",
+   "slot": "head",
+   "price": 8000,
+   "stats": {
+    "str": 40,
+    "hp": 250,
+    "crit": 6
+   },
+   "color": [
+    120,
+    230,
+    90
+   ],
+   "icon": "helmet",
+   "description": "A Xeno queen's crest, hollowed and lined. It still twitches sometimes.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  },
+  "work_gloves": {
+   "name": "Work Gloves",
+   "slot": "hands",
+   "price": 60,
+   "stats": {
+    "def": 8,
+    "str": 6
+   },
+   "color": [
+    170,
+    140,
+    100
+   ],
+   "icon": "gloves",
+   "description": "Thick, stained and patched. They've held a lot of wrenches.",
+   "wardrobe": 0,
+   "base_price": 60
+  },
+  "knuckle_wraps": {
+   "name": "Knuckle Wraps",
+   "slot": "hands",
+   "price": 440,
+   "stats": {
+    "str": 14,
+    "critdmg": 8
+   },
+   "color": [
+    200,
+    80,
+    70
+   ],
+   "icon": "gloves",
+   "description": "Tape and steel shot. Pit-fighter chic.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "splicer_gloves": {
+   "name": "Splicer Gloves",
+   "slot": "hands",
+   "price": 440,
+   "stats": {
+    "mag": 14,
+    "acc": 3
+   },
+   "color": [
+    120,
+    220,
+    255
+   ],
+   "icon": "gloves",
+   "description": "Fingertip probes for hot-wiring anything with a port.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "grav_gauntlets": {
+   "name": "Grav Gauntlets",
+   "slot": "hands",
+   "price": 1200,
+   "stats": {
+    "str": 25,
+    "def": 15
+   },
+   "color": [
+    160,
+    170,
+    200
+   ],
+   "icon": "gloves",
+   "description": "Mag-assisted grip. Doors are suggestions now.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "arc_gloves": {
+   "name": "Arc Gloves",
+   "slot": "hands",
+   "price": 1200,
+   "stats": {
+    "mag": 25,
+    "crit": 4
+   },
+   "color": [
+    110,
+    240,
+    200
+   ],
+   "icon": "gloves",
+   "description": "Every handshake is a warning.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "duelist_gauntlets": {
+   "name": "Duelist Gauntlets",
+   "slot": "hands",
+   "price": 3000,
+   "stats": {
+    "str": 30,
+    "crit": 6,
+    "critdmg": 15
+   },
+   "color": [
+    255,
+    200,
+    80
+   ],
+   "icon": "gloves",
+   "description": "Compact parade gear, balanced for one perfect strike.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "void_grips": {
+   "name": "Void Grips",
+   "slot": "hands",
+   "price": 3000,
+   "stats": {
+    "mag": 30,
+    "critdmg": 20,
+    "acc": 5
+   },
+   "color": [
+    120,
+    90,
+    200
+   ],
+   "icon": "gloves",
+   "description": "Cold to the touch, even in a furnace. Your shots find seams that aren't there.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "talon_gauntlets": {
+   "name": "Talon Gauntlets",
+   "slot": "hands",
+   "price": 8000,
+   "stats": {
+    "str": 45,
+    "mag": 45,
+    "crit": 6
+   },
+   "color": [
+    120,
+    230,
+    90
+   ],
+   "icon": "gloves",
+   "description": "Xeno talons set into a pilot's glove. Grown, not forged.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  },
+  "dock_boots": {
+   "name": "Dock Boots",
+   "slot": "feet",
+   "price": 60,
+   "stats": {
+    "hp": 50,
+    "eva": 2
+   },
+   "color": [
+    120,
+    110,
+    100
+   ],
+   "icon": "boots",
+   "description": "Steel toes, grippy soles, and a decade of oil stains.",
+   "wardrobe": 0,
+   "base_price": 60
+  },
+  "mag_boots": {
+   "name": "Mag Boots",
+   "slot": "feet",
+   "price": 440,
+   "stats": {
+    "def": 12,
+    "res": 5
+   },
+   "color": [
+    150,
+    160,
+    180
+   ],
+   "icon": "boots",
+   "description": "Clamp to any deck. Hard to knock down, harder to trip.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "runner_soles": {
+   "name": "Runner Soles",
+   "slot": "feet",
+   "price": 440,
+   "stats": {
+    "spd": 1,
+    "eva": 5
+   },
+   "color": [
+    255,
+    170,
+    80
+   ],
+   "icon": "boots",
+   "description": "Smuggler's shoes: light, quiet, and fast when the customs men show up.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "strider_boots": {
+   "name": "Strider Boots",
+   "slot": "feet",
+   "price": 1200,
+   "stats": {
+    "spd": 1,
+    "eva": 6,
+    "hp": 100
+   },
+   "color": [
+    110,
+    200,
+    255
+   ],
+   "icon": "boots",
+   "description": "Servo-assisted ankles. You stop walking and start striding.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "warden_greaves": {
+   "name": "Warden Greaves",
+   "slot": "feet",
+   "price": 1200,
+   "stats": {
+    "def": 25,
+    "hp": 150,
+    "spd": -1
+   },
+   "color": [
+    230,
+    160,
+    70
+   ],
+   "icon": "boots",
+   "description": "Covenant shrine-guard greaves. Heavy on purpose: they do not retreat.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "phase_treads": {
+   "name": "Phase Treads",
+   "slot": "feet",
+   "price": 3000,
+   "stats": {
+    "spd": 2,
+    "eva": 10
+   },
+   "color": [
+    190,
+    120,
+    255
+   ],
+   "icon": "boots",
+   "description": "They step a half-second out of sync with the world. Hits land where you were.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "sleeper_striders": {
+   "name": "Sleeper Striders",
+   "slot": "feet",
+   "price": 3000,
+   "stats": {
+    "def": 30,
+    "res": 15,
+    "spd": 1
+   },
+   "color": [
+    140,
+    240,
+    255
+   ],
+   "icon": "boots",
+   "description": "Sleeper-glass soles that never quite touch the floor.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "hive_stalkers": {
+   "name": "Hive Stalkers",
+   "slot": "feet",
+   "price": 8000,
+   "stats": {
+    "spd": 2,
+    "eva": 12,
+    "str": 25
+   },
+   "color": [
+    120,
+    230,
+    90
+   ],
+   "icon": "boots",
+   "description": "Boots of Xeno chitin. You move like something that hunts in the dark.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  }
+ },
+ "blueprints": {
+  "bp_salvager_goggles": {
+   "makes": [
+    "item",
+    "salvager_goggles",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_reaver_skullmask": {
+   "makes": [
+    "item",
+    "reaver_skullmask",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_tac_visor": {
+   "makes": [
+    "item",
+    "tac_visor",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_ashen_hood": {
+   "makes": [
+    "item",
+    "ashen_hood",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_neural_crown": {
+   "makes": [
+    "item",
+    "neural_crown",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_sleeper_halo": {
+   "makes": [
+    "item",
+    "sleeper_halo",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_brood_crest": {
+   "makes": [
+    "item",
+    "brood_crest",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_knuckle_wraps": {
+   "makes": [
+    "item",
+    "knuckle_wraps",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_splicer_gloves": {
+   "makes": [
+    "item",
+    "splicer_gloves",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_grav_gauntlets": {
+   "makes": [
+    "item",
+    "grav_gauntlets",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_arc_gloves": {
+   "makes": [
+    "item",
+    "arc_gloves",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_duelist_gauntlets": {
+   "makes": [
+    "item",
+    "duelist_gauntlets",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_void_grips": {
+   "makes": [
+    "item",
+    "void_grips",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_talon_gauntlets": {
+   "makes": [
+    "item",
+    "talon_gauntlets",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_mag_boots": {
+   "makes": [
+    "item",
+    "mag_boots",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_runner_soles": {
+   "makes": [
+    "item",
+    "runner_soles",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_strider_boots": {
+   "makes": [
+    "item",
+    "strider_boots",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_warden_greaves": {
+   "makes": [
+    "item",
+    "warden_greaves",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_phase_treads": {
+   "makes": [
+    "item",
+    "phase_treads",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_sleeper_striders": {
+   "makes": [
+    "item",
+    "sleeper_striders",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_hive_stalkers": {
+   "makes": [
+    "item",
+    "hive_stalkers",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  }
+ }
+}

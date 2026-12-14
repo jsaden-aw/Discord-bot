@@ -3245,7 +3245,8 @@ def test_enemy_fits_and_site_intel():
 def test_tech3_and_role_hulls():
     import random
     from game.data import BLUEPRINTS
-    t3 = [b for b in BLUEPRINTS if BLUEPRINTS[b].get("drop_only") and b not in U.EXOTIC_BPS]
+    t3 = [b for b in BLUEPRINTS if BLUEPRINTS[b].get("drop_only") and b not in U.EXOTIC_BPS
+          and not BLUEPRINTS[b].get("wardrobe")]
     assert len(t3) == 9 and all(U.bp_tier(b) == 6 for b in t3)
     c = pilot(30, ship=True, gold=10 ** 7)
     dock_at(c, "aurel_exchange")
