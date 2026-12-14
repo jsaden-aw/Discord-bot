@@ -157,7 +157,7 @@ def progress(c, arc_id: str) -> tuple[bool, str]:
                        f"(enemy ships around level {fight_level(c, g)}).")
     if t == "fight_foot":
         st_name = STATIONS[g["station"]]["name"]
-        return False, f"⚔️ Dock at **{st_name}** and fight **{g['name']}** on foot (press ⚔️ below)."
+        return False, f"⚔️ Dock at **{st_name}** and fight **{g['name']}** on foot: press ⚔️ **Fight** on the 📖 Story page."
     if t == "practice":
         info = PROF_INFO[g["prof"]]
         have = _xp(c, g["prof"]) - state(c, arc_id).get("base", 0)
