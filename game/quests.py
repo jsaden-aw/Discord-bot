@@ -109,6 +109,7 @@ def start(c, arc_id: str) -> tuple[bool, str]:
     if giver and c.docked != giver["station"]:
         return False, f"{where_to_start(arc_id)} to start it."
     book(c)[arc_id] = {"step": 0}
+    c.flags["quest_focus"] = arc_id  # the main screens' green 📖 Story button opens this one now
     _begin_step(c, arc_id)
     return True, f"📖 **{ARCS[arc_id]['name']}** begins."
 
@@ -211,6 +212,7 @@ def turn_in(c, arc_id: str) -> tuple[bool, str]:
 
 def advance(c, arc_id: str) -> str:
     """Pay the current step and move to the next (or finish). Returns what happened."""
+    c.flags["quest_focus"] = arc_id
     arc, s = ARCS[arc_id], state(c, arc_id)
     st = arc["steps"][s["step"]]
     lines = [f"✅ **{st['title']}**" + (f": {pay(c, st.get('reward', {}))}" if st.get("reward") else "")]
@@ -273,6 +275,18 @@ def directions(c, arc_id: str) -> str:
     return line
 
 
+def current(c) -> str | None:
+    """The story you're working on: the one you last opened or moved on, else the first active one."""
+    act = active(c)
+    last = c.flags.get("quest_focus")
+    return last if last in act else (act[0] if act else None)
+
+
+def button_label(c, arc_id: str) -> str:
+    s = state(c, arc_id)
+    return f"Story: {ARCS[arc_id]['name']} ({s['step'] + 1}/{len(ARCS[arc_id]['steps'])})"[:80]
+
+
 def destination(c, arc_id: str) -> str | None:
     """The system the current goal is in, if it's somewhere else you can fly to."""
     from . import universe as U
@@ -301,8 +315,11 @@ def gates_toward(c) -> dict[str, str]:
 
 def banner(c, limit: int = 2) -> list[str]:
     """A line per active arc for the station and space screens: where it's at and where to go."""
+    act = active(c)
+    first = current(c)
+    order = ([first] if first else []) + [a for a in act if a != first]
     return [f"📖 **{ARCS[a]['name']}** ({state(c, a)['step'] + 1}/{len(ARCS[a]['steps'])}) · "
-            f"**{step(c, a)['title']}**: {directions(c, a)}" for a in active(c)[:limit]]
+            f"**{step(c, a)['title']}**: {directions(c, a)}" for a in order[:limit]]
 
 
 def pay(c, r: dict, arc_id: str | None = None) -> str:

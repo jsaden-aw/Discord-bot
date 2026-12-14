@@ -148,7 +148,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
 
 Fights play out in a **private thread** holding only the pilots in them, so nobody else gets an alert. Give the
 bot **Create Private Threads** and **Send Messages in Threads** in the game channel (on by default for most
-servers); without them, fights fall back to posting in the channel.
+servers); without them, a fight shows only on the screen of the pilot who started it ("only you can see this"),
+so party members can't watch it, and the bot's log says which permission is missing.
 
 Tip: make the game channel bot-only. In the channel's **Permissions**, set **Send Messages** to ❌ for
 @everyone and ✅ for the bot (plus *Embed Links* and *Attach Files*). Buttons and slash commands still work.

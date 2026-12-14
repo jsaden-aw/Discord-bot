@@ -168,6 +168,7 @@ def test_a_won_story_fight_says_where_to_go_next():
 
 
 def test_story_banner_fits_on_the_station_and_space_screens(tmp_path):
+    import discord
     import cogs.menu as M
     from game.db import Database
 
@@ -186,12 +187,17 @@ def test_story_banner_fits_on_the_station_and_space_screens(tmp_path):
     bot.db.save(c)
     screen = M.hub_screen(bot, User())
     assert "📖 **WREN's Memory**" in screen["content"]
+    def buttons(sc):
+        return [getattr(b, "item", b) for b in sc["view"].children]
+    story = [b for b in buttons(screen) if (getattr(b, "label", "") or "").startswith("Story: WREN")]
+    assert story and story[0].style == discord.ButtonStyle.success  # one green press to your current story
     U.undock(c)
     for site in U.sites(c, time.time()):
         c.site = site["id"]
         bot.db.save(c)
         screen = M.hub_screen(bot, User())
         assert "📖 **WREN's Memory**" in screen["content"] and len(screen["content"]) <= 2000
+        assert any(getattr(b, "label", "") == "Story: WREN's Memory (3/14)" for b in buttons(screen))
         rows = {}
         for it in screen["view"].children:
             rows[it.row] = rows.get(it.row, 0) + (5 if hasattr(it, "options") else 1)

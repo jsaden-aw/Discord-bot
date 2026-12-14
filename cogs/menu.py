@@ -511,16 +511,15 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
     else:
         from game import quests as QUESTS  # imported here: keeps the menu's imports lean
         ready, offered = QUESTS.ready(c), QUESTS.offered_here(c)
-        if ready:  # a story step can be turned in right here
-            items.append(NavButton("quest", ready[0], label=f"Story: {QUESTS.ARCS[ready[0]]['name']}"[:80],
-                                   emoji="📖", style=discord.ButtonStyle.success, row=0))
-        elif offered:  # a quest giver is here with a story you can start
+        focus = ready[0] if ready else QUESTS.current(c)
+        if focus:  # the story you're on: one green press to its page
+            items.append(NavButton("quest", focus, label=QUESTS.button_label(c, focus), emoji="📖",
+                                   style=discord.ButtonStyle.success, row=0))
+        if offered:  # a quest giver is here with a story you can start
             arc = QUESTS.ARCS[offered[0]]
             items.append(NavButton("quest", offered[0], label=f"New story: {arc['giver']['name']}"[:80],
-                                   emoji="📖", style=discord.ButtonStyle.success, row=0))
-        elif QUESTS.active(c):  # your current story: one press to its page
-            a = QUESTS.active(c)[0]
-            items.append(NavButton("quest", a, label=f"Story: {QUESTS.ARCS[a]['name']}"[:80], emoji="📖", row=0))
+                                   emoji="📖", style=discord.ButtonStyle.secondary if focus
+                                   else discord.ButtonStyle.success, row=0))
     if has_ship:
         items += [NavButton("undock", label="Undock", emoji="🚀", style=discord.ButtonStyle.success, row=0),
                   NavButton("map", label="Star map", emoji="🌌", row=0)]
@@ -862,8 +861,9 @@ def _space_screen(bot, user, c, note):
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
               NavButton("hub", label="Refresh", emoji="🔄", row=4)]
     if QUESTS.active(c):  # your current story: one press to its page
-        a = QUESTS.active(c)[0]
-        items.append(NavButton("quest", a, label="Story", emoji="📖", row=4))
+        a = QUESTS.current(c)
+        items.append(NavButton("quest", a, label=QUESTS.button_label(c, a), emoji="📖",
+                               style=discord.ButtonStyle.success, row=2))
     where = at["name"] if at else "between sites"
     sub = (f"Class {s['wh_class']} wormhole  ·  {where}" if inside else f"{U.sec_label(s['sec'])}  ·  {where}")
     png = render_station(c, xp_to_next(c.level), s["name"], sub, s.get("color", (140, 160, 255)),

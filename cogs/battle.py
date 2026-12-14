@@ -236,7 +236,7 @@ class LobbyView(discord.ui.View):
             self.remove_item(self.warp_off)
             await interaction.response.defer()
             try:
-                await self.message.reply(msg, allowed_mentions=discord.AllowedMentions.none())
+                await self.say(msg)
             except discord.HTTPException:
                 pass
             return await self.begin()
@@ -255,6 +255,14 @@ class LobbyView(discord.ui.View):
             await interaction.followup.send(msg + " Press **Play** to carry on.", ephemeral=True)
         except discord.HTTPException:
             pass
+
+    async def say(self, text: str) -> None:
+        """A line under the fight, where its pilots (and only they) see it."""
+        room = self.cog.rooms.get(self.message.id) if self.message else None
+        if isinstance(room, OnlyYou):
+            await room.send(text)
+        else:
+            await self.message.reply(text, allowed_mentions=discord.AllowedMentions.none())
 
     def start_timer(self) -> None:
         """Launch at launch_at, whatever happens on the lobby meanwhile."""
@@ -281,9 +289,8 @@ class LobbyView(discord.ui.View):
                 left.append(f"<@{uid}>")
         if left and self.message:
             try:
-                await self.message.reply(f"👋 {', '.join(left)} left the squad before launch (no longer where the "
-                                         "fight is, or busy with something else).",
-                                         allowed_mentions=discord.AllowedMentions.none())
+                await self.say(f"👋 {', '.join(left)} left the squad before launch (no longer where the "
+                               "fight is, or busy with something else).")
             except discord.HTTPException:
                 pass
         try:
@@ -299,8 +306,8 @@ class LobbyView(discord.ui.View):
             report = {}
             if self.message:
                 try:
-                    await self.message.reply("⚠️ That fight hit a bug and was called off. Nobody lost anything: "
-                                             "open a new lobby to try again. (The error is in the bot's log.)")
+                    await self.say("⚠️ That fight hit a bug and was called off. Nobody lost anything: "
+                                   "open a new lobby to try again. (The error is in the bot's log.)")
                 except discord.HTTPException:
                     pass
         finally:
@@ -309,6 +316,19 @@ class LobbyView(discord.ui.View):
             asyncio.create_task(self.cog.close_room(self))
         if report:
             await self.cog.send_home(self.returns, report)
+
+
+class OnlyYou:
+    """Where a fight goes when the bot can't open a private thread: messages only the pilot who started it can see
+    (Discord's "only you can see this"), never the shared channel."""
+    mention = "your own screen (only you can see it)"
+
+    def __init__(self, interaction: discord.Interaction):
+        self.interaction = interaction
+
+    async def send(self, content=None, **kw):
+        kw.pop("allowed_mentions", None)
+        return await self.interaction.followup.send(content, ephemeral=True, wait=True, **kw)
 
 
 class LiveLog:
@@ -400,6 +420,7 @@ class BattleCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.busy: set[int] = set()  # players currently in a lobby or battle
+        self.rooms: dict[int, OnlyYou] = {}  # fight message id -> its only-you room (no private thread possible)
         self.logs: dict[int, list[str]] = {}  # battle message id -> full log, for the "Full log" button
         self.orders: dict[int, dict[int, set[str]]] = {}  # battle message id -> pilot -> orders for the next round
 
@@ -450,13 +471,15 @@ class BattleCog(commands.Cog):
                 self.busy.discard(uid)
             return False, (f"**{site['name']}** needs a party of **{need}+** pilots here with you "
                            f"({len(view.members)} now). Invite players from 👥 **Party**: they fly to you and join.")
-        room = await self.fight_room(channel, view, leader)
+        room = await self.fight_room(channel, view, leader, interaction)
         try:
             screen = view.screen()
             screen["files"] = screen.pop("attachments")
             view.message = await room.send(**{k: v for k, v in screen.items() if v is not None},
                                               allowed_mentions=discord.AllowedMentions(users=True, roles=False,
                                                                                       everyone=False))
+            if isinstance(room, OnlyYou):
+                self.rooms[view.message.id] = room
         except discord.HTTPException:
             for uid in view.members:
                 self.busy.discard(uid)
@@ -468,15 +491,16 @@ class BattleCog(commands.Cog):
             view.start_timer()
         else:  # no lobby: the fight starts now, with whoever from your party has caught up
             view.timer = asyncio.create_task(view.begin())
-        return True, room.mention if view.thread else "the channel"
+        return True, room.mention if (view.thread or isinstance(room, OnlyYou)) else "the channel"
 
-    async def fight_room(self, channel, view: "LobbyView", leader) -> discord.abc.Messageable:
+    async def fight_room(self, channel, view: "LobbyView", leader,
+                         interaction: discord.Interaction | None = None) -> discord.abc.Messageable:
         """Where a fight plays out: a private thread holding only the pilots in it (leader and party), so nobody
         else in the server gets a post or an alert for every fight in the universe. Falls back to the channel if
         the bot can't make private threads there (it needs Create Private Threads and Send Messages in Threads)."""
         base = channel.parent if isinstance(channel, discord.Thread) else channel  # "Deploy again" from a fight
         if not isinstance(base, discord.TextChannel):
-            return channel
+            return OnlyYou(interaction) if interaction else channel
         what = (CONTRACTS[view.contract]["name"] if view.contract else (view.site or {}).get("name")
                 or "Merc contract")
         try:
@@ -484,8 +508,9 @@ class BattleCog(commands.Cog):
                                               type=discord.ChannelType.private_thread, invitable=False,
                                               auto_archive_duration=60)
         except (discord.HTTPException, AttributeError):
-            log.info("Couldn't open a private fight thread in #%s: fighting in the channel", base)
-            return channel
+            log.warning("Couldn't open a private fight thread in #%s (give the bot Create Private Threads and Send "
+                        "Messages in Threads): the fight goes to its leader's screen only", base)
+            return OnlyYou(interaction) if interaction else channel
         view.thread = thread
         for uid in view.members:
             try:
@@ -625,7 +650,7 @@ class BattleCog(commands.Cog):
         await self._frame(message, fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}{hint}", ORANGE,
                           title=heading(0), labels=labels, view=controls)
         if live is None:
-            live = LiveLog(message.channel, opener)
+            live = LiveLog(self.rooms.get(message.id) or message.channel, opener)
             live.lines.append(chatter)
             await live.start()
         else:

@@ -4053,7 +4053,13 @@ def test_fights_play_out_in_a_private_thread_for_the_party_only(tmp_path):
 
     chan.create_thread = AsyncMock(side_effect=discord.Forbidden(MagicMock(status=403), "no"))
     view2 = LobbyView(cog, user)
-    assert asyncio.run(cog.fight_room(chan, view2, c)) is chan and view2.thread is None  # no permission: the channel
+    assert asyncio.run(cog.fight_room(chan, view2, c)) is chan and view2.thread is None  # no button press to answer
+    from cogs.battle import OnlyYou
+    inter = SimpleNamespace(followup=SimpleNamespace(send=AsyncMock(return_value=SimpleNamespace(id=5))))
+    room = asyncio.run(cog.fight_room(chan, view2, c, inter))  # no permission, from a button: only the leader sees it
+    assert isinstance(room, OnlyYou) and view2.thread is None
+    asyncio.run(room.send("hi", allowed_mentions=None))
+    assert inter.followup.send.await_args.kwargs["ephemeral"] is True  # not the shared channel
 
 
 def test_guild_jobs_warn_instead_of_locking_and_events_outpay_them():
