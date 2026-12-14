@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Fitting</title>
+<style>
+  .ships { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; }
+  .pick { min-width: 210px; padding: 12px 14px; border-radius: 14px; cursor: pointer; text-align: left; font-family: var(--font); color: var(--text);
+          background: var(--panel); border: 1px solid var(--edge); border-top: 3px solid var(--hue); transition: all .15s; }
+  .pick:hover { border-color: var(--accent); } .pick.on { background: rgba(124,140,255,.16); border-color: var(--accent); cursor: default; }
+  .pick b { display: block; font-size: 15px; } .pick small { color: var(--muted); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  .shipname { font-size: 26px; font-weight: 800; margin: 0; } .shipsub { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+  .grp { margin-top: 16px; } .grp h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .slot { min-height: 64px; padding: 9px 11px; border-radius: 12px; font-size: 13px; position: relative; line-height: 1.35;
+          background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-left: 3px solid var(--hue); }
+  .slot.empty { border: 1px dashed rgba(255,255,255,.18); background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+  .slot b { display: block; padding-right: 20px; }
+  .slot small { color: var(--muted); font-size: 11px; display: block; margin-top: 3px; }
+  .slot .x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 6px; border: 0; cursor: pointer;
+             background: rgba(248,113,113,.15); color: #fca5a5; font-weight: 800; font-size: 13px; line-height: 22px; padding: 0; }
+  .slot .x:hover { background: rgba(248,113,113,.35); }
+  .stat { display: grid; grid-template-columns: 92px 1fr 70px; gap: 10px; align-items: center; margin: 7px 0; font-size: 14px; }
+  .stat .n { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .style { padding: 10px 12px; border-radius: 12px; cursor: pointer; font-family: var(--font); font-size: 12px; text-align: left; line-height: 1.4;
+           color: var(--muted); background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+  .style b { color: var(--text); font-size: 13px; display: block; }
+  .style.on { border-color: var(--accent); background: rgba(124,140,255,.16); }
+  .info { font-size: 13px; line-height: 1.55; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.035); margin-top: 8px; }
+  .spare { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px;
+           background: rgba(255,255,255,.035); margin-top: 8px; border-left: 3px solid var(--hue); }
+  .spare small { color: var(--muted); display: block; font-size: 12px; margin-top: 2px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Opening the hangar…</div></main>
+<script src="/static/nav.js"></script>
+<script src="/static/page.js"></script>
+<script src="/static/play.js"></script>
+<script>
+window.PAGE_GLOW = [220, 150, 90];
+let D = null;
+const HUE = { high: [248, 113, 113], mid: [96, 165, 250], low: [251, 146, 60], rig: [167, 139, 250], charge: [94, 234, 212] };
+const ICON = { high: "🔫", mid: "🔵", low: "🟠", rig: "🔩", charge: "💠" };
+
+function unfit(p) {
+  if (p.type === "rig" && !confirm(`Pull out the ${p.name}? Rigs are destroyed when removed.`)) return;
+  act({ do: "unfit", part: p.id }, load);
+}
+
+function slotBoxes(kind, parts, max) {
+  const boxes = parts.map((p, i) => `<div class="slot" style="--hue:${rgb(HUE[kind])}" title="${esc(p.desc)}">
+      <b>${esc(p.name)}</b><small>${esc(p.desc).slice(0, 70)}${p.desc.length > 70 ? "…" : ""}</small>
+      ${D.locked ? "" : `<button class="x" title="${p.type === "rig" ? "Remove (destroys it)" : "Unfit to storage"}" onclick='unfit(${JSON.stringify(p).replace(/'/g, "&#39;")})'>✕</button>`}</div>`);
+  for (let i = parts.length; i < max; i++) boxes.push(`<div class="slot empty">empty ${kind} slot</div>`);
+  return `<div class="slots">${boxes.join("") || `<div class="empty">none</div>`}</div>`;
+}
+
+function statRow(label, n, max, col) {
+  const w = max ? Math.max(3, Math.round(100 * n / max)) : 0;
+  return `<div class="stat"><span class="muted">${label}</span>
+    <div class="bar-out"><div class="bar-in" style="width:${w}%;background:${col}"></div></div><span class="n">${fmt(n)}</span></div>`;
+}
+
+function fitPanel(f) {
+  const st = f.stats, top = Math.max(st.shield, st.armor, st.hull, 1);
+  const fam = { laser: "🔴 lasers", gun: "🟡 guns", missile: "🟢 missiles" };
+  const mix = Object.entries(f.weapons.mix).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${fam[k] || k} ${Math.round(v * 100)}%`).join(" + ");
+  const used = Object.values(f.slots).reduce((n, s) => n + s.parts.length, 0);
+  return `<div class="layout">
+    <div class="panel sect" style="margin-top:0">
+      <p class="shipname">${esc(f.name)}</p>
+      <div class="shipsub">${esc(f.class)} · rated level ${f.level} · hull ${Math.round(f.integrity * 100)}%${f.heat ? ` · 🔥 module wear ${f.heat}/${f.max_heat}` : ""}</div>
+      <div class="muted" style="font-size:13px;line-height:1.5">${esc(f.desc)}</div>
+      ${["high", "mid", "low"].map(k => `<div class="grp"><h3>${ICON[k]} ${k} slots · ${f.slots[k].parts.length}/${f.slots[k].max}</h3>${slotBoxes(k, f.slots[k].parts, f.slots[k].max)}</div>`).join("")}
+      ${f.flex ? `<div class="muted" style="font-size:12px;margin-top:6px">+${f.flex} flexible slot${f.flex > 1 ? "s" : ""} from the License board, for a mid or a low module (${used} modules fitted).</div>` : ""}
+      <div class="grp"><h3>🔩 Rigs · ${f.rigs.parts.length}/${f.rigs.max} <span style="text-transform:none;letter-spacing:0">(permanent: removing destroys them)</span></h3>${slotBoxes("rig", f.rigs.parts, f.rigs.max)}</div>
+      <div class="grp"><h3>💠 Charges <span style="text-transform:none;letter-spacing:0">(one per weapon family, never runs out)</span></h3>${slotBoxes("charge", f.charges, 0)}</div>
+    </div>
+    <div>
+      <div class="panel sect" style="margin-top:0">
+        <h2>📊 In a ship fight</h2>
+        ${statRow("🔵 Shields", st.shield, top, "#60a5fa")}${statRow("🟠 Armor", st.armor, top, "#fb923c")}${statRow("🔴 Hull", st.hull, top, "#f87171")}
+        <div class="row" style="gap:6px;margin-top:10px">
+          <span class="tag">⚔️ ATK ${fmt(st.atk)}</span><span class="tag">🛡️ DEF ${fmt(st.def)}</span>
+          <span class="tag">⚡ Capacitor ${st.cap} (+${st.cap_regen}/turn)</span></div>
+        <div class="info">🔫 ${f.weapons.firepower ? `${mix} · firepower ${Math.round(f.weapons.firepower * 100)}% of ${f.weapons.hardpoints} hardpoint${f.weapons.hardpoints > 1 ? "s" : ""}<br>
+          <span class="muted">vs shields ×${f.weapons.vs.s} · armor ×${f.weapons.vs.a} · hull ×${f.weapons.vs.h}</span>` : `<span class="warn">No weapons fitted: no damage in ship fights.</span>`}</div>
+        <div class="info">✨ Abilities: ${f.abilities.length ? f.abilities.map(esc).join(", ") : `<span class="muted">none (fit modules to get some)</span>`}</div>
+        ${f.signature ? `<div class="info">⭐ ${esc(f.signature)}</div>` : ""}
+        ${f.role ? `<div class="info">🎖️ ${esc(f.role)}</div>` : ""}
+        ${f.faction_bonus ? `<div class="info">🏳️ ${esc(f.faction_bonus)}</div>` : ""}
+      </div>
+      <div class="panel sect">
+        <h2>🧭 Fight style</h2>
+        <div class="styles">${Object.entries(f.styles).map(([k, s]) => `<button class="style ${k === f.style.id ? "on" : ""}" ${D.locked ? "disabled" : ""}
+          onclick="${k === f.style.id ? "" : `act({do:'style',style:'${k}'},load)`}"><b>${s.icon} ${esc(k[0].toUpperCase() + k.slice(1))}</b>${esc(s.text.split(": ").slice(1).join(": "))}</button>`).join("")}</div>
+      </div>
+    </div></div>`;
+}
+
+function spares() {
+  if (!D.spare.length) return `<div class="empty">No spare modules stored here. Buy some on the <a href="/market#modules" style="color:var(--accent)">📈 Market</a>.</div>`;
+  const order = ["high", "mid", "low", "charge", "rig"];
+  return [...D.spare].sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot) || a.name.localeCompare(b.name)).map(p => `
+    <div class="spare" style="--hue:${rgb(HUE[p.slot] || [150, 150, 150])}">
+      <div><b>${ICON[p.slot] || ""} ${esc(p.name)}</b>${p.count > 1 ? ` <span class="muted">×${p.count}</span>` : ""}<small>${esc(p.desc)}</small></div>
+      ${p.licensed ? `<button class="btn small go" ${D.locked || !D.fit ? "disabled" : ""} onclick="act({do:'fit',part:'${p.id}'},load)">Fit</button>`
+                   : `<span class="why" style="color:var(--warn);font-size:12px">🔒 License board</span>`}
+    </div>`).join("");
+}
+
+function draw() {
+  if (!D.docked) {
+    $("main").innerHTML = statusBar(D) + `<div class="err">You can only refit while docked. Dock at a station first.</div>`;
+    return;
+  }
+  $("main").innerHTML = statusBar(D) + `
+    ${D.ships.length > 1 ? `<div class="ships">${D.ships.map(s => `<button class="pick ${s.active ? "on" : ""}" style="--hue:${rgb(s.color)}"
+        ${s.active || D.locked ? "" : `onclick="act({do:'switch',index:${s.index}},load)"`}>
+        <b>${s.active ? "▶️ " : ""}${esc(s.name)}</b><small>${esc(s.class)} · level ${s.level} · hull ${Math.round(s.integrity * 100)}%${s.flyable ? "" : " · 🔒 can't fly yet"}</small></button>`).join("")}</div>` : ""}
+    ${D.fit ? fitPanel(D.fit) : `<div class="panel sect">No active ship.</div>`}
+    <div class="panel sect"><h2>📦 Spare modules here <span>tap Fit to put one on the active ship</span></h2>${spares()}</div>`;
+}
+
+async function load() {
+  const d = await loadJSON("/api/fitting", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

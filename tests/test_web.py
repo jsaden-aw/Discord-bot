@@ -66,3 +66,86 @@ def test_api_needs_session_and_header(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+# ---------------------------------------------------------------- playing from the browser
+async def _pilot_client(tmp_path):
+    from game import universe as U
+    from game.data import STATIONS
+    db = Database(str(tmp_path / "p.db"))
+    c = Character.new(7, "Trader", "gunner")
+    c.gold = 200_000
+    U.grant_rustwing(c)
+    c.location, c.docked, c.site = STATIONS["halcyon_bastion"]["system"], "halcyon_bastion", None
+    db.save(c)
+    web = WebServer(db)
+    client = TestClient(TestServer(web.app()))
+    await client.start_server()
+    await client.get(f"/login?token={_token(web.login_link(7, 'station'))}", allow_redirects=False)
+    return web, db, client
+
+
+def test_station_market_and_fitting_pages(tmp_path):
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            for page in ("station", "market", "fitting"):
+                assert (await client.get(f"/{page}")).status == 200
+                r = await client.get(f"/api/{page}")
+                assert r.status == 200, page
+                d = await r.json()
+                assert d["name"] == "Trader" and d["docked"] and d["station"] == "Halcyon Bastion"
+            m = await (await client.get("/api/market")).json()
+            assert m["goods"] and m["parts"] and m["hulls"] and m["has"]["market"]
+            f = await (await client.get("/api/fitting")).json()
+            assert f["fit"]["slots"]["high"]["max"] >= 1 and f["fit"]["stats"]["hull"] > 0
+        finally:
+            await client.close()
+    run(go())
+
+
+def test_actions_trade_and_refit_like_discord(tmp_path):
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+            m = await (await client.get("/api/market")).json()
+            good = next(g for g in m["goods"] if g["buy"] is not None and g["vol"] <= 1)
+            r = await act(do="buy_goods", item=good["id"], qty=5)
+            assert r["ok"] and db.get(7).cargo.get(good["id"]) == 5
+            r = await act(do="sell_goods", item=good["id"], qty="all")
+            assert r["ok"] and not db.get(7).cargo.get(good["id"])
+            part = next(p["id"] for p in m["parts"] if p["licensed"] and p["slot"] == "charge")  # needs no free slot
+            assert (await act(do="buy_part", part=part))["ok"]
+            r = await act(do="fit", part=part)
+            assert r["ok"] and part in db.get(7).ships[db.get(7).active_ship]["charges"]
+            assert (await act(do="unfit", part=part))["ok"]
+            assert (await act(do="style", style="defensive"))["ok"]
+            assert (await act(do="buy_goods", item="not_a_thing", qty=1))["ok"] is False
+            assert (await act(do="delete_everything"))["ok"] is False
+            # forged cross-site posts are refused without the custom header
+            r = await client.post("/api/act", json={"do": "repair"})
+            assert r.status == 400
+        finally:
+            await client.close()
+    run(go())
+
+
+def test_logins_last_a_week_and_survive_a_restart(tmp_path):
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            web._sessions.clear()  # what a bot restart forgets
+            r = await client.get("/api/station")
+            assert r.status == 200  # still logged in from the saved session
+            jar = [m for m in client.session.cookie_jar]
+            assert jar and int(jar[0]["max-age"]) >= 6 * 24 * 3600
+            # the database only holds a hash of the cookie, never the cookie itself
+            sid = jar[0].value
+            rows = db.conn.execute("SELECT sid FROM web_sessions").fetchall()
+            assert rows and all(row[0] != sid for row in rows)
+        finally:
+            await client.close()
+    run(go())

@@ -556,7 +556,7 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
     items.append(NavButton("clone", label="Cloning bay", emoji="🧬", row=2) if "clone" in svc
                  else NavButton("clone_near", label="Find a cloning bay", emoji="🧬", row=2))
     items.append(_party_button(bot, user, 2))
-    items.append(NavButton("web", "profile", label="Browser", emoji="🌐", row=2))
+    items.append(NavButton("web", "station", label="Browser", emoji="🌐", row=2))
     items.append(NavButton("hub", label="Refresh", emoji="🔄", row=2))
     return items
 
@@ -878,7 +878,7 @@ def _space_screen(bot, user, c, note):
               NavButton("mlog", label="Mission log", emoji="📜", row=3),
               NavButton("grp", "pilot", label="Character", emoji="🧑", row=4),
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
-              NavButton("web", "profile", label="Browser", emoji="🌐", row=4),
+              NavButton("web", "station", label="Browser", emoji="🌐", row=4),
               NavButton("hub", label="Refresh", emoji="🔄", row=4)]
     if QUESTS.active(c):  # your current story: one press to its page
         a = QUESTS.current(c)

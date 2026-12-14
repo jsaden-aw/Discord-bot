@@ -5,10 +5,14 @@ the 🌌 Star map (/map), your 🪪 Pilot profile (/profile), the 📖 Ship cata
 (/crafting), 🏰 My structures (/structures) and 🏆 Leaderboards (/leaders). The boards are all the same page (index.html) pointed
 at a different tree.
 
+Playable pages (web/play.py): 🏠 Station (/station), 📈 Market (/market) and 🔧 Fitting (/fitting). Their actions
+go through POST /api/act and run the same game functions as the Discord buttons.
+
 Login works with one-time links: the bot makes a link with a random token (valid a few minutes,
-usable once). Opening it gives the browser a session cookie tied to that Discord user.
-Sessions live in memory, so after a bot restart players just open a fresh link from Discord.
+usable once). Opening it gives the browser a session cookie tied to that Discord user, good for SESSION_TTL. Sessions
+are saved in the database (only a hash of the cookie), so they survive a bot restart.
 """
+import hashlib
 import logging
 import secrets
 import time
@@ -29,11 +33,12 @@ from game.skilltree import TREE
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).resolve().parent / "static"
 LINK_TTL = 10 * 60  # seconds a login link stays valid
-SESSION_TTL = 12 * 60 * 60
+SESSION_TTL = 7 * 24 * 60 * 60  # a week: bookmark the site and stay logged in
 COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
-         "structures": "/structures", "leaders": "/leaders"}  # Discord button -> page
+         "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
+         "fitting": "/fitting"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -102,12 +107,24 @@ class WebServer:
         self._links[token] = (user_id, now + LINK_TTL, PAGES.get(page, "/"))
         return f"{self.public_url}/login?token={token}"
 
+    @staticmethod
+    def _hash(sid: str) -> str:
+        return hashlib.sha256(sid.encode()).hexdigest()
+
     def _user(self, request: web.Request) -> int | None:
         sid = request.cookies.get(COOKIE)
-        entry = self._sessions.get(sid or "")
-        if not entry or entry[1] < time.time():
+        if not sid:
             return None
-        return entry[0]
+        now = time.time()
+        entry = self._sessions.get(sid)
+        if entry and entry[1] >= now:
+            return entry[0]
+        if hasattr(self.db, "web_session_user"):  # saved logins survive a restart
+            uid = self.db.web_session_user(self._hash(sid), now)
+            if uid is not None:
+                self._sessions[sid] = (uid, now + 3600)  # cache it for an hour
+                return uid
+        return None
 
     def _char(self, request: web.Request):
         """(character, None) or (None, an error response)."""
@@ -125,7 +142,10 @@ class WebServer:
         if not entry or entry[1] < time.time():
             raise web.HTTPFound("/?expired=1")
         sid = secrets.token_urlsafe(32)
-        self._sessions[sid] = (entry[0], time.time() + SESSION_TTL)
+        now = time.time()
+        self._sessions[sid] = (entry[0], now + SESSION_TTL)
+        if hasattr(self.db, "web_session_add"):
+            self.db.web_session_add(self._hash(sid), entry[0], now + SESSION_TTL, now)
         resp = web.HTTPFound(entry[2])
         resp.set_cookie(COOKIE, sid, max_age=SESSION_TTL, httponly=True, samesite="Lax",
                         secure=self.public_url.startswith("https://"))
@@ -331,6 +351,38 @@ class WebServer:
         data["me"] = c.name
         return web.json_response(data)
 
+    # ---- playing: station, market, fitting (web/play.py)
+    def _play_page(self, page: str):
+        """GET handler for a playable page's data: web/play.<page>(db, c, notes)."""
+        async def handler(request: web.Request) -> web.Response:
+            uid = self._user(request)
+            if uid is None:
+                return web.json_response({"error": "login"}, status=401)
+            from web import play as P
+            c, notes = P.load(self.db, uid)
+            if not c:
+                return web.json_response({"error": "no_character"}, status=404)
+            return web.json_response(getattr(P, page)(self.db, c, notes))
+        return handler
+
+    async def act(self, request: web.Request) -> web.Response:
+        if request.headers.get("X-Nebulizer") != "1":  # can't be sent cross-site without CORS
+            return web.json_response({"error": "bad request"}, status=400)
+        try:  # read the body before loading the character (see unlock)
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError
+        except Exception:  # noqa: BLE001 - any bad body is just a bad request
+            return web.json_response({"error": "bad request"}, status=400)
+        uid = self._user(request)
+        if uid is None:
+            return web.json_response({"error": "login"}, status=401)
+        from web import play as P
+        out = P.act(self.db, uid, body)
+        if hasattr(self.db, "touch"):
+            self.db.touch(uid, time.time())
+        return web.json_response(out)
+
     # ------------------------------------------------------------ lifecycle
     def app(self) -> web.Application:
         app = web.Application()
@@ -356,6 +408,13 @@ class WebServer:
             web.post("/api/unlock", self.unlock),
             web.get("/api/map", self.map_state),
             web.get("/api/profile", self.profile_state),
+            web.get("/station", self._page("station.html")),
+            web.get("/market", self._page("market.html")),
+            web.get("/fitting", self._page("fitting.html")),
+            web.get("/api/station", self._play_page("station")),
+            web.get("/api/market", self._play_page("market")),
+            web.get("/api/fitting", self._play_page("fitting")),
+            web.post("/api/act", self.act),
             web.static("/static", STATIC),
         ])
         return app

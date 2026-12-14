@@ -108,6 +108,8 @@ class Database:
         # game keeps finding "your" character by your Discord id.
         self.conn.execute(  # 🕒 when each player last pressed anything (bot.on_interaction)
             "CREATE TABLE IF NOT EXISTS activity (user_id INTEGER PRIMARY KEY, at REAL NOT NULL)")
+        self.conn.execute(  # 🌐 browser logins: only a hash of the cookie is kept (web/server.py)
+            "CREATE TABLE IF NOT EXISTS web_sessions (sid TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires REAL NOT NULL)")
         self.conn.execute(
             """CREATE TABLE IF NOT EXISTS character_slots (
                 id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,6 +153,22 @@ class Database:
     def touch(self, user_id: int, now: float) -> None:
         self.conn.execute("INSERT INTO activity (user_id, at) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at",
                           (user_id, now))
+        self.conn.commit()
+
+    # ---------------------------------------------------------------- 🌐 browser logins
+    def web_session_add(self, sid_hash: str, user_id: int, expires: float, now: float) -> None:
+        self.conn.execute("DELETE FROM web_sessions WHERE expires < ?", (now,))
+        self.conn.execute("INSERT OR REPLACE INTO web_sessions (sid, user_id, expires) VALUES (?, ?, ?)",
+                          (sid_hash, user_id, expires))
+        self.conn.commit()
+
+    def web_session_user(self, sid_hash: str, now: float) -> int | None:
+        row = self.conn.execute("SELECT user_id FROM web_sessions WHERE sid = ? AND expires >= ?",
+                                (sid_hash, now)).fetchone()
+        return row[0] if row else None
+
+    def web_session_drop(self, sid_hash: str) -> None:
+        self.conn.execute("DELETE FROM web_sessions WHERE sid = ?", (sid_hash,))
         self.conn.commit()
 
     def roster(self) -> list[tuple[int, str, int, float | None]]:

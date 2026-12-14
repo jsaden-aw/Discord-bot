@@ -2,6 +2,9 @@
 (function () {
   "use strict";
   const TABS = [
+    ["/station", "🛰️", "Station"],
+    ["/market", "📈", "Market"],
+    ["/fitting", "🔧", "Fitting"],
     ["/", "🧠", "Skills"],
     ["/licenses", "🚀", "Licenses"],
     ["/professions", "🛠️", "Professions"],
@@ -22,7 +25,7 @@
       border-radius: 999px; white-space: nowrap; transition: background .2s, color .2s; }
     #nebnav a:hover { color: #eef2ff; background: rgba(124,140,255,.14); }
     #nebnav a.on { color: #0a0c18; background: linear-gradient(180deg, #c7d2ff, #8b9bff); }
-    @media (max-width: 1240px) { #nebnav { top: auto; bottom: 12px; } #nebnav a span.t { display: none; }
+    @media (max-width: 1560px) { #nebnav { top: auto; bottom: 12px; } #nebnav a span.t { display: none; }
       #nebnav a { font-size: 18px; padding: 8px 12px; } }
     #nebnav { max-width: 96vw; overflow-x: auto; scrollbar-width: none; }
     @media (max-width: 520px) { #nebnav a { font-size: 16px; padding: 6px 7px; } }`;

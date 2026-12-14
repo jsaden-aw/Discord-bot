@@ -182,17 +182,28 @@ so party members can't watch it, and the bot's log says which permission is miss
 Tip: make the game channel bot-only. In the channel's **Permissions**, set **Send Messages** to ❌ for
 @everyone and ✅ for the bot (plus *Embed Links* and *Attach Files*). Buttons and slash commands still work.
 
-## Web skill board (clickable, in the browser)
-The bot also runs a small web page where the skill board is a game map you can drag, zoom and click.
-In Discord, open 🧠 **Skill board** and press 🌐 **Open in browser**. You get a private link that logs you in.
-It works once and expires after 10 minutes. Unlocks there save to the same character.
+## Playing in the browser
+The bot also runs a website that plays the same characters as Discord. Press 🌐 **Browser** on the station or space
+screen and you get a private link that logs you in. The link works once and expires after 10 minutes; the login it
+gives lasts a week on that browser (and survives bot restarts).
+
+- 🛰️ **Station:** where you are, ships parked here (repair all, insure), your hold and station storage, your story
+  steps and the newswire.
+- 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
+- 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
+  fight stats change.
+- Also: the Skill, License and Profession boards (click to unlock), the Star map, your profile, the ship catalog,
+  trade routes, crafting, structures and leaderboards.
+- Every action runs the same game code as the Discord buttons (`web/play.py`). Flying, fighting and the rest are still
+  in Discord for now.
 
 - By default the page only works **on the PC running the bot** (`http://127.0.0.1:8080`).
 - To let friends use it, put the bot behind a tunnel or hosting with HTTPS, then set `PUBLIC_URL` in `.env`
   to that address (e.g. `https://grid.example.com`). For example, with Cloudflare's free quick tunnel:
   `cloudflared tunnel --url http://127.0.0.1:8080`, then copy the `https://….trycloudflare.com` address into `PUBLIC_URL`
   and restart the bot. (Quick-tunnel addresses change each time you start the tunnel.)
-- Change the port with `WEB_PORT`. Login sessions are kept in memory, so after a restart just open a fresh link.
+- Change the port with `WEB_PORT`. Logins are saved in the database (only a hash of each cookie).
+- Without HTTPS the site works, but logins travel unencrypted: fine among friends, but avoid public Wi-Fi.
 
 Slash commands still work as shortcuts: `/play`, `/fight`, `/skilltree`,
 `/profile [player]`, `/create`, `/delete`, `/duel @player`.

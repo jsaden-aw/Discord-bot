@@ -51,7 +51,8 @@ def grid_screen(bot, c: Character, note: str | None = None, back: bool = True, f
 WEB_PAGES = {"skill": ("🧠", "Skill board"), "licenses": ("🚀", "License board"), "map": ("🌌", "Star map"),
              "profile": ("🪪", "Pilot profile"), "professions": ("🛠️", "Profession boards"),
              "ships": ("📖", "Ship catalog"), "trade": ("📈", "Trade routes"), "crafting": ("🏭", "Crafting tree"),
-             "structures": ("🏰", "Structures dashboard"), "leaders": ("🏆", "Leaderboards")}
+             "structures": ("🏰", "Structures dashboard"), "leaders": ("🏆", "Leaderboards"),
+             "station": ("🛰️", "Station"), "market": ("📈", "Market"), "fitting": ("🔧", "Fitting")}
 
 
 async def send_browser_link(bot, interaction: discord.Interaction, page: str = "skill"):
@@ -60,9 +61,10 @@ async def send_browser_link(bot, interaction: discord.Interaction, page: str = "
     base = "professions" if page.startswith("prof:") else page  # prof:<id> opens that profession's board
     emoji, label = WEB_PAGES.get(base, WEB_PAGES["skill"])
     url = bot.web.login_link(interaction.user.id, page if base in WEB_PAGES else "skill")
-    text = (f"🌐 **Your {label.lower()} in the browser.** The tabs at the top switch between the Skill board, "
-            "other boards, the Star map, your profile, ships, trade routes, crafting, structures and leaderboards. This link is just for you: it works once and expires in "
-            "10 minutes. Don't share it.")
+    text = (f"🌐 **Your {label.lower()} in the browser.** The tabs at the top switch between your station, the market, "
+            "ship fitting, the boards, the Star map, your profile, ships, trade routes, crafting, structures and "
+            "leaderboards: you can trade and refit right there. This link is just for you: it works once and expires in "
+            "10 minutes, and keeps you logged in on that browser for a week. Don't share it.")
     view = discord.ui.View()
     view.add_item(discord.ui.Button(label=f"Open {label.lower()}", emoji=emoji, url=url))
     try:

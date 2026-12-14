@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Market</title>
+<style>
+  td .row { justify-content: flex-end; flex-wrap: nowrap; }
+  td.name b { font-size: 14px; } td.name small { color: var(--muted); display: block; font-size: 11px; }
+  .buyp { color: #fca5a5; font-weight: 800; } .sellp { color: var(--good); font-weight: 800; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .card { padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06);
+          border-left: 3px solid var(--hue, var(--accent)); display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; gap: 10px; }
+  .card .desc { color: #c4cbe6; font-size: 13px; line-height: 1.5; flex: 1; }
+  .card .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card .pr { font-weight: 800; font-size: 15px; }
+  .card.locked { opacity: .55; }
+  .why { color: var(--warn); font-size: 12px; }
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 700px) { .hide-sm { display: none; } .qty { width: 52px; padding: 6px 5px; }
+    td.name small { display: none; } th, td { padding: 7px 4px; } td .row { gap: 4px; } }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Loading the market…</div></main>
+<script src="/static/nav.js"></script>
+<script src="/static/page.js"></script>
+<script src="/static/play.js"></script>
+<script>
+window.PAGE_GLOW = [255, 200, 110];
+let D = null, tab = location.hash.slice(1) || "goods", cat = "all", q = "";
+const CATS = { equipment: "🧰 Equipment", trade: "📦 Trade goods", mineral: "💎 Minerals", ore: "🪨 Ore & gas",
+               moon: "🌕 Moon materials", salvage: "⚙️ Salvage" };
+const SLOTS = { high: "🔫 High slot", mid: "🔵 Mid slot", low: "🟠 Low slot", charge: "💠 Charges", rig: "🔩 Rigs" };
+
+function search(v) {
+  q = v.toLowerCase(); draw();
+  const s = $("search"); if (s) { s.focus(); s.setSelectionRange(v.length, v.length); }
+}
+
+function qtyOf(id) { const v = $("q-" + id).value.trim(); return v === "" ? 0 : v; }
+
+function goods() {
+  if (!D.has.market) return `<div class="empty">There's no market at this station.</div>`;
+  const rows = D.goods.filter(g => (cat === "all" || g.cat === cat || (cat === "mine" && (g.hold || g.here)))
+                                && (!q || g.name.toLowerCase().includes(q)));
+  return `<div class="bar">
+      <button class="pill ${cat === "all" ? "on" : ""}" onclick="cat='all';draw()">All</button>
+      <button class="pill ${cat === "mine" ? "on" : ""}" onclick="cat='mine';draw()">💼 What I have</button>
+      ${Object.entries(CATS).map(([k, v]) => `<button class="pill ${cat === k ? "on" : ""}" onclick="cat='${k}';draw()">${v}</button>`).join("")}
+      <input class="search" placeholder="Search…" value="${esc(q)}" id="search" oninput="search(this.value)">
+    </div>
+    <div class="panel sect scroll"><table>
+      <tr><th>Item</th><th class="num">Buy</th><th class="num">Sell</th><th class="num hide-sm">Aboard</th><th class="num hide-sm">Stored</th><th class="num">Trade</th></tr>
+      ${rows.map(g => `<tr class="${g.hold || g.here ? "hot" : ""}">
+        <td class="name"><b>${esc(g.name)}</b>${g.news ? " 📰" : ""}<small>${CATS[g.cat] || g.cat} · ${g.vol} m³</small></td>
+        <td class="num buyp">${g.buy == null ? `<span class="muted">orders only</span>` : price(g.buy)}</td>
+        <td class="num sellp">${price(g.sell)}</td>
+        <td class="num hide-sm">${g.hold ? fmt(g.hold) : ""}</td><td class="num hide-sm">${g.here ? fmt(g.here) : ""}</td>
+        <td class="num"><div class="row">
+          <input class="qty" id="q-${g.id}" type="number" min="1" placeholder="qty">
+          <button class="btn small go" ${g.buy == null || D.locked ? "disabled" : ""} onclick="act({do:'buy_goods',item:'${g.id}',qty:qtyOf('${g.id}')||'max'},load)" title="Empty: as many as fit">Buy</button>
+          <button class="btn small sell" ${!(g.hold || g.here) || D.locked ? "disabled" : ""} onclick="act({do:'sell_goods',item:'${g.id}',qty:qtyOf('${g.id}')||'all'},load)" title="Empty: all of it">Sell</button>
+        </div></td></tr>`).join("") || `<tr><td colspan="6" class="empty">Nothing matches.</td></tr>`}
+    </table>
+    <p class="muted" style="font-size:12px;margin:12px 4px 0">Prices are per unit; selling is after ${D.tax}% tax. Leave the box empty to buy as many as fit
+      in your hold (and you can afford), or to sell everything you have here. Big trades move the price. Buy and sell orders are in Discord (📈 Market).</p></div>`;
+}
+
+function parts() {
+  if (!(D.has.shipyard || D.has.outfit)) return `<div class="empty">No outfitter or shipyard here.</div>`;
+  const out = [];
+  for (const [slot, label] of Object.entries(SLOTS)) {
+    const ps = D.parts.filter(p => p.slot === slot && (!q || p.name.toLowerCase().includes(q)));
+    if (!ps.length) continue;
+    out.push(`<div class="panel sect"><h2>${label} <span>${ps.length}</span></h2><div class="cards">
+      ${ps.map(p => `<div class="card ${p.licensed ? "" : "locked"}">
+        <h3><span>${esc(p.name)}</span>${p.here ? `<span class="tag">${p.here} stored</span>` : ""}</h3>
+        <div class="desc">${esc(p.desc)}</div>
+        <div class="foot"><span class="pr">${cr(p.price)}</span>
+          ${p.licensed ? `<button class="btn small go" ${D.locked || D.gold < p.price ? "disabled" : ""} onclick="act({do:'buy_part',part:'${p.id}'},load)">Buy</button>`
+                       : `<span class="why">🔒 needs its License board node</span>`}</div></div>`).join("")}
+    </div></div>`);
+  }
+  return `<div class="bar"><input class="search" placeholder="Search modules…" value="${esc(q)}" id="search" oninput="search(this.value)">
+    <span class="muted" style="font-size:13px">Bought modules go into this station's storage: fit them on the <a href="/fitting" style="color:var(--accent)">🔧 Fitting</a> page.</span></div>`
+    + (out.join("") || `<div class="empty">Nothing matches.</div>`);
+}
+
+function hulls() {
+  if (!D.has.shipyard) return `<div class="empty">There's no shipyard at this station.</div>`;
+  return `<div class="panel sect"><h2>🚀 Ships for sale <span>parked in this station's hangar when bought</span></h2><div class="cards">
+    ${D.hulls.map(h => `<div class="card ${h.ok ? "" : "locked"}" style="--hue:${rgb(h.color)}">
+      <h3><span>${esc(h.name)}</span><span class="muted" style="font-size:12px">${esc(h.class)}</span></h3>
+      <div class="stats"><span class="tag">⚔️ fight level ${h.level}</span><span class="tag">📦 ${fmt(h.cargo)} m³</span></div>
+      <div class="desc">${esc(h.desc)}</div>
+      ${h.ok ? "" : `<div class="why">🔒 ${esc(h.why)}</div>`}
+      <div class="foot"><span class="pr">${cr(h.price)}</span>
+        <button class="btn small go" ${!h.ok || D.locked || D.gold < h.price ? "disabled" : ""}
+          onclick="if(confirm('Buy a ${esc(h.name).replace(/'/g, "")} for ${fmt(h.price)} Cr?'))act({do:'buy_hull',hull:'${h.id}'},load)">Buy</button></div></div>`).join("")}
+    </div><p class="muted" style="font-size:12px;margin:12px 4px 0">Compare every ship in full on the <a href="/ships" style="color:var(--accent)">📖 Ships</a> page.</p></div>`;
+}
+
+function draw() {
+  const tabs = [["goods", "📦 Goods", D.has.market], ["modules", "🔧 Modules & rigs", D.has.shipyard || D.has.outfit], ["ships", "🚀 Ships", D.has.shipyard]];
+  $("main").innerHTML = statusBar(D) + (D.docked ? `
+    <div class="panel head"><div><h1>📈 Market</h1><p>${esc(D.station)} · buy and sell goods, modules and ships with the same prices as in Discord.</p></div>
+      <div class="row">${tabs.map(([k, l, on]) => `<button class="pill ${tab === k ? "on" : ""}" ${on ? "" : "disabled"} onclick="tab='${k}';q='';location.hash='${k}';draw()">${l}</button>`).join("")}</div></div>
+    ${tab === "modules" ? parts() : tab === "ships" ? hulls() : goods()}`
+    : `<div class="err">You're in space. Dock at a station to use its market.</div>`);
+}
+
+async function load() {
+  const d = await loadJSON("/api/market", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>
