@@ -1,0 +1,251 @@
+"""👥 Crew: NPCs you hire who fight beside you on foot and man a post on your ship.
+
+- Crew XP: whenever you earn SP, LP or PP, XP_SHARE of it *extra* goes into one crew XP pool (it never comes out of
+  your own points). Spend the pool on whichever crew member you like.
+- On foot a crew member is a weaker copy of you: your stats times their share (SHARE_BASE, plus their level and
+  their training on the crew board), with your abilities. They fill empty party slots: real players always come
+  first, and when there are more crew than slots the highest-level crew go.
+- On your ship each crew member can hold one post (one crew member per post). A post's ranks add License-board-style
+  perks (see POSTS), and the crew member's level makes every bonus a little stronger.
+- Crew never die: they're in the escape pod when your ship goes, and down-but-alive when a fight on foot is lost.
+
+Everything is saved in c.flags["crew"]: {"xp": pool, "next": id counter, "members": [member, ...]}, where a member
+is {"id", "name", "look", "post", "spent", "ranks": {node: rank}}.
+"""
+import random
+
+XP_SHARE = 0.2  # crew XP earned on top of every SP, LP and PP you earn
+MAX_CREW = 3  # a full party on foot is you plus three
+HIRE_COST = (2_000, 15_000, 60_000)  # credits for your 1st, 2nd and 3rd crew member
+MAX_RANK = 5
+RANK_COST = 100  # rank n costs RANK_COST * n crew XP (100, 200, 300, 400, 500)
+XP_PER_LEVEL = 500  # a crew member's level: 1 + crew XP spent on them / this
+MAX_LEVEL = 20
+LEVEL_BOOST = 0.04  # every level after 1 makes their post bonuses 4% stronger
+SHARE_BASE = 0.3  # on foot: a fresh crew member has 30% of your HP, ATK, TECH and DEF
+SHARE_PER_LEVEL = 0.01
+THREAT = 0.15  # each crew member in a fight on foot makes the enemy group 15% bigger
+
+# The crew board on foot: node -> (name, emoji, what a rank gives). share_* raise their share of your stats; the
+# rest are flat points added on top.
+FOOT = {
+    "vitality": ("Vitality", "❤️", {"share_hp": 0.04}),
+    "drills": ("Weapon drills", "⚔️", {"share_atk": 0.03}),
+    "guard": ("Guard training", "🛡️", {"share_def": 0.04}),
+    "reflexes": ("Reflexes", "💨", {"spd": 1, "eva": 2}),
+    "precision": ("Precision", "🎯", {"crit": 2, "acc": 2}),
+}
+# Ship posts: post -> (name, emoji, License board perks a rank gives, what it's for).
+POSTS = {
+    "gunner": ("Gunner", "🔫", {"weapon_dmg": 0.02, "ship_acc": 1}, "weapon damage and accuracy"),
+    "engineer": ("Engineer", "🔧", {"armor_pct": 0.02, "shield_pct": 0.02, "ship_cap": 3},
+                 "armor, shields and capacitor"),
+    "pilot": ("Pilot", "🧭", {"ship_eva": 1, "camp_dodge": 0.02, "warp_speed": 0.02},
+              "evasion, slipping gate camps and warp speed"),
+    "scanner": ("Scanner", "📡", {"scan_strength": 0.03}, "scan strength (signatures, relics)"),
+    "quartermaster": ("Quartermaster", "⛏️", {"mining_yield": 0.03, "cargo_bonus": 0.03}, "mining yield and cargo space"),
+}
+NODES = {**{k: v[:3] for k, v in FOOT.items()}, **{f"post_{k}": v[:3] for k, v in POSTS.items()}}
+
+FIRST = ("Ada", "Bram", "Cass", "Dov", "Esk", "Fen", "Gil", "Hale", "Ines", "Jory", "Kael", "Lio", "Mara", "Nox",
+         "Odo", "Pell", "Quill", "Rhea", "Sol", "Tamsin", "Ulla", "Vex", "Wynn", "Yara", "Zed")
+LAST = ("Ashby", "Brask", "Corr", "Dunmore", "Emberly", "Fask", "Gorran", "Holt", "Iver", "Jarrow", "Kade", "Lusk",
+        "Marsh", "Nyle", "Orrin", "Pike", "Rook", "Sable", "Thorne", "Vance", "Wick", "Yorke")
+LOOKS = ([255, 150, 80], [140, 230, 140], [230, 120, 230], [250, 220, 90], [120, 220, 220])
+
+
+# ---------------------------------------------------------------- the roster
+def data(c) -> dict:
+    d = c.flags.setdefault("crew", {})
+    d.setdefault("xp", 0)
+    d.setdefault("next", 1)
+    d.setdefault("members", [])
+    return d
+
+
+def members(c) -> list[dict]:
+    return list((getattr(c, "flags", None) or {}).get("crew", {}).get("members", []))
+
+
+def find(c, crew_id) -> dict | None:
+    return next((m for m in members(c) if str(m["id"]) == str(crew_id)), None)
+
+
+def level(m: dict) -> int:
+    return min(MAX_LEVEL, 1 + m.get("spent", 0) // XP_PER_LEVEL)
+
+
+def next_level_in(m: dict) -> int | None:
+    """Crew XP still to spend on them for their next level (None at the top)."""
+    if level(m) >= MAX_LEVEL:
+        return None
+    return XP_PER_LEVEL - m.get("spent", 0) % XP_PER_LEVEL
+
+
+def rank(m: dict, node: str) -> int:
+    return int(m.get("ranks", {}).get(node, 0))
+
+
+def hire_cost(c) -> int | None:
+    n = len(members(c))
+    return HIRE_COST[n] if n < MAX_CREW else None
+
+
+def hire(c, rng: random.Random | None = None) -> tuple[bool, str]:
+    rng = rng or random.Random()
+    cost = hire_cost(c)
+    if cost is None:
+        return False, f"Your crew is full ({MAX_CREW})."
+    if not c.docked:
+        return False, "Dock at a station to hire crew."
+    if c.gold < cost:
+        return False, f"Hiring costs **{cost:,} Cr**; you have {c.gold:,}."
+    d = data(c)
+    taken = {m["name"] for m in d["members"]}
+    name = next(n for n in (f"{rng.choice(FIRST)} {rng.choice(LAST)}" for _ in range(50)) if n not in taken)
+    c.gold -= cost
+    used = [m.get("look") for m in d["members"]]
+    look = rng.choice([x for x in LOOKS if x not in used] or LOOKS)
+    m = {"id": d["next"], "name": name, "look": look, "post": None, "spent": 0, "ranks": {}}
+    d["next"] += 1
+    d["members"].append(m)
+    return True, (f"👥 **{name}** signs on for {cost:,} Cr. They'll fight beside you on foot; give them a 🚀 ship post "
+                  "and train them with crew XP.")
+
+
+def dismiss(c, crew_id) -> tuple[bool, str]:
+    m = find(c, crew_id)
+    if not m:
+        return False, "No such crew member."
+    data(c)["members"] = [x for x in members(c) if x["id"] != m["id"]]
+    return True, f"👋 **{m['name']}** leaves your crew. (The crew XP spent on them is gone.)"
+
+
+def rename(c, crew_id, name: str) -> tuple[bool, str]:
+    m = find(c, crew_id)
+    name = " ".join(name.split())[:24]
+    if not m or not name:
+        return False, "Pick a name."
+    m["name"] = name
+    return True, f"Renamed to **{name}**."
+
+
+# ---------------------------------------------------------------- crew XP
+def earn(c, points: float) -> int:
+    """Crew XP for points you just earned (SP, LP or PP). Returns what was added. Nothing until you have crew, so
+    the pool doesn't pile up before you hire anyone."""
+    if points <= 0 or not members(c):
+        return 0
+    xp = int(round(points * XP_SHARE))
+    data(c)["xp"] += xp
+    return xp
+
+
+def pool(c) -> int:
+    return int((getattr(c, "flags", None) or {}).get("crew", {}).get("xp", 0))
+
+
+def train_cost(m: dict, node: str) -> int | None:
+    r = rank(m, node)
+    return None if r >= MAX_RANK else RANK_COST * (r + 1)
+
+
+def train(c, crew_id, node: str) -> tuple[bool, str]:
+    m = find(c, crew_id)
+    if not m or node not in NODES:
+        return False, "Pick a crew member and a skill."
+    cost = train_cost(m, node)
+    if cost is None:
+        return False, f"{NODES[node][0]} is maxed out."
+    d = data(c)
+    if d["xp"] < cost:
+        return False, f"That costs **{cost:,} crew XP**; you have {d['xp']:,}."
+    before = level(m)
+    d["xp"] -= cost
+    m.setdefault("ranks", {})[node] = rank(m, node) + 1
+    m["spent"] = m.get("spent", 0) + cost
+    up = f" They're now **level {level(m)}**!" if level(m) > before else ""
+    return True, f"✅ **{m['name']}**: {NODES[node][1]} {NODES[node][0]} rank {rank(m, node)} ({cost:,} crew XP).{up}"
+
+
+def set_post(c, crew_id, post: str | None) -> tuple[bool, str]:
+    m = find(c, crew_id)
+    if not m:
+        return False, "No such crew member."
+    if post and post not in POSTS:
+        return False, "No such post."
+    note = ""
+    if post:
+        for other in members(c):
+            if other["id"] != m["id"] and other.get("post") == post:
+                other["post"] = None
+                note = f" ({other['name']} steps down from it.)"
+    m["post"] = post
+    if not post:
+        return True, f"**{m['name']}** has no ship post now."
+    return True, f"{POSTS[post][1]} **{m['name']}** is your ship's **{POSTS[post][0]}**.{note}"
+
+
+# ---------------------------------------------------------------- what crew give
+def post_bonus(m: dict) -> dict[str, float]:
+    """The License-board perks this crew member gives from their post (empty with no post)."""
+    post = m.get("post")
+    if post not in POSTS:
+        return {}
+    r = rank(m, f"post_{post}")
+    boost = 1 + LEVEL_BOOST * (level(m) - 1)
+    base = 0.5 if r == 0 else r  # an untrained crew member at a post still helps a little
+    return {k: v * base * boost for k, v in POSTS[post][2].items()}
+
+
+def perk(c, key: str) -> float:
+    """Crew post bonuses for one License-board perk key (added to professions.perk)."""
+    return sum(post_bonus(m).get(key, 0) for m in members(c))
+
+
+def foot_stats(owner_stats: dict, m: dict) -> dict:
+    """A crew member's stats on foot: a share of yours, plus their crew board."""
+    lv = level(m) - 1
+    bonus = {}
+    for node, (_, _, per) in FOOT.items():
+        for k, v in per.items():
+            bonus[k] = bonus.get(k, 0) + v * rank(m, node)
+    base = SHARE_BASE + SHARE_PER_LEVEL * lv
+    share = {"hp": base + bonus.get("share_hp", 0), "str": base + bonus.get("share_atk", 0),
+             "mag": base + bonus.get("share_atk", 0), "def": base + bonus.get("share_def", 0)}
+    out = dict(owner_stats)
+    for st, k in share.items():
+        out[st] = max(1, round(owner_stats.get(st, 0) * k))
+    out["spd"] = max(1, owner_stats.get("spd", 5) - 2 + bonus.get("spd", 0))  # a step slower than you
+    for st in ("eva", "crit", "acc"):
+        out[st] = owner_stats.get(st, 0) + bonus.get(st, 0)
+    return out
+
+
+def fighter(owner, m: dict):
+    from .combat import Fighter
+    sprite = dict(owner.class_info.get("sprite", {}))  # drawn like you, in their own colours
+    sprite["color"] = list(m.get("look") or LOOKS[0])
+    return Fighter(m["name"], "players", foot_stats(owner.stats(), m), owner.abilities(), dict(owner.passives()),
+                   sprite=sprite, attack_stat=owner.class_info.get("attack_stat", "str"))
+
+
+def fill(chars: list, slots: int) -> list:
+    """Crew fighters for the empty slots of a fight on foot: everyone's crew, highest level first."""
+    if slots <= 0:
+        return []
+    pool_ = [(level(m), m.get("spent", 0), c, m) for c in chars for m in members(c)]
+    pool_.sort(key=lambda t: (-t[0], -t[1]))
+    return [fighter(c, m) for _, _, c, m in pool_[:slots]]
+
+
+def boost(crew_fighters: list) -> float:
+    """How much bigger the enemy group gets for these crew fighters."""
+    return 1 + THREAT * len(crew_fighters)
+
+
+def describe(m: dict) -> str:
+    """One line: level, post, foot training."""
+    post = m.get("post")
+    p = f"{POSTS[post][1]} {POSTS[post][0]} (rank {rank(m, 'post_' + post)})" if post else "no ship post"
+    return f"Level {level(m)} · {p}"

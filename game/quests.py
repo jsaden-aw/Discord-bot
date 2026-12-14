@@ -330,10 +330,12 @@ def pay(c, r: dict, arc_id: str | None = None) -> str:
         c.gain_sp(r["sp"])
         parts.append(f"+{r['sp']:,} SP")
     if r.get("lp"):
-        c.ap += r["lp"]
+        c.gain_lp(r["lp"])
         parts.append(f"+{r['lp']:,} LP")
     if r.get("pp"):
         c.pp += r["pp"]
+        from . import crew
+        crew.earn(c, r["pp"])
         parts.append(f"+{r['pp']:,} PP")
     if r.get("cr"):
         c.gold += r["cr"]

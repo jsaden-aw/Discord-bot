@@ -142,8 +142,10 @@ def ensure_free_ship_nodes(c) -> None:
 
 def perk(c, key: str) -> float:
     """Total of one perk across every profession board and the ship board this character has nodes on."""
+    from . import crew  # 👥 crew at their ship posts
     total = sum(SHIP_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.ship_nodes)
-    return total + sum(PROF_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.prof_nodes)
+    return (total + sum(PROF_TREE.nodes.get(nid, {}).get("passive", {}).get(key, 0) for nid in c.prof_nodes)
+            + crew.perk(c, key))
 
 
 def earn_pp(c, pid: str, amount: float) -> str:
@@ -153,6 +155,8 @@ def earn_pp(c, pid: str, amount: float) -> str:
         return ""
     pp = round(amount * PP_PER_UNIT)
     c.pp += pp
+    from . import crew  # 👥 crew XP on top
+    crew.earn(c, pp)
     return f"\n🛠️ **+{pp:,} PP** ({c.pp:,} to spend on the Profession board)" + practice(c, pid, amount)
 
 

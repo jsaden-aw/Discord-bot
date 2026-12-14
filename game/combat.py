@@ -1405,20 +1405,22 @@ BOSS_SCALE_PER_CREW = 0.12  # ...tougher for each extra crew member
 CONTRACT_SQUAD_BONUS = 0.5  # stage enemies get half the usual squad-size toughness (the budget grows too)
 
 
-def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: random.Random) -> list[Fighter]:
-    """Enemies for one stage (0-based) of a city contract. The last stage is led by an elite boss."""
+def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: random.Random,
+                     crew_boost: float = 1.0) -> list[Fighter]:
+    """Enemies for one stage (0-based) of a city contract. The last stage is led by an elite boss.
+    crew_boost: how much tougher NPC crew make it (see game.crew.THREAT)."""
     con = CONTRACTS[contract_id]
     party_level = sum(levels) / len(levels)
     last = stage == len(con["stages"]) - 1
     size = len(levels)
-    budget_scale = (STAGE_BUDGET + STAGE_BUDGET_PER_CREW * size) * (1 + 0.1 * stage)  # later stages hit harder
+    budget_scale = (STAGE_BUDGET + STAGE_BUDGET_PER_CREW * size) * (1 + 0.1 * stage) * crew_boost  # later stages hit harder
     if not last:
         return pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"], budget_scale=budget_scale,
                             squad_bonus=CONTRACT_SQUAD_BONUS)
     boss = next(e for e in ENEMIES if e["id"] == con["boss"])
     gap = party_level - boss["level"]
     scale = (max(0.6, 1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (size - 1))
-             * (BOSS_SCALE + BOSS_SCALE_PER_CREW * (size - 1)))
+             * (BOSS_SCALE + BOSS_SCALE_PER_CREW * (size - 1)) * crew_boost)
     fighters = [Fighter.from_enemy(boss, f"Elite {boss['name']}", scale=round(scale, 2))]
     if len(levels) > 1:  # bigger squads also face the boss's escorts
         escorts = pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"],

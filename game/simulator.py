@@ -82,7 +82,7 @@ def stop(c, now: float | None = None) -> tuple[bool, str]:
         c.gain_sp(n)
         total = c.sp
     else:
-        c.ap += n
+        c.gain_lp(n)
         total = c.ap
     c.flags["sim_day"] = {"day": day(now), "n": banked_today(c, now) + n}
     del c.flags["sim"]

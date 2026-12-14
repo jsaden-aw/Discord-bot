@@ -211,7 +211,7 @@ def complete(c, mission_id: str) -> str:
     done.append(mission_id)
     del done[:-20]
     c.gold += m["credits"]
-    c.ap += m["lp"]
+    c.gain_lp(m["lp"])
     lines = U.work_for(c, m["faction"], STANDING[m["level"]])
     return (f"🎯 **Mission complete: {m['name']}.** The {FACTIONS[m['faction']]['short']} pay **{m['credits']:,} Cr** "
             f"and **{m['lp']} LP**.\n" + " · ".join(lines))

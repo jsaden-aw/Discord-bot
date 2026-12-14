@@ -248,6 +248,10 @@ class ContractRun:
         self.leader_id = leader_id
         self.fighters: dict[int, Fighter] = {c.user_id: Fighter.from_character(c) for c in chars}
         self.players = list(self.fighters.values())
+        from game import crew as CREW  # 👥 crew fill the empty slots
+        self.crew = [] if cid in J.CHAPTERS else CREW.fill(chars, 4 - len(chars))  # Juno's chapters: just her
+        self.players += self.crew
+        self.crew_boost = CREW.boost(self.crew)
         self.levels = [c.level for c in chars]
         if cid not in J.CHAPTERS:  # enemies are at least the contract's level and the system's danger floor
             floor = max(self.con.get("min_level", 1), U.danger_floor(U.system(chars[0])))
@@ -327,7 +331,7 @@ class ContractRun:
             self.stage = st
             ready_for_next_stage(self.players)
             enemies = (J.enemies(self.cid, self.levels, rng) if self.juno else
-                       contract_enemies(self.cid, st, self.levels, rng))
+                       contract_enemies(self.cid, st, self.levels, rng, self.crew_boost))
             name = self.con["stages"][st]
             self.log.append(f"**🏛️ Fight {st + 1}/{n}: {name}**")
             result, rounds, self.live = await battle.animate_fight(

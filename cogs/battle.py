@@ -16,6 +16,7 @@ from game import incursion as INC
 from game import invasion as INV
 from game import security as SEC
 from game import quests as QUESTS
+from game import crew as CREW
 from game import universe as U
 from game.combat import (add_status, battle_steps, boss_group, event_sp, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
                          squad_share, Fighter, fx_snapshot)
@@ -748,6 +749,9 @@ class BattleCog(commands.Cog):
             return {}
         in_ship = site is not None and not site.get("foot")  # sites are ship fights; merc jobs and invasions on foot
         players = [Fighter.from_character(c, in_ship) for c in chars]
+        crew = [] if in_ship else CREW.fill(chars, MAX_PARTY - len(chars))  # 👥 crew fill empty slots on foot
+        players += crew
+        crew_boost = CREW.boost(crew)  # and bring a few more hostiles
         if in_ship:  # a damaged hull goes into the fight damaged
             for f, c in zip(players, chars):
                 f.set_integrity(U.hull_integrity(U.active_ship(c)))
@@ -763,13 +767,14 @@ class BattleCog(commands.Cog):
         rng = random.Random()
         pool = U.ship_enemy_pool(here, site, avg_level) if in_ship else (site or {}).get("enemies") or here.get("enemies")
         if site and site.get("boss"):
-            enemies = boss_group(site["boss"], pool, levels, rng, site.get("level", 0), site.get("toughness", 1.0),
+            enemies = boss_group(site["boss"], pool, levels, rng, site.get("level", 0),
+                                 site.get("toughness", 1.0) * crew_boost,
                                  site.get("escort_from", 3), site.get("guards", 0))
         else:
             enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
                                    squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
                                    budget_scale=(U.ship_squad_budget(len(chars)) if in_ship
-                                                 else (site or {}).get("budget", 1.0)),
+                                                 else (site or {}).get("budget", 1.0) * crew_boost),
                                    toughness=(site or {}).get("toughness", 1.0))
         wren = bool(chars[0].flags.get("rustwing"))
 
@@ -839,7 +844,7 @@ class BattleCog(commands.Cog):
                 c = self.bot.db.get(c.user_id) or c  # fresh copy, in case they changed something mid-fight
                 c.gold += gold
                 if in_ship:
-                    c.ap += pts
+                    c.gain_lp(pts)
                     spend = f"✨ {c.ap:,} LP for the 🚀 License board"
                 else:
                     c.gain_sp(pts)

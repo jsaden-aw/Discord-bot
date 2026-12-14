@@ -483,6 +483,7 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
                NavButton("grid", label="Skill board", emoji="🧠", style=discord.ButtonStyle.primary),
                NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
                NavButton("gear", label="My gear", emoji="🎒"),
+               NavButton("crew", label="Crew", emoji="👥"),
                NavButton("prof", label="Professions", emoji="🛠️"),
                NavButton("standings", label="Factions", emoji="⚖️"),
                NavButton("card", label="Profile", emoji="🪪"),

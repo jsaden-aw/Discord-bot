@@ -314,6 +314,14 @@ class Character:
         """Missions on foot pay SP. Spend it on the skill board; until then it's lost if you die (unless your clone
         insurance covers it)."""
         self.sp += max(0, int(amount))
+        from . import crew  # 👥 crew XP on top
+        crew.earn(self, amount)
+
+    def gain_lp(self, amount: int) -> None:
+        """Ship fights and missions pay LP for the 🚀 License board (plus crew XP on top)."""
+        self.ap += max(0, int(amount))
+        from . import crew
+        crew.earn(self, amount)
 
     @property
     def insured(self) -> int:
