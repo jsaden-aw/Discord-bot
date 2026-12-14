@@ -483,7 +483,7 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
     lines += [_job_line(j) for j in c.jobs]
     mine = U.bps_here(c)
     if mine:
-        lines += ["", f"**Blueprints stored at {_station_name(c.docked)}**"]
+        lines += ["", "**Your blueprints** (usable at any industry office)"]
         for b in sorted(mine, key=lambda b: (b["kind"], U.product_name(b["bp"]))):
             bp = BLUEPRINTS[b["bp"]]
             lock_note = " · 🔒 needs an Industry license node" if bp.get("needs") and not U.perk(c, bp["needs"]) else ""
@@ -493,18 +493,8 @@ def industry_screen(c: Character, note: str | None = None) -> dict:
                 lines.append(f"{U.bp_label(b)} · copy: {runs} runs, {fee:,} Cr, {minutes:.0f} min{busy}")
             else:
                 t2 = " · 🧪 can invent Tech II" if U.t2_of(b["bp"]) else ""
-                lines.append(f"{U.bp_label(b)} · {U.job_minutes(c, b['bp'], b['lvl']):.0f} min · fee {bp['fee']:,} Cr · "
+                lines.append(f"{U.bp_label(b)} · {U.job_minutes(c, b['bp'], b['lvl']):.0f} min · fee {U.job_fee(c, bp['fee']):,} Cr · "
                              f"{_mats_text(c, b['bp'], b['lvl'])}{lock_note}{t2}")
-    elsewhere = {}
-    for b in c.bps:
-        if b["at"] != c.docked and b["at"]:
-            elsewhere[b["at"]] = elsewhere.get(b["at"], 0) + 1
-    if elsewhere:
-        lines.append("Stored elsewhere: " + ", ".join(f"{n} at {_station_name(st)}" for st, n in elsewhere.items()))
-    aboard = [b for b in c.bps if not b["at"]]
-    if aboard:
-        lines.append("📜 Aboard your ship (stored at the next station you dock at): "
-                     + ", ".join(U.bp_label(b) for b in aboard))
     if not c.bps:
         lines += ["", "You don't have any blueprints yet. Buy an original at a station with an industry office."]
     if not here:
@@ -651,7 +641,7 @@ def structure_plans_screen(c: Character, note: str | None = None) -> dict:
     options = [discord.SelectOption(
         label=f"{U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b, emoji="🏰",
         description=(f"{'You own this · ' if b in mine else ''}{BLUEPRINTS[b]['minutes'] / 60:.1f} h build · "
-                     f"fee {BLUEPRINTS[b]['fee']:,} Cr · " + _mats_text(c, b))[:100]) for b in plans]
+                     f"fee {U.job_fee(c, BLUEPRINTS[b]['fee']):,} Cr · " + _mats_text(c, b))[:100]) for b in plans]
     items = []
     if not needs_ship(c) and U.has_service(c, "industry"):
         if ships:
@@ -659,7 +649,7 @@ def structure_plans_screen(c: Character, note: str | None = None) -> dict:
                 label=f"Original: {U.product_name(b)} · {BLUEPRINTS[b]['price']:,} Cr"[:100], value=b,
                 emoji="👑" if HULLS[BLUEPRINTS[b]["makes"][1]].get("crafted") else "🚀",
                 description=(f"{'You own this · ' if b in mine else ''}{HULLS[BLUEPRINTS[b]['makes'][1]]['class']} · "
-                             f"{U.job_minutes(c, b) / 60:.1f} h build · fee {BLUEPRINTS[b]['fee']:,} Cr")[:100])
+                             f"{U.job_minutes(c, b) / 60:.1f} h build · fee {U.job_fee(c, BLUEPRINTS[b]['fee']):,} Cr")[:100])
                 for b in ships][:25], placeholder="Buy a ship plan…", row=0))
         items.append(NavSelect("st_buy", options[:25], placeholder="Buy a structure plan…", row=1))
         lows = [b for b in BLUEPRINTS if low_plan(b) and not BLUEPRINTS[b].get("invented_from") and not BLUEPRINTS[b].get("drop_only")]
@@ -712,7 +702,7 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
         gear = [(k, n) for k, n in box.items() if k in ITEMS]
         parked = [s for s in c.ships if s.get("at") == c.docked]
         goods = c.stash.get(c.docked, {})
-        bps = U.bps_here(c)
+        bps = []  # blueprints aren't kept at a station any more: see 🏭 Industry
         lines.append(f"Everything you keep at **{_station_name(c.docked)}**. Things stay at the station where you left "
                      "them, bought them or built them.")
         if parts:
@@ -734,9 +724,6 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
     for st, box in c.store.items():
         places.setdefault(st, 0)
         places[st] += sum(box.values())
-    for b in c.bps:
-        if b["at"]:
-            places[b["at"]] = places.get(b["at"], 0) + 1
     for s in c.ships:
         if s.get("at"):
             places[s["at"]] = places.get(s["at"], 0) + 1

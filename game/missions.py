@@ -192,8 +192,8 @@ def accept(c, job_id: str, now: float) -> tuple[bool, str]:
 
 
 def _copies(c, job: dict) -> list[dict]:
-    """Blueprint copies at this station that satisfy a research commission (not busy in a job)."""
-    return [b for b in c.bps if b["kind"] == "bpc" and b["bp"] == job["bp"] and b.get("at") == c.docked
+    """Your blueprint copies that satisfy a research commission (not busy in a job)."""
+    return [b for b in c.bps if b["kind"] == "bpc" and b["bp"] == job["bp"]
             and b.get("lvl", 0) >= job["lvl"] and not U.bp_busy(c, b["uid"])]
 
 

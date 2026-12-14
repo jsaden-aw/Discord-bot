@@ -126,7 +126,7 @@ def describe(c, code: str) -> tuple[str, str, dict | None, int] | None:
         return ("item", key, None, n) if n > 0 else None
     if kind == "b":
         b = U.bp_get(c, key)
-        if b and b["at"] == c.docked and not U.bp_busy(c, b["uid"]):
+        if b and not U.bp_busy(c, b["uid"]):
             return "bp", b["bp"], b, 1
         return None
     if kind == "p" and key.isdigit():

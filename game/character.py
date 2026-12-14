@@ -119,6 +119,8 @@ class Character:
             from .universe import migrate_fits  # imported here: universe imports this module
             migrate_fits(self)
             self.fit_v = 1
+        for b in self.bps:  # 📜 blueprints no longer live at a station: you own them wherever you are
+            b["at"] = None
         if "slots_v" not in state:  # saved before high, mid and low slots
             from .universe import migrate_slots  # imported here: universe imports this module
             migrate_slots(self)

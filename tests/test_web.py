@@ -191,13 +191,9 @@ def test_crafting_lists_owned_blueprints_with_a_build_plan(tmp_path):
             db.save(c)
             d = await (await client.get("/api/crafting")).json()
             bp = next(b for b in d["mine"] if b["bp"] == "bp_fuel_blocks")
-            assert bp["runs"] == 3 and bp["mats"] and bp["at_id"] == "halcyon_bastion"
+            assert bp["runs"] == 3 and bp["mats"] and bp["base_fee"] > 0
             assert bp["stations"] and all(s["total"] >= s["fee"] for s in bp["stations"])
-            assert any(s["bp_here"] for s in bp["stations"])
-            r = await (await client.post("/api/act", json={"do": "carry_bp", "uid": bp["uid"]}, headers=HDR)).json()
-            assert r["ok"]
-            bp = next(b for b in (await (await client.get("/api/crafting")).json())["mine"] if b["bp"] == "bp_fuel_blocks")
-            assert bp["aboard"]
+            assert any(s["here"] for s in bp["stations"])
         finally:
             await client.close()
     run(go())

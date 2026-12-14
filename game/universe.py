@@ -171,6 +171,29 @@ def price_discount(c, st: dict | None = None) -> float:
     return max(0.0, min(0.10 + extra, s / 100 + extra)) + home
 
 
+INDUSTRY_STANDING = 0.05  # industry offices knock this much off job fees per standing point with their owner...
+INDUSTRY_STANDING_MAX = 0.50  # ...up to half off at +10
+
+
+def fee_discount(c, st: dict | None = None) -> float:
+    """Job fee discount at station st (default: where you're docked). Faction offices give friends 5% off per
+    standing point (up to 50%); stations in your own corp's home territory give 5% more."""
+    st = st or station(c)
+    if not st:
+        return 0.0
+    home = HOME_DISCOUNT if territory(c, st["system"]) == "home" else 0.0
+    if not st["owner"]:
+        return home
+    s = standing(c, st["owner"])
+    extra = perk(c, "faction_discount") if s > 0 else 0.0  # Diplomacy: Trade Delegation
+    return min(0.6, max(0.0, min(INDUSTRY_STANDING_MAX, s * INDUSTRY_STANDING)) + extra + home)
+
+
+def job_fee(c, fee: int, st: dict | None = None) -> int:
+    """A station's industry fee for you, after standing discounts."""
+    return max(1, round(fee * (1 - fee_discount(c, st))))
+
+
 def sec_label(sec: float) -> str:
     if sec < 0:
         return "wormhole space"
@@ -1137,10 +1160,6 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
         if n > 0 and rng.random() < keep:
             floating[item] = max(1, int(n * rng.uniform(0.25, 0.75)))
     out.update(ship=ship["name"], cargo=dict(c.cargo), floating=floating)
-    aboard = [b for b in c.bps if b.get("at") is None]
-    if aboard:  # blueprints you hadn't docked with yet go down with the ship
-        out["bps"] = len(aboard)
-        c.bps = [b for b in c.bps if b.get("at") is not None]
     if c.flags.pop("aboard_parts", None):  # so do modules found in fights you hadn't docked with
         out["parts"] = True
     if insured(ship, now):
@@ -1799,11 +1818,7 @@ def dock(c) -> tuple[bool, str]:
         return False, (f"**{st['name']}** refuses docking: the {FACTIONS[st['owner']]['name']} hold this system and "
                        f"your standing with them is {standing(c, st['owner']):+.2f}. Find a neutral station.")
     c.docked, c.site, c.game = st["id"], None, None
-    aboard = [b for b in c.bps if b.get("at") is None]
-    for b in aboard:
-        b["at"] = st["id"]
-    stored_note = (f" 📜 {len(aboard)} blueprint{'s' if len(aboard) != 1 else ''} from your hold "
-                   "went into storage here.") if aboard else ""
+    stored_note = ""
     parts = c.flags.pop("aboard_parts", None) or {}
     for pid, n in parts.items():  # 🔧 modules found in fights
         store_add(c, st["id"], pid, n)
@@ -2434,7 +2449,9 @@ def copy_runs(bp_id: str) -> int:
 
 def new_bp(c, bp_id: str, kind: str, at: str, runs: int | None = None, lvl: int = 0) -> dict:
     c.flags["bp_uid"] = uid = int(c.flags.get("bp_uid", 0)) + 1
-    return {"uid": uid, "bp": bp_id, "kind": kind, "runs": runs if kind == "bpc" else None, "lvl": lvl, "at": at}
+    # 📜 Blueprints have no location: you own them and can use them at any industry office ("at" is kept, always
+    # None, for old saves and code that reads it).
+    return {"uid": uid, "bp": bp_id, "kind": kind, "runs": runs if kind == "bpc" else None, "lvl": lvl, "at": None}
 
 
 def bp_get(c, uid) -> dict | None:
@@ -2446,30 +2463,12 @@ def bp_get(c, uid) -> dict | None:
 
 
 def bps_here(c, kind: str | None = None) -> list[dict]:
-    return [b for b in c.bps if c.docked and b["at"] == c.docked and b["bp"] in BLUEPRINTS
-            and (kind is None or b["kind"] == kind)]
+    """Blueprints you can use here: all of them, at any station (they have no location)."""
+    return [b for b in c.bps if c.docked and b["bp"] in BLUEPRINTS and (kind is None or b["kind"] == kind)]
 
 
 def bp_busy(c, uid: int) -> bool:
     return any(j.get("uid") == uid for j in c.jobs)
-
-
-def carry_bp(c, uid) -> tuple[bool, str]:
-    """Take a blueprint from this station's storage into your hold, to build or research it somewhere else. It
-    rides like a blueprint found in a fight: stored at the next station you dock at, lost if your ship is destroyed
-    first."""
-    b = bp_get(c, uid)
-    if not b:
-        return False, "You don't have that blueprint."
-    if not c.docked or b.get("at") != c.docked:
-        return False, "Dock at the station where that blueprint is stored first."
-    if not active_ship(c):
-        return False, "You need a ship to carry it."
-    if bp_busy(c, b["uid"]):
-        return False, "That blueprint is busy in a lab job."
-    b["at"] = None
-    return True, (f"📜 **{bp_label(b)}** is in your hold. Dock at another station and it's stored there, ready to "
-                  "use. It's lost if your ship is destroyed before you dock.")
 
 
 def bp_label(b: dict) -> str:
@@ -2632,18 +2631,18 @@ def roll_t2_module(c, rng: random.Random, chance: float = T2_DROP) -> str:
 
 
 def grant_blueprint(c, drop: tuple[str, str, int | None], shout: bool = True) -> str:
-    """Puts a dropped blueprint aboard your ship (stored when you dock). Returns a line for the player. A rare one
+    """Adds a dropped blueprint to your blueprints (usable at any industry office). Returns a line for the player. A rare one
     is announced in the loot channel (shout=False for rewards and purchases, which aren't finds)."""
     bp_id, kind, runs = drop
     from .brag import brag, cool_blueprint
     if shout and cool_blueprint(bp_id, kind):
         brag(c, f"found a blueprint {'original' if kind == 'bpo' else 'copy'}: **{product_name(bp_id)}** "
                 f"({TIER_NAMES[bp_tier(bp_id)]})")
-    b = new_bp(c, bp_id, kind, c.docked, runs=runs)  # docked: straight into storage; in space: aboard
+    b = new_bp(c, bp_id, kind, None, runs=runs)
     c.bps.append(b)
     star = "🌟 " if kind == "bpo" or bp_tier(bp_id) >= 4 else ""
-    where = "stored here" if c.docked else "aboard your ship: it's stored at the next station you dock at"
-    return f"{star}📜 **Blueprint found:** {bp_label(b)} ({TIER_NAMES[bp_tier(bp_id)]}), {where}."
+    return (f"{star}📜 **Blueprint found:** {bp_label(b)} ({TIER_NAMES[bp_tier(bp_id)]}): it's yours, ready at any "
+            "industry office.")
 
 
 # ---------------------------------------------------------------- research: make a blueprint cheaper and faster
@@ -2678,7 +2677,7 @@ def research_cost(c, b: dict) -> tuple[int, int, float]:
     """(credits, data cores, minutes) to research an original's next level."""
     nxt = b["lvl"] + 1
     cheap = 1 - min(0.5, perk(c, "research_cost"))
-    return (round(BLUEPRINTS[b["bp"]]["price"] * RESEARCH_PRICE * nxt * cheap),
+    return (job_fee(c, round(BLUEPRINTS[b["bp"]]["price"] * RESEARCH_PRICE * nxt * cheap)),
             max(1, math.ceil(RESEARCH_CORES * nxt * cheap)),
             RESEARCH_MINUTES * nxt * (1 - min(0.7, perk(c, "research_speed") + _lab(c))))
 
@@ -2687,7 +2686,7 @@ def copy_cost(c, b: dict) -> tuple[int, float, int]:
     """(credits, minutes, runs) to copy an original."""
     runs = copy_runs(b["bp"])
     bp = BLUEPRINTS[b["bp"]]
-    fee = max(10, round(bp["price"] * COPY_FEE * runs))
+    fee = job_fee(c, max(10, round(bp["price"] * COPY_FEE * runs)))
     minutes = max(1.0, BLUEPRINTS[b["bp"]]["minutes"] * (1 - min(0.7, perk(c, "time_eff") + b["lvl"] * RESEARCH_TE))
                   * COPY_TIME * runs * (1 - min(0.7, perk(c, "research_speed") + _lab(c))))
     return fee, minutes, runs
@@ -2698,8 +2697,6 @@ def _science_check(c, b: dict | None) -> str | None:
         return "That isn't one of your blueprint originals."
     if not has_service(c, "industry"):
         return "There's no industry office here."
-    if b["at"] != c.docked:
-        return f"That original is stored at **{STATIONS[b['at']]['name']}**: work on it there."
     if bp_busy(c, b["uid"]):
         return "That original is already being copied or researched."
     if len(research_jobs(c)) >= research_slots(c):
@@ -2737,7 +2734,7 @@ def invent_cost(c, b: dict) -> tuple[str, int, int, float, float, int]:
     """(Tech II blueprint, fee, Data Cores, minutes, chance, runs) for inventing from copy b."""
     t2 = t2_of(b["bp"])
     bp = BLUEPRINTS[t2]
-    fee = max(10, round(bp["price"] * INVENT_FEE * (1 - perk(c, "research_cost"))))
+    fee = job_fee(c, max(10, round(bp["price"] * INVENT_FEE * (1 - perk(c, "research_cost")))))
     from .pos import bonus
     minutes = bp["minutes"] * (1 - min(0.7, perk(c, "research_speed") + bonus(c, "science_time")))
     chance = min(0.95, INVENT_BASE + INVENT_PER_LEVEL * (b.get("lvl") or 0) + bonus(c, "invent"))
@@ -2752,8 +2749,6 @@ def start_invent(c, uid, now: float, rng: random.Random | None = None) -> tuple[
         return False, "There's no Tech II version of that blueprint."
     if not has_service(c, "industry"):
         return False, "There's no industry office here."
-    if b["at"] != c.docked:
-        return False, f"That copy is stored at **{STATIONS[b['at']]['name']}**: invent from it there."
     if len(research_jobs(c)) >= research_slots(c):
         return False, f"All your science slots ({research_slots(c)}) are busy."
     t2, fee, cores, minutes, chance, runs = invent_cost(c, b)
@@ -2785,7 +2780,7 @@ def start_copy(c, uid, now: float) -> tuple[bool, str]:
     c.jobs.append({"kind": "copy", "bp": b["bp"], "uid": b["uid"], "station": c.docked, "runs": runs,
                    "lvl": b["lvl"], "done_at": now + minutes * 60})
     return True, (f"📄 Copying **{product_name(b['bp'])}** ({runs} run{'s' if runs != 1 else ''}), "
-                  f"done <t:{int(now + minutes * 60)}:R>. The copy will be stored here.")
+                  f"done <t:{int(now + minutes * 60)}:R>. The copy joins your blueprints.")
 
 
 def product_name(bp_id: str) -> str:
@@ -2817,7 +2812,7 @@ def buy_blueprint(c, bp_id: str) -> tuple[bool, str]:
 
 
 def start_job(c, uid, now: float) -> tuple[bool, str]:
-    """Build from a copy stored here: uses one of its runs."""
+    """Build from one of your copies: uses one of its runs."""
     b = bp_get(c, uid)
     if not b:
         return False, "You don't have that blueprint."
@@ -2826,8 +2821,6 @@ def start_job(c, uid, now: float) -> tuple[bool, str]:
     bp = BLUEPRINTS[b["bp"]]
     if not has_service(c, "industry"):
         return False, "There's no industry office here."
-    if b["at"] != c.docked:
-        return False, f"That copy is stored at **{STATIONS[b['at']]['name']}**: build there."
     if bp.get("needs") and not perk(c, bp["needs"]):
         return False, "You need an Industry license node to run that blueprint."
     made = HULLS.get(bp["makes"][1]) if bp["makes"][0] == "hull" else None
@@ -2842,10 +2835,11 @@ def start_job(c, uid, now: float) -> tuple[bool, str]:
     short = [f"{n - mats_on_hand(c, m):,} {COMMODITIES[m]['name']}" for m, n in mats.items() if mats_on_hand(c, m) < n]
     if short:
         return False, "Missing materials (from this station's storage or your hold): " + ", ".join(short)
-    if c.gold < bp["fee"]:
-        return False, f"The station fee is {bp['fee']:,} Cr; you have {c.gold:,}."
+    fee = job_fee(c, bp["fee"])
+    if c.gold < fee:
+        return False, f"The station fee is {fee:,} Cr; you have {c.gold:,}."
     _use_mats(c, mats)
-    c.gold -= bp["fee"]
+    c.gold -= fee
     b["runs"] -= 1
     left = b["runs"]
     if left <= 0:

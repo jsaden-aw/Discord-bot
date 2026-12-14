@@ -93,18 +93,18 @@ function mine() {
       const col = x.kind === "bpo" ? [124, 140, 255] : [110, 231, 183];
       return `<div class="bpc ${x.uid === mySel ? "on" : ""}" data-uid="${x.uid}" style="--hue:${rgb(col)}">
         <b>${esc(x.name)}<span class="kind" style="color:${rgb(col)}">${x.kind === "bpo" ? "ORIGINAL" : `COPY · ${x.runs} run${x.runs === 1 ? "" : "s"}`}</span></b>
-        <small>${x.aboard ? "🚀 in your hold" : `📍 ${esc(x.at)} · ${esc(x.at_system)}`}${x.lvl ? ` · 🔬 level ${x.lvl}` : ""}${x.busy ? " · ⏳ in a lab job" : ""}</small></div>`;
+        <small>${x.kind === "bpo" ? "copy it to build" : `builds ${x.qty > 1 ? `${x.qty} ` : ""}per run`}${x.lvl ? ` · 🔬 level ${x.lvl}` : ""}${x.busy ? " · ⏳ in a lab job" : ""}</small></div>`;
     }).join("")}</div>${b ? plan(b) : ""}`;
 }
 
 function howTo(b) {
   const steps = [];
   if (b.needs) steps.push(`🔒 Unlock <b>${esc(b.needs)}</b> on the 🛠️ Profession board (Industry) first.`);
-  if (b.kind === "bpo") steps.push(`This is an <b>original</b>: it can't build. At ${b.at ? esc(b.at) : "a station with industry"}, open 🏭 Industry → <b>Copy</b> to make a copy with a few runs (researching the original first makes every copy cheaper and faster).`);
-  if (b.aboard) steps.push("It's in your hold: dock at the station you want to build at and it's stored there.");
-  else steps.push(`It's stored at <b>${esc(b.at)}</b>. Build there, or carry it to a cheaper station below (it rides in your hold, and is lost if your ship is destroyed on the way).`);
+  if (b.kind === "bpo") steps.push(`This is an <b>original</b>: it can't build. At any station with industry, open 🏭 Industry → <b>Copy</b> to make a copy with a few runs (researching the original first makes every copy cheaper and faster).`);
+  const best = b.stations[0];
+  steps.push(`Your blueprints go wherever you go, so pick a station from the list${best ? `: <b>${esc(best.name)}</b> is cheapest for you` : ""}. Fees are lower where you have good standing.`);
   steps.push("Get the materials into that station's storage or your ship's hold: buy them on its 📈 Market, refine ore at a refinery, or haul them in.");
-  steps.push(`In Discord: 🏭 Industry → pick the copy → <b>Build</b>. The station fee is ${fmt(b.fee)} Cr, and it takes about ${hrs(b.minutes)}.`);
+  steps.push(`In Discord: 🏭 Industry → pick the copy → <b>Build</b>. The fee there is shown in the list (${fmt(b.base_fee)} Cr before your standing discount), and it takes about ${hrs(b.minutes)}.`);
   steps.push("The product appears in that station's storage when it's done (🏭 Industry shows your jobs).");
   if (b.capital) steps.push("🏰 Titans can't be built at NPC stations: build at your own Citadel or Fortress with a Manufacturing Array.");
   return steps;
@@ -115,38 +115,33 @@ function plan(b) {
   return `<div class="plan">
     <h3 style="font-size:20px">${esc(b.name)} ${b.qty > 1 ? `<span class="muted">· ×${b.qty} per run</span>` : ""}</h3>
     <div class="facts" style="margin-top:6px">
-      <div class="fact"><div class="k">Where it is</div><div class="v" style="font-size:15px">${b.aboard ? "🚀 Your hold" : `📍 ${esc(b.at)}`}</div></div>
       <div class="fact"><div class="k">Materials ≈</div><div class="v">${fmt(b.value)} Cr</div></div>
-      <div class="fact"><div class="k">Job fee</div><div class="v">${fmt(b.fee)} Cr</div></div>
+      <div class="fact"><div class="k">Base job fee</div><div class="v">${fmt(b.base_fee)} Cr</div></div>
       <div class="fact"><div class="k">Build time</div><div class="v">${hrs(b.minutes)}</div></div>
       ${b.kind === "bpc" ? `<div class="fact"><div class="k">Runs left</div><div class="v">${b.runs}</div></div>` : ""}
     </div>
     ${b.needs ? `<p class="warn" style="font-size:13px">🔒 Needs ${esc(b.needs)} (Industry, 🛠️ Profession board).</p>` : ""}
     <div class="cols" style="margin-top:16px">
       <div><h3>🧱 Materials per run <span class="muted" style="font-weight:600">(your research and skills included)</span></h3>
-        <table><tr><th>Material</th><th class="num">Need</th><th class="num">At ${b.aboard ? "—" : "its station"}</th><th class="num">≈ Cr</th></tr>
+        <table><tr><th>Material</th><th class="num">Need</th><th class="num">You have</th><th class="num">≈ Cr</th></tr>
         ${b.mats.map(m => `<tr><td>${esc(m.name)}${m.buyable ? "" : ` <span class="muted" title="Not sold outright: mine it, refine it or place a buy order">⛏️</span>`}</td>
           <td class="num">${fmt(m.qty)}</td><td class="num ${m.have >= m.qty ? "good" : ""}">${m.have ? fmt(m.have) : ""}</td>
           <td class="num muted">${fmt(m.qty * m.price)}</td></tr>`).join("")}</table>
         <p class="muted" style="font-size:12px">⛏️ = not sold outright: mine or refine it, or place a buy order.</p></div>
-      <div><h3>🏭 Where you can build it <span class="muted" style="font-weight:600">(cost to you: fee + buying what you don't have there)</span></h3>
-        <div class="scroll"><table><tr><th>Station</th><th class="num">Jumps</th><th class="num">Buy mats</th><th class="num">Total ≈</th></tr>
-        ${b.stations.map(p => `<tr class="${p === best ? "cheap" : ""}"><td><b>${esc(p.name)}</b>${p.bp_here ? " 📍" : ""}${p === best ? " 💚" : ""}
-            <div class="muted" style="font-size:12px">${esc(p.system)} · <span class="${secClass(p.sec)}">${esc(p.sec_label)}</span>${p.market ? "" : " · no market"}
+      <div><h3>🏭 Where you can build it <span class="muted" style="font-weight:600">(cost to you: fee after standing discount + buying what you don't have there)</span></h3>
+        <div class="scroll"><table><tr><th>Station</th><th class="num">Jumps</th><th class="num">Fee</th><th class="num">Buy mats</th><th class="num">Total ≈</th></tr>
+        ${b.stations.map(p => `<tr class="${p === best ? "cheap" : ""}"><td><b>${esc(p.name)}</b>${p.here ? " 📍" : ""}${p === best ? " 💚" : ""}
+            <div class="muted" style="font-size:12px">${esc(p.system)} · <span class="${secClass(p.sec)}">${esc(p.sec_label)}</span> · ${esc(p.owner)}${p.market ? "" : " · no market"}
             ${p.unsold.length ? `<br>⛏️ bring: ${p.unsold.map(esc).join(", ")}` : ""}</div></td>
           <td class="num">${p.jumps == null ? "—" : p.jumps === 0 ? "here" : p.jumps}</td>
+          <td class="num">${fmt(p.fee)}${p.discount ? `<div class="good" style="font-size:11px">−${p.discount}%</div>` : ""}</td>
           <td class="num">${fmt(p.buy)}${p.unsold_value ? `<div class="muted" style="font-size:11px">+ ${fmt(p.unsold_value)} ⛏️</div>` : ""}</td>
           <td class="num"><b>${fmt(p.total)}</b></td></tr>`).join("")}</table></div>
-        <p class="muted" style="font-size:12px">📍 where the blueprint is now · 💚 cheapest with everything for sale · prices are today's and move over time.</p>
-        ${b.docked_here && !b.busy ? `<button class="btn" onclick="carry(${b.uid})">🚀 Carry this blueprint in my hold</button>` : ""}</div>
+        <p class="muted" style="font-size:12px">📍 where you're docked · −% your standing discount on the fee · 💚 cheapest with everything for sale · prices are today's and move over time.</p>
+</div>
     </div>
     <h3 style="margin-top:18px">🗒️ How to build it</h3><ol class="steps">${howTo(b).map(s => `<li>${s}</li>`).join("")}</ol>
   </div>`;
-}
-
-async function carry(uid) {
-  if (!confirm("Carry this blueprint in your hold? It's stored at the next station you dock at, and lost if your ship is destroyed before then.")) return;
-  await act({ do: "carry_bp", uid }, reload);
 }
 
 async function reload() {
@@ -199,7 +194,7 @@ function detail() {
     <div class="facts">
       <div class="fact"><div class="k">Blueprint</div><div class="v">${b.price ? fmt(b.price) + " Cr" : "Not sold"}</div></div>
       <div class="fact"><div class="k">Build time</div><div class="v">${b.minutes >= 60 ? fmt(b.minutes / 60, 1) + " h" : b.minutes + " min"}</div></div>
-      <div class="fact"><div class="k">Job fee</div><div class="v">${fmt(b.fee)} Cr</div></div>
+      <div class="fact"><div class="k">Base job fee</div><div class="v">${fmt(b.base_fee)} Cr</div></div>
       <div class="fact"><div class="k">Materials ≈</div><div class="v">${fmt(matCost)} Cr</div></div>
       <div class="fact"><div class="k">You</div><div class="v">${D.owned.includes(b.id) ? "✅ own it" : "—"}</div></div>
     </div>

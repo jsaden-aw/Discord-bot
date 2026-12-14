@@ -228,7 +228,6 @@ ACTIONS = {
     "style": lambda c, b, db: _style(c, str(b.get("style") or "")),
     "store": lambda c, b, db: U.store_cargo(c, _item(b.get("item")) or None),
     "load": lambda c, b, db: U.load_cargo(c, _item(b.get("item")) or None),
-    "carry_bp": lambda c, b, db: U.carry_bp(c, b.get("uid")),
 }
 
 
@@ -294,12 +293,16 @@ def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool
 
 
 def blueprints(db, c) -> list[dict]:
-    """Each blueprint you own: what it takes, where it is, where you could build it and what that costs you."""
+    """Each blueprint you own: what it takes, where you could build it and what that costs you there (job fee after
+    your standing discount, plus buying the materials you don't already have at that station)."""
     from game.data import BLUEPRINTS, STATIONS, SYSTEMS
     now = time.time()
     me = c.location if c.location in SYSTEMS else None
     industry = [st for st in STATIONS.values() if "industry" in st.get("services", []) and not st.get("player")
                 and st.get("system") in SYSTEMS]
+    on_hand = dict(c.cargo)
+    for m, n in (c.stash.get(c.docked, {}) if c.docked else {}).items():
+        on_hand[m] = on_hand.get(m, 0) + n
     out = []
     for b in c.bps:
         bp = BLUEPRINTS.get(b["bp"])
@@ -307,33 +310,30 @@ def blueprints(db, c) -> list[dict]:
             continue
         kind, pid, qty = bp["makes"]
         mats = U.job_mats(c, b["bp"], b.get("lvl") or 0)
-        at = STATIONS.get(b.get("at") or "")
-        here_box = c.stash.get(b.get("at") or "", {})
         value = sum(COMMODITIES[m]["price"] * n for m, n in mats.items() if m in COMMODITIES)
         places = []
         for st in industry:
             cost = _build_cost_at(c, db, st, mats, now, here=c.docked == st["id"])
+            fee = U.job_fee(c, bp["fee"], st)
             places.append({"id": st["id"], "name": st["name"], "system": SYSTEMS[st["system"]]["name"],
                            "sec": round(SYSTEMS[st["system"]]["sec"], 1),
                            "sec_label": U.sec_label(SYSTEMS[st["system"]]["sec"]),
-                           "market": "market" in st["services"], "fee": bp["fee"], **cost,
-                           "total": bp["fee"] + cost["buy"] + cost["unsold_value"], "jumps": _jumps(me, st["system"]),
-                           "bp_jumps": _jumps(at["system"], st["system"]) if at else None,
-                           "bp_here": bool(at) and st["id"] == at["id"]})
+                           "owner": FACTIONS[st["owner"]]["name"] if st.get("owner") in FACTIONS else "Independent",
+                           "discount": round(U.fee_discount(c, st) * 100),
+                           "market": "market" in st["services"], "fee": fee, **cost,
+                           "total": fee + cost["buy"] + cost["unsold_value"], "jumps": _jumps(me, st["system"]),
+                           "here": c.docked == st["id"]})
         places.sort(key=lambda p: (len(p["unsold"]), p["total"], p["jumps"] if p["jumps"] is not None else 99))
         show = places[:SHOW_STATIONS]
-        if at and not any(p["bp_here"] for p in show):
-            show += [p for p in places if p["bp_here"]]
+        if c.docked and not any(p["here"] for p in show):
+            show += [p for p in places if p["here"]]
         need = bp.get("needs")
         made = HULLS.get(pid) if kind == "hull" else None
         out.append({
             "uid": b["uid"], "bp": b["bp"], "name": U.product_name(b["bp"]), "kind": b["kind"],
             "runs": b.get("runs"), "lvl": b.get("lvl") or 0, "qty": qty, "busy": U.bp_busy(c, b["uid"]),
-            "at": at["name"] if at else None, "at_id": at["id"] if at else None,
-            "at_system": SYSTEMS[at["system"]]["name"] if at else None,
-            "aboard": not at, "docked_here": bool(at) and c.docked == at["id"],
-            "minutes": round(U.job_minutes(c, b["bp"], b.get("lvl") or 0)), "fee": bp["fee"],
-            "mats": [{"id": m, "name": COMMODITIES[m]["name"], "qty": n, "have": here_box.get(m, 0),
+            "minutes": round(U.job_minutes(c, b["bp"], b.get("lvl") or 0)), "base_fee": bp["fee"],
+            "mats": [{"id": m, "name": COMMODITIES[m]["name"], "qty": n, "have": on_hand.get(m, 0),
                       "price": COMMODITIES[m]["price"], "buyable": U.can_buy(m)}
                      for m, n in sorted(mats.items(), key=lambda kv: -COMMODITIES[kv[0]]["price"] * kv[1])],
             "value": round(value),
@@ -341,7 +341,7 @@ def blueprints(db, c) -> list[dict]:
             "capital": bool(made and made.get("size", 1) >= 5),
             "stations": show,
         })
-    out.sort(key=lambda x: (x["aboard"], x["at"] or "", x["name"]))
+    out.sort(key=lambda x: (x["kind"] != "bpc", x["name"]))
     return out
 
 

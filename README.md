@@ -194,8 +194,8 @@ gives lasts a week on that browser (and survives bot restarts).
   fight stats change.
 - 👥 **Crew:** hire crew, train them on their Crew board by clicking nodes, and give them ship posts.
 - 🏭 **Crafting:** "Your blueprints" at the top lists every blueprint you own. Tap one for its materials (with prices),
-  where it's stored, the cheapest stations to build at (fee plus buying what you don't have there), and step-by-step
-  build instructions. You can also load a blueprint into your hold to carry it to a cheaper station.
+  the cheapest stations to build at (job fee after your standing discount, plus buying what you don't have there), and step-by-step
+  build instructions. Blueprints have no location: use them at any industry office.
 - Also: the Skill, License and Profession boards (click to unlock), the Star map, your profile, the ship catalog,
   trade routes, crafting, structures and leaderboards.
 - Every action runs the same game code as the Discord buttons (`web/play.py`). Flying, fighting and the rest are still

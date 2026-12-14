@@ -95,7 +95,7 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   it survives in a wreck (2 hours, lootable by anyone). No ships left: a free Calder Skiff. You wake up at the
   station where your clone is (move it for free at any cloning bay).
 - **Class combos:** 28 pair titles and 56 trio titles for the class licenses you hold (`data/class_combos.json`).
-- **Industry:** blueprints are bought once; each job takes minerals from your hold, a station fee and
+- **Industry:** blueprints have no location (owned, usable at any industry office, never lost with a ship). Job fees, copy, research and invention fees drop 5% per standing point with the station's owner (up to 50%, plus home-territory and Trade Delegation extras). Blueprints are bought once; each job takes minerals from your hold, a station fee and
   time, and delivers gear, supplies, ship parts, trade goods or whole hulls.
 - **Ships** (`data/ships.json`): T1 hulls anyone can fly: Rustwing (story), Mule (hauler), Prospector
   (mining barge), Lancer (combat), Wayfinder (explorer). Industrial tiers (License board node, sold

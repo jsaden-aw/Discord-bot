@@ -405,10 +405,10 @@ def test_industry_job_consumes_materials_and_delivers():
     dock_at(c, "aurel_exchange")
     assert U.buy_blueprint(c, "bp_med_gel")[0]
     bpo = c.bps[-1]
-    assert bpo["kind"] == "bpo" and bpo["at"] == "aurel_exchange"
+    assert bpo["kind"] == "bpo" and bpo["at"] is None  # blueprints have no location
     assert "copy it first" in U.start_job(c, bpo["uid"], NOW)[1]  # originals can't build
     bpc = _copy(c, "bp_med_gel")
-    assert bpc["runs"] == U.copy_runs("bp_med_gel") and bpc["at"] == "aurel_exchange"
+    assert bpc["runs"] == U.copy_runs("bp_med_gel") and bpc["at"] is None
     assert not U.start_job(c, bpc["uid"], NOW)[0]  # no materials yet
     c.cargo = {"tritan": 12}
     c.stash["aurel_exchange"] = {"pyron": 4}  # station storage counts too
@@ -432,7 +432,7 @@ def test_copies_run_out_and_originals_stay_put():
     assert U.start_job(c, bpc["uid"], NOW)[0] and bpc not in c.bps  # used up
     bpo = next(b for b in c.bps if b["kind"] == "bpo")
     dock_at(c, "kessra_complex")
-    assert "stored at" in U.start_copy(c, bpo["uid"], NOW)[1]
+    assert U.start_copy(c, bpo["uid"], NOW)[0]  # originals work at any industry office
 
 
 def test_advanced_blueprints_need_the_industry_node():
@@ -2019,8 +2019,8 @@ def test_old_saves_move_into_station_storage():
     c.load_state(state)
     home = c.docked
     assert U.stored(c, home, "shield_booster") == 2 and not c.parts and not c.blueprints
-    assert {b["bp"]: (b["kind"], b["lvl"], b["at"]) for b in c.bps} == {"bp_med_gel": ("bpo", 2, home),
-                                                                        "bp_mule": ("bpo", 0, home)}
+    assert {b["bp"]: (b["kind"], b["lvl"], b["at"]) for b in c.bps} == {"bp_med_gel": ("bpo", 2, None),
+                                                                        "bp_mule": ("bpo", 0, None)}
     assert c.ships[1]["at"] == home and "at" not in c.ships[0]
     U.collect_jobs(c, NOW + 120)
     assert c.bps[0]["lvl"] == 3 and [s["hull"] for s in c.ships] == ["rustwing", "mule", "mule"]
@@ -2059,18 +2059,15 @@ def test_blueprints_drop_better_in_harder_places():
     assert U.bp_tier("bp_aegis_throne") == 5 and U.bp_tier("bp_med_gel") == 1
 
 
-def test_dropped_blueprints_ride_aboard_until_you_dock():
+def test_dropped_blueprints_are_yours_anywhere_and_survive_your_ship():
     c = pilot(12, ship=True)
     in_space(c, "teshra", "station:port_calder")
     note = U.grant_blueprint(c, ("bp_med_gel", "bpc", 3))
-    assert "aboard" in note and c.bps[-1]["at"] is None
-    ok, msg = U.dock(c)
-    assert ok and c.bps[-1]["at"] == "port_calder" and "went into storage" in msg
+    assert "any industry office" in note and c.bps[-1]["at"] is None
     in_space(c, "kessra")
     U.grant_blueprint(c, ("bp_mule", "bpo", None))
     lost, _ = U.die(c, NOW, random.Random(1))
-    assert lost["bps"] == 1 and [b["bp"] for b in c.bps] == ["bp_med_gel"]  # went down with the ship
-    assert "blueprint" in U.death_note(c, lost)
+    assert not lost.get("bps") and sorted(b["bp"] for b in c.bps) == ["bp_med_gel", "bp_mule"]
 
 
 def test_security_missions_point_the_way_and_show_up_in_the_warp_list(tmp_path):
@@ -2168,7 +2165,7 @@ def test_listings_expire_back_into_storage_and_can_be_cancelled(tmp_path):
     assert ok and bpo not in a.bps
     x = db.listings_of(a.user_id)[0]
     assert X.demand_class("bp", "bp_mule") is None  # blueprints: players only
-    assert X.cancel(db, a, x["id"], NOW)[0] and a.bps[-1]["bp"] == "bp_mule" and a.bps[-1]["at"] == "aurel_exchange"
+    assert X.cancel(db, a, x["id"], NOW)[0] and a.bps[-1]["bp"] == "bp_mule" and a.bps[-1]["at"] is None
 
 
 def test_ships_sell_parked_and_arrive_parked(tmp_path):
@@ -4177,3 +4174,24 @@ def test_low_sec_offices_post_levels_4_to_9_and_7_plus_fly_in_null_sec():
         assert SEC.fight_level(m) >= SEC.ENEMY_LEVEL[m["level"]]
     pay = {m["level"]: m["credits"] for m in board}
     assert pay[9] > pay[7] > pay[6] > pay[4]
+
+
+def test_blueprints_have_no_location_and_fees_drop_with_standing():
+    from game.data import STATIONS
+    c = pilot(10, ship=True, gold=100_000)
+    dock_at(c, "halcyon_bastion")
+    U.grant_blueprint(c, ("bp_fuel_blocks", "bpc", 3), shout=False)
+    b = c.bps[-1]
+    assert b["at"] is None
+    st = STATIONS["halcyon_bastion"]
+    owner = st["owner"]
+    base = U.job_fee(c, 1000, st)
+    c.standing[owner] = 6.0
+    assert U.job_fee(c, 1000, st) <= base * 0.75  # 5% off per standing point
+    c.standing[owner] = 50.0
+    assert U.job_fee(c, 1000, st) >= 400  # capped (50% + small extras)
+    # usable at another station, and not lost with the ship
+    other = next(s for s, v in STATIONS.items() if s != "halcyon_bastion" and "industry" in v.get("services", [])
+                 and not v.get("player"))
+    dock_at(c, other)
+    assert b in U.bps_here(c)
