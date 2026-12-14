@@ -79,8 +79,13 @@ function render() {
 // ---------------------------------------------------------------- your blueprints
 const hrs = m => m >= 60 ? `${fmt(m / 60, 1)} h` : `${m} min`;
 
+let MINE = null, MINE_ERR = "";
 function mine() {
-  const M = D.mine || [];
+  if (MINE === null) {
+    $("mine").innerHTML = `<h2>📜 Your blueprints</h2><div class="sub">${MINE_ERR ? esc(MINE_ERR) : "Working out your build plans…"}</div>`;
+    return;
+  }
+  const M = MINE;
   if (!M.length) {
     $("mine").innerHTML = `<h2>📜 Your blueprints</h2><div class="sub">You don't own any yet. Buy originals at an
       🏭 Industry office, or find them in ship fights, hacking sites and derelicts.</div>`;
@@ -144,9 +149,13 @@ function plan(b) {
   </div>`;
 }
 
-async function reload() {
-  const j = await loadJSON("/api/crafting", "🌐 Browser");
-  if (j) { D = j; mine(); }
+async function loadMine() {
+  try {
+    const r = await fetch("/api/myblueprints", { credentials: "same-origin" });
+    const j = await r.json();
+    MINE = j.mine; MINE_ERR = j.error || (r.ok ? "" : "Couldn't load your blueprints.");
+  } catch (e) { MINE = null; MINE_ERR = "Couldn't load your blueprints. Reload the page to try again."; }
+  if ($("mine")) mine();
 }
 
 function matches(b) {
@@ -194,7 +203,7 @@ function detail() {
     <div class="facts">
       <div class="fact"><div class="k">Blueprint</div><div class="v">${b.price ? fmt(b.price) + " Cr" : "Not sold"}</div></div>
       <div class="fact"><div class="k">Build time</div><div class="v">${b.minutes >= 60 ? fmt(b.minutes / 60, 1) + " h" : b.minutes + " min"}</div></div>
-      <div class="fact"><div class="k">Base job fee</div><div class="v">${fmt(b.base_fee)} Cr</div></div>
+      <div class="fact"><div class="k">Base job fee</div><div class="v">${fmt(b.fee)} Cr</div></div>
       <div class="fact"><div class="k">Materials ≈</div><div class="v">${fmt(matCost)} Cr</div></div>
       <div class="fact"><div class="k">You</div><div class="v">${D.owned.includes(b.id) ? "✅ own it" : "—"}</div></div>
     </div>
@@ -218,6 +227,7 @@ document.addEventListener("click", e => {
 loadJSON("/api/crafting", "🏭 Industry → 🌐 Crafting tree").then(j => {
   if (!j) return;
   D = j; sel = (D.blueprints.find(b => D.owned.includes(b.id)) || D.blueprints[0]).id; render();
+  loadMine();
 });
 </script>
 </body>

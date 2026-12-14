@@ -269,7 +269,7 @@ def _jumps(a: str | None, b: str) -> int | None:
     return None if path is None else len(path)
 
 
-def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool) -> dict:
+def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool, asks: dict | None = None) -> dict:
     """What building at this station costs you: the fee plus buying what you don't already have there."""
     from game import market as M
     have_box = dict(c.stash.get(st["id"], {}))
@@ -284,7 +284,13 @@ def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool
             continue
         missing += 1
         if "market" in st["services"] and U.can_buy(m) and M.traded(m):
-            unit = M.ask(st["system"], m, now, db.book.get(st["system"], m, now)) * (1 - U.perk(c, "broker")) * (1 - disc)
+            key = (st["system"], m)
+            if asks is None or key not in asks:  # market prices are slow to work out: once per system and item
+                price = M.ask(st["system"], m, now, db.book.get(st["system"], m, now))
+                if asks is None:
+                    asks = {}
+                asks[key] = price
+            unit = asks[key] * (1 - U.perk(c, "broker")) * (1 - disc)
             buy += unit * short
         else:  # ore, gas, moon materials: mined, or bought with a buy order; valued at the usual price
             unsold.append(COMMODITIES[m]["name"])
@@ -303,7 +309,7 @@ def blueprints(db, c) -> list[dict]:
     on_hand = dict(c.cargo)
     for m, n in (c.stash.get(c.docked, {}) if c.docked else {}).items():
         on_hand[m] = on_hand.get(m, 0) + n
-    out = []
+    out, asks = [], {}
     for b in c.bps:
         bp = BLUEPRINTS.get(b["bp"])
         if not bp:
@@ -313,7 +319,7 @@ def blueprints(db, c) -> list[dict]:
         value = sum(COMMODITIES[m]["price"] * n for m, n in mats.items() if m in COMMODITIES)
         places = []
         for st in industry:
-            cost = _build_cost_at(c, db, st, mats, now, here=c.docked == st["id"])
+            cost = _build_cost_at(c, db, st, mats, now, here=c.docked == st["id"], asks=asks)
             fee = U.job_fee(c, bp["fee"], st)
             places.append({"id": st["id"], "name": st["name"], "system": SYSTEMS[st["system"]]["name"],
                            "sec": round(SYSTEMS[st["system"]]["sec"], 1),

@@ -326,9 +326,20 @@ class WebServer:
         from game.webdata import crafting
         data = crafting()
         data["owned"] = sorted({b["bp"] for b in c.bps})
-        from web import play as P
-        data["mine"] = P.blueprints(self.db, c)
         return web.json_response(data)
+
+    async def my_blueprints(self, request: web.Request) -> web.Response:
+        """Your blueprints with build plans (Crafting page, loaded after the tree so a slow or failed plan never
+        blocks the page)."""
+        c, err = self._char(request)
+        if err:
+            return err
+        from web import play as P
+        try:
+            return web.json_response({"mine": P.blueprints(self.db, c)})
+        except Exception:  # noqa: BLE001 - show the tree anyway, and log what went wrong
+            log.exception("Blueprint planner failed for %s", c.user_id)
+            return web.json_response({"mine": None, "error": "Couldn't work out your build plans right now."})
 
     async def pins_state(self, request: web.Request) -> web.Response:
         c, err = self._char(request)
@@ -411,6 +422,7 @@ class WebServer:
             web.get("/leaders", self._page("leaders.html")),
             web.get("/api/trade", self.trade_state),
             web.get("/api/crafting", self.crafting_state),
+            web.get("/api/myblueprints", self.my_blueprints),
             web.get("/api/map_pins", self.pins_state),
             web.get("/api/structures", self.structures_state),
             web.get("/api/leaders", self.leaders_state),

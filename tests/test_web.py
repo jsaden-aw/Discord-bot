@@ -190,6 +190,8 @@ def test_crafting_lists_owned_blueprints_with_a_build_plan(tmp_path):
             U.grant_blueprint(c, ("bp_fuel_blocks", "bpc", 3), shout=False)
             db.save(c)
             d = await (await client.get("/api/crafting")).json()
+            assert "bp_fuel_blocks" in d["owned"]
+            d = await (await client.get("/api/myblueprints")).json()
             bp = next(b for b in d["mine"] if b["bp"] == "bp_fuel_blocks")
             assert bp["runs"] == 3 and bp["mats"] and bp["base_fee"] > 0
             assert bp["stations"] and all(s["total"] >= s["fee"] for s in bp["stations"])
