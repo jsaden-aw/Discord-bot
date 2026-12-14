@@ -465,6 +465,371 @@
    "wardrobe": 4,
    "base_price": 4000,
    "crafted": true
+  },
+  "reaver_cleaver": {
+   "name": "Reaver Cleaver",
+   "slot": "weapon",
+   "price": 440,
+   "stats": {
+    "str": 65,
+    "crit": 5,
+    "critdmg": 10
+   },
+   "color": [
+    220,
+    70,
+    60
+   ],
+   "icon": "blade",
+   "description": "A ship's hull-cutter with a handle welded on. The Reavers call it a negotiation.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "needle_pistol": {
+   "name": "Needle Pistol",
+   "slot": "weapon",
+   "price": 440,
+   "stats": {
+    "str": 55,
+    "acc": 8,
+    "spd": 1
+   },
+   "color": [
+    170,
+    200,
+    230
+   ],
+   "icon": "pistol",
+   "description": "Fires slivers of tungsten faster than you can blink. Smugglers love the quiet.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "ion_wand": {
+   "name": "Ion Wand",
+   "slot": "weapon",
+   "price": 440,
+   "stats": {
+    "mag": 65,
+    "acc": 5
+   },
+   "color": [
+    110,
+    200,
+    255
+   ],
+   "icon": "spike",
+   "description": "A maintenance probe somebody overclocked. It arcs if you look at it wrong.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "concord_carbine": {
+   "name": "Concord Carbine",
+   "slot": "weapon",
+   "price": 1200,
+   "stats": {
+    "str": 100,
+    "acc": 8,
+    "crit": 4
+   },
+   "color": [
+    110,
+    170,
+    255
+   ],
+   "icon": "rifle",
+   "description": "Marine-issue, serial intact. Somebody is very unhappy it's missing.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "pyre_brand": {
+   "name": "Pyre Brand",
+   "slot": "weapon",
+   "price": 1200,
+   "stats": {
+    "str": 95,
+    "critdmg": 25,
+    "hp": 150
+   },
+   "color": [
+    240,
+    120,
+    60
+   ],
+   "icon": "blade",
+   "description": "A Covenant ritual blade that never quite cools. Wounds from it smell of incense.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "storm_coil": {
+   "name": "Storm Coil",
+   "slot": "weapon",
+   "price": 1200,
+   "stats": {
+    "mag": 100,
+    "crit": 5,
+    "res": 8
+   },
+   "color": [
+    120,
+    240,
+    210
+   ],
+   "icon": "emitter",
+   "description": "A Compact field generator, turned around to face the enemy.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "rail_lance": {
+   "name": "Rail Lance",
+   "slot": "weapon",
+   "price": 3000,
+   "stats": {
+    "str": 140,
+    "acc": 10,
+    "critdmg": 20,
+    "spd": -1
+   },
+   "color": [
+    200,
+    210,
+    230
+   ],
+   "icon": "cannon",
+   "description": "A man-portable mass driver. The recoil is a lifestyle choice.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "sleeper_scepter": {
+   "name": "Sleeper Scepter",
+   "slot": "weapon",
+   "price": 3000,
+   "stats": {
+    "mag": 140,
+    "acc": 8,
+    "res": 12
+   },
+   "color": [
+    140,
+    240,
+    255
+   ],
+   "icon": "spike",
+   "description": "Sleeper glass grown around a light that has never gone out.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "brood_talon": {
+   "name": "Brood Talon",
+   "slot": "weapon",
+   "price": 8000,
+   "stats": {
+    "str": 190,
+    "crit": 8,
+    "critdmg": 30
+   },
+   "color": [
+    120,
+    230,
+    90
+   ],
+   "icon": "blade",
+   "description": "Torn from a Brood Queen's foreleg and sharpened on its own carapace.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  },
+  "voidglass_staff": {
+   "name": "Voidglass Staff",
+   "slot": "weapon",
+   "price": 8000,
+   "stats": {
+    "mag": 190,
+    "crit": 6,
+    "spd": 1
+   },
+   "color": [
+    170,
+    120,
+    255
+   ],
+   "icon": "emitter",
+   "description": "Deep-wormhole glass that bends light, and occasionally the people near it.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  },
+  "scrap_mail": {
+   "name": "Scrap Mail",
+   "slot": "armor",
+   "price": 440,
+   "stats": {
+    "hp": 450,
+    "def": 45
+   },
+   "color": [
+    170,
+    160,
+    140
+   ],
+   "icon": "vest",
+   "description": "Hull plate, cable ties and optimism. Better than it looks.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "smuggler_coat": {
+   "name": "Smuggler's Coat",
+   "slot": "armor",
+   "price": 440,
+   "stats": {
+    "hp": 250,
+    "def": 25,
+    "eva": 8,
+    "spd": 1
+   },
+   "color": [
+    120,
+    100,
+    80
+   ],
+   "icon": "jacket",
+   "description": "Long, dark and full of hidden pockets. Some of them stop bullets.",
+   "wardrobe": 1,
+   "base_price": 220,
+   "crafted": true
+  },
+  "marine_carapace": {
+   "name": "Marine Carapace",
+   "slot": "armor",
+   "price": 1200,
+   "stats": {
+    "hp": 700,
+    "def": 75,
+    "res": 8
+   },
+   "color": [
+    110,
+    170,
+    255
+   ],
+   "icon": "plate",
+   "description": "Concord marine armor, the paint scraped off. Still remembers its drills.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "veil_suit": {
+   "name": "Veil Suit",
+   "slot": "armor",
+   "price": 1200,
+   "stats": {
+    "hp": 400,
+    "def": 40,
+    "eva": 12,
+    "spd": 1
+   },
+   "color": [
+    140,
+    140,
+    190
+   ],
+   "icon": "weave",
+   "description": "Light-bending weave. People tend to aim slightly to your left.",
+   "wardrobe": 2,
+   "base_price": 600,
+   "crafted": true
+  },
+  "sleeper_shell": {
+   "name": "Sleeper Shell",
+   "slot": "armor",
+   "price": 3000,
+   "stats": {
+    "hp": 1000,
+    "def": 105,
+    "res": 15
+   },
+   "color": [
+    140,
+    240,
+    255
+   ],
+   "icon": "plate",
+   "description": "Plates of Sleeper glass that knit back together between fights.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "phase_harness": {
+   "name": "Phase Harness",
+   "slot": "armor",
+   "price": 3000,
+   "stats": {
+    "hp": 650,
+    "def": 60,
+    "eva": 15,
+    "spd": 1,
+    "mag": 30
+   },
+   "color": [
+    190,
+    120,
+    255
+   ],
+   "icon": "weave",
+   "description": "A rig of phase emitters strapped over a flight suit. Mostly here.",
+   "wardrobe": 3,
+   "base_price": 1500,
+   "crafted": true
+  },
+  "hive_plate": {
+   "name": "Hive Plate",
+   "slot": "armor",
+   "price": 8000,
+   "stats": {
+    "hp": 1400,
+    "def": 145,
+    "res": 20,
+    "str": 30
+   },
+   "color": [
+    120,
+    230,
+    90
+   ],
+   "icon": "plate",
+   "description": "Xeno chitin, layered like the queen's own. It's still warm.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
+  },
+  "warden_aegis": {
+   "name": "Warden Aegis",
+   "slot": "armor",
+   "price": 8000,
+   "stats": {
+    "hp": 1000,
+    "def": 110,
+    "res": 25,
+    "eva": 10
+   },
+   "color": [
+    230,
+    200,
+    110
+   ],
+   "icon": "vest",
+   "description": "Old-empire ceremonial armor, found in a vault no map remembers.",
+   "wardrobe": 4,
+   "base_price": 4000,
+   "crafted": true
   }
  },
  "blueprints": {
@@ -822,6 +1187,323 @@
    "makes": [
     "item",
     "hive_stalkers",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_reaver_cleaver": {
+   "makes": [
+    "item",
+    "reaver_cleaver",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_needle_pistol": {
+   "makes": [
+    "item",
+    "needle_pistol",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_ion_wand": {
+   "makes": [
+    "item",
+    "ion_wand",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_concord_carbine": {
+   "makes": [
+    "item",
+    "concord_carbine",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_pyre_brand": {
+   "makes": [
+    "item",
+    "pyre_brand",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_storm_coil": {
+   "makes": [
+    "item",
+    "storm_coil",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_rail_lance": {
+   "makes": [
+    "item",
+    "rail_lance",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_sleeper_scepter": {
+   "makes": [
+    "item",
+    "sleeper_scepter",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_brood_talon": {
+   "makes": [
+    "item",
+    "brood_talon",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_voidglass_staff": {
+   "makes": [
+    "item",
+    "voidglass_staff",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_scrap_mail": {
+   "makes": [
+    "item",
+    "scrap_mail",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_smuggler_coat": {
+   "makes": [
+    "item",
+    "smuggler_coat",
+    1
+   ],
+   "price": 660,
+   "minutes": 20,
+   "fee": 10,
+   "mats": {
+    "tritan": 40,
+    "pyron": 15
+   },
+   "drop_only": true,
+   "wardrobe": 1
+  },
+  "bp_marine_carapace": {
+   "makes": [
+    "item",
+    "marine_carapace",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_veil_suit": {
+   "makes": [
+    "item",
+    "veil_suit",
+    1
+   ],
+   "price": 1800,
+   "minutes": 30,
+   "fee": 20,
+   "mats": {
+    "tritan": 60,
+    "pyron": 30,
+    "mexal": 10
+   },
+   "drop_only": true,
+   "wardrobe": 2
+  },
+  "bp_sleeper_shell": {
+   "makes": [
+    "item",
+    "sleeper_shell",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_phase_harness": {
+   "makes": [
+    "item",
+    "phase_harness",
+    1
+   ],
+   "price": 4500,
+   "minutes": 40,
+   "fee": 30,
+   "mats": {
+    "pyron": 50,
+    "mexal": 25,
+    "isogen": 10,
+    "salvaged_parts": 5
+   },
+   "drop_only": true,
+   "wardrobe": 3,
+   "needs": "bp_tier2"
+  },
+  "bp_hive_plate": {
+   "makes": [
+    "item",
+    "hive_plate",
+    1
+   ],
+   "price": 12000,
+   "minutes": 50,
+   "fee": 40,
+   "mats": {
+    "mexal": 40,
+    "isogen": 20,
+    "xeno_tissue": 12,
+    "zydrine": 5
+   },
+   "drop_only": true,
+   "wardrobe": 4,
+   "needs": "bp_tier2"
+  },
+  "bp_warden_aegis": {
+   "makes": [
+    "item",
+    "warden_aegis",
     1
    ],
    "price": 12000,

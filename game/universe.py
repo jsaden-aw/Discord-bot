@@ -1139,6 +1139,8 @@ def lose_ship(c, now: float, rng: random.Random) -> tuple[dict, dict | None]:
     if aboard:  # blueprints you hadn't docked with yet go down with the ship
         out["bps"] = len(aboard)
         c.bps = [b for b in c.bps if b.get("at") is not None]
+    if c.flags.pop("aboard_parts", None):  # so do modules found in fights you hadn't docked with
+        out["parts"] = True
     if insured(ship, now):
         out["insurance"] = insurance(ship)[1]
         c.gold += out["insurance"]
@@ -1800,6 +1802,11 @@ def dock(c) -> tuple[bool, str]:
         b["at"] = st["id"]
     stored_note = (f" 📜 {len(aboard)} blueprint{'s' if len(aboard) != 1 else ''} from your hold "
                    "went into storage here.") if aboard else ""
+    parts = c.flags.pop("aboard_parts", None) or {}
+    for pid, n in parts.items():  # 🔧 modules found in fights
+        store_add(c, st["id"], pid, n)
+    if parts:
+        stored_note += f" 🔧 {sum(parts.values())} module{'s' if sum(parts.values()) != 1 else ''} you found went into storage here."
     who = f"{st['player_name']}'s structure" if st.get("pos_id") else owner_name(st["owner"])
     from .relichunt import deliver  # relic hunts are handed in where they were posted
     handed = "".join("\n" + x for x in deliver(c))
@@ -2577,6 +2584,31 @@ def roll_structure_plan(site: dict | None, rng: random.Random) -> tuple[str, str
     return bp_id, "bpc", rng.randint(1, max(1, copy_runs(bp_id)))
 
 
+T2_DROP = 0.01  # chance per pilot per won ship fight of a random Tech II module
+
+
+def t2_modules() -> list[str]:
+    """Every Tech II module (the parts invented Tech II blueprints make)."""
+    return sorted({bp["makes"][1] for bp in BLUEPRINTS.values()
+                   if bp.get("invented_from") and bp["makes"][0] == "part" and bp["makes"][1] in PARTS})
+
+
+def roll_t2_module(c, rng: random.Random, chance: float = T2_DROP) -> str:
+    """A won ship fight may drop a Tech II module: into storage if docked, else aboard until you dock (lost with the
+    ship). Returns a line for the player ("" for nothing)."""
+    if rng.random() >= chance:
+        return ""
+    pid = rng.choice(t2_modules())
+    if c.docked:
+        store_add(c, c.docked, pid, 1)
+        where = "stored here"
+    else:
+        held = c.flags.setdefault("aboard_parts", {})
+        held[pid] = held.get(pid, 0) + 1
+        where = "aboard: it's stored at the next station you dock at"
+    return f"🌟🔧 **Tech II module found: {PARTS[pid]['name']}!** It's {where}."
+
+
 def grant_blueprint(c, drop: tuple[str, str, int | None]) -> str:
     """Puts a dropped blueprint aboard your ship (stored when you dock). Returns a line for the player."""
     bp_id, kind, runs = drop
@@ -2864,6 +2896,26 @@ def roll_loot(enemy_ids: list[str], rng: random.Random) -> dict[str, int]:
             if rng.random() < chance:
                 loot[item] = loot.get(item, 0) + rng.randint(lo, hi)
     return loot
+
+
+# 🏴‍☠️ Lawless-space loot: fights in low-sec and null-sec also drop goods found nowhere else, worth far more than
+# high-sec salvage. Alloys and wreckage refine into minerals (worth more refined); isotopes and black boxes sell.
+# item: (chance per enemy, lo, hi). Null-sec drops both tables; wormholes have their own Sleeper loot.
+BAND_LOOT = {"low": {"plundered_alloys": (0.6, 4, 10), "contraband_isotopes": (0.25, 1, 3)},
+             "null": {"capital_wreckage": (0.5, 3, 8), "black_box_cores": (0.2, 1, 3)}}
+
+
+def band_loot(c, enemies: int, rng: random.Random) -> dict[str, int]:
+    """Extra drops for a won fight in low-sec or null-sec space."""
+    band = sec_band(system(c))
+    tables = [BAND_LOOT["low"]] + ([BAND_LOOT["null"]] if band == "null" else []) if band in ("low", "null") else []
+    out: dict[str, int] = {}
+    for table in tables:
+        for item, (chance, lo, hi) in table.items():
+            for _ in range(enemies):
+                if rng.random() < chance:
+                    out[item] = out.get(item, 0) + rng.randint(lo, hi)
+    return out
 
 
 SALVAGE_PP_CR = 1500  # Salvaging PP: one per this much salvage recovered

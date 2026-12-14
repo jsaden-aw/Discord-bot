@@ -192,6 +192,10 @@ def relic_board_screen(c, note: str | None = None) -> dict:
         items.append(NavSelect("relic_drop", [discord.SelectOption(
             label=f"Drop: {h['relic']}"[:100], value=h["id"], emoji="🗑️") for h in mine][:25],
             placeholder="Drop a hunt…", row=1))
+    lines += ["", f"🏺 **Relic Marks: {RH.marks(c)}** (every relic you deliver pays marks too: "
+                  f"{RH.MARKS[1]} / {RH.MARKS[2]} / {RH.MARKS[3]} by signal). Trade {RH.MARK_PRICE} at the "
+                  "Collector's Exchange for a Tech II blueprint copy."]
+    items.append(NavButton("relic_shop", label="Collector's Exchange", emoji="🏺", row=2))
     items.append(NavButton("mlog", label="Mission log", emoji="📜", row=2))
     items.append(NavButton("hub", label="Back", emoji="⬅️", row=2))
     return embed_screen("🧭 Relic hunts", "\n".join(lines), nav_view(*items), "\n".join(filter(None, [note, *gone])) or None,
@@ -216,6 +220,41 @@ def dig_screen(c, hunt_id: str, note: str | None = None) -> dict:
              NavButton("rdig_go", f"{hunt_id}.brace", label="Brace", emoji="🪵", style=discord.ButtonStyle.success),
              NavButton("hub", label="Step away", emoji="⬅️", row=1)]
     return embed_screen("🧭 Relic extraction", "\n".join(lines), nav_view(*items), note, TEAL)
+
+
+def relic_shop_screen(c, note: str | None = None) -> dict:
+    from game.data import invent_runs
+    plans = RH.exchange_plans()
+    lines = ["The collectors keep a vault of Tech II blueprint copies, and they only take Relic Marks. A copy from "
+             f"here has twice the runs an invented one does ({invent_runs(plans[0]) * RH.MARK_RUNS} for modules "
+             "and charges, 2 for rigs). You can't buy Tech II blueprints anywhere else: otherwise they come from "
+             "🧪 invention or rare drops.", "",
+             f"🏺 You have **{RH.marks(c)} Relic Marks** · each copy costs **{RH.MARK_PRICE}**."]
+    items: list[discord.ui.Item] = []
+    if c.docked:
+        for row, chunk in enumerate((plans[:25], plans[25:50])):
+            if chunk:
+                items.append(NavSelect("relic_buy", [discord.SelectOption(
+                    label=U.product_name(b)[:100], value=b, emoji="📄",
+                    description=f"{invent_runs(b) * RH.MARK_RUNS} runs · {RH.MARK_PRICE} marks") for b in chunk],
+                    placeholder="Trade marks for a Tech II copy…" if not row else "More Tech II copies…", row=row))
+    else:
+        lines.append("Dock at a station to trade.")
+    items.append(NavButton("relics", label="Relic hunts", emoji="🧭", row=2))
+    items.append(NavButton("hub", label="Back", emoji="⬅️", row=2))
+    return embed_screen("🏺 Collector's Exchange", "\n".join(lines), nav_view(*items), note, TEAL)
+
+
+@action("relic_shop")
+async def _relic_shop(interaction, arg):
+    from cogs.station import with_char
+    await with_char(interaction, relic_shop_screen)
+
+
+@action("relic_buy")
+async def _relic_buy(interaction, arg):
+    from cogs.station import act
+    await act(interaction, lambda c: RH.buy_plan(c, arg), relic_shop_screen)
 
 
 @action("relics")

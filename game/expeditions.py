@@ -50,8 +50,10 @@ STATION_NAMES = {"small": ["Abandoned Outpost", "Dark Relay Post"], "medium": ["
                                                                               "Silent Refinery Platform"],
                  "large": ["Dead Orbital Citadel", "Forsaken Sleeper Spire"]}
 LOOT = {"high": [("salvaged_parts", 4, 12), ("data_cores", 1, 2)],
-        "low": [("salvaged_parts", 6, 16), ("reaver_tags", 2, 5), ("data_cores", 1, 3)],
-        "null": [("reaver_tags", 3, 8), ("data_cores", 2, 4), ("neural_lattice", 1, 2)],
+        "low": [("salvaged_parts", 6, 16), ("reaver_tags", 2, 5), ("data_cores", 1, 3), ("plundered_alloys", 4, 12),
+                ("contraband_isotopes", 1, 3)],
+        "null": [("reaver_tags", 3, 8), ("data_cores", 2, 4), ("neural_lattice", 1, 2), ("capital_wreckage", 3, 8),
+                 ("black_box_cores", 1, 2)],
         "j": [("sleeper_relics", 1, 3), ("neural_lattice", 1, 3), ("data_cores", 2, 5)]}
 SUPPLY_FIND = ["med_gel", "med_gel", "trauma_kit", "purge_shot"]
 

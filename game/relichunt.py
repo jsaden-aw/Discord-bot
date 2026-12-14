@@ -217,13 +217,48 @@ def dig(c, hunt_id: str, how: str, rng: random.Random | None = None) -> tuple[bo
     return True, "\n".join(lines)
 
 
+# 🏺 Relic Marks: collectors also pay in marks, good at any relic board's Collector's Exchange for Tech II blueprint
+# copies (the only way to buy one: otherwise they come from invention or rare drops).
+MARKS = {1: 2, 2: 5, 3: 10}  # per relic delivered, by signal tier
+MARK_PRICE = 20  # marks for one Tech II blueprint copy
+MARK_RUNS = 2  # × the runs an invented copy has (modules and charges: 4 runs, rigs: 2)
+
+
+def marks(c) -> int:
+    return c.flags.get("relic_marks", 0)
+
+
+def exchange_plans() -> list[str]:
+    """Tech II blueprints the Collector's Exchange sells, by name."""
+    from .data import BLUEPRINTS
+    from . import universe as U
+    return sorted((b for b, v in BLUEPRINTS.items() if v.get("invented_from")), key=lambda b: U.product_name(b))
+
+
+def buy_plan(c, bp_id: str) -> tuple[bool, str]:
+    """Trade MARK_PRICE Relic Marks for a Tech II blueprint copy."""
+    from .data import invent_runs
+    if not c.docked:
+        return False, "Dock at a station to use the Collector's Exchange."
+    if bp_id not in exchange_plans():
+        return False, "The collectors don't trade that."
+    if marks(c) < MARK_PRICE:
+        return False, f"That takes **{MARK_PRICE} Relic Marks** (you have {marks(c)}). Deliver relics to earn more."
+    c.flags["relic_marks"] = marks(c) - MARK_PRICE
+    line = U.grant_blueprint(c, (bp_id, "bpc", invent_runs(bp_id) * MARK_RUNS))
+    return True, f"🏺 **-{MARK_PRICE} Relic Marks** ({marks(c)} left).\n{line}"
+
+
 def deliver(c) -> list[str]:
     """Hand in recovered relics at this station."""
     out = []
     for h in [x for x in active(c) if x.get("has") and x["station"] == c.docked]:
         c.gold += h["pay"]
+        mk = MARKS[h["tier"]]
+        c.flags["relic_marks"] = marks(c) + mk
         c.flags["relics"] = [x for x in active(c) if x["id"] != h["id"]]
-        out.append(f"🏺 You hand the **{h['relic']}** to {h['who']}: **+{h['pay']:,} Cr**."
+        out.append(f"🏺 You hand the **{h['relic']}** to {h['who']}: **+{h['pay']:,} Cr** and **+{mk} Relic Marks** "
+                   f"({marks(c)}: spend them at the 🏺 Collector's Exchange on the relic board)."
                    + earn_pp(c, "exploration", 2.0 * h["tier"]))
     return out
 

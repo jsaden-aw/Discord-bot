@@ -343,3 +343,10 @@ alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never 
 - Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Spend it on any crew member: ranks cost 100×n, and every 500 XP spent is a crew level.
 - On foot: crew fill empty party slots (real players first; with too many, the highest-level crew go). A crew member has 30% of your HP/ATK/TECH/DEF plus their level and training, and your abilities. Each crew member in a fight makes the enemy group 15% bigger. Not in Juno's chapters or ship fights.
 - On your ship: each crew member can hold one post (one per post): Gunner, Engineer, Pilot, Scanner, Quartermaster. Post ranks add License-board-style perks; crew level makes them up to 76% stronger.
+
+## 💰 Loot extras
+- Ship fights: 1% per pilot per win for a random Tech II module or rig (`universe.roll_t2_module`); found in space it rides aboard until you dock and is lost with the ship.
+- Hacking: cracking a core pays 5-10k Cr (5% chance of a 50k jackpot) × the band's pay (low ×2, null and wormholes ×3) (`minigames.hack_credits`).
+- Relic hunts pay 🏺 Relic Marks (2 / 5 / 10 by tier). The Collector's Exchange on any relic board trades 20 marks for a Tech II blueprint copy with twice an invented copy's runs (`relichunt.buy_plan`). Otherwise Tech II blueprints come only from invention, rare drops and story rewards.
+- On foot: the wardrobe drop (1% blueprint, 0.4% piece per pilot per win) also holds 18 rare weapons and body armors (`tools/gen_wardrobe.py` ARMORY).
+- Low-sec fights and derelicts drop Plundered Alloys (refine into Tritan to Isogen) and Contraband Isotopes; null-sec adds Capital Wreckage (refines into Mexal to Zydrine) and Black Box Cores (`universe.BAND_LOOT`).

@@ -29,6 +29,10 @@
   "reaver_tags":      {"name": "Reaver Tags",      "cat": "salvage", "price": 60,  "vol": 0.1, "color": [230, 80, 80]},
   "sleeper_relics":   {"name": "Sleeper Relics",   "cat": "salvage", "price": 260, "vol": 1, "color": [90, 230, 210]},
   "neural_lattice":   {"name": "Neural Lattice",   "cat": "salvage", "price": 180, "vol": 0.5, "color": [255, 120, 220]},
+  "plundered_alloys": {"name": "Plundered Alloys", "cat": "salvage", "price": 120, "vol": 1, "color": [200, 170, 120], "refine": {"tritan": 400, "pyron": 200, "mexal": 100, "isogen": 20}, "band": "low"},
+  "contraband_isotopes": {"name": "Contraband Isotopes", "cat": "salvage", "price": 320, "vol": 0.5, "color": [180, 255, 120], "band": "low"},
+  "capital_wreckage": {"name": "Capital Wreckage", "cat": "salvage", "price": 400, "vol": 2, "color": [150, 140, 170], "refine": {"mexal": 300, "isogen": 200, "nocturne": 100, "zydrine": 40}, "band": "null"},
+  "black_box_cores":  {"name": "Black Box Cores",  "cat": "salvage", "price": 950, "vol": 0.1, "color": [255, 200, 80], "band": "null"},
   "sealed_crates":    {"name": "Sealed Crates",    "cat": "freight", "price": 0,   "vol": 1, "color": [200, 170, 110]},
 
   "lunar_silicates":  {"name": "Lunar Silicates",  "cat": "moon", "price": 20,  "vol": 1, "color": [200, 200, 215]},

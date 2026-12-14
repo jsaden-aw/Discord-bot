@@ -272,6 +272,20 @@ def mine(c, i: int, rng: random.Random) -> tuple[bool, str]:
 MINING_PRACTICE_CR = 20_000  # Mining rank: a point of practice per this much ore mined (at most 3 a run)
 
 
+HACK_CR = (5_000, 10_000)  # credits found in a cracked core, in high-sec...
+HACK_JACKPOT = (0.05, 50_000)  # ...or, this often, a jackpot. Both × the system's band pay (low ×2, null and wormholes ×3)
+
+
+def hack_credits(c, rng: random.Random) -> str:
+    """Credits from a cracked core. Returns a line for the player."""
+    mult = U.band_pay(U.system(c))
+    jackpot = rng.random() < HACK_JACKPOT[0]
+    cr = round((HACK_JACKPOT[1] if jackpot else rng.randint(*HACK_CR)) * mult, -2)
+    c.gold += cr
+    return (f"🎰💰 **JACKPOT!** The core held a dormant corporate account: **{cr:,} Cr** transferred."
+            if jackpot else f"💰 The core held account codes: **{cr:,} Cr** transferred.")
+
+
 def _payout(c, g: dict, kind: str) -> str:
     """Bank what the game earned (hack loot into the hold; mined ore is already there) and profession XP."""
     if kind == "hack":
@@ -280,6 +294,8 @@ def _payout(c, g: dict, kind: str) -> str:
         text = U.take_loot(c, loot) if loot else "Nothing recovered."
         found = U.roll_blueprint(U.area_level(c), random.Random(), U.BP_DROP_HACK[bool(g.get("cracked"))])
         plans = "\n" + U.grant_blueprint(c, found) if found else ""
+        if g.get("cracked"):  # 💰 a cracked core spills its account codes
+            plans += "\n" + hack_credits(c, random.Random())
         rank = practice(c, "hacking", 2.0 if g.get("cracked") else 0.5)  # rank, never PP
         return "\n" + text + plans + rank
     ore = COMMODITIES[g["ore"]]

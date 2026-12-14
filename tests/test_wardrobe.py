@@ -25,7 +25,7 @@ def test_wardrobe_data_is_sound():
     rare = [i for i, it in ITEMS.items() if it.get("wardrobe")]
     assert len(rare) >= 20
     assert all(BLUEPRINTS[f"bp_{i}"].get("drop_only") for i in rare)
-    assert {ITEMS[i]["slot"] for i in rare} == {"head", "hands", "feet"}
+    assert {ITEMS[i]["slot"] for i in rare} == {"head", "hands", "feet", "weapon", "armor"}
 
 
 def test_better_pieces_need_tougher_enemies():
