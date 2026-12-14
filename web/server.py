@@ -324,8 +324,8 @@ class WebServer:
         if err:
             return err
         from game.webdata import crafting
-        data = crafting()
-        data["owned"] = sorted({b["bp"] for b in c.bps})
+        from web import play as P
+        data = dict(crafting(), owned=sorted({b["bp"] for b in c.bps}), outputs=P.outputs())
         return web.json_response(data)
 
     async def my_blueprints(self, request: web.Request) -> web.Response:

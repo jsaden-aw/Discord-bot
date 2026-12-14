@@ -38,6 +38,10 @@
   .ore { margin: 6px 0 0 62px; font-size: 12px; color: var(--muted); }
   .uses { margin-top: 20px; }
   .mine { padding: 18px 20px; margin-top: 16px; }
+  .out { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(110,231,183,.07); border: 1px solid rgba(110,231,183,.3); }
+  .out .k { font-size: 11px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .out .nm { font-size: 17px; font-weight: 800; margin-top: 2px; } .out .d { color: #cfd6f5; font-size: 14px; margin-top: 4px; line-height: 1.45; }
+  .out .f { color: var(--good); font-size: 13px; margin-top: 6px; } .out .w { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .mine h2 { margin: 0 0 4px; font-size: 20px; } .mine .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
   .bpcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
   .bpc { padding: 11px 13px; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
@@ -98,7 +102,7 @@ function mine() {
       const col = x.kind === "bpo" ? [124, 140, 255] : [110, 231, 183];
       return `<div class="bpc ${x.uid === mySel ? "on" : ""}" data-uid="${x.uid}" style="--hue:${rgb(col)}">
         <b>${esc(x.name)}<span class="kind" style="color:${rgb(col)}">${x.kind === "bpo" ? "ORIGINAL" : `COPY · ${x.runs} run${x.runs === 1 ? "" : "s"}`}</span></b>
-        <small>${x.kind === "bpo" ? "copy it to build" : `builds ${x.qty > 1 ? `${x.qty} ` : ""}per run`}${x.lvl ? ` · 🔬 level ${x.lvl}` : ""}${x.busy ? " · ⏳ in a lab job" : ""}</small></div>`;
+        <small>${x.kind === "bpo" ? "copy it to build" : `makes ${x.qty} per run`}${x.lvl ? ` · 🔬 level ${x.lvl}` : ""}${x.busy ? " · ⏳ in a lab job" : ""}</small></div>`;
     }).join("")}</div>${b ? plan(b) : ""}`;
 }
 
@@ -115,6 +119,15 @@ function howTo(b) {
   return steps;
 }
 
+function outCard(o) {
+  if (!o) return "";
+  return `<div class="out"><div class="k">🎁 It makes</div>
+    <div class="nm">${o.qty > 1 ? `${o.qty}× ` : ""}${esc(o.name)} <span class="muted">· ${esc(o.what)}</span></div>
+    ${o.desc ? `<div class="d">${esc(o.desc)}</div>` : ""}
+    ${o.facts.filter(Boolean).length ? `<div class="f">${o.facts.filter(Boolean).map(esc).join(" · ")}</div>` : ""}
+    ${o.worth ? `<div class="w">Worth about <b>${fmt(o.worth)} Cr</b>${o.qty > 1 ? " each" : ""}</div>` : ""}</div>`;
+}
+
 function plan(b) {
   const best = b.stations.reduce((m, p) => !p.unsold.length && (m == null || p.total < m.total) ? p : m, null);
   return `<div class="plan">
@@ -126,6 +139,7 @@ function plan(b) {
       ${b.kind === "bpc" ? `<div class="fact"><div class="k">Runs left</div><div class="v">${b.runs}</div></div>` : ""}
     </div>
     ${b.needs ? `<p class="warn" style="font-size:13px">🔒 Needs ${esc(b.needs)} (Industry, 🛠️ Profession board).</p>` : ""}
+    ${outCard(b.output)}
     <div class="cols" style="margin-top:16px">
       <div><h3>🧱 Materials per run <span class="muted" style="font-weight:600">(your research and skills included)</span></h3>
         <table><tr><th>Material</th><th class="num">Need</th><th class="num">You have</th><th class="num">≈ Cr</th></tr>
@@ -210,6 +224,7 @@ function detail() {
     ${b.t2 ? `<p class="muted" style="font-size:13px;margin-top:12px">🧪 Tech II: not sold. Invent a Tech II copy from a Tech I copy and Data Cores, then build it with Advanced Industry.</p>` : ""}
     ${b.t3 ? `<p class="muted" style="font-size:13px;margin-top:12px">🌀 Tech III: not sold and can't be invented. Copies drop only in the deepest fights (enemy level 23+); build with Advanced Industry.</p>` : ""}
     ${b.needs ? `<p class="muted" style="font-size:13px">🔒 Needs an Industry node on the Industry profession board.</p>` : ""}
+    ${outCard((D.outputs || {})[b.id])}
     <div class="tree"><div class="root" style="--hue:${rgb(b.color)}"><span class="dot" style="background:${rgb(b.color)}"></span>${esc(b.name)}</div>
       <div class="kids">${Object.entries(b.mats).sort((x, y) => y[1] * (D.materials[y[0]]?.price || 0) - x[1] * (D.materials[x[0]]?.price || 0))
         .map(([m, n]) => matBlock(m, n)).join("") || `<div class="muted" style="padding:12px">No materials.</div>`}</div></div>`;

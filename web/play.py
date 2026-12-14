@@ -298,6 +298,53 @@ def _build_cost_at(c, db, st: dict, mats: dict[str, int], now: float, here: bool
     return {"buy": round(buy), "unsold": unsold, "missing": missing, "unsold_value": round(unsold_value)}
 
 
+SLOT_NAMES = {"high": "High-slot module", "mid": "Mid-slot module", "low": "Low-slot module", "charge": "Charge",
+              "rig": "Rig", "weapon": "Hand weapon", "armor": "Body armor", "head": "Headgear", "hands": "Gloves",
+              "feet": "Boots", "supply": "Supply"}
+
+
+def _output(bp: dict) -> dict:
+    """What a blueprint makes, for the Crafting page: name, kind, what it does and what it's worth."""
+    from game import exchange as X
+    from game.data import ITEMS
+    from game.shop_art import item_text
+    kind, pid, qty = bp["makes"]
+    out = {"kind": kind, "id": pid, "qty": qty, "facts": []}
+    if kind == "part":
+        p = PARTS[pid]
+        out.update(name=p["name"], what=SLOT_NAMES.get(U.part_slot(pid), "Module"), desc=p.get("desc", ""))
+        if p.get("license"):
+            out["facts"].append(f"Needs the {p['license'].replace('_', ' ')} license to fit")
+        worth = X.value("part", pid)
+    elif kind == "item":
+        it = ITEMS[pid]
+        out.update(name=it["name"], what=SLOT_NAMES.get(it["slot"], "Gear"), desc=it.get("description", ""))
+        if item_text(pid):
+            out["facts"].append(item_text(pid))
+        worth = X.value("item", pid)
+    elif kind == "hull":
+        h = HULLS[pid]
+        out.update(name=h["name"], what=h["class"], desc=h.get("desc", ""))
+        sl = h.get("slots", {})
+        out["facts"] += [f"Fight level {U.hull_level(pid)}", f"Cargo {h['cargo']:,} m³",
+                         " · ".join(f"{sl[k]} {k}" for k in ("high", "mid", "low", "rig") if sl.get(k))]
+        worth = X.value("ship", pid)
+    else:
+        g = COMMODITIES[pid]
+        out.update(name=g["name"], what=g["cat"].replace("_", " ").capitalize(), desc=g.get("desc", ""))
+        out["facts"].append(f"{g['vol']} m³ each")
+        worth = g["price"]
+    out["worth"] = round(worth or 0)
+    return out
+
+
+@lru_cache(maxsize=1)
+def outputs() -> dict:
+    """What every blueprint makes (the Crafting tree shows it for any blueprint you pick)."""
+    from game.data import BLUEPRINTS
+    return {k: _output(b) for k, b in BLUEPRINTS.items()}
+
+
 def blueprints(db, c) -> list[dict]:
     """Each blueprint you own: what it takes, where you could build it and what that costs you there (job fee after
     your standing discount, plus buying the materials you don't already have at that station)."""
@@ -345,6 +392,7 @@ def blueprints(db, c) -> list[dict]:
             "value": round(value),
             "needs": NEEDS_NODE.get(need, need) if need and not U.perk(c, need) else None,
             "capital": bool(made and made.get("size", 1) >= 5),
+            "output": _output(bp),
             "stations": show,
         })
     out.sort(key=lambda x: (x["kind"] != "bpc", x["name"]))

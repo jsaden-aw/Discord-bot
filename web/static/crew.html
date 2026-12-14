@@ -129,8 +129,13 @@ function nodeCard(m) {
 }
 
 function draw() {
-  if (!D.members.length) {
-    $("main").innerHTML = statusBar(D) + header() + `<div class="panel sect"><div class="empty">No crew yet.</div></div>`;
+  if (!D.members.length) {  // no crew yet: preview the board so players know what's coming
+    const m = { id: 0, name: "?", color: [150, 160, 200], ranks: {}, open: {} };
+    const n = D.board.nodes[nodeSel];
+    $("main").innerHTML = statusBar(D) + header() + `<div class="panel sect"><h2>🗺️ The Crew board <span>every crew member gets their own</span></h2>
+      <p class="muted" style="font-size:14px">You don't have any crew yet${D.can_hire ? ": hire one above" : `. Your first crew member joins in the 👥 <b>Hands on Deck</b> story (talk to Hollis Brandt at Port Calder after Juno's Last Run)`}.
+      Then they appear here with their own copy of this board, and you train them by tapping its nodes with crew XP.</p>
+      ${boardSVG(m)}${n ? `<div class="card"><h3>${esc(D.board.regions[n.region].emoji)} ${esc(n.name)}</h3><p>${esc(n.desc)}</p></div>` : ""}</div>`;
     return;
   }
   if (!D.members.some(m => m.id === sel)) sel = D.members[0].id;
