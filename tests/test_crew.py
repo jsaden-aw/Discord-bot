@@ -8,6 +8,7 @@ from game.character import Character
 def pilot(level=10, uid=1):
     c = Character.new(uid, f"P{uid}", "gunner")
     c.level, c.gold = level, 100_000
+    c.flags["crew_charter"] = True  # as if they'd finished Hands on Deck
     return c
 
 
@@ -86,3 +87,19 @@ def test_crew_screens_build():
     assert len(s["embed"].description) < 4000
     for item in s["view"].children:
         assert len(getattr(item, "options", [])) <= 25
+
+
+def test_hiring_needs_the_story_and_the_story_gives_crew():
+    from game import quests as Q
+    c = Character.new(9, "New", "gunner")
+    c.gold = 100_000
+    assert not CREW.hire(c)[0] and "Hands on Deck" in CREW.hire(c)[1]
+    arc = Q.ARCS["crew"]
+    assert 10 <= len(arc["steps"]) <= 15
+    assert any(s.get("reward", {}).get("crew") for s in arc["steps"])
+    note = Q.pay(c, {"crew": 1}, "crew")
+    assert len(CREW.members(c)) == 1 and "signs on" in note and c.gold == 100_000
+    Q.pay(c, arc["reward"], "crew")
+    assert CREW.can_hire(c)
+    before = c.gold
+    assert CREW.hire(c)[0] and c.gold == before - CREW.HIRE_COST[1]

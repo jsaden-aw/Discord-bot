@@ -31,7 +31,10 @@ def crew_screen(c, note: str | None = None) -> dict:
              f"Whenever you earn SP, LP or PP, **{CREW.XP_SHARE:.0%} extra** goes into your crew XP pool. Spend it "
              "on any crew member's training.", "",
              f"🎓 **Crew XP: {CREW.pool(c):,}**", ""]
-    if not ms:
+    if not ms and not CREW.can_hire(c):
+        lines.append("You have no crew yet. Your first one joins you in the 👥 **Hands on Deck** story: talk to "
+                     "**Hollis Brandt** at Port Calder (after Juno's Last Run).")
+    elif not ms:
         lines.append("You have no crew yet. Hire someone at any station.")
     for m in ms:
         nxt = CREW.next_level_in(m)
@@ -42,7 +45,13 @@ def crew_screen(c, note: str | None = None) -> dict:
         opts = [discord.SelectOption(label=m["name"], value=str(m["id"]), description=CREW.describe(m)[:100], emoji="👤")
                 for m in ms]
         items.append(NavSelect("crew_open", opts, placeholder="Open a crew member…", row=0))
-    if cost is not None:
+    if cost is not None and not CREW.can_hire(c):
+        from game import quests as Q
+        lines.append("-# 🔒 Hiring more crew opens when you finish 👥 **Hands on Deck** (Hollis Brandt, Port Calder).")
+        items.append(NavButton("quest", CREW.QUEST, label="Hands on Deck (story)", emoji="📖", row=1,
+                               style=discord.ButtonStyle.success if Q.state(c, CREW.QUEST) else
+                               discord.ButtonStyle.secondary))
+    elif cost is not None:
         items.append(NavButton("crew_hire", label=f"Hire crew ({cost:,} Cr)", emoji="➕", row=1,
                                style=discord.ButtonStyle.success, disabled=not c.docked or c.gold < cost))
         if not c.docked:

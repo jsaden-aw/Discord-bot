@@ -16,7 +16,7 @@ import random
 
 XP_SHARE = 0.2  # crew XP earned on top of every SP, LP and PP you earn
 MAX_CREW = 3  # a full party on foot is you plus three
-HIRE_COST = (2_000, 15_000, 60_000)  # credits for your 1st, 2nd and 3rd crew member
+HIRE_COST = (2_000, 15_000, 60_000)  # credits to hire with 0, 1 or 2 crew (the first one joins free in the story)
 MAX_RANK = 5
 RANK_COST = 100  # rank n costs RANK_COST * n crew XP (100, 200, 300, 400, 500)
 XP_PER_LEVEL = 500  # a crew member's level: 1 + crew XP spent on them / this
@@ -86,30 +86,48 @@ def rank(m: dict, node: str) -> int:
     return int(m.get("ranks", {}).get(node, 0))
 
 
+QUEST = "crew"  # the 👥 Hands on Deck story: your first crew member joins in it, and finishing it lets you hire
+
+
+def can_hire(c) -> bool:
+    return bool(c.flags.get("crew_charter"))
+
+
 def hire_cost(c) -> int | None:
     n = len(members(c))
     return HIRE_COST[n] if n < MAX_CREW else None
 
 
 def hire(c, rng: random.Random | None = None) -> tuple[bool, str]:
-    rng = rng or random.Random()
     cost = hire_cost(c)
     if cost is None:
         return False, f"Your crew is full ({MAX_CREW})."
+    if not can_hire(c):
+        return False, ("Finish the 👥 **Hands on Deck** story first (Hollis Brandt, Port Calder): the hiring hall "
+                       "has to vouch for you.")
     if not c.docked:
         return False, "Dock at a station to hire crew."
     if c.gold < cost:
         return False, f"Hiring costs **{cost:,} Cr**; you have {c.gold:,}."
+    c.gold -= cost
+    ok, msg = join(c, rng)
+    return ok, msg.replace("signs on", f"signs on for {cost:,} Cr")
+
+
+def join(c, rng: random.Random | None = None) -> tuple[bool, str]:
+    """Someone joins your crew, free (a quest reward). False if the crew is full."""
+    rng = rng or random.Random()
+    if len(members(c)) >= MAX_CREW:
+        return False, f"Your crew is already full ({MAX_CREW}), so they wish you well and stay on the docks."
     d = data(c)
     taken = {m["name"] for m in d["members"]}
     name = next(n for n in (f"{rng.choice(FIRST)} {rng.choice(LAST)}" for _ in range(50)) if n not in taken)
-    c.gold -= cost
     used = [m.get("look") for m in d["members"]]
     look = rng.choice([x for x in LOOKS if x not in used] or LOOKS)
     m = {"id": d["next"], "name": name, "look": look, "post": None, "spent": 0, "ranks": {}}
     d["next"] += 1
     d["members"].append(m)
-    return True, (f"👥 **{name}** signs on for {cost:,} Cr. They'll fight beside you on foot; give them a 🚀 ship post "
+    return True, (f"👥 **{name}** signs on. They'll fight beside you on foot; give them a 🚀 ship post "
                   "and train them with crew XP.")
 
 

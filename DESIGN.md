@@ -330,7 +330,7 @@ Every arc has a giver: you start it by docking at the giver's station, and the j
 alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never does worse than a duo.
 
 ## Crew (🧑 Character → 👥 Crew)
-- Hire up to 3 NPC crew at any station (2k, 15k, 60k Cr). They never die.
+- Up to 3 NPC crew. The first joins free in the 👥 Hands on Deck story (`data/quests/crew.json`, Hollis Brandt at Port Calder, after Juno); finishing it gives a hiring charter (`flags.crew_charter`), and then you hire the rest at any station (15k, then 60k Cr). They never die.
 - Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Spend it on any crew member: ranks cost 100×n, and every 500 XP spent is a crew level.
 - On foot: crew fill empty party slots (real players first; with too many, the highest-level crew go). A crew member has 30% of your HP/ATK/TECH/DEF plus their level and training, and your abilities. Each crew member in a fight makes the enemy group 15% bigger. Not in Juno's chapters or ship fights.
 - On your ship: each crew member can hold one post (one per post): Gunner, Engineer, Pilot, Scanner, Quartermaster. Post ranks add License-board-style perks; crew level makes them up to 76% stronger.

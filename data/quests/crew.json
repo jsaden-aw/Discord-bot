@@ -1,0 +1,26 @@
+{
+  "id": "crew",
+  "name": "Hands on Deck",
+  "emoji": "👥",
+  "group": "story",
+  "order": 2,
+  "giver": {"name": "Hollis Brandt, hiring boss on the Port Calder docks", "station": "port_calder"},
+  "unlock": {"after": "juno"},
+  "blurb": "Port Calder's hiring hall is empty. A press gang called the Grey Tally has been dragging dockhands off the decks and selling them as crew to whoever pays. Hollis Brandt runs the hall, and she says a captain with a ship and a gun is exactly who she needs.",
+  "reward": {"sp": 1200, "lp": 300, "cr": 15000, "crew_unlock": true, "title": "Crew Boss"},
+  "outro": "Hollis stamps a hiring charter and slides it across the counter. \"The hall vouches for you now. Anyone who signs on with you signs on proper: paid, fed and coming home.\" Outside, a line of spacers is already forming.",
+  "steps": [
+    {"title": "The Hiring Hall", "text": "Hollis Brandt's hiring hall smells of coffee and old paperwork, and nobody is in it. \"Three shifts gone this month,\" she says. \"The Grey Tally take them off the cargo decks at night: a sack, a stunner, and the next morning they're crew on some pirate tub. There's a Tally crew working the lower decks right now. Go and show them the door.\"", "goal": {"type": "talk"}, "reward": {"sp": 60}},
+    {"title": "Press Gang", "text": "The Tally have three dockhands zip-tied behind a stack of crates on the lower cargo deck. They weren't expecting anyone to come looking.", "goal": {"type": "fight_foot", "station": "port_calder", "name": "Grey Tally press gang", "level": 3, "enemies": ["space_pirate", "scrap_drone"]}, "reward": {"sp": 150, "cr": 1500}},
+    {"title": "A Volunteer", "text": "One of the dockhands you cut loose follows you back to the hall, rubbing her wrists. \"I've been hauling crates for ten years,\" she says. \"I'd rather haul them for someone who comes looking.\" Hollis signs the papers. Your first crew member: open 🧑 Character → 👥 Crew to meet them.", "goal": {"type": "talk"}, "reward": {"crew": 1}},
+    {"title": "First Job Together", "text": "Claim jumpers have taken over a shaft at the Deepcut Dig Site in Verity and the miners want them gone. Take your new crewmate: crew fill the empty slots in any fight on foot, and they're stronger the more you train them.", "goal": {"type": "fight_foot", "station": "verity_dig", "name": "Dig-site claim jumpers", "level": 4, "enemies": ["space_pirate", "acid_crawler"]}, "reward": {"sp": 200, "cr": 2500}},
+    {"title": "Papers, Please", "text": "The Concord likes its paperwork. Register your crew at the Customs Post in Teshra before somebody mistakes them for Tally cargo.", "goal": {"type": "dock", "station": "teshra_customs"}, "reward": {"cr": 2000}},
+    {"title": "Ship Posts", "text": "The customs officer flips through your forms. \"Gunner, engineer, pilot, scanner, quartermaster,\" she reads. \"Pick one.\" Every crew member can hold one post aboard your ship, and each post helps: damage, tank, evasion, scanning or cargo. Give yours a post on the 👥 Crew screen, and spend crew XP to train it: it builds up whenever you earn SP, LP or PP.", "goal": {"type": "talk"}, "reward": {"sp": 100}},
+    {"title": "The Tally's Cutter", "text": "Customs has a ping on a Tally cutter loitering in Teshra, waiting for its next delivery. Go and make it wait somewhere else.", "goal": {"type": "fight_ship", "system": "teshra", "name": "Grey Tally cutter", "level": 3, "pool": ["reaver_scout", "scav_raider"]}, "reward": {"lp": 120, "cr": 2500}},
+    {"title": "Following the Tally", "text": "The cutter's nav log has one other stop in it: Kessra, the smelter system. Fly there.", "goal": {"type": "visit", "system": "kessra"}, "reward": {"cr": 1500}},
+    {"title": "Earning Their Keep", "text": "Nobody in Kessra talks to strangers, but they talk to miners. Work a belt for a while: put your crewmate on the ⛏️ quartermaster post if you want more ore for the effort, and listen to the comms chatter.", "goal": {"type": "practice", "prof": "mining", "amount": 1}, "reward": {"pp": 60, "cr": 2500}},
+    {"title": "The Holding Pens", "text": "The chatter says it plainly: the Tally keep their catch in an old slag hall at the Independent Smelters until a buyer comes. Go in on foot and bring everyone out.", "goal": {"type": "fight_foot", "station": "kessra_smelters", "name": "Grey Tally holding pens", "level": 7, "toughness": 1.2, "enemies": ["space_pirate", "acid_crawler", "war_mech"], "boss": "war_mech"}, "reward": {"sp": 300, "cr": 4000}},
+    {"title": "Freed Hands", "text": "Twenty-two spacers walk out of the slag hall blinking. Most want to go home. A few want to know if you're hiring. Word travels fast on the docks: the captain who broke the Tally takes care of their crew.", "goal": {"type": "talk"}, "reward": {"sp": 150}},
+    {"title": "The Charter", "text": "Fly back to Port Calder. Hollis has something for you.", "goal": {"type": "dock", "station": "port_calder"}, "reward": {"cr": 3000}}
+  ]
+}

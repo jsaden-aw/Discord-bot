@@ -359,6 +359,14 @@ def pay(c, r: dict, arc_id: str | None = None) -> str:
         parts.append(f"🚀 a **{ship['name']}** ({HULLS[hull]['class']}), parked at {where}")
         if HULLS[hull].get("quest"):
             parts.append("🔓 it's now for sale at shipyards, if you ever lose it")
+    if r.get("crew"):  # 👥 someone joins your crew, free
+        from . import crew as CREW
+        for _ in range(r["crew"]):
+            ok, msg = CREW.join(c)
+            parts.append(msg if ok else f"👥 {msg}")
+    if r.get("crew_unlock"):
+        c.flags["crew_charter"] = True
+        parts.append("📜 a hiring charter: you can now hire more 👥 crew at any station")
     if r.get("title"):
         titles = c.flags.setdefault("titles", [])
         if r["title"] not in titles:

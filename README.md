@@ -66,7 +66,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 📖 **Story & quests**: 16 arcs of 10-15 steps (WREN, each faction, alien threats, every profession), each
      ending with a unique ship you can rebuy afterwards. Steps finish by themselves when you arrive, dock or do the
      work, and every step says where to go (`data/quests/*.json`, `game/quests.py`).
-   - 👥 **Crew** (🧑 Character): hire up to 3 NPCs. They fill empty party slots on foot (real players first,
+   - 👥 **Crew** (🧑 Character): up to 3 NPCs. The first joins free in the **Hands on Deck** story (Hollis Brandt,
+     Port Calder, after Juno's Last Run); finishing it unlocks hiring two more (15,000 and 60,000 Cr). They fill empty party slots on foot (real players first,
      then the highest-level crew), each holds one ship post (gunner, engineer, pilot, scanner, quartermaster),
      and they never die. 20% extra of every SP, LP and PP you earn goes into a crew XP pool for their training
      (`game/crew.py`).
