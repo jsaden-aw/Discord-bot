@@ -30,7 +30,9 @@ def crew_screen(c, note: str | None = None) -> dict:
              "each can man one **post on your ship**. They never die: down in a lost fight, in the pod when your "
              "ship goes.",
              f"Whenever you earn SP, LP or PP, **{CREW.XP_SHARE:.0%} extra** goes into your crew XP pool. Spend it "
-             "on any crew member's training.", "",
+             f"on any crew member's training. Each one specialises in up to **{CREW.MAX_LANES} branches** of their Crew "
+             f"board, so build a few specialists and swap them in: up to **{CREW.ON_DUTY} are on duty** (they fight and "
+             f"man posts), the rest wait on the 🪑 bench.", "",
              f"🎓 **Crew XP: {CREW.pool(c):,}**", ""]
     if not ms and not CREW.can_hire(c):
         lines.append("You have no crew yet. Your first one joins you in the 👥 **Hands on Deck** story: talk to "
@@ -76,13 +78,19 @@ def member_screen(c, crew_id, note: str | None = None) -> dict:
              f"HP {st['hp']:,} · ATK {st['str']:,} · TECH {st['mag']:,} · DEF {st['def']:,} · SPD {st['spd']} · "
              f"CRIT {st.get('crit', 0)}% · ACC {st.get('acc', 0)}% · EVA {st.get('eva', 0)}%", ""]
     post = m.get("post")
-    if post:
+    if not CREW.on_duty(m):
+        lines.append("**🪑 On the bench:** they don't fight or man a post until you put them on duty.")
+    elif post:
         name, emo, _, what = CREW.POSTS[post]
         lines.append(f"**Ship post:** {emo} {name} ({what}): {_bonus_text(CREW.post_bonus(m))}")
     else:
         lines.append("**Ship post:** none. Give them one below.")
+    ln = CREW.lanes(m)
     lines += ["", "**🗺️ Crew board** (top right: on foot · bottom left: ship posts). Each branch: skill → advanced skill → "
-                  "capstone. A post's capstone counts as 3 ranks of that post."]
+                  "capstone. A post's capstone counts as 3 ranks of that post.",
+              f"**Branches: {len(ln)}/{CREW.MAX_LANES}**" + (f" ({', '.join(CREW.lane_name(r) for r in ln)})" if ln else
+                                                         ": pick up to 3 to specialise in.")
+              + (" 🔄 Retrain to change them." if len(ln) >= CREW.MAX_LANES else "")]
     for bid, reg in CREW.CREW_TREE.regions.items():
         chain = [bid, f"{bid}_2", f"{bid}_cap"]
         dots = " ".join(("★" if CREW.rank(m, n) else "☆") if CREW.ranks_of(n) == 1 else
@@ -103,8 +111,12 @@ def member_screen(c, crew_id, note: str | None = None) -> dict:
              for k, v in CREW.POSTS.items()]
     posts.append(discord.SelectOption(label="No post", value=f"{m['id']}.none", emoji="➖"))
     items = [NavSelect("crew_train", train[:25], placeholder="Train on the crew board…", row=0) if train else None,
-             NavSelect("crew_post", posts, placeholder="Ship post…", row=1),
+             NavSelect("crew_post", posts, placeholder="Ship post…", row=1) if CREW.on_duty(m) else None,
              NavButton("crew", label="All crew", emoji="👥", row=2),
+             NavButton("crew_duty", f"{m['id']}.{'off' if CREW.on_duty(m) else 'on'}",
+                       label="Bench them" if CREW.on_duty(m) else "Put on duty", emoji="🪑" if CREW.on_duty(m) else "🟢",
+                       row=2, disabled=not CREW.on_duty(m) and len(CREW.duty(c)) >= CREW.ON_DUTY),
+             NavButton("crew_retrain", str(m["id"]), label="Retrain", emoji="🔄", row=2, disabled=not ln),
              NavButton("crew_dismiss", str(m["id"]), label="Dismiss", emoji="👋", row=2,
                        style=discord.ButtonStyle.danger)]
     png = render_grid(CREW.owned(m), f"{m['name']} · Crew board", full=True, tree=CREW.CREW_TREE)
@@ -158,6 +170,33 @@ async def _crew_post(interaction, arg):
     cid, _, post = arg.partition(".")
     await _change(interaction, lambda c: CREW.set_post(c, cid, None if post == "none" else post),
                   lambda c, n: member_screen(c, cid, n))
+
+
+@action("crew_duty")
+async def _crew_duty(interaction, arg):
+    cid, _, on = arg.partition(".")
+    await _change(interaction, lambda c: CREW.set_duty(c, cid, on == "on"), lambda c, n: member_screen(c, cid, n))
+
+
+@action("crew_retrain")
+async def _crew_retrain(interaction, arg):
+    def build(c):
+        m = CREW.find(c, arg)
+        if not m:
+            return crew_screen(c)
+        view = nav_view(NavButton("crew_retrain_yes", arg, label=f"Yes, retrain {m['name']}"[:80], emoji="🔄",
+                                  style=discord.ButtonStyle.danger),
+                        NavButton("crew_open_btn", arg, label="Keep their training", emoji="⬅️"))
+        return embed_screen(f"🔄 Retrain {m['name']}?", f"Their whole Crew board is wiped and "
+                            f"**{CREW.RETRAIN_REFUND:.0%}** of the crew XP spent on it comes back to your pool (the rest "
+                            f"is lost, and their level drops to match). Then pick up to {CREW.MAX_LANES} new branches. "
+                            "You must be docked.", view, None, COLOR)
+    await _crew_go(interaction, build)
+
+
+@action("crew_retrain_yes")
+async def _crew_retrain_yes(interaction, arg):
+    await _change(interaction, lambda c: CREW.retrain(c, arg), lambda c, n: member_screen(c, arg, n))
 
 
 @action("crew_dismiss")

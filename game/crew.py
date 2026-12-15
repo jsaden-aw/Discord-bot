@@ -15,8 +15,11 @@ is {"id", "name", "look", "post", "spent", "ranks": {node: rank}}.
 import random
 
 XP_SHARE = 0.2  # crew XP earned on top of every SP, LP and PP you earn
-MAX_CREW = 3  # a full party on foot is you plus three
-HIRE_COST = (2_000, 15_000, 60_000)  # credits to hire with 0, 1 or 2 crew (the first one joins free in the story)
+MAX_CREW = 6  # your roster: on duty and on the bench
+ON_DUTY = 3  # crew on duty fight on foot and man ship posts (a full party on foot is you plus three)
+HIRE_COST = (2_000, 15_000, 60_000, 100_000, 150_000, 200_000)  # to hire with 0-5 crew (the first joins free in the story)
+MAX_LANES = 3  # each crew member trains at most this many Crew board branches: specialists, not all-rounders
+RETRAIN_REFUND = 0.75  # retraining wipes their board and gives back this share of the crew XP spent on it
 MAX_RANK = 5
 RANK_COST = 100  # rank n costs RANK_COST * n crew XP (100, 200, 300, 400, 500)
 XP_PER_LEVEL = 500  # a crew member's level: 1 + crew XP spent on them / this
@@ -134,11 +137,13 @@ def join(c, rng: random.Random | None = None) -> tuple[bool, str]:
     name = next(n for n in (f"{rng.choice(FIRST)} {rng.choice(LAST)}" for _ in range(50)) if n not in taken)
     used = [m.get("look") for m in d["members"]]
     look = rng.choice([x for x in LOOKS if x not in used] or LOOKS)
-    m = {"id": d["next"], "name": name, "look": look, "post": None, "spent": 0, "ranks": {}}
+    m = {"id": d["next"], "name": name, "look": look, "post": None, "spent": 0, "ranks": {},
+         "duty": len(duty(c)) < ON_DUTY}
     d["next"] += 1
     d["members"].append(m)
-    return True, (f"👥 **{name}** signs on. They'll fight beside you on foot; give them a 🚀 ship post "
-                  "and train them with crew XP.")
+    where = ("They'll fight beside you on foot; give them a 🚀 ship post" if m["duty"] else
+             f"Your {ON_DUTY} duty slots are full, so they start on the 🪑 bench: swap them in from the Crew screen")
+    return True, f"👥 **{name}** signs on. {where}, and train them with crew XP (up to {MAX_LANES} branches)."
 
 
 def dismiss(c, crew_id) -> tuple[bool, str]:
@@ -177,6 +182,31 @@ def ranks_of(node: str) -> int:
     return CREW_TREE.nodes[node].get("ranks", 1)
 
 
+def lane(node: str) -> str:
+    """The Crew board branch (region) a node is in."""
+    return CREW_TREE.nodes[node]["region"]
+
+
+def lanes(m: dict) -> list[str]:
+    """Branches this crew member trains (at most MAX_LANES), in board order."""
+    have = {lane(n) for n, r in m.get("ranks", {}).items() if r > 0 and n in NODES}
+    return [r for r in CREW_TREE.regions if r in have]
+
+
+def lane_name(region: str) -> str:
+    r = CREW_TREE.regions[region]
+    return f"{r['emoji']} {r['name']}"
+
+
+def on_duty(m: dict) -> bool:
+    return m.get("duty", True)
+
+
+def duty(c) -> list[dict]:
+    """Crew on duty: they fight on foot and man ship posts."""
+    return [m for m in members(c) if on_duty(m)]
+
+
 def owned(m: dict) -> set[str]:
     """Crew board nodes this crew member has at least one rank in (and the start)."""
     return {ROOT} | {n for n, r in m.get("ranks", {}).items() if r > 0 and n in CREW_TREE.nodes}
@@ -184,9 +214,11 @@ def owned(m: dict) -> set[str]:
 
 def open_nodes(m: dict) -> list[str]:
     """Nodes this crew member can train next: ranks left, and the node before it trained."""
-    have = owned(m)
+    have, ln = owned(m), lanes(m)
+    full = len(ln) >= MAX_LANES
     return [n for n in NODES if rank(m, n) < ranks_of(n)
-            and (n in have or CREW_TREE.links[n] & have and CREW_TREE.nodes[n].get("parent") in have)]
+            and (n in have or CREW_TREE.links[n] & have and CREW_TREE.nodes[n].get("parent") in have)
+            and not (full and lane(n) not in ln)]
 
 
 def train_cost(m: dict, node: str) -> int | None:
@@ -203,6 +235,10 @@ def train(c, crew_id, node: str) -> tuple[bool, str]:
     cost = train_cost(m, node)
     if cost is None:
         return False, f"{NODES[node][0]} is maxed out."
+    ln = lanes(m)
+    if len(ln) >= MAX_LANES and lane(node) not in ln:
+        return False, (f"**{m['name']}** already trains {MAX_LANES} branches ({', '.join(lane_name(r) for r in ln)}). "
+                       "Retrain them to pick different ones, or train another crew member for that.")
     if node not in open_nodes(m):
         before_it = CREW_TREE.nodes[CREW_TREE.nodes[node]["parent"]]["name"]
         return False, f"Train **{before_it}** first: {NODES[node][0]} branches off it."
@@ -217,12 +253,49 @@ def train(c, crew_id, node: str) -> tuple[bool, str]:
     return True, f"✅ **{m['name']}**: {NODES[node][1]} {NODES[node][0]} rank {rank(m, node)} ({cost:,} crew XP).{up}"
 
 
+def retrain(c, crew_id) -> tuple[bool, str]:
+    """Wipe a crew member's Crew board: RETRAIN_REFUND of the crew XP spent on it goes back into the pool (their
+    level drops to match what's still invested)."""
+    m = find(c, crew_id)
+    if not m:
+        return False, "No such crew member."
+    if not c.docked:
+        return False, "Dock at a station to retrain crew."
+    spent = sum(sum(CREW_TREE.nodes[n]["rank_cost"][:r]) for n, r in m.get("ranks", {}).items() if n in NODES)
+    if not spent:
+        return False, f"**{m['name']}** hasn't trained anything yet."
+    back = int(spent * RETRAIN_REFUND)
+    m["ranks"] = {}
+    m["spent"] = max(0, m.get("spent", 0) - spent)
+    data(c)["xp"] += back
+    return True, (f"🔄 **{m['name']}** forgets their training: **{back:,} crew XP** back in the pool "
+                  f"({spent - back:,} lost). Pick up to {MAX_LANES} new branches.")
+
+
+def set_duty(c, crew_id, on: bool) -> tuple[bool, str]:
+    m = find(c, crew_id)
+    if not m:
+        return False, "No such crew member."
+    if on and not on_duty(m):
+        if len(duty(c)) >= ON_DUTY:
+            return False, f"You already have {ON_DUTY} crew on duty: bench one of them first."
+        m["duty"] = True
+        return True, f"🟢 **{m['name']}** is on duty: they fight beside you and can man a ship post."
+    if not on and on_duty(m):
+        m["duty"], left = False, m.get("post")
+        m["post"] = None
+        return True, (f"🪑 **{m['name']}** is on the bench" + (f" and leaves the {POSTS[left][0]} post." if left else "."))
+    return True, f"**{m['name']}** is already {'on duty' if on else 'on the bench'}."
+
+
 def set_post(c, crew_id, post: str | None) -> tuple[bool, str]:
     m = find(c, crew_id)
     if not m:
         return False, "No such crew member."
     if post and post not in POSTS:
         return False, "No such post."
+    if post and not on_duty(m):
+        return False, f"**{m['name']}** is on the bench: put them on duty first."
     note = ""
     if post:
         for other in members(c):
@@ -250,7 +323,7 @@ def post_bonus(m: dict) -> dict[str, float]:
 
 def perk(c, key: str) -> float:
     """Crew post bonuses for one License-board perk key (added to professions.perk)."""
-    return sum(post_bonus(m).get(key, 0) for m in members(c))
+    return sum(post_bonus(m).get(key, 0) for m in duty(c))
 
 
 def foot_stats(owner_stats: dict, m: dict) -> dict:
@@ -284,7 +357,7 @@ def fill(chars: list, slots: int) -> list:
     """Crew fighters for the empty slots of a fight on foot: everyone's crew, highest level first."""
     if slots <= 0:
         return []
-    pool_ = [(level(m), m.get("spent", 0), c, m) for c in chars for m in members(c)]
+    pool_ = [(level(m), m.get("spent", 0), c, m) for c in chars for m in duty(c)]
     pool_.sort(key=lambda t: (-t[0], -t[1]))
     return [fighter(c, m) for _, _, c, m in pool_[:slots]]
 
@@ -297,5 +370,9 @@ def boost(crew_fighters: list) -> float:
 def describe(m: dict) -> str:
     """One line: level, post, foot training."""
     post = m.get("post")
-    p = f"{POSTS[post][1]} {POSTS[post][0]} (rank {rank(m, 'post_' + post)})" if post else "no ship post"
-    return f"Level {level(m)} · {p}"
+    if not on_duty(m):
+        p = "🪑 on the bench"
+    else:
+        p = f"{POSTS[post][1]} {POSTS[post][0]} (rank {rank(m, 'post_' + post)})" if post else "no ship post"
+    ln = lanes(m)
+    return f"Level {level(m)} · {p} · {len(ln)}/{MAX_LANES} branches" + (f" ({', '.join(CREW_TREE.regions[r]['name'] for r in ln)})" if ln else "")

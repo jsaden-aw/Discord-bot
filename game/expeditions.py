@@ -294,7 +294,7 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
     scale *= STATION_FIGHT if e.get("station") else 1.0
     scale *= SIZE_FIGHT.get(e.get("size"), 1.0)
     from . import crew as CREW  # 👥 your crew come along (fresh each fight), and a few more hostiles with them
-    crew = CREW.fill([c], CREW.MAX_CREW)
+    crew = CREW.fill([c], CREW.ON_DUTY)
     enemies = pick_enemies(lvl, 1, rng, [lvl], pool_ids=_pool(e), budget_scale=scale * CREW.boost(crew))
     res = run_battle([f] + crew, enemies, seed=rng.randrange(10 ** 9))
     idx = next(i for i, x in enumerate(res.fighters) if x.user_id == c.user_id)

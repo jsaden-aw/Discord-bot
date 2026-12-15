@@ -4195,3 +4195,32 @@ def test_blueprints_have_no_location_and_fees_drop_with_standing():
                  and not v.get("player"))
     dock_at(c, other)
     assert b in U.bps_here(c)
+
+
+def test_crew_specialise_in_three_branches_bench_and_retrain():
+    from game import crew as CR
+    c = pilot(10, ship=True, gold=10 ** 6)
+    dock_at(c, "halcyon_bastion")
+    c.flags["crew_charter"] = True
+    for _ in range(4):
+        assert CR.hire(c, random.Random(len(CR.members(c))))[0]
+    a, b, d, e = CR.members(c)
+    assert [CR.on_duty(m) for m in (a, b, d, e)] == [True, True, True, False]  # 4th starts on the bench
+    CR.data(c)["xp"] = 10 ** 6
+    firsts = [n for n in CR.NODES if CR.CREW_TREE.nodes[n].get("parent") == CR.ROOT]
+    for n in firsts[:3]:
+        assert CR.train(c, a["id"], n)[0]
+    assert len(CR.lanes(a)) == 3
+    ok, msg = CR.train(c, a["id"], firsts[3])
+    assert not ok and "3 branches" in msg and firsts[3] not in CR.open_nodes(a)
+    # bench: no fighting, no post, no bonus; can't exceed 3 on duty
+    assert not CR.set_post(c, e["id"], "gunner")[0]
+    assert not CR.set_duty(c, e["id"], True)[0]
+    assert CR.set_post(c, a["id"], "gunner")[0] and CR.set_duty(c, a["id"], False)[0] and a["post"] is None
+    assert CR.set_duty(c, e["id"], True)[0]
+    assert a not in CR.duty(c) and len(CR.fill([c], 3)) == 3
+    # retrain: board wiped, 75% back, level follows what's still invested
+    pool, spent = CR.pool(c), a["spent"]
+    assert CR.retrain(c, a["id"])[0]
+    assert not CR.lanes(a) and a["spent"] == 0 and CR.pool(c) == pool + int(spent * CR.RETRAIN_REFUND)
+    assert CR.train(c, a["id"], firsts[3])[0]

@@ -14,11 +14,13 @@ def pilot(level=10, uid=1):
 
 def test_hire_costs_and_caps():
     c = pilot()
+    c.gold = 10 ** 6
     for i in range(CREW.MAX_CREW):
         ok, _ = CREW.hire(c, random.Random(i))
         assert ok
     assert len(CREW.members(c)) == CREW.MAX_CREW
-    assert c.gold == 100_000 - sum(CREW.HIRE_COST)
+    assert c.gold == 10 ** 6 - sum(CREW.HIRE_COST)
+    assert len(CREW.duty(c)) == CREW.ON_DUTY  # the rest wait on the bench
     assert not CREW.hire(c)[0]
     assert len({m["name"] for m in CREW.members(c)}) == CREW.MAX_CREW
 

@@ -54,13 +54,16 @@ function header() {
   else hire = `<span class="tag">Crew full (${D.max_crew})</span>`;
   return `<div class="panel head"><div><h1>👥 Crew</h1>
       <p>Crew fight beside you on foot (they fill empty party slots: real players come first) and each can hold one post on your ship.
-      They never die. ${Math.round(D.share * 100)}% extra of every SP, LP and PP you earn becomes crew XP: spend it on their Crew boards.</p></div>
+      They never die. ${Math.round(D.share * 100)}% extra of every SP, LP and PP you earn becomes crew XP: spend it on their Crew boards.
+      Each crew member specialises in up to <b>${D.max_lanes} branches</b>, so build specialists and swap them in: <b>${D.on_duty} on duty</b>
+      (they fight and man posts), the rest wait on the 🪑 bench.</p></div>
     <div class="row" style="gap:18px"><div class="pool"><small>CREW XP POOL</small>🎓 ${fmt(D.pool)}</div><div>${hire}</div></div></div>`;
 }
 
 function roster() {
   return `<div class="roster">${D.members.map(m => `<div class="mem ${m.id === sel ? "on" : ""}" style="--hue:${rgb(m.color)}" onclick="sel=${m.id};nodeSel=null;draw()">
-    <b>👤 ${esc(m.name)}</b><small>Level ${m.level} · ${m.post ? `${D.posts[m.post].emoji} ${esc(D.posts[m.post].name)}` : "no ship post"}</small></div>`).join("")}</div>`;
+    <b>👤 ${esc(m.name)}</b><small>Level ${m.level} · ${!m.duty ? "🪑 bench" : m.post ? `${D.posts[m.post].emoji} ${esc(D.posts[m.post].name)}` : "on duty, no post"}
+      · ${m.lanes.length}/${D.max_lanes} branches</small></div>`).join("")}</div>`;
 }
 
 function info(m) {
@@ -71,15 +74,23 @@ function info(m) {
     <div class="bar-out" style="margin-top:10px"><div class="bar-in" style="width:${lvPct}%;background:${rgb(m.color)}"></div></div>
     <h2 style="font-size:15px;margin-top:18px">⚔️ On foot <span>(your stats in grey)</span></h2>
     <div class="st">${STATS.map(([k, l, u]) => `<div><span>${l}</span><b>${fmt(m.stats[k])}${u || ""}<em>${fmt(D.you[k])}${u || ""}</em></b></div>`).join("")}</div>
+    <div class="row" style="margin-top:12px">
+      ${m.duty ? `<button class="btn" ${D.locked ? "disabled" : ""} onclick="act({do:'crew_duty',id:${m.id},on:false},load)">🪑 Bench them</button>`
+        : `<button class="btn go" ${D.locked || D.members.filter(x => x.duty).length >= D.on_duty ? "disabled" : ""} onclick="act({do:'crew_duty',id:${m.id},on:true},load)">🟢 Put on duty</button>`}
+      <button class="btn" ${!m.lanes.length || !D.docked ? "disabled" : ""} onclick="retrain(${m.id})">🔄 Retrain</button></div>
+    ${!m.duty ? `<div class="muted" style="font-size:12px;margin-top:6px">On the bench: they don't fight or man a post.${D.members.filter(x => x.duty).length >= D.on_duty ? ` Bench someone else first (${D.on_duty} on duty max).` : ""}</div>` : ""}
+    <h2 style="font-size:15px;margin-top:18px">🧭 Branches <span>${m.lanes.length}/${D.max_lanes}</span></h2>
+    <div style="font-size:13px">${m.lanes.length ? m.lanes.map(r => `<span class="tag" style="margin:2px">${esc(D.board.regions[r].emoji)} ${esc(D.board.regions[r].name)}</span>`).join("")
+      : `<span class="muted">None yet: pick up to ${D.max_lanes} to specialise in.</span>`}</div>
     <h2 style="font-size:15px;margin-top:18px">🛸 Ship post</h2>
     ${m.post ? `<div class="info" style="font-size:13px;color:var(--good)">${D.posts[m.post].emoji} ${esc(m.post_text)}</div>` : ""}
-    <div class="posts">${Object.entries(D.posts).map(([k, p]) => {
+    ${!m.duty ? "" : `<div class="posts">${Object.entries(D.posts).map(([k, p]) => {
       const other = D.members.find(o => o.id !== m.id && o.post === k);
       return `<button class="post ${m.post === k ? "on" : ""} ${other ? "taken" : ""}" ${D.locked ? "disabled" : ""}
         onclick="act({do:'crew_post',id:${m.id},post:${m.post === k ? "null" : `'${k}'`}},load)">${p.emoji} <b>${esc(p.name)}</b>
         <small>${other ? `held by ${esc(other.name)}: swap` : esc(p.what)}</small></button>`;
     }).join("")}</div>
-    <div class="muted" style="font-size:12px;margin-top:8px">One crew member per post. Tap their post again to step them down.</div></div>`;
+    <div class="muted" style="font-size:12px;margin-top:8px">One crew member per post. Tap their post again to step them down.</div>`}</div>`;
 }
 
 function boardSVG(m) {
@@ -119,7 +130,9 @@ function nodeCard(m) {
   const col = B.regions[n.region].color, rk = m.ranks[nodeSel] || 0, cost = m.open[nodeSel];
   const parent = n.parent && n.parent !== B.root ? B.nodes[n.parent] : null;
   const why = nodeSel === B.root ? "Where every crew member starts."
-    : rk >= n.ranks ? "Fully trained." : cost == null ? `Train ${esc(parent ? parent.name : "the node before it")} first.` : D.pool < cost ? `Needs ${fmt(cost)} crew XP; you have ${fmt(D.pool)}.` : "";
+    : rk >= n.ranks ? "Fully trained."
+    : cost == null && m.lanes.length >= D.max_lanes && !m.lanes.includes(n.region) ? `${esc(m.name)} already trains ${D.max_lanes} branches: 🔄 retrain to change them.`
+    : cost == null ? `Train ${esc(parent ? parent.name : "the node before it")} first.` : D.pool < cost ? `Needs ${fmt(cost)} crew XP; you have ${fmt(D.pool)}.` : "";
   return `<div class="card" style="--hue:${rgb(col)}"><h3>${esc(B.regions[n.region].emoji)} ${esc(n.name)}
       ${n.ranks > 1 ? `<span class="pips">${Array.from({ length: n.ranks }, (_, i) => `<i class="${i < rk ? "f" : ""}"></i>`).join("")}</span>` : ""}</h3>
     <p>${esc(n.desc)}</p>
@@ -143,6 +156,12 @@ function draw() {
   $("main").innerHTML = statusBar(D) + header() + roster() + `<div class="layout">${info(m)}
     <div class="panel sect" style="margin-top:0"><h2>🗺️ ${esc(m.name)}'s Crew board <span>top right: on foot · bottom left: ship posts</span></h2>
       ${boardSVG(m)}${nodeCard(m)}</div></div>`;
+}
+
+async function retrain(id) {
+  const m = D.members.find(x => x.id === id);
+  if (!confirm(`Retrain ${m.name}? Their whole Crew board is wiped and ${Math.round(D.refund * 100)}% of the crew XP spent on it comes back (the rest is lost, and their level drops to match).`)) return;
+  await act({ do: "crew_retrain", id }, load);
 }
 
 async function load() {

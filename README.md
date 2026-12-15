@@ -192,7 +192,7 @@ gives lasts a week on that browser (and survives bot restarts).
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.
-- 👥 **Crew:** hire crew, train them on their Crew board by clicking nodes, and give them ship posts.
+- 👥 **Crew:** hire crew, train them on their Crew board by clicking nodes (each specialises in up to 3 branches; retrain for 75% of the XP back), put up to 3 on duty and bench the rest, and give them ship posts.
 - 🏭 **Crafting:** "Your blueprints" at the top lists every blueprint you own. Tap one for its materials (with prices),
   the cheapest stations to build at (job fee after your standing discount, plus buying what you don't have there), and step-by-step
   build instructions. Blueprints have no location: use them at any industry office.

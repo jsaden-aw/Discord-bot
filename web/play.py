@@ -427,10 +427,12 @@ def crew(db, c, notes: str | None) -> dict:
             "stats": {k: st.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
             "ranks": {n: CREW.rank(m, n) for n in CREW.NODES if CREW.rank(m, n)},
             "open": {n: CREW.train_cost(m, n) for n in CREW.open_nodes(m)},
+            "duty": CREW.on_duty(m), "lanes": CREW.lanes(m),
         })
     cost = CREW.hire_cost(c)
     return {**_head(c), "notes": notes, "pool": CREW.pool(c), "share": CREW.XP_SHARE, "members": ms,
-            "max_crew": CREW.MAX_CREW, "hire_cost": cost, "can_hire": CREW.can_hire(c),
+            "max_crew": CREW.MAX_CREW, "on_duty": CREW.ON_DUTY, "max_lanes": CREW.MAX_LANES,
+            "refund": CREW.RETRAIN_REFUND, "hire_cost": cost, "can_hire": CREW.can_hire(c),
             "story_started": bool(Q.state(c, CREW.QUEST)),
             "posts": {k: {"name": v[0], "emoji": v[1], "what": v[3]} for k, v in CREW.POSTS.items()},
             "you": {k: you.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
@@ -442,6 +444,10 @@ def _crew_act(name: str):
         from game import crew as CREW
         if name == "train":
             return CREW.train(c, b.get("id"), str(b.get("node") or ""))
+        if name == "duty":
+            return CREW.set_duty(c, b.get("id"), bool(b.get("on")))
+        if name == "retrain":
+            return CREW.retrain(c, b.get("id"))
         if name == "post":
             post = b.get("post")
             return CREW.set_post(c, b.get("id"), str(post) if post else None)
@@ -449,4 +455,5 @@ def _crew_act(name: str):
     return run
 
 
-ACTIONS.update({"crew_train": _crew_act("train"), "crew_post": _crew_act("post"), "crew_hire": _crew_act("hire")})
+ACTIONS.update({"crew_train": _crew_act("train"), "crew_post": _crew_act("post"), "crew_hire": _crew_act("hire"),
+                "crew_duty": _crew_act("duty"), "crew_retrain": _crew_act("retrain")})
