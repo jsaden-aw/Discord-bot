@@ -57,8 +57,16 @@ class RPGBot(commands.Bot):
             self.db.touch(interaction.user.id, time.time())
         except Exception:  # noqa: BLE001 - never let bookkeeping break a click
             logging.exception("Couldn't record activity")
+        if isinstance(ch, discord.Thread) and ch.archived:  # a click on a menu in a fight thread that has since been
+            asyncio.create_task(self._reopen(ch))  # closed: open it again so the answer can be shown there
         if interaction.type == discord.InteractionType.component:
             asyncio.create_task(self._answer_if_unhandled(interaction))
+
+    async def _reopen(self, thread: discord.Thread):
+        try:
+            await thread.edit(archived=False)
+        except discord.HTTPException:
+            logging.info("Couldn't reopen archived thread %s", thread.id)
 
     async def _answer_if_unhandled(self, interaction: discord.Interaction):
         """Buttons on menus from an old run of the bot have no handler, and Discord would just say

@@ -4224,3 +4224,29 @@ def test_crew_specialise_in_three_branches_bench_and_retrain():
     assert CR.retrain(c, a["id"])[0]
     assert not CR.lanes(a) and a["spent"] == 0 and CR.pool(c) == pool + int(spent * CR.RETRAIN_REFUND)
     assert CR.train(c, a["id"], firsts[3])[0]
+
+
+def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):
+    """Player report: stuck inside a derelict, and the main menu wouldn't open (it crashed whenever you were on
+    foot at a derelict, so there was no way back in)."""
+    import cogs.menu as M
+    from game import expeditions as X
+
+    class Bot:
+        db = Database(str(tmp_path / "x.db"))
+
+    class User:
+        id, guild = 1, None
+
+    import time
+    now = time.time()  # the menu works out what's here from the real clock
+    site = next(d for d in X.derelicts(now) if not d.get("station"))
+    c = pilot(level=20, ship=True)
+    in_space(c, site["system"])
+    sd = next(x for x in X.sites_here(c, now) if x.get("derelict", {}).get("id") == site["id"])
+    c.site = sd["id"]
+    assert X.start(c, sd, now)[0]
+    Bot.db.save(c)
+    screen = M.hub_screen(Bot(), User())
+    labels = [getattr(getattr(i, "item", i), "label", "") for i in screen["view"].children]
+    assert "Back inside" in labels, labels

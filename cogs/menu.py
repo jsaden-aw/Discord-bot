@@ -841,9 +841,9 @@ def _space_screen(bot, user, c, note):
                                    style=discord.ButtonStyle.success, row=1))
         elif k in ("derelict", "planet"):
             from game import expeditions as EX
-            inside = EX.run(c)
-            gone = EX.done(c, (at.get("derelict") or at.get("call"))["id"]) and not inside
-            items.append(NavButton("exp", label="Back inside" if inside else "Already explored" if gone
+            aboard = EX.run(c)  # (not "inside": that's whether you're in a wormhole, used below)
+            gone = EX.done(c, (at.get("derelict") or at.get("call"))["id"]) and not aboard
+            items.append(NavButton("exp", label="Back inside" if aboard else "Already explored" if gone
                                    else "Go aboard" if k == "derelict" else "Go down to help",
                                    emoji="🔦" if k == "derelict" else "🪂", style=discord.ButtonStyle.danger,
                                    row=1, disabled=gone))
