@@ -202,7 +202,11 @@ gives lasts a week on that browser (and survives bot restarts).
   🧭 relic hunts with the Collector's Exchange, and the 🎮 training simulator.
 - ⚒️ **Industry:** running jobs with progress bars (finished ones are collected when you open it), every blueprint you
   own with its materials, and buttons to build, copy, research and invent; buy plans; and ⛏️ mining: warp to a belt,
-  start and stop auto-mining, and refine ore at a station refinery (the hands-on mining game is still in Discord).
+  start and stop auto-mining, and refine ore at a station refinery.
+- 🔭 **Explore:** whatever you're doing at the site you're at: 📡 probe scanning, the 🔐 hacking and ⛏️ hands-on
+  mining games, 🛸 derelicts and 🪐 distress calls room by room (help, rob or leave survivors), ❔ unknown signatures,
+  🚛 haulers and miners (help, shake down, rob or ignore), 🧺 wreck looting, 🧭 relic digs and 🌀 wormhole jumps.
+  If pirates jump you, the fight waits on the ⚔️ Fight page.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord. 📝 **Orders**: place buy
   and sell orders at a preset price, see them fill, cancel them, and load the station hangar into your hold.
   🏪 **Exchange**: buy other pilots' listings in your region, list what's stored at your station, cancel your listings.

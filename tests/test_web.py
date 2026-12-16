@@ -582,3 +582,117 @@ def test_industry_orders_and_exchange_from_the_website(tmp_path):
         finally:
             await client.close()
     asyncio.run(go())
+
+
+def test_explore_page_plays_every_site_from_the_website(tmp_path):
+    """🔭 Explore: scanning, the hacking and mining games, going aboard a derelict room by room, hailing a hauler and
+    looting a wreck, with the same rules as Discord."""
+    import time as T
+
+    from game import universe as U
+    from game.data import SYSTEMS
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+
+            async def get():
+                r = await client.get("/api/explore")
+                assert r.status == 200
+                return await r.json()
+
+            def first(kind):
+                c = db.get(7)
+                for s in SYSTEMS:
+                    c.location, c.docked = s, None
+                    x = next((x for x in U.sites(c, T.time()) if x["kind"] == kind), None)
+                    if x:
+                        return s, x["id"]
+                return None, None
+
+            def put(system, site):
+                c = db.get(7)
+                c.location, c.docked, c.site, c.game, c.transit = system, None, site, None, None
+                c.flags.pop("exp", None)
+                db.save(c)
+
+            assert (await client.get("/explore")).status == 200
+            d = await get()
+            assert d["at"] is None and not d["in_space"]
+            assert (await act(do="scan"))["ok"] is False  # docked
+            # 📡 scanning uses a probe
+            put("halcyon", None)
+            c = db.get(7)
+            U.add_cargo(c, "probes", 3)
+            db.save(c)
+            d = await get()
+            assert d["probes"] == 3 and d["sites"]
+            r = await act(do="scan")
+            assert r["ok"] and "📡" in r["message"], r
+            # ⛏️ the hands-on mining game
+            put("halcyon", "belt:veldite")
+            r = await act(do="mine_go")
+            if r["ok"]:
+                d = await get()
+                g = d["game"]
+                assert g["type"] == "mine" and len(g["cells"]) == g["rows"] * g["cols"]
+                assert (await act(do="mn", cell=0))["ok"]
+                assert 0 in [i for i, x in enumerate((await get())["game"]["cells"]) if x["open"]] or not (await get())["game"]
+                assert (await act(do="game_end"))["ok"]
+                assert (await get())["game"] is None
+            # 🔐 the hacking game
+            sysid, site = first("relic")
+            if sysid:
+                put(sysid, site)
+                d = await get()
+                assert d["at"]["kind"] == "relic"
+                r = await act(do="hack_go")
+                assert r["ok"], r
+                g = (await get())["game"]
+                assert g["type"] == "hack"
+                can = next(i for i, x in enumerate(g["cells"]) if x.get("can"))
+                assert (await act(do="hk", cell=can))["ok"]
+                if (await get())["game"]:
+                    assert (await act(do="game_end"))["ok"]
+            # 🛸 a derelict, room by room, then out
+            sysid, site = first("derelict")
+            put(sysid, site)
+            assert (await get())["at"]["kind"] == "derelict"
+            r = await act(do="exp_start")
+            assert r["ok"], r
+            e = (await get())["exp"]
+            assert e and e["rooms"] >= 1 and (e["doors"] or e["survivor"])
+            if e["survivor"]:
+                assert (await act(do="exp_surv", how="leave"))["ok"]
+            elif e["doors"]:
+                await act(do="exp_go", door=0)
+            c = db.get(7)
+            c.ambush = None
+            db.save(c)
+            await act(do="exp_leave")
+            c = db.get(7)
+            assert not c.flags.get("exp") or c.flags["exp"].get("over")
+            # 🚛 hail a hauler
+            sysid, site = first("contact")
+            put(sysid, site)
+            d = await get()
+            assert d["contact"] and d["contact"]["choices"]
+            r = await act(do="pir_do", id=d["contact"]["id"], choice="ignore")
+            assert r["ok"], r
+            # 🧺 loot a wreck
+            put("halcyon", None)
+            c = db.get(7)
+            db.add_wreck({"system": "halcyon", "name": "Test wreck", "items": {"tritan": 5}, "expires": T.time() + 600})
+            d = await get()
+            wid = next((x["id"] for x in d["sites"] if x["kind"] == "wreck"), None)
+            if wid:
+                put("halcyon", wid)
+                r = await act(do="loot")
+                assert r["ok"], r
+                assert db.get(7).cargo.get("tritan", 0) == 5
+        finally:
+            await client.close()
+    run(go())

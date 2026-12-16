@@ -8,6 +8,7 @@
     ["/market", "📈", "Market"],
     ["/fitting", "🔧", "Fitting"],
     ["/industry", "⚒️", "Industry"],
+    ["/explore", "🔭", "Explore"],
     ["/crew", "👥", "Crew"],
     ["/", "🧠", "Skills"],
     ["/licenses", "🚀", "Licenses"],

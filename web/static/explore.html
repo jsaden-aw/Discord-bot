@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Explore</title>
+<style>
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  h2.sec { font-size: 18px; margin: 0 0 10px; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .board { display: grid; gap: 6px; margin: 12px 0; max-width: 420px; }
+  .cell { aspect-ratio: 1; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04);
+          font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; color: var(--text);
+          font-family: var(--font); padding: 0; }
+  button.cell { cursor: pointer; background: rgba(124,140,255,.22); border-color: rgba(124,140,255,.5); }
+  button.cell:hover { background: rgba(124,140,255,.38); }
+  .cell.off { opacity: .35; } .cell.bad { background: rgba(248,113,113,.2); } .cell.good { background: rgba(52,211,153,.16); }
+  .log { margin: 10px 0; padding: 10px 12px; border-left: 3px solid var(--edge); background: rgba(255,255,255,.03);
+         border-radius: 8px; font-size: 14px; line-height: 1.55; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .door { display: block; text-align: left; width: 100%; margin-bottom: 8px; }
+  .door small { display: block; color: var(--muted); font-weight: 600; margin-top: 3px; }
+  .stat { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Looking around…</div></main>
+<script src="/static/nav.js?v=9"></script>
+<script src="/static/page.js?v=9"></script>
+<script src="/static/play.js?v=9"></script>
+<script>
+window.PAGE_GLOW = [120, 220, 200];
+let D = null;
+const HACK = { start: ["🟢", ""], firewall: ["🧱", "bad"], cache: ["💾", "good"], restore: ["➕", "good"], core: ["💠", "good"] };
+const ROCK = { gas: ["💥", "bad"], r0: ["⬛", ""], r1: ["🟫", ""], r2: ["🟧", "good"], r3: ["💎", "good"] };
+const bar = (v, m, col) => `<div class="bar-out"><div class="bar-in" style="width:${Math.max(0, Math.min(100, 100 * v / Math.max(1, m)))}%;background:${col}"></div></div>`;
+
+// Grid moves are quick: no toast unless something happened.
+async function move(body) {
+  try {
+    const r = await fetch("/api/act", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Nebulizer": "1" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (r.status === 401) toast("Your login expired. Open a fresh link from Discord (🌐 Browser).", false);
+    else if (j.message && j.message !== "Done.") toast(j.message, j.ok);
+    else if (!j.ok) toast("That didn't work.", false);
+  } catch (e) { toast("Couldn't reach the bot. Try again in a moment.", false); }
+  await load();
+}
+
+function gamePanel(g) {
+  const cells = g.cells.map((x, i) => {
+    if (!x.open) return x.can ? `<button class="cell" onclick="move({do:'${g.type === "hack" ? "hk" : "mn"}',cell:${i}})">${g.type === "hack" ? "?" : "🪨"}</button>`
+                               : `<div class="cell off">·</div>`;
+    const [icon, cls] = g.type === "hack" ? (HACK[x.kind] || [String(x.dist ?? ""), ""]) : (ROCK[x.kind] || ["?", ""]);
+    return `<div class="cell ${cls}">${icon}</div>`;
+  }).join("");
+  const head = g.type === "hack"
+    ? `<div class="stat"><span>🦠 Coherence <b>${g.hp}/${g.max}</b></span><span>📡 ${esc(g.threat)}</span></div>${bar(g.hp, g.max, "linear-gradient(90deg,#34d399,#a7f3d0)")}
+       <div class="sub" style="margin-top:6px">💾 Recovered: ${esc(g.loot)}</div>`
+    : `<div class="stat"><span>🔋 Cycles left <b>${g.cycles}</b></span><span>⛏️ <b>${fmt(g.got)} ${esc(g.ore)}</b> mined</span><span>📦 ${fmt(g.hold[0])}/${fmt(g.hold[1])} m³</span><span>📡 ${esc(g.threat)}</span></div>`;
+  const help = g.type === "hack"
+    ? "Probe the blue <b>?</b> nodes next to what you've opened. Numbers say how many steps away the core is. 🧱 Firewalls burn coherence, ➕ restores it, 💾 caches pay out, 💠 the core pays big and ends the hack."
+    : "Each 🪨 costs a laser cycle: ⬛ barren, 🟫 thin, 🟧 good, 💎 rich. Ore runs in veins, so dig around the good rocks. 💥 Gas pockets burn 2 extra cycles; a rock that hisses has one next to it.";
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">${g.type === "hack" ? "🔐 Hacking" : "⛏️ Mining"} · ${esc(g.name)}</h2>${head}
+    <div class="board" style="grid-template-columns:repeat(${g.cols},1fr)">${cells}</div>
+    ${g.log ? `<div class="log">${md(g.log)}</div>` : ""}
+    <button class="btn go" onclick="act({do:'game_end'},load)">🌌 Warp off and keep the haul</button>
+    <p class="sub">${help} Outside high-sec, pirates get likelier the longer you stay.</p></div>`;
+}
+
+function expPanel(e) {
+  const surv = e.survivor;
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">${e.planet ? "🪐" : "🛸"} ${esc(e.name)}</h2>
+    <div class="stat"><span>🚪 Room <b>${e.room}/${e.rooms}</b></span><span>☠️ Level ${e.level}</span><span>💰 ${cr(e.cr)}</span>
+      <span>${e.planet ? `🧑‍🌾 ${e.saved} saved` : `🙋 ${e.rescued} rescued`}</span></div>
+    <div class="stat"><span>❤️ <b>${e.hp}/${e.max}</b></span></div>${bar(e.hp, e.max, "linear-gradient(90deg,#f87171,#fca5a5)")}
+    ${e.haul.length ? `<div class="sub" style="margin-top:6px">🎒 Carrying: ${e.haul.map(esc).join(", ")}</div>` : ""}
+    ${e.log.length ? `<div class="log">${e.log.map(md).join("<br>")}</div>` : ""}
+    ${surv ? `<div class="goal panel note"><b>🙋 ${esc(surv)}</b> begs you to get them out.
+        <div class="choices"><button class="btn go" onclick="act({do:'exp_surv',how:'help'},load)">🤝 Help</button>
+        <button class="btn bad" onclick="act({do:'exp_surv',how:'rob'},load)">💰 Rob</button>
+        <button class="btn" onclick="act({do:'exp_surv',how:'leave'},load)">🚶 Leave</button></div></div>`
+      : e.cleared ? `<p class="good"><b>Cleared!</b> Head out to bank what you found.</p>`
+      : e.doors.map((d, i) => `<button class="btn door" onclick="act({do:'exp_go',door:${i}},load)">🚪 ${esc(d.label)}<small>${esc(d.hint)}</small></button>`).join("")}
+    ${e.heals.length ? `<div class="choices">${e.heals.map(h => `<button class="btn" title="${esc(h.text)}" onclick="act({do:'exp_heal',item:'${esc(h.id)}'},load)">🧪 ${esc(h.name)} ×${h.n}</button>`).join("")}</div>` : ""}
+    <div class="choices"><button class="btn ${e.cleared ? "go" : ""}" onclick="act({do:'exp_leave'},load)">${e.cleared ? "🚀 Head out" : "🚪 Get out now"}</button></div>
+    <p class="sub">Fights inside play out right here in the room log, at the health you have now. If you fall in here, you lose what you're carrying and wake in your clone.</p></div>`;
+}
+
+function sitePanel() {
+  const a = D.at;
+  if (!a) return `<div class="panel" style="padding:18px 20px"><h2 class="sec">🛰️ Nothing here</h2>
+    <p class="muted">${D.in_space ? "You're not at a site. Warp to one from the 🛰️ Station page, or scan for hidden ones." : "Undock from the 🛰️ Station page to explore."}</p></div>`;
+  let body = "";
+  const k = a.kind;
+  if (k === "relic") body = a.done ? `<p class="muted">You've already cracked this one.</p>` : `<button class="btn go" onclick="act({do:'hack_go'},load)">🔐 Start hacking</button>`;
+  else if (k === "belt" || k === "ore") body = `<button class="btn go" onclick="act({do:'mine_go'},load)">⛏️ Mine by hand</button> <a class="btn" href="/industry?tab=mining">🤖 Auto-mine</a>`;
+  else if (k === "wreck") body = `<div class="sub">${a.items && a.items.length ? a.items.map(esc).join(", ") : "Picked clean."}</div>
+      <p><button class="btn go" ${a.items && a.items.length ? "" : "disabled"} onclick="act({do:'loot'},load)">🧺 Loot it</button></p>`;
+  else if (k === "signature") body = `<p>${a.eol ? "⚠️ <b>End of life:</b> it could collapse behind you." : "A stable wormhole."}</p>
+      <button class="btn go" onclick="if(confirm('Jump through? Wormhole space is dangerous and you need probes to find a way out.'))act({do:'wh_enter',id:'${esc(a.sig)}'},load)">🌀 Jump through</button>`;
+  else if (k === "derelict" || k === "planet") body = a.explored ? `<p class="muted">You've already been through here.</p>`
+      : `<button class="btn go" onclick="act({do:'exp_start'},load)">${k === "planet" ? "🪐 Land and help" : "🛸 Go aboard"}</button>`;
+  else if (k === "unknown" && D.event) {
+    const e = D.event;
+    body = `<div class="sub">${esc(e.tier)}</div><div class="log">${md(e.scene)}</div>
+      <div class="choices">${e.choices.map(x => `<button class="btn" onclick="act({do:'unk_do',id:'${esc(e.id)}',choice:'${esc(x.key)}'},load)">${x.emoji} ${esc(x.label)}</button>`).join("")}</div>`;
+  } else if (k === "contact" && D.contact) {
+    const x = D.contact;
+    body = `<div class="sub">${esc(x.name)}${x.high ? " · high-value" : ""}</div><div class="log">${md(x.scene)}</div>
+      <div class="choices">${x.choices.map(o => `<button class="btn ${o.key === "rob" ? "bad" : ""}" onclick="act({do:'pir_do',id:'${esc(x.id)}',choice:'${esc(o.key)}'},load)">${o.emoji} ${esc(o.label)}</button>`).join("")}</div>`;
+  } else if (k === "relic_hunt" && D.dig) {
+    const d = D.dig;
+    body = d.started ? `<div class="stat"><span>⛏️ Progress <b>${d.progress}/${d.target}</b></span><span>🏺 Integrity <b>${d.integrity}%</b></span><span>📡 ${esc(d.reading)}</span></div>
+        ${bar(d.progress, d.target, "linear-gradient(90deg,#fbbf24,#fde68a)")}
+        ${d.log.length ? `<div class="log">${d.log.map(md).join("<br>")}</div>` : ""}
+        <div class="choices"><button class="btn" onclick="act({do:'rdig',id:'${esc(d.hunt)}',how:'brush'},load)">🖌️ Brush (gentle)</button>
+        <button class="btn" onclick="act({do:'rdig',id:'${esc(d.hunt)}',how:'chisel'},load)">⛏️ Chisel (fast)</button>
+        <button class="btn" onclick="act({do:'rdig',id:'${esc(d.hunt)}',how:'brace'},load)">🧱 Brace (wait out a quake)</button></div>
+        <p class="sub">Watch the reading: chiselling through a quake cracks the relic.</p>`
+      : `<p>The ${esc(d.relic)} for ${esc(d.who)} is buried here.</p><button class="btn go" onclick="act({do:'rdig',id:'${esc(d.hunt)}'},load)">⛏️ Start digging</button>`;
+  } else if (k === "combat") body = `<a class="btn go" href="/fight">⚔️ Fight page</a>`;
+  else body = `<p class="muted">Nothing to explore here. Use the 🛰️ Station page to fly on.</p>`;
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">${/^[A-Za-z0-9]/.test(a.name) ? a.icon + " " : ""}${esc(a.name.replace(/\*/g, ""))}</h2>${a.note ? `<div class="sub">${esc(a.note)}</div>` : ""}<div style="margin-top:10px">${body}</div></div>`;
+}
+
+function scanPanel() {
+  const near = D.sites.length ? `<h2 class="sec" style="margin-top:14px">🧭 To explore in this system</h2>${D.sites.map(x => `<div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <span>${/^[A-Za-z0-9]/.test(x.name) ? x.icon + " " : ""}${esc(x.name.replace(/\*/g, ""))}${x.secs != null ? ` <span class="sub">· ${fmt(x.secs)}s</span>` : ""}</span>
+      <button class="btn" ${D.pinned || D.game || D.exp ? "disabled" : ""} onclick="act({do:'warp',site:'${esc(x.id)}'},load)">🌀 Warp</button></div>`).join("")}` : "";
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">📡 Probe scanning</h2>
+    <div class="stat"><span>🛰️ <b>${fmt(D.probes)}</b> probes</span><span>📶 Strength ${D.scan}</span><span>🎯 ${Math.round(100 * D.chance)}% per signal</span></div>
+    <button class="btn go" ${!D.in_space || D.probes < 1 ? "disabled" : ""} onclick="act({do:'scan'},load)">📡 Scan the system</button>
+    ${D.probes < 1 ? `<p class="warn">No probes aboard. Buy Scanner Probes in the 📈 Market (Goods tab).</p>` : ""}
+    <p class="sub">Each scan uses one probe and can turn up wormholes, unknown signatures and hidden sites. They show up in your warp list on the 🛰️ Station page.
+      ${D.wormhole ? "<b>You're in wormhole space:</b> keep spare probes to find the way out." : ""}</p>
+    ${D.hunts.length ? `<h2 class="sec" style="margin-top:14px">🧭 Your relic hunts</h2>${D.hunts.map(h => `<div class="sub">🏺 ${esc(h.relic)} in ${esc(h.system)}${h.here ? " · 📍 this system" : ""}</div>`).join("")}` : ""}${near}</div>`;
+}
+
+function draw() {
+  let main = D.game ? gamePanel(D.game) : D.exp ? expPanel(D.exp) : sitePanel();
+  if (D.pinned) main = `<div class="goal panel note" style="margin-bottom:12px">🚨 <b>Pirates have you tackled!</b> <a class="btn bad" href="/fight">⚔️ Fight them</a></div>` + main;
+  $("main").innerHTML = statusBar(D) + `<div class="grid2"><div>${main}</div><div>${scanPanel()}</div></div>`;
+}
+
+async function load() {
+  const d = await loadJSON("/api/explore", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

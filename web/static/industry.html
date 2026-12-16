@@ -30,9 +30,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Opening the industry office…</div></main>
-<script src="/static/nav.js?v=8"></script>
-<script src="/static/page.js?v=8"></script>
-<script src="/static/play.js?v=8"></script>
+<script src="/static/nav.js?v=9"></script>
+<script src="/static/page.js?v=9"></script>
+<script src="/static/play.js?v=9"></script>
 <script>
 window.PAGE_GLOW = [150, 200, 255];
 let D = null, tab = new URLSearchParams(location.search).get("tab") || "jobs", q = "";
@@ -108,7 +108,7 @@ function miningTab() {
         : !b.here && !D.docked ? `<button class="btn" onclick="act({do:'warp',site:'${esc(b.id)}'},load)">🌀 Warp</button>` : ""}</td></tr>`).join("")}</table>`
       : `<div class="empty">No asteroid belts in this system.</div>`}
     <p class="muted" style="font-size:12px">${D.docked ? "Undock to warp to a belt. " : ""}Auto-mining is slow but hands-off: it banks when you stop or warp off.
-      The hands-on mining game (several times faster) is in Discord. Outside high-sec, gankers hunt unattended rigs.</p>
+      The hands-on mining game (several times faster) is on the <a href="/explore">🔭 Explore</a> page. Outside high-sec, gankers hunt unattended rigs.</p>
     <h2 class="sec">🔥 Refine ore</h2>
     ${!D.refinery ? `<div class="empty">${D.docked ? "No refinery at this station." : "Dock at a station with a refinery."}</div>`
       : D.ores.length ? `<table class="plans">${D.ores.map(o => `<tr><td><b>${fmt(o.qty)} ${esc(o.name)}</b> aboard<div class="sub">${esc(o.makes)} per 10</div></td>

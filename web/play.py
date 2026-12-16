@@ -114,6 +114,12 @@ IN_DISCORD = {"combat": "fight here", "belt": "mine here", "ore": "mine here", "
               "unknown": "see what it is", "contact": "hail them"}
 
 
+# Things you can now do from the 🔭 Explore page
+EXPLORE = {"belt": "mine here", "ore": "mine here", "relic": "hack it", "signature": "jump through",
+           "wreck": "loot it", "derelict": "go aboard", "planet": "land and help", "relic_hunt": "dig out the relic",
+           "unknown": "see what it is", "contact": "hail them"}
+
+
 def _extras(db, c, now: float) -> dict:
     return {"towers": db.towers(c.location) if U.in_wormhole(c) and hasattr(db, "towers") else [],
             "wrecks": db.wrecks(c.location, now) if hasattr(db, "wrecks") else []}
@@ -159,7 +165,9 @@ def flight(db, c, now: float) -> dict:
         at = c.site
         here = next((x for x in sites if x["id"] == at), None)
         out["at"] = _site(c, here, now, at) if here else None
-        if here and here["kind"] in IN_DISCORD:
+        if here and here["kind"] in EXPLORE:
+            out["at"]["explore"] = EXPLORE[here["kind"]]
+        elif here and here["kind"] in IN_DISCORD:
             out["at"]["discord"] = IN_DISCORD[here["kind"]]
         out["can_dock"] = bool(here and here["kind"] == "station")
         if here and here["kind"] == "gate":
@@ -1088,3 +1096,238 @@ ACTIONS.update({
     "ex_cancel": lambda c, b, db: __import__("game.exchange", fromlist=["cancel"]).cancel(
         db, c, _int(b.get("id"), -1), time.time()),
 })
+
+
+# ================================================================ 🔭 exploring: whatever you're doing at this site
+DIG_TEXT = {"calm": "🟢 calm", "tremor": "🟡 a tremor building", "quake": "🔴 a quake coming"}
+
+
+def _game_view(c) -> dict | None:
+    from game import minigames as G
+    g = c.game
+    if not g:
+        return None
+    out = {"type": g["type"], "name": g["name"], "log": g.get("log", ""), "rows": G.ROWS, "cols": G.COLS,
+           "threat": U.threat_label(g.get("threat", 0.0)), "cells": []}
+    if g["type"] == "hack":
+        reach = G.hack_clickable(g)
+        core = g["cells"].index("core")
+        for i in range(G.CELLS):
+            if i in g["open"]:
+                kind = g["cells"][i]
+                out["cells"].append({"open": True, "kind": kind,
+                                     "dist": G.dist(i, core) if kind == "empty" else None})
+            else:
+                out["cells"].append({"open": False, "can": i in reach})
+        out.update(hp=max(0, g["hp"]), max=g["max"],
+                   loot=", ".join(f"{n} {COMMODITIES[k]['name']}" for k, n in g["loot"].items()) or "nothing yet")
+    else:
+        for i in range(G.CELLS):
+            if i in g["mined"]:
+                out["cells"].append({"open": True, "kind": "gas" if i in g["volatile"] else f"r{g['rich'][i]}"})
+            else:
+                out["cells"].append({"open": False, "can": True})
+        out.update(cycles=max(0, g["cycles"]), got=g["got"], ore=COMMODITIES[g["ore"]]["name"], unit=g["unit"],
+                   hold=[round(U.cargo_volume(c)), U.cargo_capacity(c)])
+    return out
+
+
+def _exp_view(c) -> dict | None:
+    from game import expeditions as EX
+    from game.data import ITEMS
+    e = EX.run(c)
+    if not e:
+        return None
+    planet = e["kind"] == "planet"
+    haul = [f"{n} {COMMODITIES[k]['name']}" for k, n in e["haul"].items() if k in COMMODITIES]
+    haul += [f"🧪 {n} {ITEMS[k[4:]]['name']}" for k, n in e["haul"].items() if k.startswith("sup:")]
+    return {"name": e["name"], "planet": planet, "room": min(e["room"] + 1, e["rooms"]), "rooms": e["rooms"],
+            "level": EX._level(c, e), "hp": e["hp"], "max": e["max"], "cr": e["cr"], "haul": haul,
+            "rescued": len(e["rescued"]), "saved": e.get("saved", 0), "log": e["log"], "survivor": e.get("survivor"),
+            "cleared": e.get("over") == "cleared",
+            "doors": [{"label": d["label"], "hint": d["hint"]} for d in e["doors"]] if not e.get("over") else [],
+            "heals": [{"id": k, "name": ITEMS[k]["name"], "n": n, "text": ITEMS[k].get("effect_text", "")}
+                      for k, n in c.supplies.items() if ITEMS.get(k, {}).get("use", {}).get("heal_pct")]}
+
+
+def explore(db, c, notes: str | None) -> dict:
+    """The 🔭 Explore page: probes and wormholes, and the activity at the site you're at."""
+    from game import jspace as J, piracy as PIR, relichunt as RH, unknown as UK
+    from game import expeditions as EX
+    now = time.time()
+    at = None if c.docked or c.transit else U.here(c, now, **_extras(db, c, now))
+    out = {**_head(c), "notes": notes, "probes": J.probes(c), "scan": round(U.scan_strength(c), 2),
+           "chance": round(U.scan_chance(c), 2), "in_space": not c.docked and not c.transit,
+           "wormhole": bool(U.in_wormhole(c)), "at": _site(c, at, now, c.site) if at else None, "game": _game_view(c),
+           "exp": _exp_view(c), "event": None, "contact": None, "dig": None, "pinned": U.pinned(c),
+           "hunts": [{"relic": h["relic"], "system": SYSTEMS[h["system"]]["name"], "here": h["system"] == c.location}
+                     for h in RH.active(c)], "sites": []}
+    if out["in_space"]:
+        out["sites"] = [_site(c, x, now, c.site) for x in U.sites(c, now, **_extras(db, c, now))
+                        if x["kind"] in EXPLORE and x["id"] != c.site and not U.cleared(c, x, now)]
+    if not at:
+        return out
+    k = at["kind"]
+    if k == "unknown":
+        s = UK.find_here(c, at["unk"]["id"], now)
+        if s:
+            title, tier, _, scene, choices = UK.EVENTS[s["event"]]
+            out["event"] = {"id": s["id"], "title": title, "scene": scene, "tier": UK.TIERS[tier]["label"],
+                            "band": s["band"], "choices": [{"key": k2, "label": l, "emoji": e} for k2, l, e in choices]}
+    elif k == "contact":
+        x = PIR.find_here(c, at["contact"]["id"], now)
+        if x:
+            title, scene = PIR.SCENES[x["kind"]]
+            out["contact"] = {"id": x["id"], "title": title, "name": x["name"], "scene": scene,
+                              "high": x["band"] == "high",
+                              "choices": [{"key": k2, "label": l, "emoji": e} for k2, (l, e) in PIR.CHOICES.items()]}
+    elif k == "relic_hunt":
+        h = RH.find(c, at["hunt"])
+        d = (h or {}).get("dig")
+        out["dig"] = {"hunt": at["hunt"], "relic": h["relic"] if h else "", "who": h["who"] if h else "",
+                      "started": bool(d)}
+        if d:
+            out["dig"].update(progress=d["progress"], target=d["target"], integrity=max(0, d["integrity"]),
+                              reading=DIG_TEXT.get(d["reading"], d["reading"]), log=d.get("log", []))
+    elif k in ("derelict", "planet"):
+        thing = at.get("derelict") or at.get("call")
+        out["at"]["explored"] = bool(thing and EX.done(c, thing["id"]) and not EX.run(c))
+    elif k == "wreck":
+        out["at"]["items"] = [f"{n} {COMMODITIES[i]['name']}" for i, n in at["wreck"]["items"].items()
+                              if i in COMMODITIES]
+    elif k == "relic":
+        out["at"]["done"] = bool(U.cleared(c, at, now))
+    elif k == "signature":
+        out["at"]["sig"] = at["sig"]["id"]
+        out["at"]["eol"] = bool(at.get("eol"))
+    return out
+
+
+def _here(c, db):
+    now = time.time()
+    return U.here(c, now, **_extras(db, c, now))
+
+
+def _hold(c, ok_msg):
+    """After anything that can bring pirates (or a fight from an event): keep the fight for the ⚔️ Fight page."""
+    ok, msg = ok_msg
+    held = U.hold_ambush(c) if c.ambush else None
+    return ok, "\n".join(x for x in (msg, held) if x)
+
+
+def _scan(c, b, db):
+    found, msg = U.scan(c, time.time(), random.Random())
+    return found != [] or msg.startswith("📡"), msg
+
+
+def _game_start(kind):
+    def run(c, b, db):
+        from game import minigames as G
+        site = _here(c, db)
+        if not site:
+            return False, "Warp to a site first."
+        if c.game and c.game["site"] == c.site:
+            return True, "Back at it."
+        now = time.time()
+        return (G.start_hack(c, site, now, random.Random()) if kind == "hack"
+                else G.start_mine(c, site, random.Random()))
+    return run
+
+
+def _game_move(kind):
+    def run(c, b, db):
+        from game import minigames as G
+        if not c.game or c.game["type"] != kind:
+            return False, "That game is over."
+        over, msg = (G.hack if kind == "hack" else G.mine)(c, _int(b.get("cell"), -1), random.Random())
+        if over:
+            return _hold(c, (True, msg))
+        return True, ""
+    return run
+
+
+def _game_end(c, b, db):
+    from game import minigames as G
+    if not c.game:
+        return False, "You're not playing anything."
+    return _hold(c, (True, G.finish(c).strip() or "You warp off."))
+
+
+def _loot(c, b, db):
+    site = _here(c, db)
+    if not site or site["kind"] != "wreck":
+        return False, "The wreck is gone."
+    ok, msg, left = U.loot_wreck(c, site["wreck"])
+    if ok:
+        db.set_wreck_items(site["wreck"]["id"], left)
+        if not left:
+            c.site = None
+    return _hold(c, (ok, msg))
+
+
+def _exp(fn):
+    """A step inside a derelict or a planet: falling there wakes you in your clone (like in Discord)."""
+    def run(c, b, db):
+        from game import expeditions as EX
+        if fn == "start":
+            if EX.run(c):
+                return True, "Back inside."
+            site = _here(c, db)
+            if not site or site["kind"] not in ("derelict", "planet"):
+                return False, "Warp to a derelict or a planet first."
+            return EX.start(c, site, time.time())
+        if not EX.run(c):
+            return False, "You're not inside anything."
+        if fn == "go":
+            ok, msg = EX.choose(c, _int(b.get("door"), -1))
+        elif fn == "surv":
+            ok, msg = EX.survivor(c, str(b.get("how") or ""))
+        elif fn == "heal":
+            ok, msg = EX.use_supply(c, str(b.get("item") or ""))
+            if ok:
+                EX.run(c)["log"] = [msg]
+        else:
+            ok, msg = EX.leave(c)
+        e = EX.run(c)
+        if e and e.get("over") == "dead":
+            now = time.time()
+            EX.died(c)
+            lost, wreck = U.die(c, now, random.Random(), pos=db.clone_tower(c, now), on_foot=True)
+            if wreck:
+                db.add_wreck(wreck)
+            return True, msg + "\n💀 **You fell inside.** Everything you were carrying is gone.\n" + U.death_note(c, lost)
+        return ok, msg
+    return run
+
+
+def _choice(mod):
+    def run(c, b, db):
+        import importlib
+        m = importlib.import_module(f"game.{mod}")
+        ok, lines = m.play(c, _qid(b), str(b.get("choice") or ""), time.time(), random.Random())
+        return _hold(c, (ok, "\n".join(x for x in lines if x)))
+    return run
+
+
+def _dig(c, b, db):
+    from game import relichunt as RH
+    hunt, how = _qid(b), str(b.get("how") or "")
+    if c.site != f"relic:{hunt}":
+        return False, "Warp to the relic first."
+    if not how:
+        return RH.start_dig(c, hunt)
+    return RH.dig(c, hunt, how)
+
+
+ACTIONS.update({
+    "scan": _scan,
+    "wh_enter": lambda c, b, db: U.enter_wormhole(c, _qid(b), time.time()),
+    "hack_go": _game_start("hack"), "mine_go": _game_start("mine"),
+    "hk": _game_move("hack"), "mn": _game_move("mine"), "game_end": _game_end,
+    "loot": _loot,
+    "exp_start": _exp("start"), "exp_go": _exp("go"), "exp_surv": _exp("surv"), "exp_heal": _exp("heal"),
+    "exp_leave": _exp("leave"),
+    "unk_do": _choice("unknown"), "pir_do": _choice("piracy"),
+    "rdig": _dig,
+})
+FLY.update({"scan", "wh_enter", "hack_go", "mine_go", "exp_start", "unk_do", "pir_do", "loot", "rdig"})

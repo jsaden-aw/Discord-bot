@@ -38,7 +38,8 @@ COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
-         "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests", "industry": "/industry"}  # Discord button -> page
+         "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests", "industry": "/industry",
+         "explore": "/explore"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -461,6 +462,8 @@ class WebServer:
             web.get("/api/industry", self._play_page("industry")),
             web.get("/api/trading", self._play_page("trading")),
             web.get("/api/exchange", self._play_page("exchange")),
+            web.get("/explore", self._page("explore.html")),
+            web.get("/api/explore", self._play_page("explore")),
             web.get("/api/crew", self._play_page("crew")),
             web.get("/api/station", self._play_page("station")),
             web.get("/api/market", self._play_page("market")),

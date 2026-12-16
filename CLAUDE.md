@@ -15,5 +15,5 @@ End the reply with a short, friendly update the owner can paste straight into th
 - Put it in a code block so it copies cleanly.
 
 ## Web pages
-- Shared scripts are loaded as `/static/nav.js?v=N` (also page.js, play.js). When you change one, bump `v` in every
+- Shared scripts are loaded as `/static/nav.js?v=N` (also page.js, play.js; currently v=9). When you change one, bump `v` in every
   `web/static/*.html`, so phones that cached the old file fetch the new one.
