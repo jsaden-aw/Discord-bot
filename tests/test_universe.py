@@ -4249,6 +4249,34 @@ def test_a_survivor_in_the_last_room_can_still_be_helped():
     assert X.leave(c, random.Random(1))[0] and not X.run(c) and U.busy_reason(c) is None
 
 
+def test_you_cannot_jump_away_on_foot_and_a_stranded_run_ends(tmp_path):
+    """Player report: stuck "on foot in Dead Battleship" after jumping systems mid-derelict; every warp refused."""
+    from cogs.station import load
+    from game import expeditions as X
+    now = time.time()
+    site = next(d for d in X.derelicts(now) if not d.get("station"))
+    c = pilot(30, ship=True)
+    in_space(c, site["system"])
+    sd = next(x for x in X.sites_here(c, now) if x.get("derelict", {}).get("id") == site["id"])
+    c.site = sd["id"]
+    assert X.start(c, sd, now)[0]
+    c.site = "gate:" + next(iter(U.system(c)["gates"]))
+    ok, msg = U.jump_gate(c, now, random.Random(1))
+    assert not ok and "on foot" in msg
+    X.run(c)["cr"] = 500
+    c.location = next(iter(U.system(c)["gates"]))  # how the old bug left them: in another system, still "inside"
+    c.site = None
+
+    class Bot:
+        db = Database(str(tmp_path / "s.db"))
+    Bot.db.save(c)
+    gold = c.gold
+    c2, note = load(Bot, c.user_id)
+    assert not X.run(c2) and "over" in note and c2.gold == gold + 500
+    target = next(x for x in U.sites(c2, now))
+    assert U.warp(c2, target["id"], now)[0]
+
+
 def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):
     """Player report: stuck inside a derelict, and the main menu wouldn't open (it crashed whenever you were on
     foot at a derelict, so there was no way back in)."""

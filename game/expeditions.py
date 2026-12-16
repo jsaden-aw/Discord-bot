@@ -184,6 +184,22 @@ def run(c) -> dict | None:
     return c.flags.get("exp")
 
 
+def strand_check(c) -> str | None:
+    """A run you can't get back to (you're no longer at it: an old bug let you jump away while on foot) ends now,
+    as if you'd walked out: you keep what you were carrying. Returns a note, or None."""
+    e = run(c)
+    if not e or (c.location == e.get("system") and not c.docked):
+        return None
+    if e.get("over") == "dead":
+        died(c)
+        return f"🚪 Your expedition in **{e['name']}** is over."
+    ok, msg = leave(c)
+    if not ok:
+        c.flags.pop("exp", None)
+        return f"🚪 Your expedition in **{e['name']}** is over."
+    return f"🚪 You'd left **{e['name']}** behind, so it's over: you keep what you carried out.\n{msg}"
+
+
 def _pay(e: dict) -> float:
     mult = BAND_PAY.get(e["band"], 3.0 + 0.25 * int(e.get("cls") or 1)) * SIZE_PAY.get(e.get("size"), 1.3)
     return mult * (1.5 if e.get("station") else 1.0)

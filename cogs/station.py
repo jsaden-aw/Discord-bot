@@ -34,7 +34,9 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
         return None, None
     now = time.time()
     from game import missions as MS  # imported here: missions imports a lot
-    notes = [c.flags.pop("notice", None), U.check_collapse(c, now)] + U.settle_orders(c, now) + MS.expire(c, now)
+    from game import expeditions as EX  # an expedition you can no longer get back to ends (keeps your haul)
+    notes = [c.flags.pop("notice", None), U.check_collapse(c, now), EX.strand_check(c)] + U.settle_orders(c, now) \
+        + MS.expire(c, now)
     if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
         notes.append(U.transit_tick(c, now, camps=False))
     from game import quests as QUESTS  # 📖 story steps you've already done (got there, did the work) move on now

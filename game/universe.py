@@ -1845,6 +1845,8 @@ def undock(c) -> tuple[bool, str]:
 def jump_gate(c, now: float, rng: random.Random | None = None) -> tuple[bool, str]:
     if c.transit:
         return False, TRANSIT_MSG
+    if c.flags.get("exp"):
+        return False, f"You're on foot in **{c.flags['exp']['name']}**: get back to your ship first (Leave)."
     if not (c.site or "").startswith("gate:"):
         return False, "Warp to a gate first."
     return travel(c, c.site.split(":", 1)[1], now, rng)
