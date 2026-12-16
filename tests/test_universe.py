@@ -4264,6 +4264,7 @@ def test_you_cannot_jump_away_on_foot_and_a_stranded_run_ends(tmp_path):
     ok, msg = U.jump_gate(c, now, random.Random(1))
     assert not ok and "on foot" in msg
     X.run(c)["cr"] = 500
+    saved = dict(X.run(c))
     c.location = next(iter(U.system(c)["gates"]))  # how the old bug left them: in another system, still "inside"
     c.site = None
 
@@ -4275,6 +4276,16 @@ def test_you_cannot_jump_away_on_foot_and_a_stranded_run_ends(tmp_path):
     assert not X.run(c2) and "over" in note and c2.gold == gold + 500
     target = next(x for x in U.sites(c2, now))
     assert U.warp(c2, target["id"], now)[0]
+    # the report's second case: back in the derelict's own system, at a gate rather than at the wreck
+    in_space(c2, site["system"])
+    c2.flags["exp"] = dict(saved, room=0)
+    c2.site = sd["id"]
+    Bot.db.save(c2)
+    assert X.run(load(Bot, c2.user_id)[0])  # still at the wreck: nothing ends
+    c2.site = "gate:" + next(iter(U.system(c2)["gates"]))
+    Bot.db.save(c2)
+    c3, note = load(Bot, c2.user_id)
+    assert not X.run(c3) and "over" in note
 
 
 def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):

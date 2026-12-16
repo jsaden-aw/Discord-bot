@@ -188,7 +188,13 @@ def strand_check(c) -> str | None:
     """A run you can't get back to (you're no longer at it: an old bug let you jump away while on foot) ends now,
     as if you'd walked out: you keep what you were carrying. Returns a note, or None."""
     e = run(c)
-    if not e or (c.location == e.get("system") and not c.docked):
+    if not e:
+        return None
+    at = c.location == e.get("system") and not c.docked and (c.site == e["site"] if e.get("site") else True)
+    if at and e.get("site", "").startswith("der:"):  # derelicts drift off on a schedule: is it still out there?
+        import time
+        at = any(f"der:{d['id']}" == e["site"] for d in derelicts(time.time()))
+    if at:
         return None
     if e.get("over") == "dead":
         died(c)
