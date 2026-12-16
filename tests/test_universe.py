@@ -4225,6 +4225,30 @@ def test_ship_crew_slots_stacking_and_lost_ships():
     assert {m["ship"] for m in CR.ship_crew(c)} == {None} and len(CR.ship_crew(c)) == 2
 
 
+def test_a_survivor_in_the_last_room_can_still_be_helped():
+    import cogs.expeditions as CE
+    from game import expeditions as X
+    now = time.time()
+    site = next(d for d in X.derelicts(now) if not d.get("station"))
+    c = pilot(30, ship=True)
+    in_space(c, site["system"])
+    sd = next(x for x in X.sites_here(c, now) if x.get("derelict", {}).get("id") == site["id"])
+    c.site = sd["id"]
+    assert X.start(c, sd, now)[0]
+    e = X.run(c)
+    e["room"] = e["rooms"] - 1
+    for d in e["doors"]:
+        d["event"] = "survivor"
+    X.choose(c, 0, random.Random(1))
+    assert e["over"] == "cleared" and e["survivor"]
+    labels = [getattr(getattr(i, "item", i), "label", "") for i in CE.exp_screen(c)["view"].children]
+    assert "Help them" in labels and "Get out now" in labels
+    assert X.survivor(c, "help", random.Random(1))[0] and e["rescued"]
+    labels = [getattr(getattr(i, "item", i), "label", "") for i in CE.exp_screen(c)["view"].children]
+    assert labels == ["Head out"]
+    assert X.leave(c, random.Random(1))[0] and not X.run(c) and U.busy_reason(c) is None
+
+
 def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):
     """Player report: stuck inside a derelict, and the main menu wouldn't open (it crashed whenever you were on
     foot at a derelict, so there was no way back in)."""

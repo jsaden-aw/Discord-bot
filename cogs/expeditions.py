@@ -40,17 +40,18 @@ def exp_screen(c, note: str | None = None) -> dict:
     if e["log"]:
         lines += ["", *e["log"]]
     items: list[discord.ui.Item] = []
-    if e.get("over") == "cleared":
-        lines += ["", "🏁 **" + ("The settlement is safe." if planet else "You've been through it all.")
-                  + "** Head out to collect."]
-        items.append(NavButton("exp_leave", label="Head out" if not planet else "Collect your pay", emoji="🚪",
-                               style=discord.ButtonStyle.success, row=0))
-    elif e.get("survivor"):
+    if e.get("survivor"):  # first, even in the last room
         lines += ["", f"🧍 **{e['survivor'].capitalize()}**: help them out (they may reward you when you escape, or just "
                       "thank you), rob them, or leave them."]
         items += [NavButton("exp_surv", "help", label="Help them", emoji="🤝", style=discord.ButtonStyle.success, row=0),
                   NavButton("exp_surv", "rob", label="Rob them", emoji="🔫", style=discord.ButtonStyle.danger, row=0),
-                  NavButton("exp_surv", "leave", label="Leave them", emoji="🚶", row=0)]
+                  NavButton("exp_surv", "leave", label="Leave them", emoji="🚶", row=0),
+                  NavButton("exp_leave", label="Get out now", emoji="🚪", row=1)]
+    elif e.get("over") == "cleared":
+        lines += ["", "🏁 **" + ("The settlement is safe." if planet else "You've been through it all.")
+                  + "** Head out to collect."]
+        items.append(NavButton("exp_leave", label="Head out" if not planet else "Collect your pay", emoji="🚪",
+                               style=discord.ButtonStyle.success, row=0))
     else:
         lines += ["", "**" + ("How do you take this stage?" if planet else "Which way?") + "**"]
         for i, d in enumerate(e["doors"]):
