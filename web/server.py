@@ -38,7 +38,7 @@ COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
-         "fitting": "/fitting", "crew": "/crew", "fight": "/fight"}  # Discord button -> page
+         "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -404,8 +404,8 @@ class WebServer:
         from web import play as P
         bot = getattr(self, "bot", None)
         do = body.get("do")
-        if do in ("engage", "face"):
-            out = await P.start_fight(self.db, bot, uid, do)
+        if do in ("engage", "face", "quest_fight", "guild", "merc"):
+            out = await P.start_fight(self.db, bot, uid, do, str(body.get("id") or "")[:80])
         elif do in ("fight_heat", "fight_warp"):
             out = P.fight_order(bot, uid, do.split("_")[1])
         else:
@@ -455,6 +455,8 @@ class WebServer:
             web.get("/fitting", self._page("fitting.html")),
             web.get("/crew", self._page("crew.html")),
             web.get("/fight", self._page("fight.html")),
+            web.get("/quests", self._page("quests.html")),
+            web.get("/api/quests", self._play_page("quests")),
             web.get("/api/crew", self._play_page("crew")),
             web.get("/api/station", self._play_page("station")),
             web.get("/api/market", self._play_page("market")),

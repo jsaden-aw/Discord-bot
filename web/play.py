@@ -9,7 +9,7 @@ from functools import lru_cache
 from types import SimpleNamespace
 
 from game import universe as U
-from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS
+from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS, SYSTEMS
 from game.data import SYSTEMS as SYSTEMS_
 from game.professions import prof
 
@@ -630,8 +630,9 @@ def _fight_channel(bot, c):
     return None
 
 
-async def start_fight(db, bot, user_id: int, what: str) -> dict:
-    """⚔️ Engage the combat site you're at, or 🚨 face the pirates holding you, exactly as the Discord buttons do.
+async def start_fight(db, bot, user_id: int, what: str, arg: str = "") -> dict:
+    """⚔️ Engage the combat site you're at, 🚨 face the pirates holding you, or start a fight on foot from a station
+    (a 📖 quest fight, a 🏛️ guild job or a ⚔️ merc contract), exactly as the Discord buttons do.
     The fight plays in your Discord fight thread too; the ⚔️ Fight page follows it live."""
     if bot is None or not bot.get_cog("BattleCog"):
         return {"ok": False, "message": "Fights need the bot running."}
@@ -648,7 +649,32 @@ async def start_fight(db, bot, user_id: int, what: str) -> dict:
     if channel is None:
         return {"ok": False, "message": "The bot doesn't know which channel you play in yet. Press 🎮 **Play** in "
                                         "Discord once (since the bot last restarted), then try again here."}
-    held = None
+    held, contract = None, None
+    if what in ("quest_fight", "guild", "merc"):  # 🦶 on foot, from the station you're docked at
+        if not c.docked:
+            return {"ok": False, "message": "Fights on foot start from a station: dock first."}
+        site = None
+        if what == "quest_fight":
+            from game import quests as Q
+            site, why = Q.foot_site(c, arg) if arg in Q.ARCS else (None, "No such story.")
+            if not site:
+                return {"ok": False, "message": why}
+        elif what == "guild":
+            from cogs import contracts as CT
+            from game.data import CONTRACTS
+            if arg not in CONTRACTS or not CT.visible(c, arg) or CONTRACTS[arg].get("story"):
+                return {"ok": False, "message": "That guild job isn't posted here."}
+            why = CT.blocked(c, arg)
+            if why:
+                return {"ok": False, "message": why + "."}
+            contract = arg
+        elif not U.has_service(c, "merc"):
+            return {"ok": False, "message": "No merc board at this station."}
+        user = SimpleNamespace(id=user_id, name=c.name, display_name=c.name, mention=f"<@{user_id}>")
+        ok, msg = await cog.open_lobby(channel, user, None, contract=contract, site=site)
+        name = (site or {}).get("name", "")[2:] or (CONTRACTS[contract]["name"] if contract else "Merc contract")
+        return {"ok": ok, "fight": ok, "message": (f"⚔️ **{name}** is on! Your party joins if they're docked here."
+                                                   if ok else msg)}
     if what == "face":
         if not U.pinned(c):
             return {"ok": False, "message": "Nobody's holding you."}
@@ -695,3 +721,144 @@ def fight_state(user_id: int, since: int = 0, bot=None) -> dict:
     cog = bot.get_cog("BattleCog") if bot is not None else None
     feed["orders"] = bool(cog and not feed["done"] and feed["id"] in cog.orders and user_id in cog.busy)
     return {"fight": feed}
+
+
+# ================================================================ 📖 quests & jobs: story arcs and every job board
+def _quest_arc(c, arc_id: str) -> dict:
+    from cogs.quests import _status, reward_text
+    from game import quests as Q
+    arc, s = Q.ARCS[arc_id], Q.state(c, arc_id)
+    emo, status = _status(c, arc_id)
+    why = None if s else Q.locked_reason(c, arc_id)
+    giver = arc.get("giver") or {}
+    fly = Q.fly_target(c, arc_id)
+    out = {"id": arc_id, "name": arc["name"], "emoji": arc["emoji"], "blurb": arc.get("blurb", ""), "state": emo,
+           "status": status, "steps": len(arc["steps"]), "step": s["step"] if s and not s.get("done") else None,
+           "done": bool(s and s.get("done")), "started": bool(s), "locked": why,
+           "start": None if s else Q.where_to_start(arc_id),
+           "can_start": not s and not why and (not giver or c.docked == giver.get("station")),
+           "reward": reward_text(arc.get("reward", {}), arc_id), "outro": arc.get("outro") if s and s.get("done")
+           else None, "fly": {"to": fly[0], "name": fly[1]} if fly and (s or not why) else None, "now": None}
+    if s and not s.get("done"):
+        st = arc["steps"][s["step"]]
+        ready, _ = Q.progress(c, arc_id)
+        g = st["goal"]
+        out["now"] = {"title": st["title"], "text": st["text"], "directions": Q.directions(c, arc_id),
+                      "ready": ready, "type": g["type"], "pays": reward_text(st["reward"]) if st.get("reward") else None,
+                      "fight": g.get("name") if g["type"] == "fight_foot" else None,
+                      "fight_here": g["type"] == "fight_foot" and c.docked == g.get("station")}
+    return out
+
+
+def quests(db, c, notes: str | None) -> dict:
+    """The 📖 Quests page: the story journal, then every job board at the station you're docked at."""
+    from cogs import contracts as CT
+    from game import missions as MS, quests as Q, relichunt as RH, security as SEC, simulator as SIM
+    from game.data import CONTRACTS
+    now = time.time()
+    gone = SEC.expire(c, now) + RH.expire(c, now) + MS.expire(c, now)
+    if gone:
+        db.save(c)
+    order = {a: i for i, a in enumerate(Q.ARCS)}
+    groups = []
+    for key, title in Q.GROUPS:
+        arcs = [_quest_arc(c, a) for a in Q.ARCS if Q.ARCS[a]["group"] == key]
+        rank = {"🟢": 0, "▶️": 1, "✨": 2, "📍": 3, "🔒": 4, "✅": 5}
+        arcs.sort(key=lambda x: (rank.get(x["state"], 9), order[x["id"]]))
+        if arcs:
+            groups.append({"title": title, "arcs": arcs})
+    here = c.docked
+    # 🎯 security missions
+    fac = SEC.office(here) if here else None
+    mine_sec = SEC.active(c)
+    sec_board = [m for m in SEC.offers(here, now) if not any(x["id"] == m["id"] for x in mine_sec)
+                 and m["id"] not in c.flags.get("secm_done", [])] if fac else []
+
+    def sec_row(m):
+        return {"id": m["id"], "level": m["level"], "name": m["name"], "system": SYSTEMS[m["system"]]["name"],
+                "credits": m["credits"], "lp": m["lp"], "bring": SEC.RECOMMENDED[m["level"]], "text": SEC.describe(m, c),
+                "fly": m["system"] if m["system"] != c.location else None}
+    # 🏛️ guild jobs and ⚔️ merc contracts
+    guild = []
+    if here:
+        for cid in CONTRACTS:
+            if not CT.visible(c, cid) or CONTRACTS[cid].get("story"):
+                continue
+            con = CONTRACTS[cid]
+            guild.append({"id": cid, "name": con["name"], "fights": len(con["stages"]), "text": con["description"],
+                          "sp": CT.job_sp(c, cid, 1, None), "cr": CT.job_cr(c, cid, 1), "blocked": CT.blocked(c, cid),
+                          "warn": CT.under_level(c, cid)})
+    # 📋 corp jobs
+    corp_board = [j for j in MS.offers(here, now) if not MS.taken(c, j["id"])] if here else []
+    corp_mine = [{"id": m["id"], "title": m["title"], "text": MS.describe(m, c), "due": int(m["expires"]),
+                  "to": STATIONS[m["to"]]["name"], "here": m["to"] == here,
+                  "ready": m["to"] == here and MS.have(c, m) >= m["qty"],
+                  "fly": f"st:{m['to']}" if m["to"] != here else None} for m in c.missions]
+    # 🧭 relic hunts
+    relic_board = [h for h in RH.offers(here, now) if h["id"] not in c.flags.get("relics_done", [])] if here else []
+
+    def relic_row(h):
+        t = RH.TIERS[h["tier"]]
+        path = U.route(c.location, h["system"]) if c.location in SYSTEMS else None
+        return {"id": h["id"], "relic": h["relic"], "who": h["who"], "signal": t["name"], "scan": t["min_scan"],
+                "system": SYSTEMS[h["system"]]["name"], "jumps": len(path or []), "pay": h["pay"],
+                "text": RH.describe(h), "fly": h["system"] if h["system"] != c.location else None}
+    plans = [{"id": b, "name": U.product_name(b)} for b in RH.exchange_plans()] if here else []
+    # 🎮 training simulator
+    sess = SIM.session(c)
+    sim = {"rate": SIM.RATE, "cap": SIM.DAILY_CAP, "banked": SIM.banked_today(c, now), "left": SIM.left_today(c, now),
+           "pending": SIM.pending(c, now) if sess else 0, "reset": SIM.next_reset(now),
+           "mode": sess["mode"] if sess else None, "since": int(sess["start"]) if sess else None,
+           "modes": {k: {"name": m["name"], "emoji": m["emoji"], "unit": m["unit"]} for k, m in SIM.MODES.items()},
+           "here": bool(here)}
+    return {**_head(c), "notes": "\n".join(x for x in (notes, *gone) if x) or None, "focus": Q.current(c),
+            "groups": groups,
+            "security": {"office": FACTIONS[fac]["name"] if fac else None, "board": [sec_row(m) for m in sec_board],
+                         "mine": [sec_row(m) for m in mine_sec], "max": SEC.MAX_ACTIVE,
+                         "standing": round(U.standing(c, fac), 2) if fac else None},
+            "guild": {"jobs": guild, "merc": bool(here) and U.has_service(c, "merc"),
+                      "supplies": sum(c.supplies.values())},
+            "corp": {"offices": [MS.CORPS[k]["name"] for k in MS.corps_at(here)] if here else [],
+                     "board": [{"id": j["id"], "title": j["title"], "text": MS.describe(j, c), "reward": j["reward"],
+                                "pp": round(j["pp"] * MS.PP_PER_UNIT), "corp": MS.CORPS[j["corp"]]["name"]}
+                               for j in corp_board],
+                     "mine": corp_mine, "max": MS.MAX_ACTIVE},
+            "relics": {"board": [relic_row(h) for h in relic_board], "mine": [relic_row(h) for h in RH.active(c)],
+                       "max": RH.MAX_ACTIVE, "marks": RH.marks(c), "price": RH.MARK_PRICE, "plans": plans,
+                       "scan": round(U.scan_strength(c), 2)},
+            "sim": sim}
+
+
+def _qid(b) -> str:
+    return str(b.get("id") or "")[:80]
+
+
+def _sim(fn):
+    def run(c, b, db):
+        from game import simulator as SIM
+        return getattr(SIM, fn)(c, *([str(b.get("mode") or "")] if fn == "start" else []))
+    return run
+
+
+def _job(mod: str, fn: str, timed: bool = False):
+    def run(c, b, db):
+        import importlib
+        f = getattr(importlib.import_module(f"game.{mod}"), fn)
+        return f(c, _qid(b), time.time()) if timed else f(c, _qid(b))
+    return run
+
+
+ACTIONS.update({
+    "quest_start": _job("quests", "start"),
+    "quest_turn": _job("quests", "turn_in"),
+    "secm_take": _job("security", "accept", True),
+    "secm_drop": _job("security", "abandon"),
+    "job_take": _job("missions", "accept", True),
+    "job_done": _job("missions", "deliver", True),
+    "job_drop": _job("missions", "abandon"),
+    "relic_take": _job("relichunt", "accept", True),
+    "relic_drop": _job("relichunt", "abandon"),
+    "relic_buy": _job("relichunt", "buy_plan"),
+    "sim_start": _sim("start"),
+    "sim_stop": _sim("stop"),
+})

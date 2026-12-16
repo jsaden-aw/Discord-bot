@@ -297,6 +297,28 @@ def destination(c, arc_id: str) -> str | None:
     return None
 
 
+def fly_target(c, arc_id: str) -> tuple[str, str] | None:
+    """Where 🚀 Fly there should take you for this arc: (travel arg, place name). A station is "st:<id>" (the
+    autopilot docks there); a system with no station is just its id. None when you're already there."""
+    from . import universe as U
+    s = state(c, arc_id)
+    if s and s.get("done"):
+        return None
+    if s:
+        g = (step(c, arc_id) or {}).get("goal", {})
+        sid = g.get("station")
+    else:
+        sid = (ARCS[arc_id].get("giver") or {}).get("station")
+    if sid in STATIONS:
+        if c.docked == sid or c.location not in SYSTEMS:
+            return None
+        if STATIONS[sid]["system"] != c.location and not U.route(c.location, STATIONS[sid]["system"]):
+            return None
+        return f"st:{sid}", STATIONS[sid]["name"]
+    dest = destination(c, arc_id) if s else None
+    return (dest, SYSTEMS[dest]["name"]) if dest else None
+
+
 def gates_toward(c) -> dict[str, str]:
     """{gate system id: arc name} for story goals in other systems (the space screen marks those gates)."""
     from . import universe as U

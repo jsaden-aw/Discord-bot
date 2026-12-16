@@ -4,7 +4,6 @@ from discord.ext import commands
 
 from cogs.common import NavButton, NavSelect, action, embed_screen, nav_view, show
 from game import quests as Q
-from game.data import SYSTEMS
 
 COLOR = discord.Color.from_rgb(240, 190, 90)
 
@@ -91,9 +90,9 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
             items.append(NavButton("quest_turn", arc_id, label="Continue" if t == "talk" else "Turn in",
                                    emoji="➡️" if t == "talk" else "✅", style=discord.ButtonStyle.success,
                                    disabled=not ready))
-    if s and not s.get("done") and Q.destination(c, arc_id):
-        dest = Q.destination(c, arc_id)
-        items.append(NavButton("travel", dest, label=f"Fly there: {SYSTEMS[dest]['name']} (autopilot)"[:80],
+    fly = Q.fly_target(c, arc_id)
+    if fly and (s or not Q.locked_reason(c, arc_id)):  # 🛰️ a station: the autopilot docks you there
+        items.append(NavButton("travel", fly[0], label=f"Fly there: {fly[1]} (autopilot)"[:80],
                                emoji="🚀", style=discord.ButtonStyle.primary))
     items += [NavButton("quests", label="All stories", emoji="📖"), NavButton("hub", label="Back", emoji="⬅️")]
     title = f"{arc['emoji']} {arc['name']}"

@@ -9,7 +9,7 @@ function ago(ts) {
   const t = a < 60 ? `${a}s` : a < 3600 ? `${Math.floor(a / 60)}m ${String(a % 60).padStart(2, "0")}s` : `${Math.floor(a / 3600)}h ${Math.floor(a % 3600 / 60)}m`;
   return d >= 0 ? `in ${t}` : `${t} ago`;
 }
-const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/&lt;t:(\d+):[A-Za-z]&gt;/g, (m, ts) => ago(+ts))
+const md = t => esc(t).replace(/(^|\n)(-#|&gt;) /g, "$1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/&lt;t:(\d+):[A-Za-z]&gt;/g, (m, ts) => ago(+ts))
   .replace(/\n/g, "<br>");
 const cr = n => `${fmt(Math.round(n))} Cr`;
 const price = p => p == null ? "—" : p >= 100 ? fmt(Math.round(p)) : fmt(p, 2);

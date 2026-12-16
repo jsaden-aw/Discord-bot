@@ -196,6 +196,10 @@ gives lasts a week on that browser (and survives bot restarts).
   armor and hull, statuses, damage numbers and the battle log, turn by turn. In ship fights you can 🔥 **Overheat**
   and 💨 **Warp out** from here. It's the same fight as Discord's (it shows in your fight thread too, your party
   joins, the same pay). Fights started in Discord, on foot included, can be watched here as well.
+- 📖 **Quests:** the story journal (start arcs at their giver, read each step, continue, turn in, fight quest fights
+  on foot, and 🚀 **Fly there**, which takes you to the right station and docks), plus every job board at your
+  station: 🎯 security missions, 🏛️ guild jobs and ⚔️ merc contracts (fights on foot start here too), 📋 corp jobs,
+  🧭 relic hunts with the Collector's Exchange, and the 🎮 training simulator.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.

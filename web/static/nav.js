@@ -4,6 +4,7 @@
   const TABS = [
     ["/station", "🛰️", "Station"],
     ["/fight", "⚔️", "Fight"],
+    ["/quests", "📖", "Quests"],
     ["/market", "📈", "Market"],
     ["/fitting", "🔧", "Fitting"],
     ["/crew", "👥", "Crew"],
@@ -12,7 +13,7 @@
     ["/professions", "🛠️", "Professions"],
     ["/map", "🌌", "Map"],
     ["/profile", "🪪", "Profile"],
-    ["/ships", "📖", "Ships"],
+    ["/ships", "🗂️", "Ships"],
     ["/trade", "💹", "Trade"],
     ["/crafting", "🏭", "Crafting"],
     ["/structures", "🏰", "Structures"],

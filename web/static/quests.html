@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Quests &amp; jobs</title>
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .tabs button { font-size: 14px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .layout .detail { order: -1; } }
+  .grp { margin: 4px 0 14px; } .grp h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .arc { display: flex; gap: 10px; align-items: center; padding: 9px 12px; margin-bottom: 6px; border-radius: 12px; cursor: pointer;
+         background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); transition: all .15s; }
+  .arc:hover { border-color: var(--accent); } .arc.on { background: rgba(124,140,255,.18); border-color: var(--accent); }
+  .arc .e { font-size: 20px; } .arc b { display: block; font-size: 14px; } .arc small { color: var(--muted); font-size: 12px; }
+  .arc .st { margin-left: auto; font-size: 16px; }
+  .detail h2 { margin: 0 0 4px; font-size: 24px; } .blurb { font-style: italic; color: #cfd6f5; line-height: 1.55; }
+  .steps { display: flex; gap: 3px; margin: 12px 0; } .steps i { flex: 1; height: 7px; border-radius: 99px; background: rgba(255,255,255,.1); }
+  .steps i.d { background: #fbbf24; } .steps i.n { background: #fb923c; box-shadow: 0 0 10px rgba(251,146,60,.7); }
+  .story { padding: 14px 16px; border-radius: 14px; background: rgba(5,6,15,.6); border: 1px solid var(--edge); margin: 10px 0; }
+  .story h3 { margin: 0 0 6px; } .story p { margin: 0; line-height: 1.6; color: #dfe4fb; }
+  .goal { padding: 11px 14px; border-radius: 12px; background: rgba(251,191,36,.08); border: 1px solid rgba(251,191,36,.3); line-height: 1.5; margin: 10px 0; }
+  .goal.ok { background: rgba(110,231,183,.08); border-color: rgba(110,231,183,.4); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .job { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+  .job.mine { border-left: 4px solid var(--good); } .job b.t { font-size: 15px; display: block; margin-bottom: 4px; }
+  .job p { margin: 4px 0 10px; font-size: 13px; line-height: 1.5; color: #cfd6f5; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: rgba(124,140,255,.18); margin-right: 4px; }
+  .tag.lv { background: rgba(251,146,60,.2); } .tag.warn { background: rgba(251,191,36,.2); }
+  h2.sec { font-size: 18px; margin: 18px 0 8px; } h2.sec:first-child { margin-top: 0; }
+  .simbar { height: 14px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 10px 0; }
+  .simbar div { height: 100%; background: linear-gradient(90deg, #34d399, #6ee7b7); }
+  .simbar div.p { background: rgba(110,231,183,.35); }
+  select.pick { background: #141830; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 7px; max-width: 100%; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Opening the journal…</div></main>
+<script src="/static/nav.js?v=7"></script>
+<script src="/static/page.js?v=7"></script>
+<script src="/static/play.js?v=7"></script>
+<script>
+window.PAGE_GLOW = [240, 190, 90];
+let D = null, tab = new URLSearchParams(location.search).get("tab") || "story", sel = null;
+const TABS = [["story", "📖 Story"], ["security", "🎯 Security"], ["guild", "🏛️ Guild & merc"], ["corp", "📋 Corp jobs"],
+  ["relics", "🧭 Relic hunts"], ["sim", "🎮 Simulator"]];
+const Q = v => esc(JSON.stringify(v));  // a value inside an onclick="..."
+
+// Fights start in your Discord fight thread too; the ⚔️ Fight page follows them live.
+async function fight(body) {
+  document.body.classList.add("busy");
+  try {
+    const r = await fetch("/api/act", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Nebulizer": "1" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (r.status === 401) return toast("Your login expired. Open a fresh link from Discord (🌐 Browser).", false);
+    toast(j.message || "That didn't work.", j.ok);
+    if (j.fight) setTimeout(() => { location.href = "/fight"; }, 900);
+  } catch (e) {
+    toast("Couldn't reach the bot. Try again in a moment.", false);
+  } finally {
+    document.body.classList.remove("busy");
+  }
+}
+const fly = (to, name) => `<button class="btn" onclick="if(confirm('Set the autopilot for ${esc(name).replace(/'/g, "’")}?'))act({do:'travel',dest:${Q(to)}},load)">🚀 Fly there</button>`;
+const docked = () => D.docked ? "" : `<div class="panel note lock">Dock at a station to see its job boards.</div>`;
+
+// ---------------------------------------------------------------- 📖 story
+function arcRow(a) {
+  return `<div class="arc ${a.id === sel ? "on" : ""}" onclick="sel=${Q(a.id)};draw();if(innerWidth<1000)document.querySelector('.detail').scrollIntoView({behavior:'smooth'})"><span class="e">${a.emoji}</span>
+    <div><b>${esc(a.name)}</b><small>${md(a.status)}</small></div><span class="st">${a.state}</span></div>`;
+}
+
+function arcDetail(a) {
+  let h = `<h2>${a.emoji} ${esc(a.name)}</h2><div class="blurb">${md(a.blurb)}</div>`;
+  if (a.done) {
+    h += `<div class="goal ok">✅ <b>Complete.</b> You earned: ${md(a.reward)}.</div>`;
+    if (a.outro) h += `<div class="story"><p>${md(a.outro)}</p></div>`;
+    return h;
+  }
+  if (!a.started) {
+    h += `<div class="goal">📍 ${md(a.start)}.${a.locked ? `<br>🔒 ${md(a.locked)}.` : ""}</div>
+      <p class="muted"><b>${a.steps} steps.</b> Reward at the end: ${md(a.reward)}.</p>
+      <div class="acts"><button class="btn go" ${a.can_start && !D.locked ? "" : "disabled"} onclick="act({do:'quest_start',id:${Q(a.id)}},load)">📖 ${a.can_start ? "Start this story" : "Dock at the giver to start"}</button>
+      ${a.fly ? fly(a.fly.to, a.fly.name) : ""}</div>`;
+    return h;
+  }
+  const n = a.now;
+  h += `<div class="steps">${Array.from({ length: a.steps }, (_, i) => `<i class="${i < a.step ? "d" : i === a.step ? "n" : ""}"></i>`).join("")}</div>
+    <div class="muted">Step <b>${a.step + 1}</b> of ${a.steps}</div>
+    <div class="story"><h3>${esc(n.title)}</h3><p>${md(n.text)}</p></div>
+    <div class="goal ${n.ready ? "ok" : ""}">🎯 ${md(n.directions.replace(/on the 📖 Story page/g, "below"))}${n.ready ? " ✅" : ""}</div>
+    ${n.pays ? `<div class="muted" style="font-size:13px">This step pays ${md(n.pays)}. The arc ends with ${md(a.reward)}.</div>` : ""}
+    <div class="acts">`;
+  if (n.type === "fight_foot")
+    h += `<button class="btn bad" ${n.fight_here && !D.locked ? "" : "disabled"} onclick="fight({do:'quest_fight',id:${Q(a.id)}})">⚔️ Fight: ${esc(n.fight)}</button>`;
+  else if (n.type === "fight_ship")
+    h += `<a class="btn bad" href="/station">⚔️ Find it in your warp list (📖)</a>`;
+  else
+    h += `<button class="btn go" ${n.ready && !D.locked ? "" : "disabled"} onclick="act({do:'quest_turn',id:${Q(a.id)}},load)">${n.type === "talk" ? "➡️ Continue" : "✅ Turn in"}</button>`;
+  if (a.fly) h += fly(a.fly.to, a.fly.name);
+  return h + `</div>`;
+}
+
+function storyTab() {
+  const all = D.groups.flatMap(g => g.arcs);
+  if (!all.some(a => a.id === sel)) sel = D.focus || (all.find(a => a.started && !a.done) || all[0] || {}).id;
+  const cur = all.find(a => a.id === sel);
+  return `<div class="layout"><div class="panel" style="padding:14px">${D.groups.map(g => `<div class="grp"><h3>${esc(g.title)}</h3>${g.arcs.map(arcRow).join("")}</div>`).join("")}</div>
+    <div class="panel detail" style="padding:18px 20px">${cur ? arcDetail(cur) : "No stories yet."}</div></div>`;
+}
+
+// ---------------------------------------------------------------- 🎯 security missions
+function secTab() {
+  const s = D.security;
+  const card = (m, mine) => `<div class="job ${mine ? "mine" : ""}"><b class="t"><span class="tag lv">L${m.level}</span>${esc(m.name)}</b>
+    <p>${md(m.text)}</p><div class="row">
+    ${mine ? `${m.fly ? fly(m.fly, m.system) : `<a class="btn bad" href="/station">⚔️ Warp to the 🎯 site</a>`}
+      <button class="btn" onclick="if(confirm('Abandon ${esc(m.name).replace(/'/g, "’")}? Small standing loss.'))act({do:'secm_drop',id:${Q(m.id)}},load)">🗑️ Abandon</button>`
+    : `<button class="btn go" ${s.mine.length >= s.max || D.locked ? "disabled" : ""} onclick="act({do:'secm_take',id:${Q(m.id)}},load)">✍️ Accept</button>`}</div></div>`;
+  return `<div class="panel" style="padding:18px 20px"><p class="muted" style="margin-top:0">Ship fights for the factions. Accept one, fly to its system,
+    warp to the 🎯 site and engage it: your party joins. Win to collect the faction's pay on top of the fight's own.</p>
+    <h2 class="sec">Your missions (${s.mine.length}/${s.max})</h2>${s.mine.length ? `<div class="jobs">${s.mine.map(m => card(m, true)).join("")}</div>` : `<div class="empty">None yet.</div>`}
+    <h2 class="sec">${s.office ? `${esc(s.office)} security office <span class="muted" style="font-size:13px">· your standing ${s.standing >= 0 ? "+" : ""}${s.standing}</span>` : "This station's board"}</h2>
+    ${docked() || (!s.office ? `<div class="empty">No faction security office here. Concord, Compact and Covenant stations have one.</div>`
+      : s.board.length ? `<div class="jobs">${s.board.map(m => card(m, false)).join("")}</div>` : `<div class="empty">Nothing left on this board. New missions every few hours.</div>`)}</div>`;
+}
+
+// ---------------------------------------------------------------- 🏛️ guild jobs and ⚔️ merc contracts
+function guildTab() {
+  const g = D.guild;
+  return `<div class="panel" style="padding:18px 20px">${docked()}
+    <h2 class="sec">🏛️ Guild jobs</h2>
+    <p class="muted">3-5 fights on foot in a row that pay SP and credits. HP carries over between fights; clear every fight to get paid,
+      and a wipe counts as death. Your party comes too. You carry <b>${g.supplies}</b> supplies (the Outfitter sells more).</p>
+    ${g.jobs.length ? `<div class="jobs">${g.jobs.map(j => `<div class="job"><b class="t">${esc(j.name)}</b>
+      <span class="tag">${j.fights} fights</span><span class="tag">~${fmt(j.sp)} SP</span>${j.cr ? `<span class="tag">~${fmt(j.cr)} Cr</span>` : ""}
+      ${j.warn ? `<div class="warn" style="font-size:13px;margin-top:6px">${md(j.warn)}</div>` : ""}
+      <p>${md(j.text)}</p><button class="btn bad" ${j.blocked || D.locked ? "disabled" : ""} onclick="fight({do:'guild',id:${Q(j.id)}})">${j.blocked ? `🔒 ${esc(j.blocked)}` : "⚔️ Start the job"}</button></div>`).join("")}</div>`
+      : `<div class="empty">No guild jobs posted here.</div>`}
+    <h2 class="sec">⚔️ Merc contract</h2>
+    <p class="muted">A quick fight on foot against whatever the station's merc board has on, scaled to your level.</p>
+    <button class="btn bad" ${g.merc && !D.locked ? "" : "disabled"} onclick="fight({do:'merc'})">${g.merc ? "⚔️ Take a merc contract" : "No merc board here"}</button></div>`;
+}
+
+// ---------------------------------------------------------------- 📋 corp jobs
+function corpTab() {
+  const c = D.corp;
+  return `<div class="panel" style="padding:18px 20px"><p class="muted" style="margin-top:0">Industrial corps pay credits and PP for goods delivered to a station.</p>
+    <h2 class="sec">Your jobs (${c.mine.length}/${c.max})</h2>
+    ${c.mine.length ? `<div class="jobs">${c.mine.map(m => `<div class="job mine"><b class="t">${m.ready ? "✅" : "🕓"} ${esc(m.title)}</b>
+      <p>${md(m.text)}<br><span class="muted">Deliver to ${esc(m.to)} · due ${ago(m.due)}</span></p><div class="row">
+      ${m.here ? `<button class="btn go" ${m.ready ? "" : "disabled"} onclick="act({do:'job_done',id:${Q(m.id)}},load)">📦 Deliver</button>` : fly(m.fly, m.to)}
+      <button class="btn" onclick="if(confirm('Give up this job?'))act({do:'job_drop',id:${Q(m.id)}},load)">🗑️ Give up</button></div></div>`).join("")}</div>` : `<div class="empty">None yet.</div>`}
+    <h2 class="sec">This station's board</h2>${docked() || (c.offices.length ? `<p class="muted">Offices here: ${c.offices.map(esc).join(" · ")}</p>
+      ${c.board.length ? `<div class="jobs">${c.board.map(j => `<div class="job"><b class="t">${esc(j.title)}</b><span class="tag">${esc(j.corp)}</span>
+        <span class="tag">${fmt(j.reward)} Cr</span><span class="tag">+${fmt(j.pp)} PP</span><p>${md(j.text)}</p>
+        <button class="btn go" ${c.mine.length >= c.max || D.locked ? "disabled" : ""} onclick="act({do:'job_take',id:${Q(j.id)}},load)">✍️ Accept job</button></div>`).join("")}</div>`
+        : `<div class="empty">Nothing left on this board.</div>`}`
+      : `<div class="empty">No corp offices here. Industrial corps hire at refineries, factories and trade hubs.</div>`)}</div>`;
+}
+
+// ---------------------------------------------------------------- 🧭 relic hunts
+function relicTab() {
+  const r = D.relics;
+  const card = (h, mine) => `<div class="job ${mine ? "mine" : ""}"><b class="t">🏺 ${esc(h.relic[0].toUpperCase() + h.relic.slice(1))}</b>
+    <span class="tag">${esc(h.signal)} signal${h.scan ? ` · scan ${h.scan}+` : ""}</span><span class="tag">${fmt(h.pay)} Cr</span>
+    <p>${mine ? md(h.text) : `For ${esc(h.who)} · in <b>${esc(h.system)}</b> (${h.jumps} jumps)`}</p><div class="row">
+    ${mine ? `${h.fly ? fly(h.fly, h.system) : `<span class="muted" style="font-size:13px">You're in the system: launch 📡 probes from the Station page or Discord.</span>`}
+      <button class="btn" onclick="if(confirm('Drop this hunt?'))act({do:'relic_drop',id:${Q(h.id)}},load)">🗑️ Drop</button>`
+    : `<button class="btn go" ${r.mine.length >= r.max || D.locked ? "disabled" : ""} onclick="act({do:'relic_take',id:${Q(h.id)}},load)">🧭 Take the hunt</button>`}</div></div>`;
+  return `<div class="panel" style="padding:18px 20px"><p class="muted" style="margin-top:0">Collectors pay explorers to recover relics: take a hunt, fly to its system,
+    probe the signal down, dig it out (in Discord) and bring it back. Your scan strength: <b>${r.scan}</b>.</p>
+    <h2 class="sec">Your hunts (${r.mine.length}/${r.max})</h2>${r.mine.length ? `<div class="jobs">${r.mine.map(h => card(h, true)).join("")}</div>` : `<div class="empty">None yet.</div>`}
+    <h2 class="sec">This station's board</h2>${docked() || (r.board.length ? `<div class="jobs">${r.board.map(h => card(h, false)).join("")}</div>` : `<div class="empty">Nothing left on this board.</div>`)}
+    <h2 class="sec">🏺 Collector's Exchange · ${fmt(r.marks)} Relic Marks</h2>
+    <p class="muted">Trade ${r.price} marks for a Tech II blueprint copy. Every relic you deliver pays marks.</p>
+    ${r.plans.length ? `<div class="row"><select class="pick" id="plan">${r.plans.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+      <button class="btn go" ${r.marks < r.price || D.locked ? "disabled" : ""} onclick="if(confirm('Trade ${r.price} Relic Marks for this copy?'))act({do:'relic_buy',id:$('plan').value},load)">📄 Trade ${r.price} marks</button></div>`
+      : `<div class="empty">Dock at a station to trade.</div>`}</div>`;
+}
+
+// ---------------------------------------------------------------- 🎮 training simulator
+function simTab() {
+  const s = D.sim, m = s.mode && s.modes[s.mode];
+  const done = Math.min(100, 100 * s.banked / s.cap), wait = Math.min(100 - done, 100 * s.pending / s.cap);
+  return `<div class="panel" style="padding:18px 20px"><p style="margin-top:0">Strap into a pod and leave it running: <b>${s.rate} an hour</b> of 🧠 SP (combat drills)
+    or 🚀 LP (flight sim). You can bank at most <b>${fmt(s.cap)} a day</b> between them; the day resets ${ago(s.reset)} (00:00 UTC).
+    While you're in the pod you can still trade and build here, but you can't undock or fight.</p>
+    <div class="simbar"><div style="width:${done}%;float:left"></div><div class="p" style="width:${wait}%;float:left"></div></div>
+    <div class="muted">Today: <b>${fmt(s.banked)}</b> banked${s.pending ? ` + ${fmt(s.pending)} waiting` : ""} / ${fmt(s.cap)}</div>
+    <div class="acts">${m ? `<div class="goal ok" style="width:100%">${m.emoji} <b>In the pod: ${esc(m.name)}</b> since ${ago(s.since)}.</div>
+      <button class="btn go" onclick="act({do:'sim_stop'},load)">💾 Step out and bank ${fmt(s.pending)} ${m.unit}</button>`
+      : !s.here ? `<div class="empty">Dock at a station to use its simulator.</div>`
+      : s.left ? Object.entries(s.modes).map(([k, v]) => `<button class="btn go" ${D.locked ? "disabled" : ""} onclick="act({do:'sim_start',mode:${Q(k)}},load)">${v.emoji} ${esc(v.name)} (${v.unit})</button>`).join("")
+      : `<div class="empty">✅ You've banked today's ${fmt(s.cap)}. Back ${ago(s.reset)}.</div>`}
+      <button class="btn" onclick="load()">🔄 Refresh</button></div></div>`;
+}
+
+function draw() {
+  const body = { story: storyTab, security: secTab, guild: guildTab, corp: corpTab, relics: relicTab, sim: simTab }[tab] || storyTab;
+  $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}</button>`).join("")}</div>` + body();
+}
+
+async function load() {
+  const d = await loadJSON("/api/quests", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

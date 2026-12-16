@@ -367,3 +367,115 @@ def test_set_course_to_a_station_from_the_website(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+def test_quests_and_job_boards_from_the_website(tmp_path, monkeypatch):
+    """📖 The Quests page: start a story, take and drop jobs from every board, use the simulator, and start fights on
+    foot (quest fights, guild jobs, merc contracts) through the same lobby as Discord."""
+    from types import SimpleNamespace
+
+    from game import quests as Q
+    from game.data import STATIONS
+
+    started = []
+
+    class Cog:
+        busy, orders = set(), {}
+
+        async def open_lobby(self, channel, user, interaction=None, contract=None, site=None, **kw):
+            started.append({"contract": contract, "site": site, "user": user.id})
+            return True, "<#1>"
+
+    chan = SimpleNamespace(id=55, create_thread=lambda **k: None)
+    bot = SimpleNamespace(get_cog=lambda n: Cog(), play_channel={7: 55}, get_channel=lambda i: chan if i == 55 else None)
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        web.bot = bot
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+            assert (await client.get("/quests")).status == 200
+            d = await (await client.get("/api/quests")).json()
+            arcs = {a["id"]: a for g in d["groups"] for a in g["arcs"]}
+            assert len(arcs) == len(Q.ARCS)
+            ind = arcs["prof_industry"]
+            assert ind["can_start"] and not ind["started"]
+            assert arcs["wren"]["fly"] is None or arcs["wren"]["fly"]["to"].startswith("st:")
+            r = await act(do="quest_start", id="prof_industry")
+            assert r["ok"], r
+            d = await (await client.get("/api/quests")).json()
+            ind = next(a for g in d["groups"] for a in g["arcs"] if a["id"] == "prof_industry")
+            assert ind["started"] and ind["now"]["title"] and d["focus"] == "prof_industry"
+            if ind["now"]["type"] == "talk":
+                assert (await act(do="quest_turn", id="prof_industry"))["ok"]
+            # 🎯 security missions: take one and drop it
+            sec = d["security"]
+            assert sec["office"] and sec["board"]
+            mid = next(m["id"] for m in sec["board"] if m["level"] == 1)
+            assert (await act(do="secm_take", id=mid))["ok"]
+            d = await (await client.get("/api/quests")).json()
+            assert [m["id"] for m in d["security"]["mine"]] == [mid]
+            assert (await act(do="secm_drop", id=mid))["ok"]
+            # 📋 corp jobs and 🧭 relic hunts
+            if d["corp"]["board"]:
+                jid = d["corp"]["board"][0]["id"]
+                assert (await act(do="job_take", id=jid))["ok"]
+                assert (await act(do="job_drop", id=jid))["ok"]
+            hid = d["relics"]["board"][0]["id"]
+            assert (await act(do="relic_take", id=hid))["ok"]
+            assert (await (await client.get("/api/quests")).json())["relics"]["mine"][0]["id"] == hid
+            assert (await act(do="relic_drop", id=hid))["ok"]
+            assert (await act(do="relic_buy", id=d["relics"]["plans"][0]["id"]))["ok"] is False  # no marks yet
+            # 🎮 the simulator
+            assert (await act(do="sim_start", mode="sp"))["ok"]
+            assert (await (await client.get("/api/quests")).json())["sim"]["mode"] == "sp"
+            assert (await act(do="sim_stop"))["ok"]
+            # ⚔️ fights on foot: guild job and merc contract start the Discord lobby
+            g = d["guild"]
+            assert g["merc"] and g["jobs"]
+            job = next(j for j in g["jobs"] if not j["blocked"])
+            assert (await act(do="guild", id=job["id"]))["ok"]
+            assert started[-1]["contract"] == job["id"] and started[-1]["user"] == 7
+            assert (await act(do="merc"))["ok"] and started[-1]["contract"] is None and started[-1]["site"] is None
+            assert (await act(do="guild", id="nope"))["ok"] is False
+            # a quest fight on foot, at its station
+            arc = next(a for a, x in Q.ARCS.items() for st in x["steps"] if st["goal"]["type"] == "fight_foot")
+            step = next(i for i, st in enumerate(Q.ARCS[arc]["steps"]) if st["goal"]["type"] == "fight_foot")
+            c = db.get(7)
+            Q.book(c)[arc] = {"step": step}
+            sid = Q.ARCS[arc]["steps"][step]["goal"]["station"]
+            assert (await act(do="quest_fight", id=arc))["ok"] is False or c.docked == sid
+            c.location, c.docked = STATIONS[sid]["system"], sid
+            db.save(c)
+            r = await act(do="quest_fight", id=arc)
+            assert r["ok"], r
+            assert started[-1]["site"] and started[-1]["site"].get("foot")
+            # undocked: no foot fights, and the boards say so
+            c = db.get(7)
+            c.docked = None
+            db.save(c)
+            assert (await act(do="merc"))["ok"] is False
+            d = await (await client.get("/api/quests")).json()
+            assert not d["docked"] and not d["guild"]["jobs"] and not d["security"]["board"]
+        finally:
+            await client.close()
+    asyncio.run(go())
+
+
+def test_quest_fly_there_targets_the_station():
+    """🚀 Fly there goes to the quest's station (the autopilot docks you), or to the giver before you start."""
+    from game import quests as Q
+    from game import universe as U
+    from game.character import Character
+    from game.data import STATIONS
+    c = Character.new(7, "T", "gunner")
+    U.grant_rustwing(c)
+    c.location, c.docked = STATIONS["halcyon_bastion"]["system"], "halcyon_bastion"
+    c.gold = 10_000
+    to, name = Q.fly_target(c, "prof_mining")  # not started: fly to the giver
+    assert to == f"st:{Q.ARCS['prof_mining']['giver']['station']}" and name
+    assert Q.fly_target(c, "prof_industry") is None  # its giver is right here
+    ok, _ = U.fly_to_station(c, to[3:], 0, __import__("random").Random(1))
+    assert ok
