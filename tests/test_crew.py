@@ -142,3 +142,30 @@ def test_every_market_good_can_be_picked_in_discord():
         assert len(opts) <= 25
         reachable |= {o.value for o in opts}
     assert {i for i in COMMODITIES if M.traded(i)} <= reachable and "probes" in reachable
+
+
+def test_pilots_who_met_their_volunteer_get_her_back_on_foot():
+    """Player report: after the crew update nobody came along on ground missions."""
+    c = pilot()
+    c.flags["quests"] = {"crew": {"step": 7}}
+    c.flags["crew"] = {"xp": 0, "next": 3, "v": 2, "sidekicks": [], "active": None, "ship": [
+        {"id": 1, "name": "Ada Holt", "look": [1, 2, 3], "role": "gunner", "rank": 2, "ship": None},
+        {"id": 2, "name": "Bram Pike", "look": [1, 2, 3], "role": "pilot", "rank": 1, "ship": None}]}
+    sk = CREW.active_sidekick(c)
+    assert sk and sk["name"] == "Ada Holt" and sk["cls"] == CREW.COMPLEMENT["gunner"]
+    assert [m["name"] for m in CREW.ship_crew(c)] == ["Bram Pike"] and CREW.pool(c) == CREW.RANK_COST
+    assert len(CREW.fill([c], 3)) == 1
+    other = pilot(uid=2)  # never met her: nothing changes
+    other.flags["crew"] = {"xp": 0, "next": 2, "v": 2, "sidekicks": [], "active": None, "ship": [
+        {"id": 1, "name": "Cass Rook", "look": [1, 2, 3], "role": "pilot", "rank": 1, "ship": None}]}
+    assert not CREW.sidekicks(other) and len(CREW.ship_crew(other)) == 1
+
+
+def test_every_class_can_be_a_sidekick():
+    """License-only classes (warden, engineer, psion, shade) borrow a starting class's body."""
+    from game.data import CLASSES
+    for cls in CLASSES:
+        c = pilot(15)
+        assert CREW.recruit_sidekick(c, cls, rng=random.Random(1))[0]
+        f = CREW.fill([c], 1)
+        assert len(f) == 1 and f[0].stats["hp"] > 0, cls

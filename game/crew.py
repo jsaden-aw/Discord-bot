@@ -63,7 +63,28 @@ def data(c) -> dict:
     d.setdefault("next", 1)
     if d.get("v") != 2:
         _migrate(d)
+    if not d.get("v3"):
+        d["v3"] = True
+        _give_back_a_sidekick(c, d)
     return d
+
+
+def _give_back_a_sidekick(c, d: dict) -> None:
+    """The first crew update turned everyone's old crew into ship crew only, so pilots who'd met their Hands on Deck
+    volunteer lost their companion on foot. Their first crew member becomes a sidekick again."""
+    from . import quests as Q
+    s = Q.state(c, QUEST) or {}
+    met = s.get("done") or s.get("step", 0) > 2
+    if d.get("sidekicks") or not d.get("ship") or not met:
+        return
+    m = min(d["ship"], key=lambda x: x["id"])
+    d["ship"] = [x for x in d["ship"] if x["id"] != m["id"]]
+    from .data import CLASSES
+    cls = COMPLEMENT.get(getattr(c, "cls", ""), "medic")
+    d["sidekicks"].append({"id": m["id"], "name": m["name"], "look": m.get("look") or LOOKS[0],
+                           "cls": cls if cls in CLASSES else "medic", "nodes": [keystone(cls)]})
+    d["active"] = m["id"]
+    d["xp"] += sum(RANK_COST * r for r in range(1, m.get("rank", 1)))
 
 
 def _migrate(d: dict) -> None:
@@ -246,12 +267,23 @@ def dismiss_sidekick(c, sid) -> tuple[bool, str]:
     return True, f"👋 **{sk['name']}** goes their own way ({back:,} crew XP back in the pool)."
 
 
+# License-only classes have no starting stats of their own (no pilot starts as one), so a sidekick of that class
+# borrows the body of the starting class closest to its role.
+BODY_OF = {"warden": "vanguard", "engineer": "hacker", "psion": "hacker", "shade": "gunner"}
+
+
+def _body(cls: str) -> dict:
+    from .data import CLASSES
+    info = CLASSES[cls]
+    return info if "base" in info else CLASSES[BODY_OF.get(cls, "vanguard")]
+
+
 def sidekick_stats(owner, sk: dict) -> dict:
     """Their stats on foot: HALF of what a pilot of their class at your level would have from base, level growth
     and their nodes (HP, ATK, TECH, DEF, SPD); % stats keep the class base and get half of the nodes'. No gear."""
     from .character import BASE_PCT, STATS
     from .data import CLASSES
-    tree, info = _tree(), CLASSES[sk["cls"]]
+    tree, info = _tree(), _body(sk["cls"])
     s = {k: info["base"].get(k, BASE_PCT.get(k, 0)) for k in STATS}
     for k, v in info.get("growth", {}).items():
         s[k] += v * (owner.level - 1)
@@ -283,7 +315,7 @@ def fighter(owner, sk: dict):
     sprite = dict(info.get("sprite", {}))
     sprite["color"] = list(sk.get("look") or LOOKS[0])
     return Fighter(sk["name"], "players", sidekick_stats(owner, sk), sidekick_abilities(sk), sidekick_passives(sk),
-                   sprite=sprite, attack_stat=info.get("attack_stat", "str"))
+                   sprite=sprite, attack_stat=_body(sk["cls"]).get("attack_stat", "str"))
 
 
 def fill(chars: list, slots: int) -> list:
