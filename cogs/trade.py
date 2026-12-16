@@ -37,7 +37,15 @@ def _arrow(x: float) -> str:
 
 
 # ================================================================ market
+MARKET_CATS = (("equipment", "🧰 Equipment"), ("trade", "📦 Trade goods"), ("mineral", "💎 Minerals"),
+               ("ore", "🪨 Ore and gas"), ("moon", "🌕 Moon materials"), ("salvage", "⚙️ Salvage"))
+
+
 def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> dict:
+    """sel: a commodity, or "cat:<category>" to list that category in the picker (Discord menus hold 25 at most,
+    and there are more goods than that)."""
+    cat = sel[4:] if sel and sel.startswith("cat:") else COMMODITIES.get(sel or "", {}).get("cat", "equipment")
+    sel = None if sel and sel.startswith("cat:") else sel
     S = _st()
     lock = S.needs_ship(c)
     if not U.has_service(c, "market"):
@@ -76,9 +84,8 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
     if c.orders:
         head.append(f"📝 {len(c.orders)}/{M.MAX_ORDERS} market orders ({len(mine)} here)")
     body = "\n".join(head) + "\n"
-    for cat, label in (("equipment", "🧰 Equipment"), ("trade", "📦 Trade goods"), ("mineral", "💎 Minerals"),
-                       ("ore", "🪨 Ore and gas"), ("moon", "🌕 Moon materials"), ("salvage", "⚙️ Salvage")):
-        body += f"\n__{label}__\n" + " · ".join(rows[cat])
+    for k, label in MARKET_CATS:
+        body += f"\n__{label}__\n" + " · ".join(rows[k])
     body += ("\n\n-# Prices drift over hours and days, 📰 news moves them hard, and big trades push them (the effect "
              "fades over a few hours). Instant trades cross the spread; orders wait for NPC traders but get better prices.")
     fields = []
@@ -117,8 +124,12 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
     opts = [discord.SelectOption(label=COMMODITIES[i]["name"], value=i, emoji=CAT_ICON[COMMODITIES[i]["cat"]],
                                  description=(f"You have {U.mats_on_hand(c, i):,} here" if U.mats_on_hand(c, i) else
                                               COMMODITIES[i]["cat"].title())[:100], default=i == sel)
-            for i in COMMODITIES if M.traded(i)][:25]
-    items: list[discord.ui.Item] = [NavSelect("mkt_pick", opts, placeholder="Pick a commodity…", row=0)]
+            for i in COMMODITIES if M.traded(i) and COMMODITIES[i]["cat"] == cat]
+    here_label = dict(MARKET_CATS).get(cat, cat)
+    opts += [discord.SelectOption(label=f"Show {label[2:].strip()}…", value=f"cat:{k}", emoji=label.split()[0])
+             for k, label in MARKET_CATS if k != cat]
+    items: list[discord.ui.Item] = [NavSelect("mkt_pick", opts[:25], placeholder=f"{here_label}: pick one, or another "
+                                              "category…"[:150], row=0)]
     if sel in COMMODITIES and M.traded(sel) and not lock:
         have = U.mats_on_hand(c, sel)
         for q in ("10", "100", "max"):

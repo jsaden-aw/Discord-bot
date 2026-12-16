@@ -122,3 +122,23 @@ def test_a_broken_fight_cannot_lock_you_in_place_forever():
     assert 5 not in b and len(b) == 0
     b.add(6); b.discard(6)
     assert 6 not in b
+
+
+def test_every_market_good_can_be_picked_in_discord():
+    """Player report: no way to buy probes. The picker held only the first 25 of 40+ goods."""
+    from cogs.trade import MARKET_CATS, market_screen
+    from game import market as M
+    from game.data import COMMODITIES
+    from game.db import Database
+
+    class Bot:
+        db = Database(":memory:")
+    c = pilot()
+    c.docked = "halcyon_bastion"
+    reachable = set()
+    for k, _ in MARKET_CATS:
+        pick = market_screen(Bot, c, None, f"cat:{k}")["view"].children[0]
+        opts = getattr(pick, "item", pick).options
+        assert len(opts) <= 25
+        reachable |= {o.value for o in opts}
+    assert {i for i in COMMODITIES if M.traded(i)} <= reachable and "probes" in reachable
