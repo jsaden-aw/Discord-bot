@@ -249,3 +249,96 @@ def test_flying_from_the_website(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+def test_fights_can_be_started_and_followed_from_the_website(tmp_path, monkeypatch):
+    """⚔️ The Fight page: engage a combat site (the same lobby as Discord), follow every turn live, give orders."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import cogs.battle as BT
+    from game import livefight as LF
+    from game import universe as U
+    from game.combat import Fighter
+    from game.data import ENEMIES
+    from web import play as P
+
+    started = {}
+
+    class Cog:
+        busy, orders = set(), {}
+
+        async def open_lobby(self, channel, user, interaction=None, site=None, **kw):
+            started.update(channel=channel, user=user, site=site)
+            return True, "<#1>"
+
+    cog = Cog()
+    chan = SimpleNamespace(id=55, create_thread=lambda **k: None)
+    bot = SimpleNamespace(get_cog=lambda n: cog, play_channel={7: 55}, get_channel=lambda i: chan if i == 55 else None)
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        web.bot = bot
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+            assert (await act(do="engage"))["ok"] is False  # docked: no combat site here
+            c = db.get(7)
+            U.fit_part(c, "civilian_laser") if "civilian_laser" in c.flags.get("parts", {}) else None
+            c.docked, c.site = None, "site:patrol"
+            db.save(c)
+            monkeypatch.setattr(U, "armed", lambda c: True)
+            r = await act(do="engage")
+            assert r["ok"], r
+            assert started["channel"] is chan and started["site"]["id"] == "site:patrol" and started["user"].id == 7
+            # pirates holding you: facing them starts that fight and lets go of the pin
+            c = db.get(7)
+            c.ambush = U.ambush_site(c, "camp")
+            U.hold_ambush(c)
+            db.save(c)
+            assert (await act(do="face"))["ok"] and started["site"]["ambush"] and not U.pinned(db.get(7))
+            assert (await (await client.get("/api/fight")).json())["fight"] is None
+
+            # the fight itself: the real replay code writes every turn for the page
+            monkeypatch.setattr(BT, "ROUND_DELAY", 0)
+            monkeypatch.setattr(BT, "TURN_THINK", 0)
+            monkeypatch.setattr(BT, "TURN_RESULT", 0)
+
+            class Live:
+                def __init__(self, *a):
+                    self.lines = []
+
+                async def start(self):
+                    pass
+
+                async def show_round(self, *a):
+                    pass
+            monkeypatch.setattr(BT, "LiveLog", Live)
+            real = BT.BattleCog.__new__(BT.BattleCog)
+            real.rooms = {}
+
+            async def no_frame(*a, **k):
+                pass
+            real._frame = no_frame
+            msg = MagicMock()
+            msg.id = 4242
+            LF.open_feed(msg.id, [7], "Pirate patrol", ship=False)
+            me = Fighter.from_character(db.get(7))
+            me.user_id = 7
+            foe = Fighter.from_enemy(next(e for e in ENEMIES if not e.get("ship")))
+            await real.animate_fight(msg, None, [me], [foe], "Contact!")
+            LF.finish(msg.id, {7: "🏆 You won."})
+            d = (await (await client.get("/api/fight")).json())["fight"]
+            assert d["title"] == "Pirate patrol" and d["done"] and d["note"] == "🏆 You won."
+            assert d["rosters"][0]["fighters"][0]["me"] == 7 and len(d["frames"]) > 1
+            assert d["frames"][1]["lines"] and len(d["frames"][1]["hp"]) == 2
+            later = (await (await client.get(f"/api/fight?from={d['total']}")).json())["fight"]
+            assert later["frames"] == []
+            # orders only work while you're flying in a fight that takes them
+            assert (await act(do="fight_heat"))["ok"] is False
+            cog.orders[4242], cog.busy = {}, {7}
+            assert (await act(do="fight_warp"))["ok"] and cog.orders[4242][7] == {"warp"}
+        finally:
+            await client.close()
+    run(go())

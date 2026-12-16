@@ -38,7 +38,7 @@ COOKIE = "nebulizer_session"
 PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "map": "/map",
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
-         "fitting": "/fitting", "crew": "/crew"}  # Discord button -> page
+         "fitting": "/fitting", "crew": "/crew", "fight": "/fight"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -378,6 +378,17 @@ class WebServer:
             return web.json_response(getattr(P, page)(self.db, c, notes))
         return handler
 
+    async def fight_state(self, request: web.Request) -> web.Response:
+        uid = self._user(request)
+        if uid is None:
+            return web.json_response({"error": "login"}, status=401)
+        from web import play as P
+        try:
+            since = int(request.query.get("from", "0"))
+        except ValueError:
+            since = 0
+        return web.json_response(P.fight_state(uid, since, getattr(self, "bot", None)))
+
     async def act(self, request: web.Request) -> web.Response:
         if request.headers.get("X-Nebulizer") != "1":  # can't be sent cross-site without CORS
             return web.json_response({"error": "bad request"}, status=400)
@@ -391,7 +402,14 @@ class WebServer:
         if uid is None:
             return web.json_response({"error": "login"}, status=401)
         from web import play as P
-        out = P.act(self.db, uid, body, bot=getattr(self, "bot", None))
+        bot = getattr(self, "bot", None)
+        do = body.get("do")
+        if do in ("engage", "face"):
+            out = await P.start_fight(self.db, bot, uid, do)
+        elif do in ("fight_heat", "fight_warp"):
+            out = P.fight_order(bot, uid, do.split("_")[1])
+        else:
+            out = P.act(self.db, uid, body, bot=bot)
         if hasattr(self.db, "touch"):
             self.db.touch(uid, time.time())
         return web.json_response(out)
@@ -430,11 +448,13 @@ class WebServer:
             web.get("/api/state", self.state),
             web.post("/api/unlock", self.unlock),
             web.get("/api/map", self.map_state),
+            web.get("/api/fight", self.fight_state),
             web.get("/api/profile", self.profile_state),
             web.get("/station", self._page("station.html")),
             web.get("/market", self._page("market.html")),
             web.get("/fitting", self._page("fitting.html")),
             web.get("/crew", self._page("crew.html")),
+            web.get("/fight", self._page("fight.html")),
             web.get("/api/crew", self._play_page("crew")),
             web.get("/api/station", self._play_page("station")),
             web.get("/api/market", self._play_page("market")),

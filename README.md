@@ -190,8 +190,12 @@ gives lasts a week on that browser (and survives bot restarts).
 - 🛰️ **Station:** where you are, ships parked here (repair all, insure), your hold and station storage, your story
   steps and the newswire. It's also where you **fly**: undock, warp to anything in the system, dock, jump gates,
   and set an autopilot course (or tap 🚀 **Set course here** on the Star map). Trips set here still meet gate camps:
-  if pirates catch you, you're tackled until you open Discord and fight them. Fights, mining, hacking and going
+  if pirates catch you, you're tackled until you fight them (⚔️ Fight page, or Discord). Mining, hacking and going
   aboard derelicts are still played in Discord.
+- ⚔️ **Fight:** engage the combat site you're at (or the pirates holding you) and watch it live: everyone's shields,
+  armor and hull, statuses, damage numbers and the battle log, turn by turn. In ship fights you can 🔥 **Overheat**
+  and 💨 **Warp out** from here. It's the same fight as Discord's (it shows in your fight thread too, your party
+  joins, the same pay). Fights started in Discord, on foot included, can be watched here as well.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.

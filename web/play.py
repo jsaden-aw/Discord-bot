@@ -595,3 +595,81 @@ def _crew_act(name: str):
 
 ACTIONS.update({f"crew_{k}": _crew_act(k) for k in ("learn", "bring", "skretrain", "skdismiss", "assign", "train",
                                                      "dismiss")})
+
+
+# ================================================================ ⚔️ fights, started and followed from the website
+def _fight_channel(bot, c):
+    """The channel this pilot plays in: fights post into their private fight thread there."""
+    ids = [getattr(bot, "play_channel", {}).get(c.user_id)] + [int(k) for k in reversed(c.flags.get("fight_rooms", {}))]
+    for cid in ids:
+        ch = bot.get_channel(cid) if cid else None
+        if ch is not None and hasattr(ch, "create_thread"):
+            return ch
+    return None
+
+
+async def start_fight(db, bot, user_id: int, what: str) -> dict:
+    """⚔️ Engage the combat site you're at, or 🚨 face the pirates holding you, exactly as the Discord buttons do.
+    The fight plays in your Discord fight thread too; the ⚔️ Fight page follows it live."""
+    if bot is None or not bot.get_cog("BattleCog"):
+        return {"ok": False, "message": "Fights need the bot running."}
+    c, notes = load(db, user_id)
+    if not c:
+        return {"ok": False, "message": "No character found."}
+    lock = _lock(c)
+    if lock:
+        return {"ok": False, "message": lock}
+    cog, now = bot.get_cog("BattleCog"), time.time()
+    if user_id in cog.busy:
+        return {"ok": True, "message": "You're already in a fight.", "fight": True}
+    channel = _fight_channel(bot, c)
+    if channel is None:
+        return {"ok": False, "message": "The bot doesn't know which channel you play in yet. Press 🎮 **Play** in "
+                                        "Discord once (since the bot last restarted), then try again here."}
+    held = None
+    if what == "face":
+        if not U.pinned(c):
+            return {"ok": False, "message": "Nobody's holding you."}
+        site = held = c.flags.pop("ambush")
+        db.save(c)
+    else:
+        site = U.here(c, now, **_extras(db, c, now))
+        if not site or site["kind"] != "combat":
+            return {"ok": False, "message": "Warp to a combat site first."}
+        if U.cleared(c, site, now):
+            return {"ok": False, "message": "You've already cleared this one."}
+        if not U.armed(c) and not site.get("landing"):
+            return {"ok": False, "message": "No weapons fitted. Dock and fit a laser (🔧 Fitting)."}
+    user = SimpleNamespace(id=user_id, name=c.name, display_name=c.name, mention=f"<@{user_id}>")
+    ok, msg = await cog.open_lobby(channel, user, None, site=site)
+    if not ok and held:  # couldn't start it: they're still holding you
+        c = db.get(user_id)
+        c.flags["ambush"] = held
+        db.save(c)
+    return {"ok": ok, "fight": ok, "message": (f"⚔️ **{site['name']}**: engaging! Your party joins if they're here."
+                                               if ok else msg)}
+
+
+def fight_order(bot, user_id: int, order: str) -> dict:
+    """🔥 Overheat or 💨 warp out in the ship fight you're in (the same orders as the buttons in Discord)."""
+    from game import livefight as LF
+    cog = bot.get_cog("BattleCog") if bot is not None else None
+    fid = LF.BY_USER.get(user_id)
+    orders = cog.orders.get(fid) if cog and fid else None
+    if orders is None or order not in ("heat", "warp"):
+        return {"ok": False, "message": "You can't do that in this fight."}
+    if user_id not in cog.busy:
+        return {"ok": False, "message": "You're not flying in this fight."}
+    orders.setdefault(user_id, set()).add(order)
+    return {"ok": True, "message": "🔥 Overheating at the start of the next round." if order == "heat"
+            else "💨 Trying to warp out at the start of the next round."}
+
+
+def fight_state(user_id: int, since: int = 0, bot=None) -> dict:
+    from game import livefight as LF
+    feed = LF.for_user(user_id, max(0, since))
+    if not feed:
+        return {"fight": None}
+    cog = bot.get_cog("BattleCog") if bot is not None else None
+    feed["orders"] = bool(cog and not feed["done"] and feed["id"] in cog.orders and user_id in cog.busy)
+    return {"fight": feed}

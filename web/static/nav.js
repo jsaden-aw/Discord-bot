@@ -3,6 +3,7 @@
   "use strict";
   const TABS = [
     ["/station", "🛰️", "Station"],
+    ["/fight", "⚔️", "Fight"],
     ["/market", "📈", "Market"],
     ["/fitting", "🔧", "Fitting"],
     ["/crew", "👥", "Crew"],

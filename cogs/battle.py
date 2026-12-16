@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.common import NavButton, action, for_send, image_screen, nav_view, show
+from game import livefight as LF
 from game import beacon as BC
 from game import colony as COL
 from game import incursion as INC
@@ -295,6 +296,12 @@ class LobbyView(discord.ui.View):
                                "fight is, or busy with something else).")
             except discord.HTTPException:
                 pass
+        fid = self.message.id if self.message else None
+        if fid:  # 🌐 the website can follow this fight live
+            from game.data import CONTRACTS
+            title = (self.site or {}).get("name") or CONTRACTS.get(self.contract or "", {}).get("name") or "Merc contract"
+            LF.open_feed(fid, self.members, title, ship=bool(self.site and not self.site.get("foot")))
+        crashed = None
         try:
             if self.contract:
                 ops = self.cog.bot.get_cog("ContractsCog")
@@ -306,6 +313,7 @@ class LobbyView(discord.ui.View):
             log.exception("Battle crashed (members %s, contract %s, site %s)", self.members, self.contract,
                           (self.site or {}).get("id"))
             report = {}
+            crashed = "That fight hit a bug and was called off. Nobody lost anything."
             if self.message:
                 try:
                     await self.say("⚠️ That fight hit a bug and was called off. Nobody lost anything: "
@@ -316,6 +324,8 @@ class LobbyView(discord.ui.View):
             for uid in self.members:
                 self.cog.busy.discard(uid)
             asyncio.create_task(self.cog.close_room(self))
+            if fid:
+                LF.finish(fid, report, crashed)
         if report:
             await self.cog.send_home(self.returns, report)
 
@@ -539,7 +549,7 @@ class BattleCog(commands.Cog):
                          interaction: discord.Interaction | None = None) -> discord.abc.Messageable:
         """Where a fight plays out: the leader's own private fight thread, holding only the pilots in it, so nobody
         else in the server gets a post or an alert for every fight in the universe. Each pilot has ONE such thread
-        per channel, reused fight after fight (archived in between, so it drops out of the sidebar), instead of a new
+        per channel, reused fight after fight (it stays open between fights), instead of a new
         thread every time. If the bot can't make private threads there (it needs Create Private Threads and Send
         Messages in Threads), the fight goes to the leader's own screen only."""
         base = channel.parent if isinstance(channel, discord.Thread) else channel  # "Deploy again" from a fight
@@ -719,6 +729,7 @@ class BattleCog(commands.Cog):
             first = f"🚨 **{contact}** Hostiles incoming: {foes}"
         hint = ("\n-# 🔥 **Overheat** for more damage and speed (wears your modules) · 💨 **Warp out** to try to "
                 "escape. Orders take effect at the start of the next round." if controls else "")
+        LF.roster(message.id, fighters, start_hp, start_fx, stage, labels)
         await self._frame(message, fighters, start_hp, start_fx, 0, [], f"{first}\n{chatter}{hint}", ORANGE,
                           title=heading(0), labels=labels, view=controls)
         if live is None:
@@ -753,6 +764,7 @@ class BattleCog(commands.Cog):
                                   title=heading(turn.round), active=turn.actor, labels=labels, view=view)
                 await asyncio.sleep(TURN_THINK)
                 hp, fx = turn.hp, turn.effects
+                LF.frame(message.id, turn)
                 this_round += turn.lines
                 await self._frame(message, fighters, hp, fx, turn.round, [],
                                   f"### ⚔️ {prefix}Round {turn.round}\n" + "\n".join(f"> {ln}" for ln in turn.lines),

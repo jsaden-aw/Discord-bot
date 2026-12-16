@@ -1386,7 +1386,7 @@ def hold_ambush(c) -> str | None:
         return None
     site, c.ambush = c.ambush, None
     c.flags["ambush"] = dict(site, system=c.location)
-    return f"🚨 **{site['name']}!** You're tackled. Open Discord and press 🎮 **Play** to fight."
+    return f"🚨 **{site['name']}!** You're tackled: fight them on the ⚔️ Fight page (or 🎮 Play in Discord)."
 
 
 def pinned(c) -> str | None:
@@ -1397,7 +1397,7 @@ def pinned(c) -> str | None:
     if a.get("system") != c.location or c.docked:  # you were moved (cloned, towed) since: they've lost you
         c.flags.pop("ambush", None)
         return None
-    return f"🚨 **{a['name']}** has you tackled: open Discord and press 🎮 **Play** to fight them first."
+    return f"🚨 **{a['name']}** has you tackled: fight them first (⚔️ Fight on the website, or 🎮 Play in Discord)."
 
 
 def transit_tick(c, now: float, camps: bool = True) -> str | None:
