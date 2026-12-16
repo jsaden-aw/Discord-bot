@@ -4341,3 +4341,24 @@ def test_a_fight_caught_on_the_website_waits_in_discord(tmp_path):
     assert not ok and "tackled" in msg
     c.location = "aurel"  # moved since (cloned, towed): they've lost you
     assert U.pinned(c) is None and "ambush" not in c.flags
+
+
+def test_fly_to_a_station_jumps_warps_and_docks():
+    """🛰️ Pick a station as the destination: through the gates, warp to it and dock, as one trip."""
+    c = pilot(level=10, ship=True)
+    dock_at(c, "halcyon_bastion")
+    far = next(s for s in STATIONS.values() if not s.get("pos_id") and len(U.route(c.location, s["system"]) or []) == 2)
+    ok, msg = U.fly_to_station(c, far["id"], time.time())
+    assert ok and far["name"] in msg
+    t = c.transit
+    assert t["station"] == far["id"] and len(t["legs"]) == len(t["path"]) + 1
+    assert U.transit_tick(c, t["legs"][-2] + 0.1) is None and c.location == far["system"] and not c.docked
+    text = U.transit_tick(c, time.time() + 9999)
+    assert c.docked == far["id"] and "Docked" in text and not c.transit
+    # in the same system: undock, warp and dock
+    near = next(s for s in STATIONS.values() if s["system"] == c.location and s["id"] != c.docked)
+    assert U.fly_to_station(c, near["id"], time.time())[0] and c.transit["dock"]
+    U.transit_tick(c, time.time() + 999)
+    assert c.docked == near["id"]
+    assert U.fly_to_station(c, near["id"], time.time())[0] is False  # already there
+    assert U.fly_to_station(c, "nowhere", time.time())[0] is False

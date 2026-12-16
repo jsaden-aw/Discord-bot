@@ -146,7 +146,9 @@ def flight(db, c, now: float) -> dict:
            "destinations": [], "in_wormhole": U.in_wormhole(c), "busy": U.busy_reason(c), "location": c.location}
     t = c.transit
     if t:
-        names = [SYSTEMS_[t["from"]]["name"]] + [SYSTEMS_[s]["name"] for s in t["path"]]
+        from game.data import STATIONS
+        names = [SYSTEMS_[t["from"]]["name"]] + [SYSTEMS_[s]["name"] for s in t["path"]] + (
+            [STATIONS[t["station"]]["name"]] if t.get("station") else [])
         out["transit"] = {"kind": t.get("kind", "jump"), "to": t.get("name") or names[-1], "names": names,
                           "legs": t["legs"], "start": t["id"] / 1000, "now": now}
         return out
@@ -179,6 +181,21 @@ def flight(db, c, now: float) -> dict:
                                         "secs": U.route_seconds(c, path), "fuel": U.jump_cost(c) * len(path)
                                         if U.active_ship(c) else 0})
         out["destinations"].sort(key=lambda d: (d["jumps"], d["name"]))
+        from game.data import STATIONS  # 🛰️ stations too: jump there, warp to it and dock
+        by_sys = {d["id"]: d for d in out["destinations"]}
+        for st in STATIONS.values():
+            if st.get("pos_id") or st["id"] == c.docked or st["system"] not in SYSTEMS_:
+                continue
+            d = by_sys.get(st["system"])
+            if st["system"] != c.location and not d:
+                continue
+            s = SYSTEMS_[st["system"]]
+            out["destinations"].append({
+                "id": f"st:{st['id']}", "station": True, "name": st["name"], "system": s["name"],
+                "sec": round(s["sec"], 1), "sec_label": U.sec_label(s["sec"]), "jumps": d["jumps"] if d else 0,
+                "lowest": d["lowest"] if d else round(s["sec"], 1), "via": (d["via"] if d else []) + [st["name"]],
+                "secs": (d["secs"] if d else 0) + (U.warp_seconds(c, None, f"station:{st['id']}") if U.active_ship(c) else 0),
+                "fuel": d["fuel"] if d else 0, "clone": "clone" in st.get("services", [])})
     return out
 
 
@@ -197,8 +214,13 @@ def _fly(fn):
 def _travel(c, b, db):
     dest = str(b.get("dest") or "")
     now = time.time()
-    ok, msg = U.travel(c, dest, now, random.Random())
-    if ok and c.transit:  # party members who were with you follow you
+    if dest.startswith("st:"):  # 🛰️ a station: jump there, warp to it and dock
+        from game.data import STATIONS
+        ok, msg = U.fly_to_station(c, dest[3:], now, random.Random(), **_extras(db, c, now))
+        dest = (STATIONS.get(dest[3:]) or {}).get("system", "")
+    else:
+        ok, msg = U.travel(c, dest, now, random.Random())
+    if ok and c.transit and c.transit.get("kind") != "warp":  # party members who were with you follow you
         try:
             from cogs.party import follow_leader
             msg = "\n".join([msg] + follow_leader(SimpleNamespace(db=db, get_cog=lambda name: None), c, dest, now))

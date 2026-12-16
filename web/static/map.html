@@ -91,6 +91,8 @@
   .setcourse { display: inline-block; margin-top: 10px; padding: 9px 14px; border-radius: 12px; font-weight: 800; font-size: 14px;
                text-decoration: none; color: #eef2ff; background: rgba(110,231,183,.18); border: 1px solid rgba(110,231,183,.5); }
   .setcourse:hover { background: rgba(110,231,183,.32); }
+  .flyst { float: right; font-size: 12px; font-weight: 800; color: #6ee7b7; text-decoration: none; }
+  .flyst:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -114,7 +116,7 @@
 <div id="gate"><div class="panel"><h1>NEBULIZER</h1>
   <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p></div></div>
 
-<script src="/static/nav.js?v=5"></script>
+<script src="/static/nav.js?v=6"></script>
 <script>
 "use strict";
 const WORLD = 1000, MARGIN = 90;
@@ -370,7 +372,8 @@ function renderInfo() {
     ${s.stations.map(st => {
       const f = st.owner && data.factions[st.owner];
       const c = f ? f.color : [200, 205, 220];
-      return `<div class="station" style="border-color:${rgb(c)}"><div class="sn">${esc(st.name)}</div>
+      return `<div class="station" style="border-color:${rgb(c)}"><div class="sn">${esc(st.name)}${data.me.in_wormhole || data.me.docked === st.id ? "" :
+        ` <a class="flyst" href="/station?dest=st:${encodeURIComponent(st.id)}" title="Fly there and dock">🚀 Fly here</a>`}</div>
         <div class="so">${f ? `${esc(f.emoji)} ${esc(f.name)}` : "Independent"}</div>
         <div class="tags">${st.services.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>`;
     }).join("")}

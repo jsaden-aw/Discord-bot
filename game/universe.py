@@ -1410,13 +1410,19 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
         if t["legs"][-1] > now:
             return None
         c.transit, c.site = None, t["to"]
-        return f"🌌 Landed at **{t['name']}**."
+        text = f"🌌 Landed at **{t['name']}**."
+        return text + _dock_on_arrival(c) if t.get("dock") else text
     done = sum(1 for end in t["legs"] if end <= now)
     if done:
-        c.location = t["path"][done - 1]
-    if done < len(t["path"]):
+        c.location = t["path"][min(done, len(t["path"])) - 1]
+    if done < len(t["legs"]):  # still jumping (or, with a station picked, warping to it from the last gate)
         return None
     came_from = ([t["from"]] + t["path"])[-2]
+    if t.get("station") and not t.get("camp"):  # 🛰️ flew to a station: warped to it from the gate, and docks
+        st = STATIONS[t["station"]]
+        c.transit, c.site, c.docked = None, f"station:{st['id']}", None
+        return (f"🌌 Arrived in **{SYSTEMS[c.location]['name']}** ({sec_label(SYSTEMS[c.location]['sec'])}) and "
+                f"warped to **{st['name']}**." + _dock_on_arrival(c))
     c.transit, c.site, c.docked = None, f"gate:{came_from}", None
     text = (f"🌌 Arrived in **{SYSTEMS[c.location]['name']}** "
             f"({sec_label(SYSTEMS[c.location]['sec'])}), at the **{SYSTEMS[came_from]['name']} gate**.")
@@ -1429,6 +1435,47 @@ def transit_tick(c, now: float, camps: bool = True) -> str | None:
 
 
 NAV_PRACTICE = 0.25  # Navigation rank per gate jump with cargo aboard
+
+
+def _dock_on_arrival(c) -> str:
+    ok, msg = dock(c)
+    return " " + msg if ok else f" You couldn't dock: {msg}"
+
+
+def fly_to_station(c, station_id: str, now: float, rng: random.Random | None = None,
+                   towers: list[dict] | None = None, wrecks: list[dict] | None = None) -> tuple[bool, str]:
+    """🛰️ Set a station as your destination: the autopilot jumps you through the gates, warps you to the station
+    and docks (a gate camp on the way stops the trip there, as ever). In this system it's just warp and dock."""
+    st = STATIONS.get(station_id)
+    if not st or st.get("pos_id") or st["system"] not in SYSTEMS:
+        return False, "Unknown station."
+    if c.docked == station_id:
+        return False, f"You're already docked at **{st['name']}**."
+    if c.transit:
+        return False, TRANSIT_MSG
+    if st["system"] != c.location:
+        ok, msg = travel(c, st["system"], now, rng)
+        t = c.transit
+        if ok and t and t.get("path") and t["path"][-1] == st["system"] and not t.get("camp"):
+            t["station"] = st["id"]  # one more leg: the warp from the gate to the station
+            t["legs"].append(t["legs"][-1] + warp_seconds(c, f"gate:{([t['from']] + t['path'])[-2]}",
+                                                          f"station:{st['id']}"))
+            msg += f" Then on to **{st['name']}** to dock."
+        return ok, msg
+    notes = []
+    if c.docked:
+        ok, msg = undock(c)
+        if not ok:
+            return ok, msg
+        notes.append(msg)
+    if c.site == f"station:{st['id']}":
+        ok, msg = dock(c)
+        return ok, " ".join(notes + [msg])
+    ok, msg = warp(c, f"station:{st['id']}", now, towers, wrecks)
+    if ok and c.transit:
+        c.transit["dock"] = True
+        msg += " You'll dock when you land."
+    return ok, " ".join(notes + [msg])
 
 
 def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[bool, str]:

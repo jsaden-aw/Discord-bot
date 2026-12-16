@@ -329,6 +329,24 @@ def map_screen(bot, c: Character, note: str | None = None, sel: str | None = Non
                 emoji="🟢" if s["sec"] >= 0.5 else "🟠" if s["sec"] > 0 else "🔴"))
         opts.sort(key=lambda o: len(U.route(here, o.value) or []))  # nearest first; Discord shows at most 25
         items.append(NavSelect("travel", opts[:25], placeholder="Set destination and jump…", row=0))
+        stops = []  # 🛰️ or pick a station: jump, warp to it and dock
+        for st in STATIONS.values():
+            if st.get("pos_id") or st["id"] == c.docked or st["system"] not in SYSTEMS:
+                continue
+            r = U.route(here, st["system"]) or []
+            if st["system"] != here and not r:
+                continue
+            s = SYSTEMS[st["system"]]
+            stops.append((len(r), discord.SelectOption(
+                label=f"{st['name']} · {SYSTEMS[st['system']]['name']}"[:100], value=f"st:{st['id']}",
+                description=(("in this system" if not r else f"{len(r)} jump{'s' if len(r) != 1 else ''} · "
+                              f"{U.fmt_duration(U.route_seconds(c, r))}") + f" · sec {s['sec']:.1f}"
+                             + (" · 🧬 clone bay" if "clone" in st.get("services", []) else ""))[:100],
+                emoji="🟢" if s["sec"] >= 0.5 else "🟠" if s["sec"] > 0 else "🔴")))
+        stops.sort(key=lambda t: (t[0], t[1].label))
+        if stops:
+            items.append(NavSelect("travel_st", [o for _, o in stops[:25]], placeholder="…or fly to a station and dock",
+                                   row=1))
     if not lock:
         items.append(NavButton("scan", label=f"Launch probe ({J.probes(c)} left)", emoji="📡",
                                style=discord.ButtonStyle.primary, row=2, disabled=not J.probes(c) or bool(c.docked)))
@@ -371,6 +389,11 @@ async def _map(interaction, arg):
     await with_char(interaction, lambda c, n: map_screen(bot, c, n))
 
 
+@action("travel_st")
+async def _travel_station(interaction, arg):
+    await _travel(interaction, arg if arg.startswith("st:") else "st:" + arg)
+
+
 @action("travel")
 async def _travel(interaction, arg):
     from cogs.minigames import resolve  # imported here to avoid a circular import
@@ -381,12 +404,18 @@ async def _travel(interaction, arg):
     from cogs.menu import SQUAD_HOLD, in_squad  # imported here to avoid a circular import
     if in_squad(bot, interaction.user.id):
         return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + SQUAD_HOLD)))
-    ok, msg = U.travel(c, arg, time.time(), random.Random())
+    if arg.startswith("st:"):  # 🛰️ a station: jump there, warp to it and dock
+        from cogs.minigames import extras  # imported here to avoid a circular import
+        ok, msg = U.fly_to_station(c, arg[3:], time.time(), random.Random(), **extras(bot, c))
+        dest = (STATIONS.get(arg[3:]) or {}).get("system", "")
+    else:
+        ok, msg = U.travel(c, arg, time.time(), random.Random())
+        dest = arg
     if not ok:
         return await show(interaction, lambda: map_screen(bot, c, join(note, "❌ " + msg)))
-    if c.transit:  # party members who were with you follow you
+    if c.transit and c.transit.get("kind") != "warp":  # party members who were with you follow you
         from cogs.party import follow_leader  # imported here to avoid a circular import
-        msg = join(msg, *follow_leader(bot, c, arg, time.time()))
+        msg = join(msg, *follow_leader(bot, c, dest, time.time()))
     await resolve(interaction, c, join(note, msg))  # shows the in-transit screen
     from cogs.menu import start_ride  # imported here to avoid a circular import
     start_ride(bot, interaction, c)

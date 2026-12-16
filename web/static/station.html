@@ -39,9 +39,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Docking…</div></main>
-<script src="/static/nav.js?v=5"></script>
-<script src="/static/page.js?v=5"></script>
-<script src="/static/play.js?v=5"></script>
+<script src="/static/nav.js?v=6"></script>
+<script src="/static/page.js?v=6"></script>
+<script src="/static/play.js?v=6"></script>
 <script>
 let D = null, TICK = null, PICK = new URLSearchParams(location.search).get("dest");
 
@@ -164,8 +164,10 @@ function jump() {
 }
 
 function course() {
-  const opts = D.destinations.map(d => `<option value="${d.id}" ${d.id === PICK ? "selected" : ""}>${esc(d.name)} · ${d.jumps} jump${d.jumps === 1 ? "" : "s"} · ${esc(d.sec_label)}</option>`).join("");
-  return `<div class="course"><h2>🚀 Set course <span>autopilot through the gates</span></h2>
+  const opt = d => `<option value="${d.id}" ${d.id === PICK ? "selected" : ""}>${d.station ? `${esc(d.name)} · ${esc(d.system)}` : esc(d.name)} · ${d.jumps ? `${d.jumps} jump${d.jumps === 1 ? "" : "s"}` : "this system"} · ${esc(d.sec_label)}${d.clone ? " · 🧬" : ""}</option>`;
+  const opts = `<optgroup label="🛰️ Stations (jump, warp and dock)">${D.destinations.filter(d => d.station).map(opt).join("")}</optgroup>
+    <optgroup label="🌌 Systems (arrive at the gate)">${D.destinations.filter(d => !d.station).map(opt).join("")}</optgroup>`;
+  return `<div class="course"><h2>🚀 Set course <span>a station or a system</span></h2>
     <input id="cfind" placeholder="Search systems…">
     <select id="cpick"><option value="">Pick a system…</option>${opts}</select>
     <div id="cinfo"></div></div>`;
@@ -178,9 +180,9 @@ function wireCourse() {
     const d = D.destinations.find(x => x.id === pick.value);
     PICK = d ? d.id : null;
     $("cinfo").innerHTML = !d ? "" : `<div class="via">${esc(D.system)} → ${d.via.map(esc).join(" → ")}<br>
-      <span class="muted">${d.jumps} jump${d.jumps === 1 ? "" : "s"} · about ${Math.ceil(d.secs / 60)} min · ${fmt(d.fuel)} Cr fuel</span></div>
+      <span class="muted">${d.jumps ? `${d.jumps} jump${d.jumps === 1 ? "" : "s"} · ` : ""}about ${Math.max(1, Math.ceil(d.secs / 60))} min${d.fuel ? ` · ${fmt(d.fuel)} Cr fuel` : ""}${d.station ? " · docks when you arrive" : ""}</span></div>
       ${d.lowest < 0.5 ? `<div class="warnbox">⚠️ This route passes through <b>${d.lowest <= 0 ? "nullsec" : "lowsec"}</b> (lowest ${d.lowest}). Gate camps and other pilots can catch you.</div>` : ""}
-      <div class="row" style="margin-top:12px"><button class="btn go" ${D.pinned || D.busy ? "disabled" : ""} onclick="travel('${d.id}')">🚀 Engage autopilot</button></div>`;
+      <div class="row" style="margin-top:12px"><button class="btn go" ${D.pinned || D.busy ? "disabled" : ""} onclick="travel('${d.id}')">🚀 ${d.station ? "Fly there and dock" : "Engage autopilot"}</button></div>`;
   };
   pick.onchange = show;
   find.oninput = () => {

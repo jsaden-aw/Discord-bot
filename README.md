@@ -189,7 +189,7 @@ gives lasts a week on that browser (and survives bot restarts).
 
 - 🛰️ **Station:** where you are, ships parked here (repair all, insure), your hold and station storage, your story
   steps and the newswire. It's also where you **fly**: undock, warp to anything in the system, dock, jump gates,
-  and set an autopilot course (or tap 🚀 **Set course here** on the Star map). Trips set here still meet gate camps:
+  and set an autopilot course to a system or straight to a station, which jumps, warps and docks for you (or tap 🚀 **Set course here** / **Fly here** on the Star map). Trips set here still meet gate camps:
   if pirates catch you, you're tackled until you fight them (⚔️ Fight page, or Discord). Mining, hacking and going
   aboard derelicts are still played in Discord.
 - ⚔️ **Fight:** engage the combat site you're at (or the pirates holding you) and watch it live: everyone's shields,

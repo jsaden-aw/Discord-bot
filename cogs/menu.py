@@ -332,7 +332,8 @@ def transit_screen(c, note: str | None = None) -> dict:
                 "This screen updates when you land.")
         return embed_screen("🌌 In warp", body, nav_view(NavButton("hub", label="Refresh", emoji="🔄", row=0)), note,
                             class_color(c.class_info))
-    names = [SYSTEMS[t["from"]]["name"]] + [SYSTEMS[s]["name"] for s in t["path"]]
+    names = [SYSTEMS[t["from"]]["name"]] + [SYSTEMS[s]["name"] for s in t["path"]] + (
+        [STATIONS[t["station"]]["name"]] if t.get("station") else [])
     lines = []
     for i, end in enumerate(t["legs"]):
         leg = f"{names[i]} → {names[i + 1]}"

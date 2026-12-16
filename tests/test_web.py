@@ -229,7 +229,8 @@ def test_flying_from_the_website(tmp_path):
             d = await (await client.get("/api/station")).json()
             assert d["at"]["id"] == gate["id"] and d["can_jump"]
             assert (await act(do="warp", site="station:nowhere"))["ok"] is False
-            dest = d["destinations"][0]
+            assert any(x.get("station") for x in d["destinations"])
+            dest = next(x for x in d["destinations"] if not x.get("station"))
             r = await act(do="travel", dest=dest["id"])
             assert r["ok"], r
             c = db.get(7)
@@ -339,6 +340,30 @@ def test_fights_can_be_started_and_followed_from_the_website(tmp_path, monkeypat
             assert (await act(do="fight_heat"))["ok"] is False
             cog.orders[4242], cog.busy = {}, {7}
             assert (await act(do="fight_warp"))["ok"] and cog.orders[4242][7] == {"warp"}
+        finally:
+            await client.close()
+    run(go())
+
+
+
+def test_set_course_to_a_station_from_the_website(tmp_path):
+    import time as T
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            d = await (await client.get("/api/station")).json()
+            st = next(x for x in d["destinations"] if x.get("station") and x["jumps"] == 2)
+            r = await (await client.post("/api/act", json={"do": "travel", "dest": st["id"]}, headers=HDR)).json()
+            assert r["ok"], r
+            c = db.get(7)
+            assert c.transit["station"] == st["id"][3:] and c.transit.get("web")
+            d = await (await client.get("/api/station")).json()
+            assert d["transit"]["names"][-1] == st["name"]
+            c.transit["legs"] = [T.time() - 1] * len(c.transit["legs"])
+            db.save(c)
+            d = await (await client.get("/api/station")).json()
+            assert d["docked"] and d["station"] == st["name"]
         finally:
             await client.close()
     run(go())
