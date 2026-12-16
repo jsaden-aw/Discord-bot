@@ -201,3 +201,51 @@ def test_crafting_lists_owned_blueprints_with_a_build_plan(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+def test_flying_from_the_website(tmp_path):
+    """Undock, warp, dock and set an autopilot course from the Station page, with the same rules as Discord."""
+    import time as T
+
+    from game import universe as U
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+            d = await (await client.get("/api/station")).json()
+            assert d["docked"] and d["destinations"]
+            assert (await act(do="undock"))["ok"]
+            d = await (await client.get("/api/station")).json()
+            assert not d["docked"] and d["sites"] and d["can_dock"]
+            gate = next(s for s in d["sites"] if s["kind"] == "gate")
+            assert (await act(do="warp", site=gate["id"]))["ok"]
+            c = db.get(7)
+            assert c.transit and c.transit["kind"] == "warp"
+            c.transit["legs"] = [T.time() - 1]  # skip the wait
+            db.save(c)
+            d = await (await client.get("/api/station")).json()
+            assert d["at"]["id"] == gate["id"] and d["can_jump"]
+            assert (await act(do="warp", site="station:nowhere"))["ok"] is False
+            dest = d["destinations"][0]
+            r = await act(do="travel", dest=dest["id"])
+            assert r["ok"], r
+            c = db.get(7)
+            assert c.transit and c.transit.get("web")
+            d = await (await client.get("/api/station")).json()
+            assert d["transit"] and d["transit"]["names"][-1] == dest["name"]
+            # a gate camp on a website trip is kept for Discord and pins you
+            c.transit["legs"] = [T.time() - 1] * len(c.transit["legs"])
+            c.transit["camp"] = True
+            db.save(c)
+            d = await (await client.get("/api/station")).json()
+            assert d["pinned"] and "Play" in d["pinned"]
+            c = db.get(7)
+            assert c.flags.get("ambush") and U.pinned(c)
+            r = await act(do="warp", site=d["sites"][0]["id"])
+            assert r["ok"] is False and "tackled" in r["message"]
+        finally:
+            await client.close()
+    run(go())

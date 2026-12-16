@@ -3,12 +3,14 @@
 Every action runs the same game function the Discord buttons do (game/universe.py), so the rules, prices and checks
 are identical; this module only turns a character into page data and a request into a call.
 """
+import random
 import time
 from functools import lru_cache
 from types import SimpleNamespace
 
 from game import universe as U
 from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS
+from game.data import SYSTEMS as SYSTEMS_
 from game.professions import prof
 
 SLOTS = ("high", "mid", "low")
@@ -90,7 +92,122 @@ def station(db, c, notes: str | None) -> dict:
                       if ship and c.docked and premium else None),
         "story": [line.replace("**", "") for line in Q.banner(c, 3)],
         "news": [n.replace("**", "") for n in news],
+        **flight(db, c, now),
     }
+
+
+# ================================================================ 🌌 flying: warp, dock, undock, gates, autopilot
+SITE_ICON = {"station": "🛰️", "gate": "🌀", "belt": "🪨", "ore": "💎", "combat": "⚔️", "relic": "🔐", "wreck": "⚙️",
+             "signature": "🕳️", "moon": "🌕", "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔",
+             "contact": "🏴‍☠️"}
+SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("combat", "Combat sites"), ("belt", "Asteroid belts"),
+               ("ore", "Ore anomalies"), ("relic", "Relic sites"), ("signature", "Wormhole signatures"),
+               ("derelict", "Derelicts"), ("planet", "Distress calls"), ("contact", "Haulers and miners"),
+               ("unknown", "Unknown signatures"), ("relic_hunt", "Your relic hunts"), ("wreck", "Wrecks"),
+               ("moon", "Moons")]
+# What you do once you're there, for the sites the website can't play yet (Discord can).
+IN_DISCORD = {"combat": "fight here", "belt": "mine here", "ore": "mine here", "relic": "hack it",
+              "signature": "jump through", "moon": "anchor or visit a structure", "wreck": "loot it",
+              "derelict": "go aboard", "planet": "land and help", "relic_hunt": "dig out the relic",
+              "unknown": "see what it is", "contact": "hail them"}
+
+
+def _extras(db, c, now: float) -> dict:
+    return {"towers": db.towers(c.location) if U.in_wormhole(c) and hasattr(db, "towers") else [],
+            "wrecks": db.wrecks(c.location, now) if hasattr(db, "wrecks") else []}
+
+
+def _site(c, x: dict, now: float, at: str | None) -> dict:
+    from game.data import STATIONS
+    out = {"id": x["id"], "kind": x["kind"], "icon": SITE_ICON.get(x["kind"], "•"), "name": x["name"],
+           "here": x["id"] == at, "quest": bool(x.get("quest")), "cleared": U.cleared(c, x, now),
+           "secs": U.warp_seconds(c, at, x["id"]) if U.active_ship(c) else None}
+    if x["kind"] == "station":
+        st = STATIONS.get(x.get("station")) or {}
+        f = FACTIONS.get(x.get("owner") or "")
+        out["note"] = (f"{f['emoji']} {f['name']}" if f else "Independent") + (" · 🧬 clone bay" if "clone" in st.get(
+            "services", []) else "")
+    elif x["kind"] == "gate":
+        to = SYSTEMS_[x["to"]]
+        out["note"] = f"Jump to {to['name']} ({U.sec_label(to['sec'])})"
+        out["sec"] = to["sec"]
+    elif x["kind"] == "combat" and x.get("level"):
+        dot, word = U.fight_odds(c, x["level"])
+        out["note"] = f"Enemy level {x['level']} · {dot} {word} for your ship"
+    elif x["kind"] == "belt":
+        out["note"] = U.belt_note(c.location, x.get("ore", ""), now)
+    return out
+
+
+def flight(db, c, now: float) -> dict:
+    """Everything the flight controls need: where you are in the system, where you can warp, a trip in progress, and
+    where the autopilot can take you."""
+    out = {"pinned": U.pinned(c), "transit": None, "sites": [], "at": None, "can_jump": None, "can_dock": False,
+           "destinations": [], "in_wormhole": U.in_wormhole(c), "busy": U.busy_reason(c), "location": c.location}
+    t = c.transit
+    if t:
+        names = [SYSTEMS_[t["from"]]["name"]] + [SYSTEMS_[s]["name"] for s in t["path"]]
+        out["transit"] = {"kind": t.get("kind", "jump"), "to": t.get("name") or names[-1], "names": names,
+                          "legs": t["legs"], "start": t["id"] / 1000, "now": now}
+        return out
+    if not c.docked:
+        sites = U.sites(c, now, **_extras(db, c, now))
+        at = c.site
+        here = next((x for x in sites if x["id"] == at), None)
+        out["at"] = _site(c, here, now, at) if here else None
+        if here and here["kind"] in IN_DISCORD:
+            out["at"]["discord"] = IN_DISCORD[here["kind"]]
+        out["can_dock"] = bool(here and here["kind"] == "station")
+        if here and here["kind"] == "gate":
+            out["can_jump"] = SYSTEMS_[here["to"]]["name"]
+        order = {k: i for i, (k, _) in enumerate(SITE_GROUPS)}
+        listed = [x for x in sites if x["id"] == at or not U.cleared(c, x, now)]
+        listed.sort(key=lambda x: (order.get(x["kind"], 99), x["name"]))
+        out["sites"] = [_site(c, x, now, at) for x in listed]
+        out["groups"] = [[k, label] for k, label in SITE_GROUPS]
+    if not U.in_wormhole(c) and c.location in SYSTEMS_:
+        for sid, s in SYSTEMS_.items():
+            if sid == c.location:
+                continue
+            path = U.route(c.location, sid)
+            if not path:
+                continue
+            low = min(SYSTEMS_[p]["sec"] for p in path)
+            out["destinations"].append({"id": sid, "name": s["name"], "sec": round(s["sec"], 1),
+                                        "sec_label": U.sec_label(s["sec"]), "jumps": len(path),
+                                        "lowest": round(low, 1), "via": [SYSTEMS_[p]["name"] for p in path],
+                                        "secs": U.route_seconds(c, path), "fuel": U.jump_cost(c) * len(path)
+                                        if U.active_ship(c) else 0})
+        out["destinations"].sort(key=lambda d: (d["jumps"], d["name"]))
+    return out
+
+
+def _fly(fn):
+    """A move from the website: the same game function as Discord. A trip set here is marked so gate camps still
+    catch you when you arrive, and any fight that starts is kept for Discord (you're pinned until you fight)."""
+    def run(c, b, db):
+        ok, msg = fn(c, b, db)
+        if ok and c.transit and c.transit.get("kind") != "warp":
+            c.transit["web"] = True
+        held = U.hold_ambush(c)
+        return ok, "\n".join(x for x in (msg, held) if x)
+    return run
+
+
+def _travel(c, b, db):
+    dest = str(b.get("dest") or "")
+    now = time.time()
+    ok, msg = U.travel(c, dest, now, random.Random())
+    if ok and c.transit:  # party members who were with you follow you
+        try:
+            from cogs.party import follow_leader
+            msg = "\n".join([msg] + follow_leader(SimpleNamespace(db=db, get_cog=lambda name: None), c, dest, now))
+        except Exception:  # noqa: BLE001 - following is a nice-to-have
+            pass
+    return ok, msg
+
+
+FLY = {"warp", "dock", "undock", "jump", "travel"}
 
 
 def market(db, c, notes: str | None) -> dict:
@@ -228,10 +345,15 @@ ACTIONS = {
     "style": lambda c, b, db: _style(c, str(b.get("style") or "")),
     "store": lambda c, b, db: U.store_cargo(c, _item(b.get("item")) or None),
     "load": lambda c, b, db: U.load_cargo(c, _item(b.get("item")) or None),
+    "warp": _fly(lambda c, b, db: U.warp(c, str(b.get("site") or ""), time.time(), **_extras(db, c, time.time()))),
+    "dock": _fly(lambda c, b, db: U.dock(c)),
+    "undock": _fly(lambda c, b, db: U.undock(c)),
+    "jump": _fly(lambda c, b, db: U.jump_gate(c, time.time(), random.Random())),
+    "travel": _fly(_travel),
 }
 
 
-def act(db, user_id: int, body: dict) -> dict:
+def act(db, user_id: int, body: dict, bot=None) -> dict:
     """Run one action for this pilot and save. Returns {ok, message} (message in Discord markdown)."""
     name = str(body.get("do") or "")
     fn = ACTIONS.get(name)
@@ -243,6 +365,11 @@ def act(db, user_id: int, body: dict) -> dict:
     lock = _lock(c)
     if lock:
         return {"ok": False, "message": lock}
+    if name in FLY and bot is not None:  # mid-fight in Discord: stay put, like the Discord buttons
+        cog = bot.get_cog("BattleCog")
+        if cog and user_id in cog.busy:
+            from cogs.menu import SQUAD_HOLD
+            return {"ok": False, "message": SQUAD_HOLD}
     if name in ("buy_goods", "sell_goods") and not _item(body.get("item")):
         return {"ok": False, "message": "Unknown item."}
     if name in ("buy_part", "fit", "unfit") and not _part_id(body.get("part")):

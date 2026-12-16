@@ -188,7 +188,10 @@ screen and you get a private link that logs you in. The link works once and expi
 gives lasts a week on that browser (and survives bot restarts).
 
 - 🛰️ **Station:** where you are, ships parked here (repair all, insure), your hold and station storage, your story
-  steps and the newswire.
+  steps and the newswire. It's also where you **fly**: undock, warp to anything in the system, dock, jump gates,
+  and set an autopilot course (or tap 🚀 **Set course here** on the Star map). Trips set here still meet gate camps:
+  if pirates catch you, you're tackled until you open Discord and fight them. Fights, mining, hacking and going
+  aboard derelicts are still played in Discord.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.

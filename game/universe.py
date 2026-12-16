@@ -1379,6 +1379,27 @@ def in_transit(c) -> bool:
 TRANSIT_MSG = "You're in transit between gates. Wait for the autopilot to arrive."
 
 
+def hold_ambush(c) -> str | None:
+    """Pirates jumped you somewhere fights can't be played (the website): keep the fight, saved, for Discord to
+    start (c.flags["ambush"]). Until then you're pinned: no warping, docking or jumping away."""
+    if not c.ambush:
+        return None
+    site, c.ambush = c.ambush, None
+    c.flags["ambush"] = dict(site, system=c.location)
+    return f"🚨 **{site['name']}!** You're tackled. Open Discord and press 🎮 **Play** to fight."
+
+
+def pinned(c) -> str | None:
+    """Why you can't move: pirates are holding you (a fight waiting for Discord), or None."""
+    a = c.flags.get("ambush")
+    if not a:
+        return None
+    if a.get("system") != c.location or c.docked:  # you were moved (cloned, towed) since: they've lost you
+        c.flags.pop("ambush", None)
+        return None
+    return f"🚨 **{a['name']}** has you tackled: open Discord and press 🎮 **Play** to fight them first."
+
+
 def transit_tick(c, now: float, camps: bool = True) -> str | None:
     """Move a trip along: you're in the last system whose jump has finished. Returns the arrival text once the
     whole trip is done (and sets c.ambush if a gate camp was waiting and camps is True), else None."""
@@ -1420,6 +1441,8 @@ def travel(c, dest: str, now: float, rng: random.Random | None = None) -> tuple[
         return False, TRANSIT_MSG
     if not c.flags.get("rustwing") or not active_ship(c):
         return False, "You need a ship of your own to leave the system."
+    if pinned(c):
+        return False, pinned(c)
     if in_wormhole(c):
         return False, "There are no gates in wormhole space. Scan down a wormhole out."
     if dest not in SYSTEMS:
@@ -1779,6 +1802,8 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
         return False, "Undock first."
     if c.flags.get("exp"):
         return False, f"You're on foot in **{c.flags['exp']['name']}**: get back to your ship first (Leave)."
+    if pinned(c):
+        return False, pinned(c)
     target = next((x for x in sites(c, now, towers, wrecks) if x["id"] == site_id), None)
     if not target:
         return False, "Nothing there any more."
@@ -1802,6 +1827,8 @@ def dock(c) -> tuple[bool, str]:
         return False, "You're already docked."
     if not (c.site or "").startswith("station:"):
         return False, "Warp to a station first."
+    if pinned(c):
+        return False, pinned(c)
     st = STATIONS.get(c.site.split(":", 1)[1])
     if not st or st["system"] != c.location:
         return False, "That station isn't here."

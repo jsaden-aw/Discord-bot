@@ -391,7 +391,7 @@ class WebServer:
         if uid is None:
             return web.json_response({"error": "login"}, status=401)
         from web import play as P
-        out = P.act(self.db, uid, body)
+        out = P.act(self.db, uid, body, bot=getattr(self, "bot", None))
         if hasattr(self.db, "touch"):
             self.db.touch(uid, time.time())
         return web.json_response(out)

@@ -38,7 +38,9 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     notes = [c.flags.pop("notice", None), U.check_collapse(c, now), EX.strand_check(c)] + U.settle_orders(c, now) \
         + MS.expire(c, now)
     if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
-        notes.append(U.transit_tick(c, now, camps=False))
+        web = bool(c.transit.get("web"))  # 🌐 a trip set from the website: camps on the way still catch you
+        notes.append(U.transit_tick(c, now, camps=web))
+        notes.append(U.hold_ambush(c))
     from game import quests as QUESTS  # 📖 story steps you've already done (got there, did the work) move on now
     notes.append(QUESTS.auto(c))
     note = join(*notes)

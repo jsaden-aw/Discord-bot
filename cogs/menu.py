@@ -204,6 +204,8 @@ def hub_screen(bot, user: discord.abc.User, note: str | None = None) -> dict:
         return story_screen(0, note, chapter=pending)
     if c.transit:
         return transit_screen(c, note)
+    if U.pinned(c):  # 🚨 jumped while flying from the website: the fight waits here
+        return ambush_wait_screen(c, note)
     if c.docked:
         if INV.overrun(c.docked):
             return invasion_screen(c, note)
@@ -291,6 +293,31 @@ async def _inv_fight(interaction: discord.Interaction, arg: str):
 
 log = logging.getLogger(__name__)
 _RIDES: set[asyncio.Task] = set()  # keeps the live transit updaters from being garbage collected
+
+
+def ambush_wait_screen(c, note: str | None = None) -> dict:
+    """Pirates caught you while you flew from the website: they're holding you until you fight here."""
+    a = c.flags["ambush"]
+    body = (f"🚨 **{a['name']}** in {SYSTEMS[c.location]['name']}!\n\n"
+            "They caught you while you were flying from the website and have you tackled: you can't warp, dock or "
+            "jump until you deal with them. Fights are played here in Discord.")
+    return embed_screen("🚨 Tackled", body, nav_view(NavButton("face", label="Fight them", emoji="⚔️",
+                                                              style=discord.ButtonStyle.danger, row=0)),
+                        note, discord.Color.from_rgb(240, 90, 90))
+
+
+@action("face")
+async def _face(interaction: discord.Interaction, arg: str):
+    from cogs.minigames import resolve  # imported here to avoid a circular import
+    from cogs.station import load  # imported here to avoid a circular import
+    bot = interaction.client
+    c, note = load(bot, interaction.user.id)
+    if not c or not U.pinned(c):
+        return await _hub(interaction, note or "")
+    if in_squad(bot, interaction.user.id):
+        return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + SQUAD_HOLD))
+    c.ambush = c.flags.pop("ambush")
+    await resolve(interaction, c, note)
 
 
 def transit_screen(c, note: str | None = None) -> dict:

@@ -4312,3 +4312,31 @@ def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):
     screen = M.hub_screen(Bot(), User())
     labels = [getattr(getattr(i, "item", i), "label", "") for i in screen["view"].children]
     assert "Back inside" in labels, labels
+
+
+def test_a_fight_caught_on_the_website_waits_in_discord(tmp_path):
+    """Jumped by pirates while flying from the website: Discord's menu shows the fight first, and moving is blocked."""
+    import cogs.menu as M
+
+    class Bot:
+        db = Database(str(tmp_path / "a.db"))
+
+        def get_cog(self, name):
+            return None
+
+    class User:
+        id, guild = 1, None
+
+    c = pilot(level=20, ship=True)
+    in_space(c, "teshra")
+    c.ambush = U.ambush_site(c, "camp")
+    assert "Play" in U.hold_ambush(c) and not c.ambush
+    Bot.db.save(c)
+    screen = M.hub_screen(Bot(), User())
+    labels = [getattr(getattr(i, "item", i), "label", "") for i in screen["view"].children]
+    assert "Fight them" in labels, labels
+    import time
+    ok, msg = U.warp(c, f"gate:{SYSTEMS['teshra']['gates'][0]}", time.time())
+    assert not ok and "tackled" in msg
+    c.location = "aurel"  # moved since (cloned, towed): they've lost you
+    assert U.pinned(c) is None and "ambush" not in c.flags

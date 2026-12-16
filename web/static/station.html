@@ -23,15 +23,27 @@
   .stack { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 4px;
            border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; }
   .stack:last-child { border-bottom: 0; }
+  .site { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px;
+          margin-top: 6px; background: rgba(255,255,255,.03); font-size: 14px; }
+  .site.here { background: rgba(124,140,255,.16); outline: 1px solid rgba(124,140,255,.5); }
+  .site .ic { font-size: 19px; text-align: center; } .site small { color: var(--muted); display: block; margin-top: 2px; font-size: 12px; }
+  .grp { margin: 16px 0 2px; color: var(--muted); font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 800; }
+  .course select, .course input { width: 100%; font-family: var(--font); font-size: 14px; padding: 9px 10px; border-radius: 10px;
+          border: 1px solid var(--edge); background: rgba(5,6,15,.7); color: var(--text); margin-top: 8px; }
+  .via { font-size: 13px; line-height: 1.6; margin-top: 10px; color: #c9d1f0; }
+  .warnbox { margin-top: 10px; padding: 9px 12px; border-radius: 10px; font-size: 13px; background: rgba(248,113,113,.1);
+             border: 1px solid rgba(248,113,113,.4); }
+  .bigbar { height: 14px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 18px; }
+  .bigbar div { height: 100%; background: linear-gradient(90deg, #7c8cff, #6ee7b7); transition: width .5s linear; }
 </style>
 </head>
 <body>
 <main id="main"><div class="err">Docking…</div></main>
-<script src="/static/nav.js?v=3"></script>
-<script src="/static/page.js?v=3"></script>
-<script src="/static/play.js?v=3"></script>
+<script src="/static/nav.js?v=4"></script>
+<script src="/static/page.js?v=4"></script>
+<script src="/static/play.js?v=4"></script>
 <script>
-let D = null;
+let D = null, TICK = null, PICK = new URLSearchParams(location.search).get("dest");
 
 function ships() {
   if (!D.ships.length) return `<div class="empty">No ships parked here.</div>`;
@@ -63,6 +75,7 @@ function draw() {
         <a class="go-big ${linkMarket ? "" : "off"}" href="/market">📈 Market</a>
         <a class="go-big" href="/fitting">🔧 Fitting</a>
         <a class="go-big" href="/map">🌌 Star map</a>
+        ${D.ship ? `<button class="go-big" onclick="act({do:'undock'}, load)">🚀 Undock</button>` : ""}
       </div>
       <div style="margin-top:14px">${D.services.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div>
     </div>
@@ -94,17 +107,119 @@ function draw() {
         ${stacks(D.storage, "load", "go")}
         ${D.storage.length ? `<div class="row" style="margin-top:12px"><button class="btn go" onclick="act({do:'load'}, load)">Load everything</button></div>` : ""}
       </div>
-    </div>` : `
-    <div class="panel hero"><h1>🌌 In space</h1>
-      <p>You're flying through ${esc(D.system)}. Dock at a station to trade, refit and repair here. Flying, warping and fighting
-      are still done in Discord for now.</p>
-      <div class="row"><a class="go-big" href="/map">🌌 Star map</a></div></div>
+    </div>
+    ${D.ship && D.destinations.length ? `<div class="panel sect">${course()}</div>` : ""}` : D.transit ? transitView() : spaceView());
+  if (D.transit) startTick();
+  wireCourse();
+}
+
+// ---------------------------------------------------------------- 🌌 flying
+function spaceView() {
+  const at = D.at;
+  return `${D.pinned ? `<div class="panel note lock">${md(D.pinned)}</div>` : ""}
+    <div class="panel hero"><div class="glow"></div>
+      <h1>🌌 ${esc(D.system)}</h1>
+      <div class="sub"><span class="${secClass(D.sec)}">${esc(D.sec_label)}</span> · ${at ? `📍 at <b>${esc(at.icon)} ${esc(at.name)}</b>` : "📍 drifting between sites"}</div>
+      ${at && at.note ? `<p>${esc(at.note)}</p>` : ""}
+      ${at && at.discord ? `<p>To ${esc(at.discord)}, open Discord and press 🎮 <b>Play</b>: that part isn't on the website yet.</p>` : ""}
+      ${D.busy ? `<p>${md(D.busy)}</p>` : ""}
+      <div class="row" style="gap:12px;margin-top:10px">
+        ${D.can_dock ? `<button class="go-big" onclick="act({do:'dock'}, load)">🛬 Dock</button>` : ""}
+        ${D.can_jump ? `<button class="go-big" onclick="jump()">🌀 Jump to ${esc(D.can_jump)}</button>` : ""}
+        <a class="go-big" href="/map">🌌 Star map</a>
+      </div>
+    </div>
     <div class="grid2">
-      <div class="panel sect" style="margin-top:0"><h2>📖 Story</h2>
-        ${D.story.length ? D.story.map(s => `<div class="line">${md(s)}</div>`).join("") : `<div class="empty">No story in progress.</div>`}</div>
-      <div class="panel sect" style="margin-top:0"><h2>📦 Ship's hold <span>${fmt(D.cargo_used, 1)} / ${fmt(D.cargo_cap)} m³</span></h2>
-        ${D.cargo.length ? D.cargo.map(s => `<div class="stack"><span>${esc(s.name)}</span><b>${fmt(s.qty)}</b><span></span></div>`).join("") : `<div class="empty">Empty.</div>`}</div>
-    </div>`);
+      <div class="panel sect" style="margin-top:0"><h2>🧭 Warp to <span>${D.sites.length} here</span></h2>${warpList()}</div>
+      <div>
+        ${D.destinations.length ? `<div class="panel sect" style="margin-top:0">${course()}</div>` : ""}
+        <div class="panel sect" ${D.destinations.length ? "" : `style="margin-top:0"`}><h2>📖 Story</h2>
+          ${D.story.length ? D.story.map(s => `<div class="line">${md(s)}</div>`).join("") : `<div class="empty">No story in progress.</div>`}</div>
+        <div class="panel sect"><h2>📦 Ship's hold <span>${fmt(D.cargo_used, 1)} / ${fmt(D.cargo_cap)} m³</span></h2>
+          ${D.cargo.length ? D.cargo.map(s => `<div class="stack"><span>${esc(s.name)}</span><b>${fmt(s.qty)}</b><span></span></div>`).join("") : `<div class="empty">Empty.</div>`}</div>
+      </div>
+    </div>`;
+}
+
+function warpList() {
+  if (!D.sites.length) return `<div class="empty">Nothing to warp to here.</div>`;
+  let out = "", last = null;
+  const label = Object.fromEntries(D.groups || []);
+  for (const s of D.sites) {
+    if (s.kind !== last) { out += `<div class="grp">${esc(label[s.kind] || s.kind)}</div>`; last = s.kind; }
+    out += `<div class="site ${s.here ? "here" : ""}"><div class="ic">${esc(s.icon)}</div>
+      <div><b>${s.quest ? "📖 " : ""}${esc(s.name)}</b>${s.cleared ? " ✅" : ""}${s.note ? `<small>${esc(s.note)}</small>` : ""}</div>
+      ${s.here ? `<span class="tag">You're here</span>`
+        : `<button class="btn small" ${D.pinned || D.busy ? "disabled" : ""} onclick="act({do:'warp', site:'${esc(s.id)}'}, load)">Warp${s.secs ? ` · ${s.secs}s` : ""}</button>`}</div>`;
+  }
+  return out;
+}
+
+function jump() {
+  const g = D.sites.find(s => s.here && s.kind === "gate");
+  if (g && g.sec != null && g.sec < 0.5 && !confirm(`${D.can_jump} is ${g.sec <= 0 ? "nullsec" : "lowsec"}: pirates and other players can attack you there. Jump anyway?`)) return;
+  act({do: "jump"}, load);
+}
+
+function course() {
+  const opts = D.destinations.map(d => `<option value="${d.id}" ${d.id === PICK ? "selected" : ""}>${esc(d.name)} · ${d.jumps} jump${d.jumps === 1 ? "" : "s"} · ${esc(d.sec_label)}</option>`).join("");
+  return `<div class="course"><h2>🚀 Set course <span>autopilot through the gates</span></h2>
+    <input id="cfind" placeholder="Search systems…">
+    <select id="cpick"><option value="">Pick a system…</option>${opts}</select>
+    <div id="cinfo"></div></div>`;
+}
+
+function wireCourse() {
+  const pick = $("cpick"), find = $("cfind");
+  if (!pick) return;
+  const show = () => {
+    const d = D.destinations.find(x => x.id === pick.value);
+    PICK = d ? d.id : null;
+    $("cinfo").innerHTML = !d ? "" : `<div class="via">${esc(D.system)} → ${d.via.map(esc).join(" → ")}<br>
+      <span class="muted">${d.jumps} jump${d.jumps === 1 ? "" : "s"} · about ${Math.ceil(d.secs / 60)} min · ${fmt(d.fuel)} Cr fuel</span></div>
+      ${d.lowest < 0.5 ? `<div class="warnbox">⚠️ This route passes through <b>${d.lowest <= 0 ? "nullsec" : "lowsec"}</b> (lowest ${d.lowest}). Gate camps and other pilots can catch you.</div>` : ""}
+      <div class="row" style="margin-top:12px"><button class="btn go" ${D.pinned || D.busy ? "disabled" : ""} onclick="travel('${d.id}')">🚀 Engage autopilot</button></div>`;
+  };
+  pick.onchange = show;
+  find.oninput = () => {
+    const q = find.value.trim().toLowerCase();
+    for (const o of pick.options) if (o.value) o.hidden = q && !o.textContent.toLowerCase().includes(q);
+  };
+  show();
+}
+
+function travel(id) {
+  const d = D.destinations.find(x => x.id === id);
+  if (d && d.lowest < 0.5 && !confirm(`Your route goes through ${d.lowest <= 0 ? "nullsec" : "lowsec"}. Pirates and other players can attack you there. Fly anyway?`)) return;
+  PICK = null;
+  act({do: "travel", dest: id}, load);
+}
+
+function transitView() {
+  const t = D.transit;
+  return `<div class="panel hero"><div class="glow"></div>
+    <h1>${t.kind === "warp" ? "🌌 In warp" : "🚀 Autopilot engaged"}</h1>
+    <div class="sub">${t.kind === "warp" ? `Warping to <b>${esc(t.to)}</b>` : esc(t.names.join(" → "))}</div>
+    <div class="bigbar"><div id="tbar" style="width:0"></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><span id="tleg" class="muted"></span><b id="teta"></b></div>
+    <p class="muted" style="font-size:13px">This page updates by itself when you arrive.</p></div>`;
+}
+
+function startTick() {
+  const t = D.transit, off = t.now - Date.now() / 1000, end = t.legs[t.legs.length - 1];
+  const step = () => {
+    const now = Date.now() / 1000 + off;
+    if (!$("tbar")) return clearInterval(TICK);
+    $("tbar").style.width = `${Math.max(0, Math.min(1, (now - t.start) / Math.max(1, end - t.start))) * 100}%`;
+    const i = t.legs.findIndex(e => e > now);
+    $("tleg").textContent = t.kind === "warp" ? "In warp" : i < 0 ? "Arriving" : `Jump ${i + 1} of ${t.legs.length}: ${t.names[i]} → ${t.names[i + 1]}`;
+    const left = Math.max(0, Math.ceil(end - now));
+    $("teta").textContent = left ? `${left >= 60 ? `${Math.floor(left / 60)}m ` : ""}${left % 60}s` : "Arriving…";
+    if (now > end + 1) { clearInterval(TICK); TICK = null; load(); }
+  };
+  clearInterval(TICK);
+  TICK = setInterval(step, 500);
+  step();
 }
 
 async function load() {
