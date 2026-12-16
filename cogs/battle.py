@@ -35,7 +35,8 @@ TURN_THINK = 1.2  # seconds showing whose turn it is, before revealing what they
 TURN_RESULT = 1.4  # seconds showing what happened, before the next fighter's turn
 MAX_ANIMATED_ROUNDS = 15  # after this many, skip straight to the end
 ORANGE = discord.Color.from_rgb(255, 170, 90)
-ROOM_LINGER = 180  # seconds a finished fight thread stays open before it's archived (the next fight reopens it)
+ROOM_LINGER = 180  # seconds after a fight before its thread counts as free again (it stays open)
+THREAD_KEEP = 10080  # minutes (a week) a fight thread stays open with no fights before Discord tidies it away
 HOME_DELAY = 4  # seconds on the result screen before everyone is sent back to the port
 KEEP_LOGS = 50  # finished battles whose full log can still be opened
 
@@ -549,7 +550,7 @@ class BattleCog(commands.Cog):
             try:
                 thread = await base.create_thread(name=f"⚔️ {leader.name}'s fights"[:100],
                                                   type=discord.ChannelType.private_thread, invitable=False,
-                                                  auto_archive_duration=60)
+                                                  auto_archive_duration=THREAD_KEEP)
             except (discord.HTTPException, AttributeError):
                 log.warning("Couldn't open a private fight thread in #%s (give the bot Create Private Threads and "
                             "Send Messages in Threads): the fight goes to its leader's screen only", base)
@@ -580,11 +581,12 @@ class BattleCog(commands.Cog):
                 return None
         if not isinstance(thread, discord.Thread):
             return None
-        if thread.archived:
-            try:
-                await thread.edit(archived=False)
+        if thread.archived or getattr(thread, "auto_archive_duration", THREAD_KEEP) != THREAD_KEEP:
+            try:  # threads from before stay open longer now, too
+                await thread.edit(archived=False, auto_archive_duration=THREAD_KEEP)
             except discord.HTTPException:
-                return None
+                if thread.archived:
+                    return None
         return thread
 
     def _remember_thread(self, user_id: int, channel_id: int, thread_id: int) -> None:
@@ -594,19 +596,12 @@ class BattleCog(commands.Cog):
             self.bot.db.save(c)
 
     async def close_room(self, view: "LobbyView", delay: float = ROOM_LINGER) -> None:
-        """Archive the fight thread once everyone has had a look, so it drops out of the sidebar. The leader's next
-        fight opens the same thread again (it isn't deleted: its pilots can still scroll back through it)."""
+        """A fight in this thread is over. The thread stays open, with its pilots still in it, so the next fight
+        lands in the same place (no thread vanishing and reappearing every time)."""
         thread = getattr(view, "thread", None)
         if not thread:
             return
-        self.in_use[thread.id] = self.in_use.get(thread.id, 1) - 1
-        await asyncio.sleep(delay)
-        if self.in_use.get(thread.id, 0) > 0:  # the next fight already started in it: leave it open
-            return
-        try:
-            await thread.edit(archived=True)
-        except discord.HTTPException:
-            pass
+        self.in_use[thread.id] = max(0, self.in_use.get(thread.id, 1) - 1)
 
     def pilot_orders(self, message_id: int, chars: list, site: dict):
         """The between-rounds hook for a ship fight, and the heat each pilot used (filled in as the fight goes).
