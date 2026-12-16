@@ -7,6 +7,7 @@
     ["/quests", "📖", "Quests"],
     ["/market", "📈", "Market"],
     ["/fitting", "🔧", "Fitting"],
+    ["/industry", "⚒️", "Industry"],
     ["/crew", "👥", "Crew"],
     ["/", "🧠", "Skills"],
     ["/licenses", "🚀", "Licenses"],

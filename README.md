@@ -200,7 +200,12 @@ gives lasts a week on that browser (and survives bot restarts).
   on foot, and 🚀 **Fly there**, which takes you to the right station and docks), plus every job board at your
   station: 🎯 security missions, 🏛️ guild jobs and ⚔️ merc contracts (fights on foot start here too), 📋 corp jobs,
   🧭 relic hunts with the Collector's Exchange, and the 🎮 training simulator.
-- 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
+- ⚒️ **Industry:** running jobs with progress bars (finished ones are collected when you open it), every blueprint you
+  own with its materials, and buttons to build, copy, research and invent; buy plans; and ⛏️ mining: warp to a belt,
+  start and stop auto-mining, and refine ore at a station refinery (the hands-on mining game is still in Discord).
+- 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord. 📝 **Orders**: place buy
+  and sell orders at a preset price, see them fill, cancel them, and load the station hangar into your hold.
+  🏪 **Exchange**: buy other pilots' listings in your region, list what's stored at your station, cancel your listings.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.
 - 👥 **Crew:** pick which sidekick comes along and train them on their class's part of the Skill board, and assign ship crew to your ships and train their ranks.

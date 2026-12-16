@@ -479,3 +479,106 @@ def test_quest_fly_there_targets_the_station():
     assert Q.fly_target(c, "prof_industry") is None  # its giver is right here
     ok, _ = U.fly_to_station(c, to[3:], 0, __import__("random").Random(1))
     assert ok
+
+
+def test_industry_orders_and_exchange_from_the_website(tmp_path):
+    """⚒️ Industry (buy plans, copy, build, collect), ⛏️ auto-mining and refining, 📝 market orders and 🏪 the
+    Exchange, all through the website with the same rules as Discord."""
+    import time as T
+
+    from game import universe as U
+    from game.data import STATIONS
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+
+            async def get(page):
+                r = await client.get(f"/api/{page}")
+                assert r.status == 200, page
+                return await r.json()
+            assert (await client.get("/industry")).status == 200
+            d = await get("industry")
+            assert d["office"] and d["plans"] and not d["bps"]
+            plan = next(p for g in d["plans"] for p in g["plans"] if p["id"] == "bp_fuel_blocks")
+            assert (await act(do="bp_buy", id=plan["id"]))["ok"]
+            d = await get("industry")
+            bpo = d["bps"][0]
+            assert bpo["kind"] == "bpo" and bpo["copy"]
+            assert (await act(do="ind_copy", uid=bpo["uid"]))["ok"]
+            d = await get("industry")
+            assert d["jobs"] and d["jobs"][0]["kind"] == "copy" and d["jobs"][0]["start"]
+            c = db.get(7)
+            for j in c.jobs:
+                j["done_at"] = T.time() - 1
+            db.save(c)
+            d = await get("industry")
+            assert not d["jobs"] and "Copy done" in d["notes"]
+            bpc = next(b for b in d["bps"] if b["kind"] == "bpc")
+            assert (await act(do="ind_build", uid=bpc["uid"]))["ok"] is False  # no materials yet
+            c = db.get(7)
+            for m, n in U.job_mats(c, "bp_fuel_blocks").items():
+                U.add_cargo(c, m, n)
+            db.save(c)
+            r = await act(do="ind_build", uid=bpc["uid"])
+            assert r["ok"], r
+            assert (await get("industry"))["slots"]["build"][0] == 1
+            # 🔥 refining needs a refinery: Halcyon Bastion has none
+            c = db.get(7)
+            U.add_cargo(c, "veldspar" if "veldspar" in U.COMMODITIES else next(
+                o for o, i in U.COMMODITIES.items() if "refine" in i), 20)
+            db.save(c)
+            d = await get("industry")
+            assert d["ores"] and not d["refinery"]
+            assert (await act(do="refine", item=d["ores"][0]["id"]))["ok"] is False
+            # 📝 market orders
+            t = await get("trading")
+            assert t["quotes"] and len(t["quotes"][0]["buy"]) == 4
+            item = t["quotes"][0]["id"]
+            r = await act(do="order", side="buy", item=item, code=2, qty=10)
+            assert r["ok"], r
+            t = await get("trading")
+            assert t["orders"][0]["here"] and t["orders"][0]["total"] == 10
+            assert (await act(do="order_cancel", id=t["orders"][0]["id"]))["ok"]
+            assert (await act(do="collect"))["ok"] is False  # nothing in the hangar
+            # 🏪 the Exchange: list something stored here, see it, cancel it
+            c = db.get(7)
+            U.store_add(c, c.docked, "shield_booster", 2)
+            db.save(c)
+            x = await get("exchange")
+            assert x["region"] and any(s["code"] == "s-shield_booster" for s in x["stock"])
+            s = next(s for s in x["stock"] if s["code"] == "s-shield_booster")
+            r = await act(do="ex_list", code=s["code"], qty=2, price=s["steps"][-1]["price"])
+            assert r["ok"], r
+            x = await get("exchange")
+            assert x["mine"] and x["mine"][0]["qty"] == 2
+            assert (await act(do="ex_buy", id=x["mine"][0]["id"], qty=1))["ok"] is False  # your own
+            assert (await act(do="ex_cancel", id=x["mine"][0]["id"]))["ok"]
+            # ⛏️ auto-mining: undock, warp to a belt, start and stop the lasers
+            c = db.get(7)
+            sid = next(s for s, v in STATIONS.items() if "refinery" in v["services"])
+            c.location, c.docked, c.cargo = STATIONS[sid]["system"], None, {}
+            db.save(c)
+            d = await get("industry")
+            belt = next((b for b in d["belts"] if b["licensed"]), None)
+            if belt:
+                c = db.get(7)
+                c.site = belt["id"]
+                db.save(c)
+                d = await get("industry")
+                assert d["can_mine"]
+                r = await act(do="afk_go")
+                assert r["ok"], r
+                c = db.get(7)
+                c.mining["start"] -= 3600
+                db.save(c)
+                assert (await get("industry"))["mining"]["units"] > 0
+                r = await act(do="afk_stop")
+                assert r["ok"], r
+                assert not (await get("industry"))["mining"]
+        finally:
+            await client.close()
+    asyncio.run(go())

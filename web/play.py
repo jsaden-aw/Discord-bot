@@ -9,7 +9,9 @@ from functools import lru_cache
 from types import SimpleNamespace
 
 from game import universe as U
-from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS, SYSTEMS
+from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS
+from game.data import BLUEPRINTS as BLUEPRINTS_
+STATIONS_ = STATIONS
 from game.data import SYSTEMS as SYSTEMS_
 from game.professions import prof
 
@@ -861,4 +863,228 @@ ACTIONS.update({
     "relic_buy": _job("relichunt", "buy_plan"),
     "sim_start": _sim("start"),
     "sim_stop": _sim("stop"),
+})
+
+
+# ================================================================ 🏭 industry and ⛏️ mining
+def _bp_row(c, b: dict) -> dict:
+    from game.data import BLUEPRINTS
+    bp = BLUEPRINTS[b["bp"]]
+    row = {"uid": b["uid"], "bp": b["bp"], "name": U.product_name(b["bp"]), "kind": b["kind"], "lvl": b.get("lvl", 0),
+           "runs": b.get("runs"), "busy": U.bp_busy(c, b["uid"]), "label": U.bp_label(b),
+           "locked": bool(bp.get("needs") and not U.perk(c, bp["needs"])), "build": None, "copy": None,
+           "research": None, "invent": None}
+    if b["kind"] == "bpc":
+        mats = U.job_mats(c, b["bp"], row["lvl"])
+        row["build"] = {"minutes": round(U.job_minutes(c, b["bp"], row["lvl"]), 1),
+                        "fee": U.job_fee(c, bp["fee"]) if c.docked else bp["fee"],
+                        "mats": [{"name": COMMODITIES[m]["name"], "need": n, "have": U.mats_on_hand(c, m)}
+                                 for m, n in mats.items()]}
+        if U.t2_of(b["bp"]):
+            t2, fee, cores, mins, chance, runs = U.invent_cost(c, b)
+            row["invent"] = {"name": U.product_name(t2), "fee": fee, "cores": cores, "minutes": round(mins),
+                             "chance": round(chance, 3), "runs": runs}
+    else:
+        fee, minutes, runs = U.copy_cost(c, b)
+        row["copy"] = {"fee": fee, "minutes": round(minutes), "runs": runs}
+        if row["lvl"] < U.research_cap(c):
+            cr, cores, mins = U.research_cost(c, b)
+            row["research"] = {"fee": cr, "cores": cores, "minutes": round(mins), "to": row["lvl"] + 1}
+    return row
+
+
+def _plan_groups(c) -> list[dict]:
+    """Every original for sale, grouped like Discord's menus."""
+    from cogs.station import low_plan, structure_plan
+    from game.data import BLUEPRINTS
+    owned = {b["bp"] for b in c.bps if b["kind"] == "bpo"}
+
+    def offered(b):  # capital plans: only from a faction that counts you as a friend
+        made = HULLS.get(BLUEPRINTS[b]["makes"][1]) if BLUEPRINTS[b]["makes"][0] == "hull" else None
+        return not (made and made.get("crafted") and not U.good_standing(c, made["faction"]))
+    groups = {"goods": [], "high": [], "low": [], "ships": [], "structures": []}
+    for b, bp in BLUEPRINTS.items():
+        if bp.get("invented_from") or bp.get("drop_only") or not offered(b):
+            continue
+        kind, pid, _ = bp["makes"]
+        key = ("structures" if structure_plan(b) else "ships" if kind == "hull" else "low" if low_plan(b)
+               else "high" if kind == "part" else "goods")
+        needs = {"bp_tier2": "Advanced Industry", "bp_ships": "Ship Construction"}.get(bp.get("needs"))
+        groups[key].append({"id": b, "name": U.product_name(b), "price": bp["price"], "owned": b in owned,
+                            "needs": needs, "locked": bool(bp.get("needs") and not U.perk(c, bp["needs"])),
+                            "slot": U.part_slot(pid) if kind == "part" else None, "runs": U.copy_runs(b)})
+    titles = {"goods": "🧪 Gear, supplies, goods and charges", "high": "🔫 High and mid slot modules",
+              "low": "🟠 Low slot modules and rigs", "ships": "🚀 Ships", "structures": "🏰 Wormhole structures"}
+    return [{"key": k, "title": titles[k], "plans": sorted(v, key=lambda p: (p["price"], p["name"]))}
+            for k, v in groups.items() if v]
+
+
+def industry(db, c, notes: str | None) -> dict:
+    """The 🏭 Industry page: running jobs, your blueprints and what you can do with them, plans for sale, mining."""
+    from game import minigames as G  # noqa: F401  (auto-mining lives there)
+    now = time.time()
+    done = U.collect_jobs(c, now)
+    if done:
+        db.save(c)
+
+    def job(j):
+        kind = j.get("kind") or ("research" if j.get("research") else "build")
+        return {"kind": kind, "name": U.product_name(j["bp"]), "station": STATIONS_.get(j.get("station"), {}).get("name"),
+                "start": j.get("start"), "done": int(j["done_at"])}
+    office = bool(c.docked) and U.has_service(c, "industry")
+    # ⛏️ belts here and auto-mining
+    belts = []
+    if c.location in SYSTEMS:
+        at = U.here(c, now) if not c.docked else None
+        for x in U.sites(c, now):
+            if x["kind"] in ("belt", "ore"):
+                ore = x["ore"]
+                belts.append({"id": x["id"], "name": x["name"], "ore": COMMODITIES[ore]["name"],
+                              "price": COMMODITIES[ore]["price"], "here": bool(at and at["id"] == x["id"]),
+                              "licensed": bool(U.licensed(c, ore)),
+                              "note": "⭐ ×2 yield today" if x["kind"] == "ore" else U.belt_note(c.location, ore, now)})
+    run = c.mining if c.mining and c.mining.get("afk") else None
+    ores = [{"id": o, "name": COMMODITIES[o]["name"], "qty": n, "batches": n // 10,
+             "makes": " + ".join(f"{k} {COMMODITIES[m]['name']}" for m, k in COMMODITIES[o]["refine"].items())}
+            for o, n in c.cargo.items() if "refine" in COMMODITIES.get(o, {})]
+    return {**_head(c), "notes": "\n".join(x for x in (notes, *done) if x) or None,
+            "office": office, "refinery": bool(c.docked) and U.has_service(c, "refinery"),
+            "slots": {"build": [len(U.build_jobs(c)), U.job_slots(c)],
+                      "science": [len(U.research_jobs(c)), U.research_slots(c)]},
+            "cores": c.cargo.get("data_cores", 0), "jobs": [job(j) for j in sorted(c.jobs, key=lambda j: j["done_at"])],
+            "bps": sorted((_bp_row(c, b) for b in c.bps if b["bp"] in BLUEPRINTS_),
+                          key=lambda b: (b["kind"], b["name"])),
+            "plans": _plan_groups(c) if office else [], "belts": belts, "ores": ores,
+            "mining": {"ore": COMMODITIES[run["ore"]]["name"], "since": int(run["start"]),
+                       "units": U.afk_units(c, now), "ganked": U.afk_ganked(c, now),
+                       "max_hours": U.AFK_MAX_HOURS} if run else None,
+            "can_mine": bool(not c.docked and U.here(c, now) and U.here(c, now)["kind"] in ("belt", "ore"))}
+
+
+def _afk_start(c, b, db):
+    from game import minigames as G
+    now = time.time()
+    site = U.here(c, now, **_extras(db, c, now))
+    return G.start_afk(c, site, now, random.Random()) if site else (False, "Warp to an asteroid belt first.")
+
+
+def _afk_stop(c, b, db):
+    msg = U.stop_afk(c, time.time(), random.Random())
+    if not msg:
+        return False, "Your lasers weren't running."
+    if c.ambush:  # pirates came for the rig: they hold you until you fight them (⚔️ Fight page or Discord)
+        U.hold_ambush(c)
+    return True, msg
+
+
+def _uid(b) -> int:
+    try:
+        return int(b.get("uid"))
+    except (TypeError, ValueError):
+        return -1
+
+
+ACTIONS.update({
+    "ind_build": lambda c, b, db: U.start_job(c, _uid(b), time.time()),
+    "ind_copy": lambda c, b, db: U.start_copy(c, _uid(b), time.time()),
+    "ind_research": lambda c, b, db: U.start_research(c, _uid(b), time.time()),
+    "ind_invent": lambda c, b, db: U.start_invent(c, _uid(b), time.time()),
+    "bp_buy": lambda c, b, db: U.buy_blueprint(c, _qid(b)),
+    "refine": lambda c, b, db: U.refine(c, _item(b.get("item"))),
+    "afk_go": _afk_start,
+    "afk_stop": _afk_stop,
+})
+FLY.update({"afk_go", "afk_stop"})  # out in space: not while you're in a Discord fight
+
+
+# ================================================================ 📝 market orders and 🏪 the Exchange
+def trading(db, c, notes: str | None) -> dict:
+    """Your market orders, the station hangar, and order quotes for every good here (Market page tabs)."""
+    from game import market as M
+    now = time.time()
+    quotes = []
+    if c.docked and U.has_service(c, "market"):
+        for item, info in COMMODITIES.items():
+            if not M.traded(item):
+                continue
+            q = {"id": item, "name": info["name"], "cat": info["cat"], "have": U.mats_on_hand(c, item),
+                 "bid": round(M.bid(c.location, item, now), 2), "ask": round(M.ask(c.location, item, now), 2)}
+            for side in ("buy", "sell"):
+                q[side] = [{"price": round(p, 2), "eta100": round(min(999, M.eta_hours(side, p, c.location, item, 100,
+                                                                                          now)), 1)}
+                           for p in (M.preset_price(side, k, c.location, item, now) for k in range(4))]
+            quotes.append(q)
+    orders = [{"id": o["id"], "side": o["side"], "item": COMMODITIES[o["item"]]["name"], "price": o["price"],
+               "filled": o["total"] - o["qty"], "total": o["total"], "station": STATIONS_[o["station"]]["name"],
+               "here": o["station"] == c.docked, "rate": round(M.fill_rate(o["side"], o["price"], o["system"],
+                                                                           o["item"], now))} for o in c.orders]
+    hangars = [{"station": STATIONS_[sid]["name"], "here": sid == c.docked,
+                "items": [{"name": COMMODITIES[i]["name"], "qty": n} for i, n in items.items()]}
+               for sid, items in c.stash.items() if items]
+    return {**_head(c), "notes": notes, "quotes": quotes, "orders": orders, "max_orders": M.MAX_ORDERS,
+            "fee": round(U.order_fee(c) * 100, 2), "tax": round(U.order_tax(c) * 100, 2), "hangars": hangars}
+
+
+def exchange(db, c, notes: str | None) -> dict:
+    """🏪 The player market in your region: buy, list what's stored here, and your own listings."""
+    from game import exchange as X
+    now = time.time()
+    paid = X.collect(db, c, now)
+    if paid:
+        db.save(c)
+    region = X.region_of(c.docked)
+    others = []
+    if region:
+        X.settle_region(db, region, now)
+        others = sorted((x for x in db.listings(region) if x["seller"] != c.user_id and x["qty"] > 0
+                         and x["expires"] > now), key=lambda x: (X.thing_name(x["kind"], x["item"], x["data"]), x["price"]))
+
+    def row(x, mine=False):
+        out = {"id": x["id"], "name": X.thing_name(x["kind"], x["item"], x["data"]), "qty": x["qty"],
+               "price": x["price"], "station": STATIONS_[x["station"]]["name"], "seller": x["seller_name"],
+               "value": X.value(x["kind"], x["item"], x["data"]), "kind": x["kind"]}
+        if mine:
+            out.update(region=X.region_name(x["region"]), ends=int(x["expires"]), eta=X.eta_text(x))
+        return out
+    stock = []
+    if region and U.has_service(c, "market"):
+        for code, name, n in X.listable(c):
+            d = X.describe(c, code)
+            if not d:
+                continue
+            kind, item, data, have = d
+            val = X.value(kind, item, data)
+            steps = []
+            for f in X.PRICE_STEPS:
+                p = max(1, round(val * f))
+                if not any(s["price"] == p for s in steps):
+                    steps.append({"price": p, "pct": round((f - 1) * 100),
+                                  "eta": X.eta_text({"kind": kind, "item": item, "price": p, "qty": 1})})
+            stock.append({"code": code, "name": name, "have": n, "value": val, "npc": bool(X.demand_class(kind, item)),
+                          "steps": steps})
+    return {**_head(c), "notes": "\n".join(x for x in (notes, *paid) if x) or None,
+            "region": X.region_name(region) if region else None, "listings": [row(x) for x in others],
+            "mine": [row(x, True) for x in db.listings_of(c.user_id)], "max": X.MAX_LISTINGS, "stock": stock,
+            "fee": round(X.LIST_FEE * 100), "tax": round(X.SALES_TAX * 100)}
+
+
+def _int(v, default=0) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+ACTIONS.update({
+    "order": lambda c, b, db: U.place_order(c, "buy" if b.get("side") == "buy" else "sell", _item(b.get("item")),
+                                            _int(b.get("code"), -1), 10 ** 9 if b.get("qty") == "max"
+                                            else max(0, _int(b.get("qty"))), time.time()),
+    "order_cancel": lambda c, b, db: U.cancel_order(c, _int(b.get("id"), -1)),
+    "collect": lambda c, b, db: U.collect_stash(c),
+    "ex_buy": lambda c, b, db: __import__("game.exchange", fromlist=["buy"]).buy(
+        db, c, _int(b.get("id"), -1), max(1, _int(b.get("qty"), 1)), time.time()),
+    "ex_list": lambda c, b, db: __import__("game.exchange", fromlist=["create"]).create(
+        db, c, str(b.get("code") or "")[:120], max(1, _int(b.get("qty"), 1)), max(0, _int(b.get("price"))), time.time()),
+    "ex_cancel": lambda c, b, db: __import__("game.exchange", fromlist=["cancel"]).cancel(
+        db, c, _int(b.get("id"), -1), time.time()),
 })

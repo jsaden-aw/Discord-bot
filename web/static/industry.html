@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Industry</title>
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .tabs button { font-size: 14px; }
+  .slots { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 6px; } .slots b { font-size: 20px; }
+  .slots small { display: block; color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
+  .job { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px;
+         border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); margin-bottom: 8px; }
+  .job .bar-out { grid-column: 1 / -1; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .card { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08);
+          display: flex; flex-direction: column; gap: 8px; }
+  .card.bpo { border-left: 4px solid #60a5fa; } .card.bpc { border-left: 4px solid #fbbf24; }
+  .card h3 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; }
+  .mats { font-size: 13px; line-height: 1.6; color: #cfd6f5; } .mats .short { color: #fca5a5; font-weight: 800; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: rgba(124,140,255,.18); }
+  h2.sec { font-size: 18px; margin: 18px 0 8px; } h2.sec:first-child { margin-top: 0; }
+  table.plans { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.plans td { padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  table.plans td.num { text-align: right; white-space: nowrap; }
+  details { margin-bottom: 10px; } summary { cursor: pointer; font-weight: 800; font-size: 15px; padding: 8px 0; }
+  .search { font-family: var(--font); font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--edge);
+            background: rgba(5,6,15,.7); color: var(--text); min-width: 220px; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Opening the industry office…</div></main>
+<script src="/static/nav.js?v=8"></script>
+<script src="/static/page.js?v=8"></script>
+<script src="/static/play.js?v=8"></script>
+<script>
+window.PAGE_GLOW = [150, 200, 255];
+let D = null, tab = new URLSearchParams(location.search).get("tab") || "jobs", q = "";
+const TABS = [["jobs", "🏭 Jobs & blueprints"], ["plans", "📘 Buy plans"], ["mining", "⛏️ Mining & refining"]];
+const KIND = { build: "🏭 Building", copy: "📄 Copying", research: "🔬 Researching", invent: "🧪 Inventing" };
+const mins = m => m >= 90 ? `${fmt(m / 60, 1)} h` : `${fmt(Math.round(m))} min`;
+
+function jobRow(j) {
+  const now = Date.now() / 1000, pct = j.start ? Math.min(100, 100 * (now - j.start) / Math.max(1, j.done - j.start)) : null;
+  return `<div class="job"><div><b>${KIND[j.kind] || j.kind} ${esc(j.name)}</b><div class="sub">at ${esc(j.station || "somewhere")}</div></div>
+    <div class="${j.done <= now ? "good" : "muted"}" style="font-weight:800">${j.done <= now ? "✅ done" : `ready ${ago(j.done)}`}</div>
+    ${pct != null ? `<div class="bar-out"><div class="bar-in" style="width:${pct}%;background:linear-gradient(90deg,#60a5fa,#a5b4fc)"></div></div>` : ""}</div>`;
+}
+
+function bpCard(b) {
+  const off = !D.office || D.locked, busy = b.busy ? ` <span class="tag">⏳ busy</span>` : "";
+  let body = "", acts = "";
+  if (b.kind === "bpc") {
+    const k = b.build, short = k.mats.some(m => m.have < m.need);
+    body = `<div class="sub">📄 Copy · ${b.runs} run${b.runs === 1 ? "" : "s"} left${b.lvl ? ` · 🔬 level ${b.lvl}` : ""} · ${mins(k.minutes)} · fee ${cr(k.fee)}</div>
+      <div class="mats">${k.mats.map(m => `<span class="${m.have < m.need ? "short" : ""}">${fmt(m.need)} ${esc(m.name)}${m.have < m.need ? ` (have ${fmt(m.have)})` : ""}</span>`).join(" · ")}</div>
+      ${b.locked ? `<div class="warn" style="font-size:12px">🔒 Needs an Industry node on the Profession board to build.</div>` : ""}`;
+    acts = `<button class="btn go" ${off || short || b.locked || D.slots.build[0] >= D.slots.build[1] ? "disabled" : ""} onclick="act({do:'ind_build',uid:${b.uid}},load)">🏭 Build 1 run</button>`;
+    if (b.invent) acts += `<button class="btn" ${off || b.busy || D.slots.science[0] >= D.slots.science[1] || D.cores < b.invent.cores ? "disabled" : ""}
+        title="1 run of this copy · ${fmt(b.invent.fee)} Cr · ${b.invent.cores} Data Cores · ${mins(b.invent.minutes)}"
+        onclick="if(confirm('Invent ${esc(b.invent.name).replace(/'/g, "")}? Uses 1 run of this copy, ${fmt(b.invent.fee)} Cr and ${b.invent.cores} Data Cores. ${Math.round(b.invent.chance * 100)}% chance.'))act({do:'ind_invent',uid:${b.uid}},load)">🧪 Invent T2 (${Math.round(b.invent.chance * 100)}%)</button>`;
+  } else {
+    body = `<div class="sub">📘 Original${b.lvl ? ` · 🔬 level ${b.lvl}` : ""} · originals don't build: copy them, then build from the copy.</div>
+      <div class="mats">📄 Copy: ${b.copy.runs} runs · ${cr(b.copy.fee)} · ${mins(b.copy.minutes)}${b.research ? `<br>🔬 Research to level ${b.research.to}: ${cr(b.research.fee)} · ${b.research.cores} Data Cores · ${mins(b.research.minutes)}` : "<br>🔬 Fully researched."}</div>`;
+    acts = `<button class="btn go" ${off || b.busy || D.slots.science[0] >= D.slots.science[1] ? "disabled" : ""} onclick="act({do:'ind_copy',uid:${b.uid}},load)">📄 Copy</button>`
+      + (b.research ? `<button class="btn" ${off || b.busy || D.slots.science[0] >= D.slots.science[1] || D.cores < b.research.cores ? "disabled" : ""} onclick="act({do:'ind_research',uid:${b.uid}},load)">🔬 Research</button>` : "");
+  }
+  return `<div class="card ${b.kind}"><h3><span>${esc(b.name)}${busy}</span></h3>${body}<div class="row">${acts}</div></div>`;
+}
+
+function jobsTab() {
+  const s = D.slots;
+  const shown = D.bps.filter(b => !q || b.name.toLowerCase().includes(q));
+  return `<div class="panel" style="padding:18px 20px">
+    <div class="slots"><div><small>Build slots</small><b>${s.build[0]}/${s.build[1]}</b></div>
+      <div><small>Science slots</small><b>${s.science[0]}/${s.science[1]}</b></div>
+      <div><small>Data Cores aboard</small><b>🧬 ${fmt(D.cores)}</b></div><div><small>Credits</small><b>💰 ${fmt(D.gold)}</b></div></div>
+    ${D.office ? "" : `<div class="panel note lock">No industry office here. Running jobs keep going, but you can only start new ones at a station with an industry office.</div>`}
+    <h2 class="sec">Running jobs</h2>${D.jobs.length ? D.jobs.map(jobRow).join("") : `<div class="empty">Nothing running.</div>`}
+    <h2 class="sec">Your blueprints (${D.bps.length})</h2>
+    <div class="row" style="margin-bottom:10px"><input class="search" placeholder="Search blueprints…" value="${esc(q)}" id="search" oninput="q=this.value.toLowerCase();draw();const s=$('search');s.focus();s.setSelectionRange(s.value.length,s.value.length)">
+      <a class="btn" href="/crafting">🗺️ Where to build cheapest</a></div>
+    ${shown.length ? `<div class="cards">${shown.map(bpCard).join("")}</div>` : `<div class="empty">No blueprints yet. Buy an original on the 📘 Buy plans tab.</div>`}
+    <p class="muted" style="font-size:12px;margin-top:14px">Materials come from your hold and this station's storage; finished products go into the storage of the
+      station the job ran at. Blueprints aren't kept anywhere: use them at any industry office. Red materials are short here.</p></div>`;
+}
+
+function plansTab() {
+  if (!D.office) return `<div class="panel note lock">Dock at a station with an industry office to buy plans.</div>`;
+  return `<div class="panel" style="padding:18px 20px"><p class="muted" style="margin-top:0">Plans are 📘 originals: copy one, then build from the copy. 💰 You have ${cr(D.gold)}.</p>
+    ${D.plans.map((g, i) => `<details ${i === 0 ? "open" : ""}><summary>${esc(g.title)} <span class="muted">(${g.plans.length})</span></summary>
+      <table class="plans">${g.plans.map(p => `<tr><td><b>${esc(p.name)}</b>${p.owned ? ` <span class="tag">✅ owned</span>` : ""}
+        <div class="sub">copies of ${p.runs} runs${p.needs ? ` · needs ${esc(p.needs)}${p.locked ? " 🔒" : ""}` : ""}</div></td>
+        <td class="num">${cr(p.price)}</td>
+        <td class="num"><button class="btn small go" ${D.locked || D.gold < p.price ? "disabled" : ""} onclick="if(confirm('Buy the ${esc(p.name).replace(/'/g, "")} original for ${fmt(p.price)} Cr?'))act({do:'bp_buy',id:'${esc(p.id)}'},load)">Buy</button></td></tr>`).join("")}</table></details>`).join("")}</div>`;
+}
+
+function miningTab() {
+  const m = D.mining;
+  return `<div class="panel" style="padding:18px 20px">
+    ${m ? `<div class="goal panel note" style="margin-bottom:12px">🤖 <b>Auto-mining ${esc(m.ore)}</b> since ${ago(m.since)} · about <b>${fmt(m.units)}</b> cut so far
+      (runs up to ${m.max_hours} h).${m.ganked ? " ⚠️ <b>Gankers have tackled your rig!</b> Stop the lasers, then fight them." : ""}
+      <div class="row" style="margin-top:8px"><button class="btn go" onclick="act({do:'afk_stop'},load)">💾 Stop and bank the ore</button>
+      ${m.ganked ? `<a class="btn bad" href="/fight">⚔️ Fight page</a>` : ""}</div></div>` : ""}
+    <h2 class="sec">🪨 Belts in ${esc(D.system)}</h2>
+    ${D.belts.length ? `<table class="plans">${D.belts.map(b => `<tr><td>${b.here ? "📍" : "🪨"} <b>${esc(b.name)}</b><div class="sub">${esc(b.ore)} · base ${fmt(b.price)} Cr/unit · ${esc(b.note)}${b.licensed ? "" : " · 🔒 needs a Mining node"}</div></td>
+      <td class="num">${b.here && !m ? `<button class="btn go" ${!b.licensed || D.locked ? "disabled" : ""} onclick="act({do:'afk_go'},load)">🤖 Auto-mine here</button>`
+        : !b.here && !D.docked ? `<button class="btn" onclick="act({do:'warp',site:'${esc(b.id)}'},load)">🌀 Warp</button>` : ""}</td></tr>`).join("")}</table>`
+      : `<div class="empty">No asteroid belts in this system.</div>`}
+    <p class="muted" style="font-size:12px">${D.docked ? "Undock to warp to a belt. " : ""}Auto-mining is slow but hands-off: it banks when you stop or warp off.
+      The hands-on mining game (several times faster) is in Discord. Outside high-sec, gankers hunt unattended rigs.</p>
+    <h2 class="sec">🔥 Refine ore</h2>
+    ${!D.refinery ? `<div class="empty">${D.docked ? "No refinery at this station." : "Dock at a station with a refinery."}</div>`
+      : D.ores.length ? `<table class="plans">${D.ores.map(o => `<tr><td><b>${fmt(o.qty)} ${esc(o.name)}</b> aboard<div class="sub">${esc(o.makes)} per 10</div></td>
+        <td class="num"><button class="btn go" ${o.batches < 1 || D.locked ? "disabled" : ""} onclick="act({do:'refine',item:'${esc(o.id)}'},load)">🔥 Refine ${fmt(o.batches * 10)}</button></td></tr>`).join("")}</table>`
+      : `<div class="empty">No ore in your hold.</div>`}</div>`;
+}
+
+function draw() {
+  const body = { jobs: jobsTab, plans: plansTab, mining: miningTab }[tab] || jobsTab;
+  $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}</button>`).join("")}</div>` + body();
+}
+
+async function load() {
+  const d = await loadJSON("/api/industry", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+setInterval(() => { if (D && tab === "jobs" && D.jobs.length && !document.querySelector("input:focus")) draw(); }, 5000);
+</script>
+</body>

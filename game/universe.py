@@ -2795,7 +2795,7 @@ def start_research(c, uid, now: float) -> tuple[bool, str]:
     take_cargo(c, "data_cores", cores)
     c.gold -= cr
     c.jobs.append({"kind": "research", "bp": b["bp"], "uid": b["uid"], "station": c.docked,
-                   "done_at": now + minutes * 60})
+                   "start": now, "done_at": now + minutes * 60})
     return True, (f"🔬 Researching **{product_name(b['bp'])}** to level {b['lvl'] + 1}, "
                   f"done <t:{int(now + minutes * 60)}:R>.")
 
@@ -2839,7 +2839,7 @@ def start_invent(c, uid, now: float, rng: random.Random | None = None) -> tuple[
         c.bps.remove(b)
     ok = (rng or random.Random()).random() < chance
     c.jobs.append({"kind": "invent", "bp": t2, "station": c.docked, "runs": runs, "ok": ok,
-                   "done_at": now + minutes * 60})
+                   "start": now, "done_at": now + minutes * 60})
     return True, (f"🧪 Inventing **{product_name(t2)}** ({chance:.0%} chance), done <t:{int(now + minutes * 60)}:R>. "
                   "It used one run of your copy.")
 
@@ -2854,7 +2854,7 @@ def start_copy(c, uid, now: float) -> tuple[bool, str]:
         return False, f"Copying costs **{fee:,} Cr**; you have {c.gold:,}."
     c.gold -= fee
     c.jobs.append({"kind": "copy", "bp": b["bp"], "uid": b["uid"], "station": c.docked, "runs": runs,
-                   "lvl": b["lvl"], "done_at": now + minutes * 60})
+                   "lvl": b["lvl"], "start": now, "done_at": now + minutes * 60})
     return True, (f"📄 Copying **{product_name(b['bp'])}** ({runs} run{'s' if runs != 1 else ''}), "
                   f"done <t:{int(now + minutes * 60)}:R>. The copy joins your blueprints.")
 
@@ -2921,7 +2921,7 @@ def start_job(c, uid, now: float) -> tuple[bool, str]:
     if left <= 0:
         c.bps.remove(b)
     minutes = job_minutes(c, b["bp"], b["lvl"])
-    c.jobs.append({"kind": "build", "bp": b["bp"], "station": c.docked, "done_at": now + minutes * 60})
+    c.jobs.append({"kind": "build", "bp": b["bp"], "station": c.docked, "start": now, "done_at": now + minutes * 60})
     return True, (f"🏭 Job started: **{product_name(b['bp'])}**, ready <t:{int(now + minutes * 60)}:R> here. "
                   + (f"The copy has {left} run{'s' if left != 1 else ''} left." if left > 0 else "That used up the copy."))
 

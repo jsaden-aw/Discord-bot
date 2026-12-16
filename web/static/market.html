@@ -18,18 +18,19 @@
   .card.locked { opacity: .55; }
   .why { color: var(--warn); font-size: 12px; }
   .stats { display: flex; gap: 6px; flex-wrap: wrap; }
+  select.search { background: #141830; color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; font-family: var(--font); max-width: 100%; }
   @media (max-width: 700px) { .hide-sm { display: none; } .qty { width: 52px; padding: 6px 5px; }
     td.name small { display: none; } th, td { padding: 7px 4px; } td .row { gap: 4px; } }
 </style>
 </head>
 <body>
 <main id="main"><div class="err">Loading the market…</div></main>
-<script src="/static/nav.js?v=7"></script>
-<script src="/static/page.js?v=7"></script>
-<script src="/static/play.js?v=7"></script>
+<script src="/static/nav.js?v=8"></script>
+<script src="/static/page.js?v=8"></script>
+<script src="/static/play.js?v=8"></script>
 <script>
 window.PAGE_GLOW = [255, 200, 110];
-let D = null, tab = location.hash.slice(1) || "goods", cat = "all", q = "";
+let D = null, T = null, X = null, tab = location.hash.slice(1) || "goods", cat = "all", q = "", oq = { item: "", side: "buy", code: 0 };
 const CATS = { equipment: "🧰 Equipment", trade: "📦 Trade goods", mineral: "💎 Minerals", ore: "🪨 Ore & gas",
                moon: "🌕 Moon materials", salvage: "⚙️ Salvage" };
 const SLOTS = { high: "🔫 High slot", mid: "🔵 Mid slot", low: "🟠 Low slot", charge: "💠 Charges", rig: "🔩 Rigs" };
@@ -65,7 +66,8 @@ function goods() {
         </div></td></tr>`).join("") || `<tr><td colspan="6" class="empty">Nothing matches.</td></tr>`}
     </table>
     <p class="muted" style="font-size:12px;margin:12px 4px 0">Prices are per unit; selling is after ${D.tax}% tax. Leave the box empty to buy as many as fit
-      in your hold (and you can afford), or to sell everything you have here. Big trades move the price. Buy and sell orders are in Discord (📈 Market).</p></div>`;
+      in your hold (and you can afford), or to sell everything you have here. Big trades move the price. For a better price, place a
+      buy or sell order on the 📝 Orders tab and let it fill over time.</p></div>`;
 }
 
 function parts() {
@@ -102,12 +104,70 @@ function hulls() {
     </div><p class="muted" style="font-size:12px;margin:12px 4px 0">Compare every ship in full on the <a href="/ships" style="color:var(--accent)">📖 Ships</a> page.</p></div>`;
 }
 
+// ---------------------------------------------------------------- 📝 market orders
+const BUYP = ["Match the best bid", "Outbid by 1%", "3% under the bid", "7% under the bid"];
+const SELLP = ["Match the best ask", "Undercut by 1%", "3% over the ask", "7% over the ask"];
+function orders() {
+  if (!T) { loadT(); return `<div class="empty">Loading your orders…</div>`; }
+  const g = T.quotes.find(x => x.id === oq.item) || T.quotes[0];
+  if (g) oq.item = g.id;
+  const pre = g ? g[oq.side][oq.code] : null;
+  const place = !g ? `<div class="empty">There's no market at this station.</div>` : `<div class="panel sect"><h2>📝 New order</h2>
+    <div class="row" style="margin-bottom:10px"><select class="search" onchange="oq.item=this.value;draw()">${T.quotes.map(x => `<option value="${x.id}" ${x.id === g.id ? "selected" : ""}>${esc(x.name)}${x.have ? ` (${fmt(x.have)} here)` : ""}</option>`).join("")}</select>
+      <button class="pill ${oq.side === "buy" ? "on" : ""}" onclick="oq.side='buy';draw()">📥 Buy order</button>
+      <button class="pill ${oq.side === "sell" ? "on" : ""}" onclick="oq.side='sell';draw()">📤 Sell order</button></div>
+    <div class="muted" style="margin-bottom:8px">Best bid <b>${price(g.bid)}</b> · best ask <b>${price(g.ask)}</b>${oq.side === "sell" ? ` · you have <b>${fmt(g.have)}</b> here` : ""}</div>
+    <div class="row" style="margin-bottom:10px">${(oq.side === "buy" ? BUYP : SELLP).map((l, i) => `<button class="pill ${oq.code === i ? "on" : ""}" onclick="oq.code=${i};draw()">${l} · ${price(g[oq.side][i].price)}</button>`).join("")}</div>
+    <div class="muted" style="font-size:13px;margin-bottom:10px">100 units fill in about <b>${pre.eta100 >= 999 ? "forever (nobody trades at that price today)" : pre.eta100 + " h"}</b> at today's prices.
+      Broker fee ${T.fee}% up front${oq.side === "sell" ? `, ${T.tax}% tax as it fills. Goods leave your hold and storage here now.` : ". Credits are held until it fills; goods land in this station's hangar."}</div>
+    <div class="row"><input class="qty" id="oqty" type="number" min="1" placeholder="qty">
+      <button class="btn go" ${D.locked || T.orders.length >= T.max_orders ? "disabled" : ""} onclick="const n=$('oqty').value;if(n||confirm(oq.side==='buy'?'No quantity: order as many as you can afford?':'No quantity: sell everything you have here?'))act({do:'order',side:oq.side,item:oq.item,code:oq.code,qty:n||'max'},reload)">📝 Place ${oq.side} order</button>
+      <span class="muted" style="font-size:12px">Empty: as many as you can${oq.side === "buy" ? " afford" : ""}. ${T.orders.length}/${T.max_orders} orders.</span></div></div>`;
+  return place + `<div class="panel sect"><h2>Your orders</h2>${T.orders.length ? `<table>${T.orders.map(o => `<tr>
+      <td class="name"><b>${o.side === "buy" ? "📥" : "📤"} ${esc(o.item)}</b><small>${esc(o.station)} · ${fmt(o.filled)}/${fmt(o.total)} filled at ${price(o.price)} · ~${fmt(o.rate)}/h now</small></td>
+      <td class="num"><button class="btn small" ${o.here ? "" : "disabled title='Cancel it at the station it was placed'"} onclick="if(confirm('Cancel this order? The broker fee isn\'t refunded.'))act({do:'order_cancel',id:${o.id}},reload)">✖ Cancel</button></td></tr>`).join("")}</table>`
+      : `<div class="empty">No orders.</div>`}</div>
+    <div class="panel sect"><h2>🏬 Station hangars <span>what buy orders and cancels leave behind</span></h2>${T.hangars.length ? T.hangars.map(h => `<div style="margin-bottom:8px"><b>${esc(h.station)}</b>: ${h.items.map(i => `${fmt(i.qty)} ${esc(i.name)}`).join(", ")}
+      ${h.here ? ` <button class="btn small go" ${D.locked ? "disabled" : ""} onclick="act({do:'collect'},reload)">📦 Load into my hold</button>` : ""}</div>`).join("") : `<div class="empty">Empty.</div>`}</div>`;
+}
+
+// ---------------------------------------------------------------- 🏪 the Exchange (players' market)
+function exch() {
+  if (!X) { loadX(); return `<div class="empty">Loading the Exchange…</div>`; }
+  if (!X.region) return `<div class="empty">Dock at a station to use the Exchange.</div>`;
+  const shown = X.listings.filter(x => !q || x.name.toLowerCase().includes(q));
+  return `<div class="bar"><input class="search" placeholder="Search listings…" value="${esc(q)}" id="search" oninput="search(this.value)">
+      <span class="muted" style="font-size:13px">${esc(X.region)} · players' listings. What you buy goes into your storage at the station it's listed at.</span></div>
+    <div class="panel sect scroll"><table><tr><th>Item</th><th class="num">Price</th><th class="num hide-sm">Worth</th><th class="num">Buy</th></tr>
+      ${shown.map(x => `<tr><td class="name"><b>${esc(x.name)}</b> ×${fmt(x.qty)}<small>${esc(x.station)} · ${esc(x.seller)}</small></td>
+        <td class="num">${cr(x.price)}</td><td class="num hide-sm muted">${cr(x.value)}</td>
+        <td class="num"><div class="row"><input class="qty" id="xq-${x.id}" type="number" min="1" max="${x.qty}" placeholder="1">
+          <button class="btn small go" ${D.locked ? "disabled" : ""} onclick="const n=+($('xq-${x.id}').value||1);if(confirm('Buy '+n+' for '+(n*${x.price}).toLocaleString()+' Cr?'))act({do:'ex_buy',id:${x.id},qty:n},reloadX)">Buy</button></div></td></tr>`).join("")
+        || `<tr><td colspan="4" class="empty">Nobody else is selling anything in this region right now.</td></tr>`}</table></div>
+    <div class="panel sect"><h2>🏷️ Sell something stored here <span>fee ${X.fee}% up front · ${X.tax}% tax on sales</span></h2>
+      ${X.stock.length ? `<table>${X.stock.map((s, i) => `<tr><td class="name"><b>${esc(s.name)}</b><small>${fmt(s.have)} here · worth about ${cr(s.value)} each${s.npc ? "" : " · only players buy these"}</small></td>
+        <td class="num"><div class="row"><input class="qty" id="sq-${i}" type="number" min="1" max="${s.have}" placeholder="${s.have}">
+          <select class="search" style="min-width:0" id="sp-${i}">${s.steps.map(p => `<option value="${p.price}" ${p.pct === 0 ? "selected" : ""}>${fmt(p.price)} Cr (${p.pct > 0 ? "+" : ""}${p.pct}%) · ${esc(p.eta)}</option>`).join("")}</select>
+          <button class="btn small sell" ${D.locked || X.mine.length >= X.max ? "disabled" : ""} onclick="act({do:'ex_list',code:${Q(s.code)},qty:+($('sq-${i}').value||${s.have}),price:+$('sp-${i}').value},reloadX)">List</button></div></td></tr>`).join("")}</table>`
+        : `<div class="empty">Nothing in this station's storage that can be listed.</div>`}</div>
+    <div class="panel sect"><h2>Your listings (${X.mine.length}/${X.max})</h2>${X.mine.length ? `<table>${X.mine.map(x => `<tr>
+      <td class="name"><b>${esc(x.name)}</b> ×${fmt(x.qty)} at ${cr(x.price)}<small>${esc(x.station)} (${esc(x.region)}) · ends ${ago(x.ends)} · ${esc(x.eta)}</small></td>
+      <td class="num"><button class="btn small" onclick="if(confirm('Cancel this listing? Unsold items go back into storage there.'))act({do:'ex_cancel',id:${x.id}},reloadX)">✖ Cancel</button></td></tr>`).join("")}</table>`
+      : `<div class="empty">None.</div>`}</div>`;
+}
+const Q = v => esc(JSON.stringify(v));
+async function loadT() { const d = await loadJSON("/api/trading", "🌐 Browser"); if (d) { T = d; draw(); } }
+async function loadX() { const d = await loadJSON("/api/exchange", "🌐 Browser"); if (d) { X = d; if (d.notes) toast(d.notes, true); draw(); } }
+async function reload() { T = null; await load(); }
+async function reloadX() { X = null; await load(); }
+
 function draw() {
-  const tabs = [["goods", "📦 Goods", D.has.market], ["modules", "🔧 Modules & rigs", D.has.shipyard || D.has.outfit], ["ships", "🚀 Ships", D.has.shipyard]];
+  const tabs = [["goods", "📦 Goods", D.has.market], ["orders", "📝 Orders", D.has.market], ["modules", "🔧 Modules & rigs", D.has.shipyard || D.has.outfit],
+    ["ships", "🚀 Ships", D.has.shipyard], ["exchange", "🏪 Exchange", true]];
   $("main").innerHTML = statusBar(D) + (D.docked ? `
-    <div class="panel head"><div><h1>📈 Market</h1><p>${esc(D.station)} · buy and sell goods, modules and ships with the same prices as in Discord.</p></div>
+    <div class="panel head"><div><h1>📈 Market</h1><p>${esc(D.station)} · buy and sell goods, modules and ships, place market orders, and trade with other pilots on the Exchange.</p></div>
       <div class="row">${tabs.map(([k, l, on]) => `<button class="pill ${tab === k ? "on" : ""}" ${on ? "" : "disabled"} onclick="tab='${k}';q='';location.hash='${k}';draw()">${l}</button>`).join("")}</div></div>
-    ${tab === "modules" ? parts() : tab === "ships" ? hulls() : goods()}`
+    ${tab === "modules" ? parts() : tab === "ships" ? hulls() : tab === "orders" ? orders() : tab === "exchange" ? exch() : goods()}`
     : `<div class="err">You're in space. Dock at a station to use its market.</div>`);
 }
 
@@ -116,6 +176,7 @@ async function load() {
   if (d) { D = d; draw(); }
 }
 load();
+addEventListener("hashchange", () => { const t = location.hash.slice(1); if (t && t !== tab && D) { tab = t; q = ""; draw(); } });
 </script>
 </body>
 </html>
