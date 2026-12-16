@@ -1274,9 +1274,11 @@ def _move(fn):
         if not c:
             return await _hub(interaction, "")
         if in_squad(bot, interaction.user.id):
+            log.info("Move refused for %s: still marked in a fight", interaction.user.id)
             return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + SQUAD_HOLD))
         ok, msg = fn(bot, c, arg)
         if not ok:
+            log.info("Move refused for %s: %s", interaction.user.id, msg[:120])
             return await show(interaction, lambda: hub_screen(bot, interaction.user, "❌ " + msg))
         await resolve(interaction, c, msg)  # saves, and starts the fight if pirates were waiting
         if c.transit:  # a gate jump: follow the trip live

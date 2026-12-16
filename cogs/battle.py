@@ -417,10 +417,41 @@ async def _again(interaction: discord.Interaction, arg: str):
     await interaction.followup.send(f"⚔️ The next fight is on in {msg}." if ok else f"❌ {msg}", ephemeral=True)
 
 
+class Busy:
+    """Players in a lobby or a fight right now (they can't fly off or start something else). A set, except a mark
+    left behind by a fight that broke without releasing it expires after STALE seconds, so nobody is stuck."""
+    STALE = 15 * 60  # the longest fights (incursion waves, colony queens) finish well inside this
+
+    def __init__(self):
+        self._at: dict[int, float] = {}
+
+    def add(self, uid: int) -> None:
+        self._at[uid] = time.time()
+
+    def discard(self, uid: int) -> None:
+        self._at.pop(uid, None)
+
+    def __contains__(self, uid) -> bool:
+        t = self._at.get(uid)
+        if t is None:
+            return False
+        if time.time() - t > self.STALE:
+            log.warning("Releasing a stale fight lock for %s", uid)
+            self._at.pop(uid, None)
+            return False
+        return True
+
+    def __iter__(self):
+        return iter([u for u in list(self._at) if u in self])
+
+    def __len__(self) -> int:
+        return len(list(iter(self)))
+
+
 class BattleCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.busy: set[int] = set()  # players currently in a lobby or battle
+        self.busy = Busy()  # players currently in a lobby or battle
         self.in_use: dict[int, int] = {}  # fight thread id -> fights running in it (don't archive it under them)
         self.rooms: dict[int, OnlyYou] = {}  # fight message id -> its only-you room (no private thread possible)
         self.logs: dict[int, list[str]] = {}  # battle message id -> full log, for the "Full log" button
@@ -473,7 +504,13 @@ class BattleCog(commands.Cog):
                 self.busy.discard(uid)
             return False, (f"**{site['name']}** needs a party of **{need}+** pilots here with you "
                            f"({len(view.members)} now). Invite players from 👥 **Party**: they fly to you and join.")
-        room = await self.fight_room(channel, view, leader, interaction)
+        try:
+            room = await self.fight_room(channel, view, leader, interaction)
+        except Exception:
+            log.exception("Couldn't open a fight room for %s", user.id)
+            for uid in view.members:
+                self.busy.discard(uid)
+            return False, "Something went wrong opening the fight. Try again."
         try:
             screen = view.screen()
             screen["files"] = screen.pop("attachments")
@@ -482,7 +519,9 @@ class BattleCog(commands.Cog):
                                                                                       everyone=False))
             if isinstance(room, OnlyYou):
                 self.rooms[view.message.id] = room
-        except discord.HTTPException:
+        except Exception as ex:
+            if not isinstance(ex, discord.HTTPException):
+                log.exception("Couldn't post a fight for %s", user.id)
             for uid in view.members:
                 self.busy.discard(uid)
             await self.close_room(view, 0)

@@ -110,3 +110,15 @@ def test_events_can_recruit():
     assert all(hits) and all(m["role"] == "scanner" for m in CREW.ship_crew(c))
     assert CREW.maybe(c, 0.0, "sidekick", random.Random(1)) == ""
     assert CREW.maybe(c, 1.0, "sidekick", random.Random(1)) and len(CREW.sidekicks(c)) == 1
+
+
+def test_a_broken_fight_cannot_lock_you_in_place_forever():
+    import time
+    from cogs.battle import Busy
+    b = Busy()
+    b.add(5)
+    assert 5 in b and len(b) == 1
+    b._at[5] = time.time() - Busy.STALE - 1
+    assert 5 not in b and len(b) == 0
+    b.add(6); b.discard(6)
+    assert 6 not in b
