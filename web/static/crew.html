@@ -6,34 +6,31 @@
 <title>Nebulizer · Crew</title>
 <style>
   .pool { font-size: 26px; font-weight: 800; } .pool small { font-size: 12px; color: var(--muted); display: block; letter-spacing: 1px; }
-  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 16px 0; }
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
   .mem { padding: 12px 14px; border-radius: 14px; cursor: pointer; background: var(--panel); border: 1px solid var(--edge);
          border-left: 4px solid var(--hue); transition: all .15s; }
   .mem:hover { border-color: var(--accent); } .mem.on { background: rgba(124,140,255,.18); border-color: var(--accent); }
   .mem b { font-size: 16px; display: block; } .mem small { color: var(--muted); font-size: 12px; }
-  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
   @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
   .face { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; font-weight: 800;
           color: #0a0c18; background: var(--hue); }
-  .who { display: flex; gap: 14px; align-items: center; }
-  .who h2 { margin: 0; font-size: 22px; }
+  .who { display: flex; gap: 14px; align-items: center; } .who h2 { margin: 0; font-size: 22px; }
   .st { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 12px; font-size: 14px; }
   .st div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,.05); padding: 4px 0; }
   .st span { color: var(--muted); } .st em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; }
-  .posts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  .post { padding: 9px 10px; border-radius: 12px; cursor: pointer; font-family: var(--font); color: var(--text); text-align: left; font-size: 13px;
-          background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); line-height: 1.35; }
-  .post small { color: var(--muted); display: block; font-size: 11px; }
-  .post.on { border-color: var(--accent); background: rgba(124,140,255,.18); }
-  .post.taken small { color: var(--warn); }
-  #board { width: 100%; height: auto; display: block; touch-action: manipulation; }
-  .node { cursor: pointer; } .node circle, .node polygon { transition: all .15s; }
-  .node:hover circle { stroke-width: 3; }
+  #board { width: 100%; height: auto; display: block; touch-action: manipulation; max-height: 70vh; }
+  .node { cursor: pointer; }
   .card { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(5,6,15,.6); border: 1px solid var(--edge); }
-  .card h3 { margin: 0; font-size: 18px; } .card p { margin: 6px 0 10px; color: #cfd6f5; font-size: 14px; line-height: 1.5; }
-  .pips { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 8px; }
-  .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--hue); display: inline-block; }
-  .pips i.f { background: var(--hue); }
+  .card h3 { margin: 0; font-size: 18px; } .card p { margin: 6px 0 10px; color: #cfd6f5; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+  table.crew { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.crew td, table.crew th { padding: 8px 6px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; vertical-align: middle; }
+  table.crew th { color: var(--muted); font-size: 12px; font-weight: 600; }
+  table.crew select { background: #141830; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 5px; max-width: 190px; }
+  .ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .ship { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); font-size: 13px; }
+  .ship.act { border-color: var(--good); } .ship small { color: var(--muted); display: block; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0 4px; } .tabs button { font-size: 15px; }
 </style>
 </head>
 <body>
@@ -43,125 +40,100 @@
 <script src="/static/play.js?v=3"></script>
 <script>
 window.PAGE_GLOW = [150, 220, 160];
-let D = null, sel = null, nodeSel = null;
+let D = null, tab = "sidekicks", sel = null, nodeSel = null;
 const STATS = [["hp", "HP"], ["str", "ATK"], ["mag", "TECH"], ["def", "DEF"], ["spd", "SPD"], ["crit", "CRIT", "%"], ["acc", "ACC", "%"], ["eva", "EVA", "%"]];
 
+const JOIN = `Crew aren't hired: they join you. Carry survivors out of derelicts, save planet settlements, fly cover for haulers
+  and miners under pirate threat, clear Xeno colonies, and finish stories.`;
+
 function header() {
-  const full = D.hire_cost == null;
-  let hire = "";
-  if (!D.can_hire && !full) hire = `<div class="muted" style="font-size:13px;max-width:360px">🔒 ${D.members.length ? "Hiring more crew" : "Your first crew member"} comes from the 👥 <b>Hands on Deck</b> story: talk to Hollis Brandt at Port Calder (after Juno's Last Run)${D.story_started ? ". You've started it: keep going!" : "."}</div>`;
-  else if (!full) hire = `<button class="btn go" ${!D.docked || D.gold < D.hire_cost ? "disabled" : ""} onclick="act({do:'crew_hire'},load)">➕ Hire crew · ${cr(D.hire_cost)}</button>${D.docked ? "" : `<div class="muted" style="font-size:12px">Dock to hire.</div>`}`;
-  else hire = `<span class="tag">Crew full (${D.max_crew})</span>`;
   return `<div class="panel head"><div><h1>👥 Crew</h1>
-      <p>Crew fight beside you on foot (they fill empty party slots: real players come first) and each can hold one post on your ship.
-      They never die. ${Math.round(D.share * 100)}% extra of every SP, LP and PP you earn becomes crew XP: spend it on their Crew boards.
-      Each crew member specialises in up to <b>${D.max_lanes} branches</b>, so build specialists and swap them in: <b>${D.on_duty} on duty</b>
-      (they fight and man posts), the rest wait on the 🪑 bench.</p></div>
-    <div class="row" style="gap:18px"><div class="pool"><small>CREW XP POOL</small>🎓 ${fmt(D.pool)}</div><div>${hire}</div></div></div>`;
+      <p>🧑‍🤝‍🧑 <b>Sidekicks</b> fight beside you on foot: one comes along and takes an empty party slot (real players come first).
+      🛸 <b>Ship crew</b> are specialists who help only aboard the ship they serve on. Nobody is ever lost.
+      ${Math.round(D.share * 100)}% extra of every SP, LP and PP you earn becomes crew XP to train them.</p>
+      <p class="muted" style="font-size:13px">${JOIN}${D.story_done ? "" : ` Start with 👥 <b>Hands on Deck</b>: talk to Hollis Brandt at Port Calder (after Juno's Last Run)${D.story_started ? ". You've started it: keep going!" : "."}`}</p></div>
+    <div class="pool"><small>CREW XP POOL</small>🎓 ${fmt(D.pool)}</div></div>
+    <div class="tabs"><button class="btn ${tab === "sidekicks" ? "go" : ""}" onclick="tab='sidekicks';nodeSel=null;draw()">🧑‍🤝‍🧑 Sidekicks (${D.sidekicks.length}/${D.max_sidekicks})</button>
+      <button class="btn ${tab === "ship" ? "go" : ""}" onclick="tab='ship';draw()">🛸 Ship crew (${D.crew.length})</button></div>`;
 }
 
-function roster() {
-  return `<div class="roster">${D.members.map(m => `<div class="mem ${m.id === sel ? "on" : ""}" style="--hue:${rgb(m.color)}" onclick="sel=${m.id};nodeSel=null;draw()">
-    <b>👤 ${esc(m.name)}</b><small>Level ${m.level} · ${!m.duty ? "🪑 bench" : m.post ? `${D.posts[m.post].emoji} ${esc(D.posts[m.post].name)}` : "on duty, no post"}
-      · ${m.lanes.length}/${D.max_lanes} branches</small></div>`).join("")}</div>`;
-}
-
-function info(m) {
-  const lvPct = m.next == null ? 100 : Math.round(100 * (1 - m.next / m.xp_per_level));
-  return `<div class="panel sect" style="margin-top:0;--hue:${rgb(m.color)}">
-    <div class="who"><div class="face">${esc(m.name[0])}</div><div><h2>${esc(m.name)}</h2>
-      <div class="muted" style="font-size:13px">Level ${m.level}/${m.max_level}${m.next != null ? ` · next level in ${fmt(m.next)} XP` : " · top level"}</div></div></div>
-    <div class="bar-out" style="margin-top:10px"><div class="bar-in" style="width:${lvPct}%;background:${rgb(m.color)}"></div></div>
-    <h2 style="font-size:15px;margin-top:18px">⚔️ On foot <span>(your stats in grey)</span></h2>
-    <div class="st">${STATS.map(([k, l, u]) => `<div><span>${l}</span><b>${fmt(m.stats[k])}${u || ""}<em>${fmt(D.you[k])}${u || ""}</em></b></div>`).join("")}</div>
+// ---------------------------------------------------------------- sidekicks
+function skInfo(s) {
+  return `<div class="panel sect" style="margin-top:0;--hue:${rgb(s.color)}">
+    <div class="who"><div class="face">${esc(s.name[0])}</div><div><h2>${esc(s.name)}</h2>
+      <div class="muted" style="font-size:13px">${esc(s.cls_name)} · ${s.nodes.length} nodes · ${s.active ? "⭐ comes with you" : "waiting"}</div></div></div>
+    <h2 style="font-size:15px;margin-top:18px">⚔️ On foot <span>(yours in grey)</span></h2>
+    <div class="st">${STATS.map(([k, l, u]) => `<div><span>${l}</span><b>${fmt(s.stats[k])}${u || ""}<em>${fmt(D.you[k])}${u || ""}</em></b></div>`).join("")}</div>
+    <div style="font-size:13px;margin-top:10px"><b>Abilities:</b> ${s.abilities.length ? s.abilities.map(esc).join(", ") : "<span class='muted'>basic attack only</span>"}</div>
     <div class="row" style="margin-top:12px">
-      ${m.duty ? `<button class="btn" ${D.locked ? "disabled" : ""} onclick="act({do:'crew_duty',id:${m.id},on:false},load)">🪑 Bench them</button>`
-        : `<button class="btn go" ${D.locked || D.members.filter(x => x.duty).length >= D.on_duty ? "disabled" : ""} onclick="act({do:'crew_duty',id:${m.id},on:true},load)">🟢 Put on duty</button>`}
-      <button class="btn" ${!m.lanes.length || !D.docked ? "disabled" : ""} onclick="retrain(${m.id})">🔄 Retrain</button></div>
-    ${!m.duty ? `<div class="muted" style="font-size:12px;margin-top:6px">On the bench: they don't fight or man a post.${D.members.filter(x => x.duty).length >= D.on_duty ? ` Bench someone else first (${D.on_duty} on duty max).` : ""}</div>` : ""}
-    <h2 style="font-size:15px;margin-top:18px">🧭 Branches <span>${m.lanes.length}/${D.max_lanes}</span></h2>
-    <div style="font-size:13px">${m.lanes.length ? m.lanes.map(r => `<span class="tag" style="margin:2px">${esc(D.board.regions[r].emoji)} ${esc(D.board.regions[r].name)}</span>`).join("")
-      : `<span class="muted">None yet: pick up to ${D.max_lanes} to specialise in.</span>`}</div>
-    <h2 style="font-size:15px;margin-top:18px">🛸 Ship post</h2>
-    ${m.post ? `<div class="info" style="font-size:13px;color:var(--good)">${D.posts[m.post].emoji} ${esc(m.post_text)}</div>` : ""}
-    ${!m.duty ? "" : `<div class="posts">${Object.entries(D.posts).map(([k, p]) => {
-      const other = D.members.find(o => o.id !== m.id && o.post === k);
-      return `<button class="post ${m.post === k ? "on" : ""} ${other ? "taken" : ""}" ${D.locked ? "disabled" : ""}
-        onclick="act({do:'crew_post',id:${m.id},post:${m.post === k ? "null" : `'${k}'`}},load)">${p.emoji} <b>${esc(p.name)}</b>
-        <small>${other ? `held by ${esc(other.name)}: swap` : esc(p.what)}</small></button>`;
-    }).join("")}</div>
-    <div class="muted" style="font-size:12px;margin-top:8px">One crew member per post. Tap their post again to step them down.</div>`}</div>`;
+      <button class="btn go" ${s.active || D.locked ? "disabled" : ""} onclick="act({do:'crew_bring',id:${s.id}},load)">⭐ Bring them</button>
+      <button class="btn" ${s.nodes.length <= 1 || !D.docked ? "disabled" : ""} onclick="if(confirm('Retrain ${esc(s.name)}? Their board goes back to the class license and all ${fmt(s.spent)} crew XP comes back.'))act({do:'crew_skretrain',id:${s.id}},load)">🔄 Retrain</button>
+      <button class="btn" onclick="if(confirm('Let ${esc(s.name)} go for good? The crew XP spent on them comes back.'))act({do:'crew_skdismiss',id:${s.id}},load)">👋 Let go</button></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">They learn only the ${esc(s.cls_name)} part of the 🧠 Skill board and get
+      ${Math.round(D.half * 100)}% of its stats (abilities work in full). A node costs as much crew XP as its SP price.</div></div>`;
 }
 
-function boardSVG(m) {
-  const B = D.board, W = 100;
-  const owned = n => n === B.root || (m.ranks[n] || 0) > 0;
+function skBoard(s) {
+  const B = D.boards[s.cls], have = new Set(s.nodes);
+  const xs = Object.values(B.nodes).map(n => n.pos[0]), ys = Object.values(B.nodes).map(n => n.pos[1]);
+  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, w = Math.max(...xs) - x0 + 4, h = Math.max(...ys) - y0 + 4;
+  const sc = Math.max(w, h) / 100;
   let out = "";
-  for (const [id, n] of Object.entries(B.nodes)) {
-    if (!n.parent) continue;
-    const p = B.nodes[n.parent], col = B.regions[n.region].color, lit = owned(id);
-    out += `<line x1="${p.pos[0]}" y1="${p.pos[1]}" x2="${n.pos[0]}" y2="${n.pos[1]}" stroke="${rgb(col, lit ? .9 : .22)}" stroke-width="${lit ? .7 : .4}"/>`;
-  }
-  for (const [rid, r] of Object.entries(B.regions)) {
-    if (!r.label_pos) continue;
-    const lx = r.label_pos[0], side = lx > 85 ? "start" : lx < 15 ? "end" : "middle", nx = side === "start" ? lx - 1 : side === "end" ? lx + 1 : lx;
-    const ly = side === "middle" ? r.label_pos[1] : r.label_pos[1] - 4.5;
-    out += `<text x="${nx}" y="${ly}" text-anchor="${side}" font-size="2.6" font-weight="800" fill="${rgb(r.color, .85)}">${esc(r.name.toUpperCase())}</text>`;
+  for (const [a, b] of B.links) {
+    const p = B.nodes[a].pos, q = B.nodes[b].pos, lit = have.has(a) && have.has(b);
+    out += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${rgb(s.color, lit ? .9 : .25)}" stroke-width="${(lit ? .8 : .45) * sc}"/>`;
   }
   for (const [id, n] of Object.entries(B.nodes)) {
-    const col = B.regions[n.region].color, rk = m.ranks[id] || 0, open = id in m.open, root = id === B.root;
-    const r = root ? 4.2 : n.kind === "passive" ? 3.1 : 2.5, lit = owned(id), on = id === nodeSel;
-    const fill = root ? rgb(m.color) : lit ? rgb(col, .85) : open ? rgb(col, .18) : "rgba(20,24,44,.9)";
-    const stroke = on ? "#fff" : lit || open ? rgb(col) : "rgba(120,130,170,.35)";
-    const shape = n.kind === "passive"
-      ? `<polygon points="${[0, 1, 2, 3, 4, 5].map(i => `${n.pos[0] + r * Math.cos(Math.PI / 3 * i - Math.PI / 6)},${n.pos[1] + r * Math.sin(Math.PI / 3 * i - Math.PI / 6)}`).join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="${on ? .8 : .45}"/>`
-      : `<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${on ? .8 : .45}"/>`;
-    const glow = open && !lit ? `<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r + 1.2}" fill="none" stroke="${rgb(col, .45)}" stroke-width=".35"><animate attributeName="r" values="${r + .6};${r + 1.6};${r + .6}" dur="2.4s" repeatCount="indefinite"/></circle>` : "";
-    const label = root ? esc(m.name[0]) : n.ranks > 1 ? `${rk}/${n.ranks}` : (rk ? "★" : "☆");
-    out += `<g class="node" onclick="nodeSel='${id}';draw()">${glow}${shape}
-      <text x="${n.pos[0]}" y="${n.pos[1] + (root ? 1.4 : .9)}" text-anchor="middle" font-size="${root ? 3.6 : 2.1}" font-weight="800" fill="${lit ? "#0a0c18" : "#cfd6f5"}">${label}</text></g>`;
+    const lit = have.has(id), open = id in s.open, on = id === nodeSel;
+    const r = (n.kind === "keystone" ? 3.4 : n.kind === "passive" ? 2.6 : n.kind === "ability" ? 2.4 : 1.9) * sc;
+    const fill = lit ? rgb(s.color, .9) : open ? rgb(s.color, .2) : "rgba(20,24,44,.9)";
+    const stroke = on ? "#fff" : lit || open ? rgb(s.color) : "rgba(120,130,170,.35)";
+    const glow = open && !lit ? `<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r * 1.45}" fill="none" stroke="${rgb(s.color, .45)}" stroke-width="${.35 * sc}"/>` : "";
+    out += `<g class="node" onclick="nodeSel='${id}';draw()">${glow}<circle cx="${n.pos[0]}" cy="${n.pos[1]}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${(on ? .8 : .45) * sc}"/></g>`;
   }
-  return `<svg id="board" viewBox="-9 -2 ${W + 18} ${W + 4}" font-family="Bahnschrift, Segoe UI, system-ui, sans-serif">${out}</svg>`;
+  return `<svg id="board" viewBox="${x0} ${y0} ${w} ${h}">${out}</svg>`;
 }
 
-function nodeCard(m) {
-  const B = D.board, n = B.nodes[nodeSel];
-  if (!n) return `<div class="card"><p style="margin:0">Tap a node on the board. Glowing nodes are ready to train; each branch goes skill → advanced skill → capstone.</p></div>`;
-  const col = B.regions[n.region].color, rk = m.ranks[nodeSel] || 0, cost = m.open[nodeSel];
-  const parent = n.parent && n.parent !== B.root ? B.nodes[n.parent] : null;
-  const why = nodeSel === B.root ? "Where every crew member starts."
-    : rk >= n.ranks ? "Fully trained."
-    : cost == null && m.lanes.length >= D.max_lanes && !m.lanes.includes(n.region) ? `${esc(m.name)} already trains ${D.max_lanes} branches: 🔄 retrain to change them.`
-    : cost == null ? `Train ${esc(parent ? parent.name : "the node before it")} first.` : D.pool < cost ? `Needs ${fmt(cost)} crew XP; you have ${fmt(D.pool)}.` : "";
-  return `<div class="card" style="--hue:${rgb(col)}"><h3>${esc(B.regions[n.region].emoji)} ${esc(n.name)}
-      ${n.ranks > 1 ? `<span class="pips">${Array.from({ length: n.ranks }, (_, i) => `<i class="${i < rk ? "f" : ""}"></i>`).join("")}</span>` : ""}</h3>
-    <p>${esc(n.desc)}</p>
-    <div class="row">${cost != null && rk < n.ranks ? `<button class="btn go" ${D.pool < cost || D.locked ? "disabled" : ""} onclick="act({do:'crew_train',id:${m.id},node:'${nodeSel}'},load)">
-      🎓 ${n.ranks > 1 ? `Train rank ${rk + 1}` : "Train capstone"} · ${fmt(cost)} XP</button>` : ""}
-      ${why ? `<span class="muted" style="font-size:13px">${why}</span>` : ""}</div></div>`;
+function skCard(s) {
+  const n = D.boards[s.cls].nodes[nodeSel];
+  if (!n) return `<div class="card"><p style="margin:0">Tap a node. Glowing ones are ready to learn.</p></div>`;
+  const has = s.nodes.includes(nodeSel), cost = s.open[nodeSel];
+  const why = has ? "Learned." : cost == null ? "Learn a node next to it first." : D.pool < cost ? `Needs ${fmt(cost)} crew XP; you have ${fmt(D.pool)}.` : "";
+  return `<div class="card" style="--hue:${rgb(s.color)}"><h3>${esc(n.name)} <span class="tag">${esc(n.kind)}</span></h3><p>${esc(n.desc)}</p>
+    <div class="row">${cost != null && !has ? `<button class="btn go" ${D.pool < cost || D.locked ? "disabled" : ""} onclick="act({do:'crew_learn',id:${s.id},node:'${nodeSel}'},load)">🎓 Learn · ${fmt(cost)} XP</button>` : ""}
+    ${why ? `<span class="muted" style="font-size:13px">${why}</span>` : ""}</div></div>`;
+}
+
+function sidekicks() {
+  if (!D.sidekicks.length) return `<div class="panel sect"><p>No sidekicks yet. ${JOIN}</p></div>`;
+  if (!D.sidekicks.some(s => s.id === sel)) sel = (D.sidekicks.find(s => s.active) || D.sidekicks[0]).id;
+  const s = D.sidekicks.find(x => x.id === sel);
+  return `<div class="roster">${D.sidekicks.map(x => `<div class="mem ${x.id === sel ? "on" : ""}" style="--hue:${rgb(x.color)}" onclick="sel=${x.id};nodeSel=null;draw()">
+      <b>${x.active ? "⭐" : "🧑‍🤝‍🧑"} ${esc(x.name)}</b><small>${esc(x.cls_name)} · ${x.nodes.length} nodes</small></div>`).join("")}</div>
+    <div class="layout">${skInfo(s)}<div class="panel sect" style="margin-top:0"><h2>🧠 ${esc(s.name)}'s board <span>${esc(s.cls_name)} only</span></h2>
+      ${skBoard(s)}${skCard(s)}</div></div>`;
+}
+
+// ---------------------------------------------------------------- ship crew
+function shipCrew() {
+  const ships = `<div class="ships">${D.ships.map(s => `<div class="ship ${s.active ? "act" : ""}"><b>${s.active ? "🟢 " : ""}${esc(s.name)}</b>
+      <small>${s.crew}/${s.slots} crew slots${s.bonus ? ` · ${esc(s.bonus)}` : ""}</small></div>`).join("")}</div>`;
+  if (!D.crew.length) return `<div class="panel sect"><h2>🛸 Your ships</h2>${ships}<p>No ship crew yet. ${JOIN}</p>
+    <p class="muted" style="font-size:13px">Hulls carry crew by size: frigates and small ships 1, cruisers 3, battleships 4, marauders 6, titans 10.</p></div>`;
+  const opts = cur => D.ships.map(s => `<option value="${s.index}" ${cur === s.index ? "selected" : ""}>${esc(s.name)} (${s.crew}/${s.slots})</option>`).join("")
+    + `<option value="" ${cur == null ? "selected" : ""}>🏠 Ashore</option>`;
+  return `<div class="panel sect"><h2>🛸 Your ships <span>crew help only on the ship you fly</span></h2>${ships}
+    <table class="crew"><tr><th>Crew</th><th>Role</th><th>Gives</th><th>Ship</th><th></th></tr>
+    ${D.crew.map(m => { const r = D.roles[m.role]; return `<tr><td><b>${esc(m.name)}</b></td>
+      <td>${r.emoji} ${esc(r.name)} <span class="muted">rank ${m.rank}/${D.max_rank}</span></td><td style="font-size:13px">${esc(m.gives)}</td>
+      <td><select ${D.locked ? "disabled" : ""} onchange="act({do:'crew_assign',id:${m.id},ship:this.value===''?null:+this.value},load)">${opts(m.ship)}</select></td>
+      <td style="white-space:nowrap">${m.next ? `<button class="btn go" ${D.pool < m.next || D.locked ? "disabled" : ""} onclick="act({do:'crew_train',id:${m.id}},load)">🎓 ${fmt(m.next)} XP</button>` : `<span class="tag">top rank</span>`}
+        <button class="btn" onclick="if(confirm('Let ${esc(m.name)} go for good?'))act({do:'crew_dismiss',id:${m.id}},load)">👋</button></td></tr>`; }).join("")}</table>
+    <p class="muted" style="font-size:12px">Two of the same role on one ship stack at ${Math.round(D.stack[1] * 100)}%, a third at ${Math.round(D.stack[2] * 100)}%.</p></div>`;
 }
 
 function draw() {
-  if (!D.members.length) {  // no crew yet: preview the board so players know what's coming
-    const m = { id: 0, name: "?", color: [150, 160, 200], ranks: {}, open: {} };
-    const n = D.board.nodes[nodeSel];
-    $("main").innerHTML = statusBar(D) + header() + `<div class="panel sect"><h2>🗺️ The Crew board <span>every crew member gets their own</span></h2>
-      <p class="muted" style="font-size:14px">You don't have any crew yet${D.can_hire ? ": hire one above" : `. Your first crew member joins in the 👥 <b>Hands on Deck</b> story (talk to Hollis Brandt at Port Calder after Juno's Last Run)`}.
-      Then they appear here with their own copy of this board, and you train them by tapping its nodes with crew XP.</p>
-      ${boardSVG(m)}${n ? `<div class="card"><h3>${esc(D.board.regions[n.region].emoji)} ${esc(n.name)}</h3><p>${esc(n.desc)}</p></div>` : ""}</div>`;
-    return;
-  }
-  if (!D.members.some(m => m.id === sel)) sel = D.members[0].id;
-  const m = D.members.find(x => x.id === sel);
-  $("main").innerHTML = statusBar(D) + header() + roster() + `<div class="layout">${info(m)}
-    <div class="panel sect" style="margin-top:0"><h2>🗺️ ${esc(m.name)}'s Crew board <span>top right: on foot · bottom left: ship posts</span></h2>
-      ${boardSVG(m)}${nodeCard(m)}</div></div>`;
-}
-
-async function retrain(id) {
-  const m = D.members.find(x => x.id === id);
-  if (!confirm(`Retrain ${m.name}? Their whole Crew board is wiped and ${Math.round(D.refund * 100)}% of the crew XP spent on it comes back (the rest is lost, and their level drops to match).`)) return;
-  await act({ do: "crew_retrain", id }, load);
+  $("main").innerHTML = statusBar(D) + header() + (tab === "sidekicks" ? sidekicks() : shipCrew());
 }
 
 async function load() {

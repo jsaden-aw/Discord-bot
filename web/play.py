@@ -400,60 +400,71 @@ def blueprints(db, c) -> list[dict]:
 
 
 # ================================================================ 👥 crew
-def _crew_board() -> dict:
+FOOT_STATS = ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")
+
+
+def _class_board(cls: str) -> dict:
+    """One class's region of the 🧠 Skill board, for a sidekick."""
     from game import crew as CREW
-    t = CREW.CREW_TREE
-    return {"regions": {rid: {"name": r["name"], "emoji": r.get("emoji", ""), "color": r.get("color", [200, 200, 200]),
-                              "label_pos": r.get("label_pos"), "foot": bool(r.get("foot"))} for rid, r in t.regions.items()},
-            "nodes": {nid: {"name": n["name"], "kind": n["kind"], "region": n["region"], "pos": n["pos"],
-                            "short": n.get("short") or n.get("glyph") or "", "desc": n.get("desc", ""),
-                            "ranks": CREW.ranks_of(nid), "parent": n.get("parent")} for nid, n in t.nodes.items()},
-            "root": CREW.ROOT}
+    tree = CREW._tree()
+    ids = set(CREW.region_nodes(cls))
+    return {"nodes": {n: {"name": tree.nodes[n]["name"], "kind": tree.nodes[n]["kind"], "pos": tree.nodes[n]["pos"],
+                          "desc": tree.describe(n), "cost": CREW.node_cost(n)} for n in ids},
+            "links": sorted({tuple(sorted((x, y))) for x in ids for y in tree.links[x] if y in ids})}
 
 
 def crew(db, c, notes: str | None) -> dict:
-    from cogs.crew import _bonus_text
     from game import crew as CREW
     from game import quests as Q
+    from game.data import CLASSES
+    CREW.tidy(c)
     you = c.stats()
-    ms = []
-    for m in CREW.members(c):
-        st = CREW.foot_stats(you, m)
-        post = m.get("post")
-        ms.append({
-            "id": m["id"], "name": m["name"], "color": list(m.get("look") or CREW.LOOKS[0]), "level": CREW.level(m),
-            "max_level": CREW.MAX_LEVEL, "next": CREW.next_level_in(m), "xp_per_level": CREW.XP_PER_LEVEL,
-            "post": post, "post_text": _bonus_text(CREW.post_bonus(m)) if post else None,
-            "stats": {k: st.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
-            "ranks": {n: CREW.rank(m, n) for n in CREW.NODES if CREW.rank(m, n)},
-            "open": {n: CREW.train_cost(m, n) for n in CREW.open_nodes(m)},
-            "duty": CREW.on_duty(m), "lanes": CREW.lanes(m),
-        })
-    cost = CREW.hire_cost(c)
-    return {**_head(c), "notes": notes, "pool": CREW.pool(c), "share": CREW.XP_SHARE, "members": ms,
-            "max_crew": CREW.MAX_CREW, "on_duty": CREW.ON_DUTY, "max_lanes": CREW.MAX_LANES,
-            "refund": CREW.RETRAIN_REFUND, "hire_cost": cost, "can_hire": CREW.can_hire(c),
+    act = CREW.active_sidekick(c)
+    sks = [{"id": sk["id"], "name": sk["name"], "color": list(sk.get("look") or CREW.LOOKS[0]), "cls": sk["cls"],
+            "cls_name": CLASSES[sk["cls"]]["name"], "nodes": sk["nodes"], "active": bool(act and act["id"] == sk["id"]),
+            "open": {n: CREW.node_cost(n) for n in CREW.open_nodes(sk)}, "spent": CREW.sidekick_spent(sk),
+            "abilities": [ABILITIES[a]["name"] for a in CREW.sidekick_abilities(sk) if a in ABILITIES],
+            "stats": {k: v for k, v in CREW.sidekick_stats(c, sk).items() if k in FOOT_STATS}}
+           for sk in CREW.sidekicks(c)]
+    ships = [{"index": i, "name": s["name"], "hull": s["hull"], "slots": CREW.slots(s), "cid": s.get("cid"),
+              "active": i == c.active_ship, "crew": len(CREW.aboard_of(c, s)),
+              "bonus": CREW.bonus_text(CREW.crew_bonus(c, s)) if CREW.aboard_of(c, s) else ""}
+             for i, s in enumerate(c.ships)]
+    crew_list = []
+    for m in CREW.ship_crew(c):
+        where = next((s for s in ships if s["cid"] is not None and s["cid"] == m.get("ship")), None)
+        crew_list.append({"id": m["id"], "name": m["name"], "color": list(m.get("look") or CREW.LOOKS[0]),
+                          "role": m["role"], "rank": m["rank"], "next": CREW.rank_cost(m),
+                          "ship": where["index"] if where else None,
+                          "gives": CREW.bonus_text({k: v * m["rank"] for k, v in CREW.ROLES[m["role"]][2].items()})})
+    return {**_head(c), "notes": notes, "pool": CREW.pool(c), "share": CREW.XP_SHARE, "sidekicks": sks,
+            "max_sidekicks": CREW.MAX_SIDEKICKS, "crew": crew_list, "ships": ships, "max_rank": CREW.MAX_RANK,
+            "half": CREW.HALF, "stack": list(CREW.STACK), "story_done": Q.done(c, CREW.QUEST),
             "story_started": bool(Q.state(c, CREW.QUEST)),
-            "posts": {k: {"name": v[0], "emoji": v[1], "what": v[3]} for k, v in CREW.POSTS.items()},
-            "you": {k: you.get(k, 0) for k in ("hp", "str", "mag", "def", "spd", "crit", "acc", "eva")},
-            "board": _crew_board()}
+            "roles": {k: {"name": v[0], "emoji": v[1], "what": v[3]} for k, v in CREW.ROLES.items()},
+            "boards": {cls: _class_board(cls) for cls in sorted({sk["cls"] for sk in sks})},
+            "you": {k: you.get(k, 0) for k in FOOT_STATS}}
 
 
 def _crew_act(name: str):
     def run(c, b, db):
         from game import crew as CREW
+        i = b.get("id")
+        if name == "learn":
+            return CREW.unlock(c, i, str(b.get("node") or ""))
+        if name == "bring":
+            return CREW.set_active(c, i)
+        if name == "skretrain":
+            return CREW.retrain(c, i)
+        if name == "skdismiss":
+            return CREW.dismiss_sidekick(c, i)
+        if name == "assign":
+            return CREW.assign(c, i, b.get("ship"))
         if name == "train":
-            return CREW.train(c, b.get("id"), str(b.get("node") or ""))
-        if name == "duty":
-            return CREW.set_duty(c, b.get("id"), bool(b.get("on")))
-        if name == "retrain":
-            return CREW.retrain(c, b.get("id"))
-        if name == "post":
-            post = b.get("post")
-            return CREW.set_post(c, b.get("id"), str(post) if post else None)
-        return CREW.hire(c)
+            return CREW.train(c, i)
+        return CREW.dismiss_crew(c, i)
     return run
 
 
-ACTIONS.update({"crew_train": _crew_act("train"), "crew_post": _crew_act("post"), "crew_hire": _crew_act("hire"),
-                "crew_duty": _crew_act("duty"), "crew_retrain": _crew_act("retrain")})
+ACTIONS.update({f"crew_{k}": _crew_act(k) for k in ("learn", "bring", "skretrain", "skdismiss", "assign", "train",
+                                                     "dismiss")})

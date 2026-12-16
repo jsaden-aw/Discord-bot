@@ -111,9 +111,22 @@ def reward_text(r: dict, arc_id: str | None = None) -> str:
         parts.append(f"{len(r['blueprints'])} blueprint{'s' if len(r['blueprints']) > 1 else ''}")
     if r.get("ship"):
         q = HULLS.get(f"q_{arc_id}") if arc_id else None
-        parts.append(f"a **{r.get('ship_name') or HULLS[r['ship']]['name']}** (a unique {HULLS[r['ship']]['name']}, "
-                     f"+10% stats{'' if q and q.get('license') else ', no license needed'}: you can buy it again "
-                     "once the arc is done)")
+        parts.append(f"a **{r.get('ship_name') or HULLS[r['ship']]['name']}** (a unique story ship built on the "
+                     f"{HULLS[r['ship']]['name']}{'' if q and q.get('license') else ', no license needed'}: you can "
+                     "buy it again once the arc is done)")
+    if r.get("sidekick") or r.get("crew"):
+        from game.data import CLASSES
+        sk = r.get("sidekick")
+        sk = sk if isinstance(sk, dict) else {"cls": sk}
+        cls = CLASSES.get(sk.get("cls") or "", {}).get("name")
+        who = ", ".join(x for x in (sk.get("name"), cls and f"a {cls}") if x)
+        parts.append("a 🧑‍🤝‍🧑 sidekick" + (f" ({who})" if who else ""))
+    for spec in r.get("shipcrew", []):
+        from game import crew as CREW
+        spec = spec if isinstance(spec, dict) else {"role": spec}
+        role = CREW.ROLES[spec["role"]]
+        parts.append(f"{role[1]} {spec['name']} ({role[0].lower()}) for your ship crew" if spec.get("name")
+                     else f"{role[1]} a {role[0].lower()} for your ship crew".replace(" a a", " an a"))
     if r.get("standing"):
         parts.append("standing")
     if r.get("title"):

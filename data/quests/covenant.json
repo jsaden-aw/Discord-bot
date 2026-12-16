@@ -30,7 +30,14 @@
       "bp_drone_bay_t2",
       "bp_weapon_battery_t2"
     ],
-    "title": "Flame of Pyre"
+    "title": "Flame of Pyre",
+    "shipcrew": [
+      {
+        "role": "gunner",
+        "name": "Brother Kael Ashby",
+        "rank": 3
+      }
+    ]
   },
   "outro": "Varrow brands your name into the Cathedral's wall of the faithful, beneath the names of the burned fleet, and hands you the keys to the *Ashen Inquisitor*, a Covenant flagship on a Penitent frame, with the crusade's dead engraved along its spine and censer drones in its bays. \"You will die once,\" he says. \"Make it cost them. Until then, burn bright.\"",
   "steps": [

@@ -4,64 +4,263 @@
   "emoji": "🔷",
   "group": "faction",
   "order": 1,
-  "giver": {"name": "Adjudicator Orla Pennick, a Concord debt collector", "station": "aurel_exchange"},
-  "unlock": {"after": "juno", "level": 8, "standing": {"concord": 1}},
+  "giver": {
+    "name": "Adjudicator Orla Pennick, a Concord debt collector",
+    "station": "aurel_exchange"
+  },
+  "unlock": {
+    "after": "juno",
+    "level": 8,
+    "standing": {
+      "concord": 1
+    }
+  },
   "blurb": "The Concord doesn't conquer; it invoices. Adjudicator Orla Pennick has a debt nobody else will collect, a debtor who keeps hiring guns, and a feeling the money isn't the interesting part.",
-  "reward": {"sp": 2800, "lp": 1800, "cr": 55000, "standing": {"concord": 0.8}, "ship": "rampart", "ship_name": "Paid in Full", "blueprints": ["bp_pulse_laser_t2", "bp_armor_plates_t2", "bp_remote_armor"], "title": "Collector of the Long Invoice"},
+  "reward": {
+    "sp": 2800,
+    "lp": 1800,
+    "cr": 55000,
+    "standing": {
+      "concord": 0.8
+    },
+    "ship": "rampart",
+    "ship_name": "Paid in Full",
+    "blueprints": [
+      "bp_pulse_laser_t2",
+      "bp_armor_plates_t2",
+      "bp_remote_armor"
+    ],
+    "title": "Collector of the Long Invoice",
+    "shipcrew": [
+      {
+        "role": "armor_mech",
+        "name": "Auditor Pell Iver",
+        "rank": 3
+      }
+    ]
+  },
   "outro": "Pennick stamps the last page herself, with an old brass seal nobody uses any more. \"Every debt gets paid, pilot. Even the ones owed by the people who write the ledgers.\" She slides a registry across the desk: *Paid in Full*, a Concord flagship built on a Rampart frame, with audit drones in its bays and a writ cannon nobody else is licensed to carry. \"Consider it a refund.\"",
   "steps": [
-    {"title": "A Debt Past Due",
-     "text": "Pennick's office smells of toner and cold tea. \"Harlan Quist. Ore hauler, forty thousand in arrears, three missed hearings and one very rude message.\" She taps a holo of a battered freighter. \"Find him, collect, and try not to make him a martyr. Martyrs don't pay.\"",
-     "goal": {"type": "talk"}, "reward": {"sp": 100, "cr": 1000}},
-    {"title": "The Customs Trail",
-     "text": "Quist's transponder last pinged at Teshra Customs, and customs clerks keep everything. Dock there and let Pennick's warrant do the talking.",
-     "goal": {"type": "dock", "station": "teshra_customs"}, "reward": {"cr": 1500}},
-    {"title": "Hired Guns",
-     "text": "Quist knew you were coming. He spent money he doesn't have on Reavers who will happily take it, and they're waiting for you in the Teshra belts. Debt collection is a contact sport.",
-     "goal": {"type": "fight_ship", "system": "teshra", "name": "Quist's hired guns", "level": 8, "pool": ["reaver_frigate", "scav_raider", "reaver_destroyer"]},
-     "reward": {"lp": 150, "cr": 3000, "standing": {"concord": 0.1}}},
-    {"title": "Repossession",
-     "text": "Quist surrendered with his hands up and his freighter half-scrapped. The Concord takes collateral in parts as readily as Credits: strip what you can and haul it to the Kessra Refinery Complex, where the assessors weigh debts by the kilo.",
-     "goal": {"type": "have", "item": "salvaged_parts", "qty": 20, "station": "kessra_complex"},
-     "reward": {"sp": 150, "cr": 3500}},
-    {"title": "The Thing in the Hold",
-     "text": "Bolted under the cargo deck the assessors find a sealed drive, Verity Archive serials still on it: clone records. Thousands of them. Quist goes grey. \"I just carry it, I don't open it. They said it'd clear my debt.\" Pennick goes very quiet on the comm. \"Nobody clears a debt with stolen people.\"",
-     "goal": {"type": "talk"}, "reward": {"sp": 150}},
-    {"title": "Return to Sender",
-     "text": "The drive belongs in the Verity Archive, the vault that holds every clone record ever made. Pennick wants it returned in person, and wants to know who signed it out.",
-     "goal": {"type": "dock", "station": "verity_archive"}, "reward": {"cr": 3000}},
-    {"title": "The Vault Wakes",
-     "text": "The archive doesn't want its property back. The moment the drive touches the vault terminal, the lights go red and the security mechs come out of the walls, along with a pair of 'contractors' who were clearly waiting for this delivery.",
-     "goal": {"type": "fight_foot", "station": "verity_archive", "name": "Archive cleanup crew", "level": 10, "enemies": ["rogue_ai", "space_pirate", "war_mech"], "boss": "war_mech"},
-     "reward": {"sp": 300, "cr": 4000}},
-    {"title": "Tamper Logs",
-     "text": "Someone scrubbed the vault's access logs, but deletions leave fingerprints. Crack data cans out in the field and Pennick's analysts will stitch the fragments together. It's slow, ugly work. So is auditing.",
-     "goal": {"type": "practice", "prof": "hacking", "amount": 4},
-     "reward": {"sp": 200, "cr": 4000}},
-    {"title": "Follow the Signature",
-     "text": "The fragments carry one authorisation code, over and over: the Vat Directorate's office in Kessra. The people who run the clone vats signed their own archive out the back door. Fly to Kessra.",
-     "goal": {"type": "visit", "system": "kessra"}, "reward": {"cr": 3000}},
-    {"title": "Directorate Security",
-     "text": "The Directorate's Kessra office is a clean white floor above the refinery stacks, and its security chief is a Reaver in a Concord blazer. He has orders to lose you in the slag chutes. He's going to try very hard.",
-     "goal": {"type": "fight_foot", "station": "kessra_complex", "name": "Directorate security", "level": 12, "enemies": ["war_mech", "rogue_ai", "crimson_reaver"], "boss": "crimson_reaver"},
-     "reward": {"sp": 400, "cr": 5000, "standing": {"concord": 0.15}}},
-    {"title": "Indenture by Clone",
-     "text": "The office files lay it bare. Director Ines Halloway has been growing copies of pilots who died in debt, waking them with their old memories and their old balances, and leasing them to the mines until the ledger is square. Some of them have been dying and waking for years. \"It's not even illegal,\" Pennick says, very calm. \"Yet.\"",
-     "goal": {"type": "talk"}, "reward": {"sp": 200}},
-    {"title": "Friends in the Boardroom",
-     "text": "Halloway has friends on the board, and so must you. Run errands, answer distress calls and be seen doing honest work for the Concord: every point of goodwill you earn is a vote Pennick can count when she files the charges.",
-     "goal": {"type": "practice", "prof": "diplomacy", "amount": 3},
-     "reward": {"sp": 250, "cr": 6000}},
-    {"title": "Deniable Escorts",
-     "text": "Halloway answers the charges the Concord way: with a fleet that officially doesn't exist. Unmarked cruisers and a drone carrier wait off the Halcyon gate to make sure Pennick's evidence never reaches the Bastion.",
-     "goal": {"type": "fight_ship", "system": "halcyon", "name": "Halloway's deniable escort", "level": 14, "toughness": 1.25, "pool": ["reaver_cruiser", "reaver_logi", "drone_hive"], "boss": "reaver_bc"},
-     "reward": {"lp": 300, "cr": 8000}},
-    {"title": "Final Notice",
-     "text": "Halloway runs for Aurel in a battleship bought with other people's lives, hoping to buy passage out through the Exchange. Pennick sends you the intercept with a single line: \"Serve the notice. However you must.\"",
-     "goal": {"type": "fight_ship", "system": "aurel", "name": "Halloway's battleship", "level": 16, "toughness": 1.15, "pool": ["reaver_cruiser", "reaver_logi"], "boss": "reaver_bs"},
-     "reward": {"lp": 400, "cr": 10000}},
-    {"title": "Account Closed",
-     "text": "Halloway is in custody, the indenture clones are released from their contracts, and the Verity drive is back in its vault with a new lock on it. Pennick asks you to meet her at the Halcyon Bastion, where the board is waiting to read the invoice aloud.",
-     "goal": {"type": "dock", "station": "halcyon_bastion"}, "reward": {"sp": 200}}
+    {
+      "title": "A Debt Past Due",
+      "text": "Pennick's office smells of toner and cold tea. \"Harlan Quist. Ore hauler, forty thousand in arrears, three missed hearings and one very rude message.\" She taps a holo of a battered freighter. \"Find him, collect, and try not to make him a martyr. Martyrs don't pay.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 100,
+        "cr": 1000
+      }
+    },
+    {
+      "title": "The Customs Trail",
+      "text": "Quist's transponder last pinged at Teshra Customs, and customs clerks keep everything. Dock there and let Pennick's warrant do the talking.",
+      "goal": {
+        "type": "dock",
+        "station": "teshra_customs"
+      },
+      "reward": {
+        "cr": 1500
+      }
+    },
+    {
+      "title": "Hired Guns",
+      "text": "Quist knew you were coming. He spent money he doesn't have on Reavers who will happily take it, and they're waiting for you in the Teshra belts. Debt collection is a contact sport.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "teshra",
+        "name": "Quist's hired guns",
+        "level": 8,
+        "pool": [
+          "reaver_frigate",
+          "scav_raider",
+          "reaver_destroyer"
+        ]
+      },
+      "reward": {
+        "lp": 150,
+        "cr": 3000,
+        "standing": {
+          "concord": 0.1
+        }
+      }
+    },
+    {
+      "title": "Repossession",
+      "text": "Quist surrendered with his hands up and his freighter half-scrapped. The Concord takes collateral in parts as readily as Credits: strip what you can and haul it to the Kessra Refinery Complex, where the assessors weigh debts by the kilo.",
+      "goal": {
+        "type": "have",
+        "item": "salvaged_parts",
+        "qty": 20,
+        "station": "kessra_complex"
+      },
+      "reward": {
+        "sp": 150,
+        "cr": 3500
+      }
+    },
+    {
+      "title": "The Thing in the Hold",
+      "text": "Bolted under the cargo deck the assessors find a sealed drive, Verity Archive serials still on it: clone records. Thousands of them. Quist goes grey. \"I just carry it, I don't open it. They said it'd clear my debt.\" Pennick goes very quiet on the comm. \"Nobody clears a debt with stolen people.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 150
+      }
+    },
+    {
+      "title": "Return to Sender",
+      "text": "The drive belongs in the Verity Archive, the vault that holds every clone record ever made. Pennick wants it returned in person, and wants to know who signed it out.",
+      "goal": {
+        "type": "dock",
+        "station": "verity_archive"
+      },
+      "reward": {
+        "cr": 3000
+      }
+    },
+    {
+      "title": "The Vault Wakes",
+      "text": "The archive doesn't want its property back. The moment the drive touches the vault terminal, the lights go red and the security mechs come out of the walls, along with a pair of 'contractors' who were clearly waiting for this delivery.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "verity_archive",
+        "name": "Archive cleanup crew",
+        "level": 10,
+        "enemies": [
+          "rogue_ai",
+          "space_pirate",
+          "war_mech"
+        ],
+        "boss": "war_mech"
+      },
+      "reward": {
+        "sp": 300,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Tamper Logs",
+      "text": "Someone scrubbed the vault's access logs, but deletions leave fingerprints. Crack data cans out in the field and Pennick's analysts will stitch the fragments together. It's slow, ugly work. So is auditing.",
+      "goal": {
+        "type": "practice",
+        "prof": "hacking",
+        "amount": 4
+      },
+      "reward": {
+        "sp": 200,
+        "cr": 4000
+      }
+    },
+    {
+      "title": "Follow the Signature",
+      "text": "The fragments carry one authorisation code, over and over: the Vat Directorate's office in Kessra. The people who run the clone vats signed their own archive out the back door. Fly to Kessra.",
+      "goal": {
+        "type": "visit",
+        "system": "kessra"
+      },
+      "reward": {
+        "cr": 3000
+      }
+    },
+    {
+      "title": "Directorate Security",
+      "text": "The Directorate's Kessra office is a clean white floor above the refinery stacks, and its security chief is a Reaver in a Concord blazer. He has orders to lose you in the slag chutes. He's going to try very hard.",
+      "goal": {
+        "type": "fight_foot",
+        "station": "kessra_complex",
+        "name": "Directorate security",
+        "level": 12,
+        "enemies": [
+          "war_mech",
+          "rogue_ai",
+          "crimson_reaver"
+        ],
+        "boss": "crimson_reaver"
+      },
+      "reward": {
+        "sp": 400,
+        "cr": 5000,
+        "standing": {
+          "concord": 0.15
+        }
+      }
+    },
+    {
+      "title": "Indenture by Clone",
+      "text": "The office files lay it bare. Director Ines Halloway has been growing copies of pilots who died in debt, waking them with their old memories and their old balances, and leasing them to the mines until the ledger is square. Some of them have been dying and waking for years. \"It's not even illegal,\" Pennick says, very calm. \"Yet.\"",
+      "goal": {
+        "type": "talk"
+      },
+      "reward": {
+        "sp": 200
+      }
+    },
+    {
+      "title": "Friends in the Boardroom",
+      "text": "Halloway has friends on the board, and so must you. Run errands, answer distress calls and be seen doing honest work for the Concord: every point of goodwill you earn is a vote Pennick can count when she files the charges.",
+      "goal": {
+        "type": "practice",
+        "prof": "diplomacy",
+        "amount": 3
+      },
+      "reward": {
+        "sp": 250,
+        "cr": 6000
+      }
+    },
+    {
+      "title": "Deniable Escorts",
+      "text": "Halloway answers the charges the Concord way: with a fleet that officially doesn't exist. Unmarked cruisers and a drone carrier wait off the Halcyon gate to make sure Pennick's evidence never reaches the Bastion.",
+      "goal": {
+        "type": "fight_ship",
+        "system": "halcyon",
+        "name": "Halloway's deniable escort",
+        "level": 14,
+        "toughness": 1.25,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi",
+          "drone_hive"
+        ],
+        "boss": "reaver_bc"
+      },
+      "reward": {
+        "lp": 300,
+        "cr": 8000
+      }
+    },
+    {
+      "title": "Final Notice",
+      "text": "Halloway runs for Aurel in a battleship bought with other people's lives, hoping to buy passage out through the Exchange. Pennick sends you the intercept with a single line: \"Serve the notice. However you must.\"",
+      "goal": {
+        "type": "fight_ship",
+        "system": "aurel",
+        "name": "Halloway's battleship",
+        "level": 16,
+        "toughness": 1.15,
+        "pool": [
+          "reaver_cruiser",
+          "reaver_logi"
+        ],
+        "boss": "reaver_bs"
+      },
+      "reward": {
+        "lp": 400,
+        "cr": 10000
+      }
+    },
+    {
+      "title": "Account Closed",
+      "text": "Halloway is in custody, the indenture clones are released from their contracts, and the Verity drive is back in its vault with a new lock on it. Pennick asks you to meet her at the Halcyon Bastion, where the board is waiting to read the invoice aloud.",
+      "goal": {
+        "type": "dock",
+        "station": "halcyon_bastion"
+      },
+      "reward": {
+        "sp": 200
+      }
+    }
   ]
 }

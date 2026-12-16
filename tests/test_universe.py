@@ -4197,33 +4197,32 @@ def test_blueprints_have_no_location_and_fees_drop_with_standing():
     assert b in U.bps_here(c)
 
 
-def test_crew_specialise_in_three_branches_bench_and_retrain():
+def test_ship_crew_slots_stacking_and_lost_ships():
     from game import crew as CR
     c = pilot(10, ship=True, gold=10 ** 6)
-    dock_at(c, "halcyon_bastion")
-    c.flags["crew_charter"] = True
-    for _ in range(4):
-        assert CR.hire(c, random.Random(len(CR.members(c))))[0]
-    a, b, d, e = CR.members(c)
-    assert [CR.on_duty(m) for m in (a, b, d, e)] == [True, True, True, False]  # 4th starts on the bench
+    ship = U.active_ship(c)
+    assert CR.slots(ship) == 1  # a frigate-size ship: one berth
+    assert CR.recruit_crew(c, "gunner")[0]
+    g = CR.ship_crew(c)[0]
+    assert g["ship"] == ship["cid"] and CR.perk(c, "weapon_dmg") == CR.ROLES["gunner"][2]["weapon_dmg"]
+    CR.recruit_crew(c, "gunner")
+    g2 = CR.ship_crew(c)[1]
+    assert g2["ship"] is None  # no free slot: ashore
+    assert not CR.assign(c, g2["id"], c.active_ship)[0]
     CR.data(c)["xp"] = 10 ** 6
-    firsts = [n for n in CR.NODES if CR.CREW_TREE.nodes[n].get("parent") == CR.ROOT]
-    for n in firsts[:3]:
-        assert CR.train(c, a["id"], n)[0]
-    assert len(CR.lanes(a)) == 3
-    ok, msg = CR.train(c, a["id"], firsts[3])
-    assert not ok and "3 branches" in msg and firsts[3] not in CR.open_nodes(a)
-    # bench: no fighting, no post, no bonus; can't exceed 3 on duty
-    assert not CR.set_post(c, e["id"], "gunner")[0]
-    assert not CR.set_duty(c, e["id"], True)[0]
-    assert CR.set_post(c, a["id"], "gunner")[0] and CR.set_duty(c, a["id"], False)[0] and a["post"] is None
-    assert CR.set_duty(c, e["id"], True)[0]
-    assert a not in CR.duty(c) and len(CR.fill([c], 3)) == 3
-    # retrain: board wiped, 75% back, level follows what's still invested
-    pool, spent = CR.pool(c), a["spent"]
-    assert CR.retrain(c, a["id"])[0]
-    assert not CR.lanes(a) and a["spent"] == 0 and CR.pool(c) == pool + int(spent * CR.RETRAIN_REFUND)
-    assert CR.train(c, a["id"], firsts[3])[0]
+    for _ in range(4):
+        assert CR.train(c, g["id"])[0]
+    assert g["rank"] == 5 and abs(CR.perk(c, "weapon_dmg") - 0.02 * 5) < 1e-9
+    titan = U.new_ship("aegis_throne")
+    c.ships.append(titan)
+    assert CR.slots(titan) == 10
+    assert CR.assign(c, g["id"], len(c.ships) - 1)[0] and CR.assign(c, g2["id"], len(c.ships) - 1)[0]
+    assert CR.perk(c, "weapon_dmg") == 0  # crew help only aboard the ship you fly
+    bonus = CR.crew_bonus(c, titan)["weapon_dmg"]
+    assert abs(bonus - 0.02 * (5 * CR.STACK[0] + 1 * CR.STACK[1])) < 1e-9  # the 2nd gunner stacks at 60%
+    c.ships.pop()  # the titan is destroyed: its crew walk off the escape pods
+    CR.tidy(c)
+    assert {m["ship"] for m in CR.ship_crew(c)} == {None} and len(CR.ship_crew(c)) == 2
 
 
 def test_space_screen_draws_while_you_are_inside_a_derelict(tmp_path):

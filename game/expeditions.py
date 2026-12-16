@@ -293,8 +293,8 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
     lvl = _level(c, e)
     scale *= STATION_FIGHT if e.get("station") else 1.0
     scale *= SIZE_FIGHT.get(e.get("size"), 1.0)
-    from . import crew as CREW  # 👥 your crew come along (fresh each fight), and a few more hostiles with them
-    crew = CREW.fill([c], CREW.ON_DUTY)
+    from . import crew as CREW  # 🧑‍🤝‍🧑 your sidekick comes along (fresh each fight), and a few more hostiles with them
+    crew = CREW.fill([c], 1)
     enemies = pick_enemies(lvl, 1, rng, [lvl], pool_ids=_pool(e), budget_scale=scale * CREW.boost(crew))
     res = run_battle([f] + crew, enemies, seed=rng.randrange(10 ** 9))
     idx = next(i for i, x in enumerate(res.fighters) if x.user_id == c.user_id)
@@ -469,6 +469,20 @@ def leave(c, rng: random.Random | None = None) -> tuple[bool, str]:
             lines.append(f"🤝 {who.capitalize()} insist on paying you: **{cr:,} Cr**.")
         else:
             lines.append(f"🤝 {who.capitalize()} thank you, over and over. That's all they have.")
+    from . import crew as CREW  # 👥 one survivor may ask to sign on with you
+    for who in e["rescued"]:
+        if rng.random() < CREW.DERELICT_JOIN:
+            role = CREW.SURVIVOR_ROLES.get(who, "")
+            why = f" ({who.replace('a ', 'the ', 1) if who.startswith('a ') else 'one of ' + who} you carried out)"
+            ok, msg = (CREW.recruit_sidekick(c, role.split(":")[1], rng=rng, why=why) if role.startswith("sidekick:")
+                       else CREW.recruit_crew(c, role or None, rng=rng, why=why))
+            if ok:
+                lines.append(msg)
+            break
+    if e["kind"] == "planet" and e.get("over") == "cleared" and e["saved"]:
+        joined = CREW.maybe(c, CREW.PLANET_JOIN, "sidekick", rng, why=f", a {e['settlement']} militia volunteer")
+        if joined:
+            lines.append(joined)
     c.gold += e["cr"]
     left = []
     for k, n in e["haul"].items():

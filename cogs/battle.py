@@ -749,7 +749,7 @@ class BattleCog(commands.Cog):
             return {}
         in_ship = site is not None and not site.get("foot")  # sites are ship fights; merc jobs and invasions on foot
         players = [Fighter.from_character(c, in_ship) for c in chars]
-        crew = [] if in_ship else CREW.fill(chars, MAX_PARTY - len(chars))  # 👥 crew fill empty slots on foot
+        crew = [] if in_ship else CREW.fill(chars, MAX_PARTY - len(chars))  # 🧑‍🤝‍🧑 sidekicks fill empty slots on foot
         players += crew
         crew_boost = CREW.boost(crew)  # and bring a few more hostiles
         if in_ship:  # a damaged hull goes into the fight damaged
@@ -899,6 +899,10 @@ class BattleCog(commands.Cog):
                             or U.roll_blueprint(site["level"] + 10, rng, COL.BP_CHANCE))
                     if plan:
                         mission += "\n" + U.grant_blueprint(c, plan)
+                    joined = CREW.maybe(c, CREW.COLONY_JOIN, "sidekick", rng,
+                                        why=", a prisoner you cut out of the hive")
+                    if joined:
+                        mission += "\n" + joined
                 if site and site.get("invasion"):  # Xeno invasion: a bounty, and the queen earns standing
                     c.gold += site["bounty"]
                     mission = f"🦠 Invasion bounty: **+{site['bounty']:,} Cr**."

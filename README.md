@@ -68,11 +68,11 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 📖 **Story & quests**: 16 arcs of 10-15 steps (WREN, each faction, alien threats, every profession), each
      ending with a unique ship you can rebuy afterwards. Steps finish by themselves when you arrive, dock or do the
      work, and every step says where to go (`data/quests/*.json`, `game/quests.py`).
-   - 👥 **Crew** (🧑 Character): up to 3 NPCs. The first joins free in the **Hands on Deck** story (Hollis Brandt,
-     Port Calder, after Juno's Last Run); finishing it unlocks hiring two more (15,000 and 60,000 Cr). They fill empty party slots on foot (real players first,
-     then the highest-level crew), each holds one ship post (gunner, engineer, pilot, scanner, quartermaster),
-     and they never die. 20% extra of every SP, LP and PP you earn goes into a crew XP pool, spent on each crew member's own Crew board (on-foot and ship-post branches, each with an advanced skill and a capstone)
-     (`game/crew.py`).
+   - 👥 **Crew** (🧑 Character, `game/crew.py`): nobody is hired, they join from events (derelict survivors, saved
+     settlements, haulers you protect, Xeno colonies) and stories. 🧑‍🤝‍🧑 **Sidekicks** (up to 4, bring one) fight on
+     foot with one class's part of the Skill board at half stats; 🛸 **ship crew** (8 specialist roles, ranks 1-10)
+     serve aboard a ship, with crew slots by hull size (1 on a frigate up to 10 on a titan). Crew never die. 20%
+     extra of every SP, LP and PP you earn becomes crew XP.
    - 🎮 **Training simulator** (⚔️ Missions): AFK at a station for slow SP or LP, up to 1,000 a day.
    - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
@@ -169,7 +169,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      salvaging, lab jobs, standing), and the deeper nodes need a rank. `tools/gen_profboard.py` builds
      `data/prof_board.json`; the old nine boards (`data/professions.json`) are kept only to refund old saves.
 3. **Squads** of 2-4 face more and tougher enemies, and each player is paid more than alone: ×1 solo, ×1.25
-   each in a pair, ×1.5 in a trio, ×1.75 in a full squad of four. NPC crew fill empty slots on foot but don't
+   each in a pair, ×1.5 in a trio, ×1.75 in a full squad of four. Sidekicks fill empty slots on foot but don't
    take a share; each one makes the enemy group 15% bigger.
 4. Fights start straight away (no lobbies). During a fight the picture redraws each round, and a live log window
    right under it shows the current round. 📜 **Full battle log** shows every round afterwards.
@@ -192,7 +192,7 @@ gives lasts a week on that browser (and survives bot restarts).
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.
-- 👥 **Crew:** hire crew, train them on their Crew board by clicking nodes (each specialises in up to 3 branches; retrain for 75% of the XP back), put up to 3 on duty and bench the rest, and give them ship posts.
+- 👥 **Crew:** pick which sidekick comes along and train them on their class's part of the Skill board, and assign ship crew to your ships and train their ranks.
 - 🏭 **Crafting:** "Your blueprints" at the top lists every blueprint you own. Tap one for its materials (with prices),
   the cheapest stations to build at (job fee after your standing discount, plus buying what you don't have there), and step-by-step
   build instructions. Blueprints have no location: use them at any industry office.

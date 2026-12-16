@@ -30,7 +30,14 @@
       "bp_shield_extender_t2",
       "bp_afterburner_t2"
     ],
-    "title": "Blockade Breaker"
+    "title": "Blockade Breaker",
+    "shipcrew": [
+      {
+        "role": "shield_tech",
+        "name": "Lamplighter Rhea Marsh",
+        "rank": 3
+      }
+    ]
   },
   "outro": "The Rose Court votes you a seat in the gallery and a flagship off the Vashti line: *Marr's Thorn*, a Privateer frame rebuilt around a thornstorm missile rack and the Lantern Line's own screen generators. Marr pins a black rose to your collar. \"Free ports, free trade, free captains,\" she says. \"Somebody has to keep them that way. Today it was you.\"",
   "steps": [

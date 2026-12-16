@@ -5,103 +5,108 @@ from game import universe as U
 from game.character import Character
 
 
-def pilot(level=10, uid=1):
-    c = Character.new(uid, f"P{uid}", "gunner")
+def pilot(level=10, uid=1, cls="gunner"):
+    c = Character.new(uid, f"P{uid}", cls)
     c.level, c.gold = level, 100_000
-    c.flags["crew_charter"] = True  # as if they'd finished Hands on Deck
     return c
 
 
-def test_hire_costs_and_caps():
+def test_sidekicks_join_free_and_one_comes_along():
     c = pilot()
-    c.gold = 10 ** 6
-    for i in range(CREW.MAX_CREW):
-        ok, _ = CREW.hire(c, random.Random(i))
-        assert ok
-    assert len(CREW.members(c)) == CREW.MAX_CREW
-    assert c.gold == 10 ** 6 - sum(CREW.HIRE_COST)
-    assert len(CREW.duty(c)) == CREW.ON_DUTY  # the rest wait on the bench
-    assert not CREW.hire(c)[0]
-    assert len({m["name"] for m in CREW.members(c)}) == CREW.MAX_CREW
+    assert not CREW.has_any(c) and CREW.earn(c, 1000) == 0  # no pool until someone joins
+    ok, msg = CREW.recruit_sidekick(c, "medic", rng=random.Random(1))
+    assert ok and "sidekick" in msg and c.gold == 100_000
+    for i in range(CREW.MAX_SIDEKICKS - 1):
+        assert CREW.recruit_sidekick(c, None, rng=random.Random(i))[0]
+    assert not CREW.recruit_sidekick(c, "vanguard")[0]
+    sks = CREW.sidekicks(c)
+    assert CREW.active_sidekick(c)["id"] == sks[0]["id"]  # the first one comes along
+    assert len({s["name"] for s in sks}) == len(sks)
+    assert CREW.set_active(c, sks[2]["id"])[0] and CREW.active_sidekick(c)["id"] == sks[2]["id"]
+    assert len(CREW.fill([c], 3)) == 1  # one sidekick each, whatever the free slots
 
 
-def test_crew_xp_is_extra_and_only_with_crew():
+def test_sidekick_learns_only_its_class_at_half_strength():
+    c = pilot(level=20)
+    CREW.recruit_sidekick(c, "vanguard")
+    sk = CREW.sidekicks(c)[0]
+    assert sk["nodes"] == [CREW.keystone("vanguard")]
+    CREW.data(c)["xp"] = 10 ** 6
+    region = set(CREW.region_nodes("vanguard"))
+    assert all(n in region for n in CREW.open_nodes(sk))
+    outside = next(n for n in CREW._tree().nodes if n not in region)
+    assert not CREW.unlock(c, sk["id"], outside)[0]
+    base = CREW.sidekick_stats(c, sk)
+    while CREW.open_nodes(sk):  # learn the whole class region
+        assert CREW.unlock(c, sk["id"], CREW.open_nodes(sk)[0])[0]
+    assert set(sk["nodes"]) == region
+    full = CREW.sidekick_stats(c, sk)
+    tree = CREW._tree()
+    gained = sum(tree.nodes[n].get("stats", {}).get("hp", 0) for n in region - {CREW.keystone("vanguard")})
+    assert abs((full["hp"] - base["hp"]) - CREW.HALF * gained) <= 1  # half of every node's stats
+    assert full["hp"] < c.stats()["hp"] or c.cls != "vanguard"
+    assert CREW.sidekick_abilities(sk)  # abilities come in full
+    f = CREW.fighter(c, sk)
+    assert f.side == "players" and f.stats["hp"] == full["hp"]
+    spent = CREW.sidekick_spent(sk)
+    c.docked = "port_calder"
+    pool = CREW.pool(c)
+    assert CREW.retrain(c, sk["id"])[0] and sk["nodes"] == [CREW.keystone("vanguard")]
+    assert CREW.pool(c) == pool + spent
+
+
+def test_crew_xp_comes_on_top_of_what_you_earn():
     c = pilot()
-    c.gain_sp(1000)
-    assert CREW.pool(c) == 0 and c.sp == 1000
-    CREW.hire(c)
-    c.gain_sp(1000)
-    c.gain_lp(500)
-    assert c.sp == 2000 and c.ap >= 500
+    CREW.recruit_sidekick(c, "medic")
+    sp = c.sp
+    c.gain_sp(1500)
+    assert c.sp == sp + 1500
     assert CREW.pool(c) == round(1500 * CREW.XP_SHARE)
 
 
-def test_training_levels_and_limits():
+def test_old_crew_become_ship_crew_with_their_xp_back():
     c = pilot()
-    CREW.hire(c)
-    m = CREW.members(c)[0]
-    CREW.data(c)["xp"] = 10_000
-    for _ in range(5):
-        assert CREW.train(c, m["id"], "vitality")[0]
-    assert not CREW.train(c, m["id"], "vitality")[0]
-    assert CREW.rank(m, "vitality") == 5 and m["spent"] == 1500
-    assert CREW.level(m) == 4
-    weak = CREW.foot_stats(c.stats(), {"spent": 0, "ranks": {}})
-    strong = CREW.foot_stats(c.stats(), m)
-    assert weak["hp"] < strong["hp"] < c.stats()["hp"]
-
-
-def test_one_crew_per_post_and_post_boosts_ship():
-    c = pilot(20)
-    U.grant_rustwing(c)
-    CREW.hire(c); CREW.hire(c)
-    a, b = CREW.members(c)
-    base = U.ship_fight(c)[0]["armor"]
-    CREW.set_post(c, a["id"], "engineer")
-    assert U.ship_fight(c)[0]["armor"] > base
-    CREW.set_post(c, b["id"], "engineer")
-    assert CREW.find(c, a["id"])["post"] is None
-    CREW.set_post(c, a["id"], "quartermaster")
-    assert U.perk(c, "cargo_bonus") > 0
-
-
-def test_fill_prefers_highest_level_and_respects_slots():
-    a, b = pilot(uid=1), pilot(uid=2)
-    for c in (a, b):
-        CREW.hire(c); CREW.hire(c)
-    CREW.members(b)[1]["spent"] = 5000
-    got = CREW.fill([a, b], 2)
-    assert len(got) == 2 and got[0].name == CREW.members(b)[1]["name"]
-    assert all(f.user_id is None and f.side == "players" for f in got)
-    assert CREW.fill([a, b], 0) == []
-    assert len(CREW.fill([a, b], 3)) == 3
+    c.flags["crew"] = {"xp": 100, "next": 3, "members": [
+        {"id": 1, "name": "Ada Holt", "look": [1, 2, 3], "post": "engineer", "spent": 1500, "ranks": {}, "duty": True},
+        {"id": 2, "name": "Bram Pike", "look": [1, 2, 3], "post": None, "spent": 0, "ranks": {}}]}
+    crew = CREW.ship_crew(c)
+    assert [m["role"] for m in crew] == ["armor_mech", "gunner"] and CREW.pool(c) == 1600
+    assert CREW.data(c)["next"] == 3 and CREW.sidekicks(c) == []
 
 
 def test_crew_screens_build():
-    from cogs.crew import crew_screen, member_screen
+    from cogs.crew import crew_screen, member_screen, sidekick_screen
     c = pilot()
     c.docked = "port_calder"
     assert crew_screen(c)["embed"]
-    CREW.hire(c)
-    m = CREW.members(c)[0]
-    CREW.set_post(c, m["id"], "gunner")
-    s = member_screen(c, m["id"])
-    assert s["attachments"] and len(s["content"]) < 2000  # the Crew board picture plus its text
-    for item in s["view"].children:
-        assert len(getattr(item, "options", [])) <= 25
+    CREW.recruit_sidekick(c, "medic")
+    CREW.recruit_crew(c, "pilot")
+    s = sidekick_screen(c, CREW.sidekicks(c)[0]["id"])
+    assert s["attachments"] and len(s["content"]) < 2000
+    m = member_screen(c, CREW.ship_crew(c)[0]["id"])
+    assert m["embed"]
+    for screen in (crew_screen(c), s, m):
+        for item in screen["view"].children:
+            assert len(getattr(item, "options", [])) <= 25
 
 
-def test_hiring_needs_the_story_and_the_story_gives_crew():
+def test_hands_on_deck_gives_a_sidekick_and_ship_crew():
     from game import quests as Q
     c = Character.new(9, "New", "gunner")
-    c.gold = 100_000
-    assert not CREW.hire(c)[0] and "Hands on Deck" in CREW.hire(c)[1]
     arc = Q.ARCS["crew"]
     assert 10 <= len(arc["steps"]) <= 15
-    assert any(s.get("reward", {}).get("crew") for s in arc["steps"])
-    note = Q.pay(c, {"crew": 1}, "crew")
-    assert len(CREW.members(c)) == 1 and "signs on" in note and c.gold == 100_000
-    Q.pay(c, arc["reward"], "crew")
-    assert CREW.can_hire(c)
-    before = c.gold
-    assert CREW.hire(c)[0] and c.gold == before - CREW.HIRE_COST[1]
+    note = Q.pay(c, arc["steps"][2]["reward"], "crew")
+    assert "sidekick" in note and CREW.sidekicks(c)[0]["cls"] == CREW.COMPLEMENT["gunner"]
+    Q.pay(c, arc["steps"][10]["reward"], "crew")
+    assert sorted(m["role"] for m in CREW.ship_crew(c)) == ["gunner", "pilot"]
+    for arc_id in ("concord", "covenant", "compact"):
+        assert Q.ARCS[arc_id]["reward"].get("shipcrew")
+    assert Q.ARCS["wren"]["reward"].get("sidekick")
+
+
+def test_events_can_recruit():
+    c = pilot()
+    hits = [CREW.maybe(c, 1.0, "crew", random.Random(i), role="scanner") for i in range(3)]
+    assert all(hits) and all(m["role"] == "scanner" for m in CREW.ship_crew(c))
+    assert CREW.maybe(c, 0.0, "sidekick", random.Random(1)) == ""
+    assert CREW.maybe(c, 1.0, "sidekick", random.Random(1)) and len(CREW.sidekicks(c)) == 1

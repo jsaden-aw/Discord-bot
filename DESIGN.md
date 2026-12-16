@@ -339,10 +339,21 @@ alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never 
 - The nine profession arcs' ships (`PROF_SHIPS`) keep their base hull with +10% cargo and carry that profession's gear: while it's your active ship, each bonus is multiplied by your rank in that profession (1-10), so at rank 10 it's worth about one fully trained Profession board skill (`professions.ship_perk`).
 
 ## Crew (🧑 Character → 👥 Crew)
-- Up to 3 NPC crew. The first joins free in the 👥 Hands on Deck story (`data/quests/crew.json`, Hollis Brandt at Port Calder, after Juno); finishing it gives a hiring charter (`flags.crew_charter`), and then you hire the rest at any station (15k, then 60k Cr). They never die.
-- Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once you have crew). Each crew member trains at most 3 branches (`MAX_LANES`); retraining wipes the board and refunds 75% (`RETRAIN_REFUND`), and their level follows the XP still invested. Roster of 6 (`MAX_CREW`), 3 on duty (`ON_DUTY`): only crew on duty fight on foot and hold posts. Spend it on any crew member's **Crew board** (data/crew_board.json, made by tools/gen_crewboard.py): 10 branches around a centre node, 5 on foot (Vitality, Weapon drills, Guard, Reflexes, Precision) and 5 ship posts. Each branch is a skill (5 ranks, 100-500 XP), an advanced skill (5 ranks, 300-1,500 XP) and a capstone (2,500 XP); each step needs the one before it. A post's strength counts skill + advanced ranks + 3 per capstone. Every 500 XP spent is a crew level.
-- On foot: crew fill empty party slots (real players first; with too many, the highest-level crew go). A crew member has 30% of your HP/ATK/TECH/DEF plus their level and training, and your abilities. Each crew member in a fight makes the enemy group 15% bigger. Not in Juno's chapters or ship fights.
-- On your ship: each crew member can hold one post (one per post): Gunner, Engineer, Pilot, Scanner, Quartermaster. Post ranks add License-board-style perks; crew level makes them up to 76% stronger.
+- Nobody is hired: crew join from events and stories, free. Derelicts: each run, one survivor you carried out may sign on
+  (35%, role by who they are; a ship's medic joins as a Medic sidekick). Planet distress cleared with civilians saved: 30%
+  sidekick. Protecting a hauler or mining crew from pirates: 30% ship crew. A Xeno colony's queen: 25% sidekick per pilot.
+  Stories: Hands on Deck (a sidekick covering your class's weak spot, then a pilot and a gunner), WREN's Memory (Mags Kade,
+  a Gunner sidekick), each faction arc (a rank 3 specialist). Crew never die or get lost.
+- Crew XP: 20% extra of every SP, LP and PP you earn goes into one pool (only once someone has joined you).
+- 🧑‍🤝‍🧑 Sidekicks (up to 4, one active): a class, and the Skill board's region for that class only (the class license is
+  free; a node costs its SP price in crew XP). Stats: half of what a pilot of that class at your level with those nodes
+  would have for HP/ATK/TECH/DEF/SPD; % stats keep the class base and get half of the nodes'. Passives at half (on/off
+  switches whole), abilities whole. Each pilot's active sidekick fills an empty party slot on foot (real players first),
+  and makes the enemy group 35% bigger. Retrain refunds everything. Not in Juno's chapters or ship fights.
+- 🛸 Ship crew: 8 roles (pilot, gunner, shield tech, armor mech, engineer, tactical officer, scanner, quartermaster),
+  ranks 1-10 (rank n -> n+1 costs 150 x n crew XP). Crew slots by hull size: 1 (frigates and small ships), 3, 4, 6, 10
+  (titans). Perks per rank only while that ship is your active one; same-role crew on one ship stack at 100/60/35/20%.
+  A lost or sold ship's crew wait ashore. Old crew (before this) became ship crew in their post's role with all crew XP back.
 
 ## 💰 Loot extras
 - Ship fights: 1% per pilot per win for a random Tech II module or rig (`universe.roll_t2_module`); found in space it rides aboard until you dock and is lost with the ship.

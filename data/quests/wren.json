@@ -22,9 +22,13 @@
       "bp_afterburner_t2",
       "bp_warp_stabilizer"
     ],
-    "title": "Keeper of the Rustwing"
+    "title": "Keeper of the Rustwing",
+    "sidekick": {
+      "cls": "gunner",
+      "name": "Mags Kade"
+    }
   },
-  "outro": "WREN plays one last fragment of Juno's log: \"If you're hearing this, kid, it's your ship now. Fly it like you stole it.\" Then the file deletes itself, and WREN doesn't bring it up again.",
+  "outro": "WREN plays one last fragment of Juno's log: \"If you're hearing this, kid, it's your ship now. Fly it like you stole it.\" Then the file deletes itself, and WREN doesn't bring it up again. At the airlock waits Mags Kade, Juno's younger sister, with a rifle case and a duffel. \"She'd want someone watching your back,\" she says. She joins you as a 🧑‍🤝‍🧑 sidekick.",
   "steps": [
     {
       "title": "Ghost in the Core",

@@ -151,31 +151,32 @@ def test_logins_last_a_week_and_survive_a_restart(tmp_path):
     run(go())
 
 
-def test_crew_page_hire_train_and_post(tmp_path):
+def test_crew_page_sidekicks_and_ship_crew(tmp_path):
     async def go():
+        from game import crew as CREW
         web, db, client = await _pilot_client(tmp_path)
         try:
             async def act(**body):
                 return await (await client.post("/api/act", json=body, headers=HDR)).json()
             assert (await client.get("/crew")).status == 200
             d = await (await client.get("/api/crew")).json()
-            assert d["members"] == [] and not d["can_hire"] and d["board"]["nodes"]
-            assert not (await act(do="crew_hire"))["ok"]  # needs the Hands on Deck charter
+            assert d["sidekicks"] == [] and d["crew"] == [] and d["ships"]
             c = db.get(7)
-            c.flags["crew_charter"] = True
-            c.flags.setdefault("crew", {})["xp"] = 1000
+            CREW.recruit_sidekick(c, "medic")
+            CREW.recruit_crew(c, "pilot")
+            CREW.data(c)["xp"] = 5000
             db.save(c)
-            assert (await act(do="crew_hire"))["ok"]
             d = await (await client.get("/api/crew")).json()
-            m = d["members"][0]
-            node, cost = next(iter(m["open"].items()))
-            assert (await act(do="crew_train", id=m["id"], node=node))["ok"]
-            assert (await act(do="crew_post", id=m["id"], post="gunner"))["ok"]
+            s = d["sidekicks"][0]
+            assert s["active"] and d["boards"]["medic"]["nodes"]
+            node, cost = next(iter(s["open"].items()))
+            assert (await act(do="crew_learn", id=s["id"], node=node))["ok"]
+            m = d["crew"][0]
+            assert (await act(do="crew_train", id=m["id"]))["ok"]
+            assert (await act(do="crew_assign", id=m["id"], ship=None))["ok"]
             d = await (await client.get("/api/crew")).json()
-            m = d["members"][0]
-            assert m["ranks"][node] == 1 and m["post"] == "gunner" and d["pool"] == 1000 - cost
-            assert (await act(do="crew_post", id=m["id"], post=None))["ok"]
-            assert (await (await client.get("/api/crew")).json())["members"][0]["post"] is None
+            assert node in d["sidekicks"][0]["nodes"] and d["crew"][0]["rank"] == 2 and d["crew"][0]["ship"] is None
+            assert d["pool"] == 5000 - cost - CREW.RANK_COST
         finally:
             await client.close()
     run(go())

@@ -1,378 +1,465 @@
-"""👥 Crew: NPCs you hire who fight beside you on foot and man a post on your ship.
+"""👥 Crew: a sidekick who fights beside you on foot, and specialists who serve aboard your ships.
 
 - Crew XP: whenever you earn SP, LP or PP, XP_SHARE of it *extra* goes into one crew XP pool (it never comes out of
-  your own points). Spend the pool on whichever crew member you like.
-- On foot a crew member is a weaker copy of you: your stats times their share (SHARE_BASE, plus their level and
-  their training on the crew board), with your abilities. They fill empty party slots: real players always come
-  first, and when there are more crew than slots the highest-level crew go.
-- On your ship each crew member can hold one post (one crew member per post). A post's ranks add License-board-style
-  perks (see POSTS), and the crew member's level makes every bonus a little stronger.
-- Crew never die: they're in the escape pod when your ship goes, and down-but-alive when a fight on foot is lost.
+  your own points). Spend it on your sidekicks' skill boards and your ship crew's ranks.
+- 🧑‍🤝‍🧑 Sidekicks: combat allies on foot. Each one has a class and the same 🧠 Skill board you do, but can only
+  unlock nodes in that class's region, and gets HALF of every stat (class growth with your level, and node stats).
+  They get the real abilities, so a Medic sidekick heals and a Vanguard tanks. Keep a few and bring ONE: they take
+  an empty party slot (real players always come first).
+- 🛸 Ship crew: specialists (pilot, gunner, shield tech, ...) assigned to a ship. Each hull has crew slots by size
+  (a frigate 1, a titan 10). Their role gives License-board-style perks per rank (1-10), only while that ship is
+  your active one; two of the same role on one ship stack with diminishing returns.
+- Crew never die and are never lost: a destroyed ship's crew walk off the escape pods and wait to be reassigned.
+- You don't hire crew for credits: they join from events (survivors you carry out of derelicts, settlements you
+  save, haulers you defend, Xeno colonies you clear) and from stories.
 
-Everything is saved in c.flags["crew"]: {"xp": pool, "next": id counter, "members": [member, ...]}, where a member
-is {"id", "name", "look", "post", "spent", "ranks": {node: rank}}.
+Saved in c.flags["crew"]: {"xp", "next", "v": 2, "sidekicks": [sk], "active": sidekick id | None,
+"ship": [member]}. A sidekick is {"id", "name", "look", "cls", "nodes": [skill board node ids]}; a ship crew member
+is {"id", "name", "look", "role", "rank", "ship": ship crew-id | None}.
 """
 import random
 
 XP_SHARE = 0.2  # crew XP earned on top of every SP, LP and PP you earn
-MAX_CREW = 6  # your roster: on duty and on the bench
-ON_DUTY = 3  # crew on duty fight on foot and man ship posts (a full party on foot is you plus three)
-HIRE_COST = (2_000, 15_000, 60_000, 100_000, 150_000, 200_000)  # to hire with 0-5 crew (the first joins free in the story)
-MAX_LANES = 3  # each crew member trains at most this many Crew board branches: specialists, not all-rounders
-RETRAIN_REFUND = 0.75  # retraining wipes their board and gives back this share of the crew XP spent on it
-MAX_RANK = 5
-RANK_COST = 100  # rank n costs RANK_COST * n crew XP (100, 200, 300, 400, 500)
-XP_PER_LEVEL = 500  # a crew member's level: 1 + crew XP spent on them / this
-MAX_LEVEL = 20
-LEVEL_BOOST = 0.04  # every level after 1 makes their post bonuses 4% stronger
-SHARE_BASE = 0.3  # on foot: a fresh crew member has 30% of your HP, ATK, TECH and DEF
-SHARE_PER_LEVEL = 0.01
-THREAT = 0.15  # each crew member in a fight on foot makes the enemy group 15% bigger
+THREAT = 0.35  # a sidekick in a fight on foot makes the enemy group this much bigger
 
-# The crew board on foot: node -> (name, emoji, what a rank gives). share_* raise their share of your stats; the
-# rest are flat points added on top.
-FOOT = {
-    "vitality": ("Vitality", "❤️", {"share_hp": 0.04}),
-    "drills": ("Weapon drills", "⚔️", {"share_atk": 0.03}),
-    "guard": ("Guard training", "🛡️", {"share_def": 0.04}),
-    "reflexes": ("Reflexes", "💨", {"spd": 1, "eva": 2}),
-    "precision": ("Precision", "🎯", {"crit": 2, "acc": 2}),
-}
-# Ship posts: post -> (name, emoji, License board perks a rank gives, what it's for).
-POSTS = {
-    "gunner": ("Gunner", "🔫", {"weapon_dmg": 0.02, "ship_acc": 1}, "weapon damage and accuracy"),
-    "engineer": ("Engineer", "🔧", {"armor_pct": 0.02, "shield_pct": 0.02, "ship_cap": 3},
-                 "armor, shields and capacitor"),
-    "pilot": ("Pilot", "🧭", {"ship_eva": 1, "camp_dodge": 0.02, "warp_speed": 0.02},
-              "evasion, slipping gate camps and warp speed"),
+# 🧑‍🤝‍🧑 sidekicks
+MAX_SIDEKICKS = 4  # you keep this many and bring one
+HALF = 0.5  # sidekicks get this share of a pilot's body stats (and of every node's % stats)
+BODY = ("hp", "str", "mag", "def", "spd")
+NODE_COST = 1.0  # crew XP per SP of a node's normal price
+
+# 🛸 ship crew
+MAX_SHIP_CREW = 24
+MAX_RANK = 10
+RANK_COST = 150  # rank n -> n+1 costs RANK_COST * n crew XP
+STACK = (1.0, 0.6, 0.35, 0.2)  # the 1st, 2nd, 3rd, 4th+ crew of the same role on one ship
+SLOTS_BY_SIZE = {1: 1, 2: 3, 3: 4, 4: 6, 5: 10}
+ROLES = {  # role -> (name, emoji, perks per rank, what it's for)
+    "pilot": ("Pilot", "🧭", {"ship_eva": 1, "camp_dodge": 0.02, "warp_speed": 0.02}, "evasion, gate-camp dodging, warp speed"),
+    "gunner": ("Gunner", "🔫", {"weapon_dmg": 0.02}, "weapon damage"),
+    "shield_tech": ("Shield tech", "🛡️", {"shield_pct": 0.025}, "shield HP"),
+    "armor_mech": ("Armor mech", "🔩", {"armor_pct": 0.025}, "armor HP"),
+    "engineer": ("Engineer", "⚡", {"ship_cap": 4}, "capacitor"),
+    "tactical": ("Tactical officer", "🎯", {"ship_acc": 1, "ship_crit": 1}, "accuracy and crits"),
     "scanner": ("Scanner", "📡", {"scan_strength": 0.03}, "scan strength (signatures, relics)"),
-    "quartermaster": ("Quartermaster", "⛏️", {"mining_yield": 0.03, "cargo_bonus": 0.03}, "mining yield and cargo space"),
+    "quartermaster": ("Quartermaster", "⛏️", {"mining_yield": 0.03, "cargo_bonus": 0.03}, "mining yield and cargo"),
 }
-# 👥 The Crew board (tools/gen_crewboard.py): one shared layout, ranks per crew member. Each branch is a skill, its
-# advanced skill and a capstone; a node opens once the node before it has a rank.
-from .data import DATA_DIR  # noqa: E402
-from .skilltree import SkillTree  # noqa: E402
-import json as _json  # noqa: E402
-
-CREW_TREE = SkillTree(_json.loads((DATA_DIR / "crew_board.json").read_text(encoding="utf-8")))
-ROOT = "crew_root"
-NODES = {nid: (n["name"], CREW_TREE.regions[n["region"]]["emoji"], n.get("passive", {}))
-         for nid, n in CREW_TREE.nodes.items() if nid != ROOT}
-POST_CAP_RANKS = 3  # a post's capstone counts as this many ranks of the post
 
 FIRST = ("Ada", "Bram", "Cass", "Dov", "Esk", "Fen", "Gil", "Hale", "Ines", "Jory", "Kael", "Lio", "Mara", "Nox",
-         "Odo", "Pell", "Quill", "Rhea", "Sol", "Tamsin", "Ulla", "Vex", "Wynn", "Yara", "Zed")
+         "Oren", "Pell", "Quin", "Rhea", "Sabe", "Tam", "Uli", "Vey", "Wren", "Yara", "Zed")
 LAST = ("Ashby", "Brask", "Corr", "Dunmore", "Emberly", "Fask", "Gorran", "Holt", "Iver", "Jarrow", "Kade", "Lusk",
-        "Marsh", "Nyle", "Orrin", "Pike", "Rook", "Sable", "Thorne", "Vance", "Wick", "Yorke")
-LOOKS = ([255, 150, 80], [140, 230, 140], [230, 120, 230], [250, 220, 90], [120, 220, 220])
+        "Marsh", "Nale", "Orrin", "Pike", "Quell", "Rook", "Stave", "Tarrow", "Vance", "Wick")
+LOOKS = ([255, 150, 80], [140, 230, 140], [230, 120, 230], [250, 220, 90], [120, 220, 220], [150, 170, 255])
+COMPLEMENT = {  # Hands on Deck's volunteer covers what your class lacks
+    "vanguard": "medic", "warden": "gunner", "medic": "vanguard", "gunner": "warden", "hacker": "vanguard",
+    "engineer": "medic", "psion": "warden", "shade": "medic"}
+QUEST = "crew"  # the 👥 Hands on Deck story: your first sidekick and ship crew join in it
 
 
-# ---------------------------------------------------------------- the roster
+# ---------------------------------------------------------------- saved data
 def data(c) -> dict:
     d = c.flags.setdefault("crew", {})
     d.setdefault("xp", 0)
     d.setdefault("next", 1)
-    d.setdefault("members", [])
+    if d.get("v") != 2:
+        _migrate(d)
     return d
 
 
-def members(c) -> list[dict]:
-    return list((getattr(c, "flags", None) or {}).get("crew", {}).get("members", []))
+def _migrate(d: dict) -> None:
+    """Old crew (one crew member did both: fought on foot from a Crew board and held a ship post) become ship crew
+    in the role of their post, and every crew XP spent on them comes back to the pool."""
+    old = d.pop("members", [])
+    d.setdefault("sidekicks", [])
+    d.setdefault("active", None)
+    ship = d.setdefault("ship", [])
+    for m in old:
+        d["xp"] = d.get("xp", 0) + int(m.get("spent", 0))
+        post = m.get("post")
+        role = {"engineer": "armor_mech"}.get(post, post) if post in ("gunner", "engineer", "pilot", "scanner",
+                                                                        "quartermaster") else "gunner"
+        ship.append({"id": m["id"], "name": m["name"], "look": m.get("look") or LOOKS[0], "role": role, "rank": 1,
+                     "ship": None})
+        d["next"] = max(d.get("next", 1), int(m["id"]) + 1)
+    d["v"] = 2
 
 
-def find(c, crew_id) -> dict | None:
-    return next((m for m in members(c) if str(m["id"]) == str(crew_id)), None)
+def _crew(c) -> dict:
+    """data(c) without creating anything on a character who has never had crew."""
+    flags = getattr(c, "flags", None) or {}
+    return data(c) if "crew" in flags else {"xp": 0, "sidekicks": [], "ship": [], "active": None}
 
 
-def level(m: dict) -> int:
-    return min(MAX_LEVEL, 1 + m.get("spent", 0) // XP_PER_LEVEL)
+def sidekicks(c) -> list[dict]:
+    return list(_crew(c).get("sidekicks", []))
 
 
-def next_level_in(m: dict) -> int | None:
-    """Crew XP still to spend on them for their next level (None at the top)."""
-    if level(m) >= MAX_LEVEL:
-        return None
-    return XP_PER_LEVEL - m.get("spent", 0) % XP_PER_LEVEL
+def ship_crew(c) -> list[dict]:
+    return list(_crew(c).get("ship", []))
 
 
-def rank(m: dict, node: str) -> int:
-    return int(m.get("ranks", {}).get(node, 0))
+def has_any(c) -> bool:
+    return bool(sidekicks(c) or ship_crew(c))
 
 
-QUEST = "crew"  # the 👥 Hands on Deck story: your first crew member joins in it, and finishing it lets you hire
+def find_sidekick(c, sid) -> dict | None:
+    return next((s for s in sidekicks(c) if str(s["id"]) == str(sid)), None)
 
 
-def can_hire(c) -> bool:
-    return bool(c.flags.get("crew_charter"))
+def find_crew(c, cid) -> dict | None:
+    return next((m for m in ship_crew(c) if str(m["id"]) == str(cid)), None)
 
 
-def hire_cost(c) -> int | None:
-    n = len(members(c))
-    return HIRE_COST[n] if n < MAX_CREW else None
+def pool(c) -> int:
+    return int(_crew(c).get("xp", 0))
 
 
-def hire(c, rng: random.Random | None = None) -> tuple[bool, str]:
-    cost = hire_cost(c)
-    if cost is None:
-        return False, f"Your crew is full ({MAX_CREW})."
-    if not can_hire(c):
-        return False, ("Finish the 👥 **Hands on Deck** story first (Hollis Brandt, Port Calder): the hiring hall "
-                       "has to vouch for you.")
-    if not c.docked:
-        return False, "Dock at a station to hire crew."
-    if c.gold < cost:
-        return False, f"Hiring costs **{cost:,} Cr**; you have {c.gold:,}."
-    c.gold -= cost
-    ok, msg = join(c, rng)
-    return ok, msg.replace("signs on", f"signs on for {cost:,} Cr")
-
-
-def join(c, rng: random.Random | None = None) -> tuple[bool, str]:
-    """Someone joins your crew, free (a quest reward). False if the crew is full."""
-    rng = rng or random.Random()
-    if len(members(c)) >= MAX_CREW:
-        return False, f"Your crew is already full ({MAX_CREW}), so they wish you well and stay on the docks."
-    d = data(c)
-    taken = {m["name"] for m in d["members"]}
-    name = next(n for n in (f"{rng.choice(FIRST)} {rng.choice(LAST)}" for _ in range(50)) if n not in taken)
-    used = [m.get("look") for m in d["members"]]
-    look = rng.choice([x for x in LOOKS if x not in used] or LOOKS)
-    m = {"id": d["next"], "name": name, "look": look, "post": None, "spent": 0, "ranks": {},
-         "duty": len(duty(c)) < ON_DUTY}
-    d["next"] += 1
-    d["members"].append(m)
-    where = ("They'll fight beside you on foot; give them a 🚀 ship post" if m["duty"] else
-             f"Your {ON_DUTY} duty slots are full, so they start on the 🪑 bench: swap them in from the Crew screen")
-    return True, f"👥 **{name}** signs on. {where}, and train them with crew XP (up to {MAX_LANES} branches)."
-
-
-def dismiss(c, crew_id) -> tuple[bool, str]:
-    m = find(c, crew_id)
-    if not m:
-        return False, "No such crew member."
-    data(c)["members"] = [x for x in members(c) if x["id"] != m["id"]]
-    return True, f"👋 **{m['name']}** leaves your crew. (The crew XP spent on them is gone.)"
-
-
-def rename(c, crew_id, name: str) -> tuple[bool, str]:
-    m = find(c, crew_id)
-    name = " ".join(name.split())[:24]
-    if not m or not name:
-        return False, "Pick a name."
-    m["name"] = name
-    return True, f"Renamed to **{name}**."
-
-
-# ---------------------------------------------------------------- crew XP
 def earn(c, points: float) -> int:
-    """Crew XP for points you just earned (SP, LP or PP). Returns what was added. Nothing until you have crew, so
-    the pool doesn't pile up before you hire anyone."""
-    if points <= 0 or not members(c):
+    """Crew XP for points you just earned (SP, LP or PP). Returns what was added. Nothing until someone has joined
+    you, so the pool doesn't pile up before then."""
+    if points <= 0 or not has_any(c):
         return 0
     xp = int(round(points * XP_SHARE))
     data(c)["xp"] += xp
     return xp
 
 
-def pool(c) -> int:
-    return int((getattr(c, "flags", None) or {}).get("crew", {}).get("xp", 0))
+def _name(d: dict, rng: random.Random) -> str:
+    taken = {m["name"] for m in d.get("sidekicks", []) + d.get("ship", [])}
+    return next((n for n in (f"{rng.choice(FIRST)} {rng.choice(LAST)}" for _ in range(60)) if n not in taken),
+                f"{rng.choice(FIRST)} {rng.choice(LAST)}")
 
 
-def ranks_of(node: str) -> int:
-    return CREW_TREE.nodes[node].get("ranks", 1)
+# ---------------------------------------------------------------- 🧑‍🤝‍🧑 sidekicks
+def _tree():
+    from .character import TREE  # imported here: character imports professions, which imports this module
+    return TREE
 
 
-def lane(node: str) -> str:
-    """The Crew board branch (region) a node is in."""
-    return CREW_TREE.nodes[node]["region"]
+def region_nodes(cls: str) -> list[str]:
+    return [n for n, v in _tree().nodes.items() if v.get("region") == cls]
 
 
-def lanes(m: dict) -> list[str]:
-    """Branches this crew member trains (at most MAX_LANES), in board order."""
-    have = {lane(n) for n, r in m.get("ranks", {}).items() if r > 0 and n in NODES}
-    return [r for r in CREW_TREE.regions if r in have]
+def keystone(cls: str) -> str:
+    from .data import CLASSES
+    return CLASSES[cls]["keystone"]
 
 
-def lane_name(region: str) -> str:
-    r = CREW_TREE.regions[region]
-    return f"{r['emoji']} {r['name']}"
+def recruit_sidekick(c, cls: str | None = None, name: str | None = None, rng: random.Random | None = None,
+                     why: str = "") -> tuple[bool, str]:
+    """Someone joins you as a sidekick (free). cls None: a random class."""
+    from .data import CLASSES
+    rng = rng or random.Random()
+    d = data(c)
+    if len(d["sidekicks"]) >= MAX_SIDEKICKS:
+        return False, f"You already keep {MAX_SIDEKICKS} sidekicks, so they wish you luck and go their own way."
+    cls = cls if cls in CLASSES else rng.choice(sorted(CLASSES))
+    name = name or _name(d, rng)
+    used = [s.get("look") for s in d["sidekicks"]]
+    sk = {"id": d["next"], "name": name, "look": rng.choice([x for x in LOOKS if x not in used] or LOOKS),
+          "cls": cls, "nodes": [keystone(cls)]}
+    d["next"] += 1
+    d["sidekicks"].append(sk)
+    if d.get("active") is None:
+        d["active"] = sk["id"]
+    return True, (f"🧑‍🤝‍🧑 **{name}** ({CLASSES[cls]['name']}) joins you as a **sidekick**{why}. "
+                  "They fight beside you on foot: train them on the 👥 Crew screen.")
 
 
-def on_duty(m: dict) -> bool:
-    return m.get("duty", True)
+def active_sidekick(c) -> dict | None:
+    d = _crew(c)
+    return next((s for s in d.get("sidekicks", []) if s["id"] == d.get("active")), None)
 
 
-def duty(c) -> list[dict]:
-    """Crew on duty: they fight on foot and man ship posts."""
-    return [m for m in members(c) if on_duty(m)]
+def set_active(c, sid) -> tuple[bool, str]:
+    if sid in (None, "", "none"):
+        data(c)["active"] = None
+        return True, "No sidekick comes along now."
+    sk = find_sidekick(c, sid)
+    if not sk:
+        return False, "No such sidekick."
+    if c.game or getattr(c, "flags", {}).get("exp"):
+        return False, "Finish what you're doing on foot first."
+    data(c)["active"] = sk["id"]
+    return True, f"🧑‍🤝‍🧑 **{sk['name']}** comes along now."
 
 
-def owned(m: dict) -> set[str]:
-    """Crew board nodes this crew member has at least one rank in (and the start)."""
-    return {ROOT} | {n for n, r in m.get("ranks", {}).items() if r > 0 and n in CREW_TREE.nodes}
+def open_nodes(sk: dict) -> list[str]:
+    """Their class region's nodes they can unlock next (linked to one they have)."""
+    tree, have = _tree(), set(sk["nodes"])
+    return [n for n in region_nodes(sk["cls"]) if n not in have and tree.links[n] & have]
 
 
-def open_nodes(m: dict) -> list[str]:
-    """Nodes this crew member can train next: ranks left, and the node before it trained."""
-    have, ln = owned(m), lanes(m)
-    full = len(ln) >= MAX_LANES
-    return [n for n in NODES if rank(m, n) < ranks_of(n)
-            and (n in have or CREW_TREE.links[n] & have and CREW_TREE.nodes[n].get("parent") in have)
-            and not (full and lane(n) not in ln)]
+def node_cost(node: str) -> int:
+    return int(round(_tree().cost(node) * NODE_COST))
 
 
-def train_cost(m: dict, node: str) -> int | None:
-    if node not in NODES:
-        return None
-    r = rank(m, node)
-    return None if r >= ranks_of(node) else CREW_TREE.nodes[node]["rank_cost"][r]
-
-
-def train(c, crew_id, node: str) -> tuple[bool, str]:
-    m = find(c, crew_id)
-    if not m or node not in NODES:
-        return False, "Pick a crew member and a skill."
-    cost = train_cost(m, node)
-    if cost is None:
-        return False, f"{NODES[node][0]} is maxed out."
-    ln = lanes(m)
-    if len(ln) >= MAX_LANES and lane(node) not in ln:
-        return False, (f"**{m['name']}** already trains {MAX_LANES} branches ({', '.join(lane_name(r) for r in ln)}). "
-                       "Retrain them to pick different ones, or train another crew member for that.")
-    if node not in open_nodes(m):
-        before_it = CREW_TREE.nodes[CREW_TREE.nodes[node]["parent"]]["name"]
-        return False, f"Train **{before_it}** first: {NODES[node][0]} branches off it."
+def unlock(c, sid, node: str) -> tuple[bool, str]:
+    sk = find_sidekick(c, sid)
+    if not sk:
+        return False, "No such sidekick."
+    tree = _tree()
+    if node not in tree.nodes or tree.nodes[node].get("region") != sk["cls"]:
+        return False, f"**{sk['name']}** can only learn their own class's part of the board."
+    if node in sk["nodes"]:
+        return False, "They already have that."
+    if node not in open_nodes(sk):
+        return False, "That isn't connected to anything they've learned yet."
+    cost = node_cost(node)
     d = data(c)
     if d["xp"] < cost:
         return False, f"That costs **{cost:,} crew XP**; you have {d['xp']:,}."
-    before = level(m)
     d["xp"] -= cost
-    m.setdefault("ranks", {})[node] = rank(m, node) + 1
-    m["spent"] = m.get("spent", 0) + cost
-    up = f" They're now **level {level(m)}**!" if level(m) > before else ""
-    return True, f"✅ **{m['name']}**: {NODES[node][1]} {NODES[node][0]} rank {rank(m, node)} ({cost:,} crew XP).{up}"
+    sk["nodes"].append(node)
+    return True, f"✅ **{sk['name']}** learns **{tree.nodes[node]['name']}** ({tree.describe(node)}) for {cost:,} crew XP."
 
 
-def retrain(c, crew_id) -> tuple[bool, str]:
-    """Wipe a crew member's Crew board: RETRAIN_REFUND of the crew XP spent on it goes back into the pool (their
-    level drops to match what's still invested)."""
-    m = find(c, crew_id)
-    if not m:
-        return False, "No such crew member."
+def sidekick_spent(sk: dict) -> int:
+    return sum(node_cost(n) for n in sk["nodes"] if n != keystone(sk["cls"]))
+
+
+def retrain(c, sid) -> tuple[bool, str]:
+    """Wipe a sidekick's board back to their class license; every crew XP spent comes back."""
+    sk = find_sidekick(c, sid)
+    if not sk:
+        return False, "No such sidekick."
     if not c.docked:
-        return False, "Dock at a station to retrain crew."
-    spent = sum(sum(CREW_TREE.nodes[n]["rank_cost"][:r]) for n, r in m.get("ranks", {}).items() if n in NODES)
-    if not spent:
-        return False, f"**{m['name']}** hasn't trained anything yet."
-    back = int(spent * RETRAIN_REFUND)
-    m["ranks"] = {}
-    m["spent"] = max(0, m.get("spent", 0) - spent)
+        return False, "Dock at a station to retrain."
+    back = sidekick_spent(sk)
+    if not back:
+        return False, f"**{sk['name']}** hasn't learned anything yet."
+    sk["nodes"] = [keystone(sk["cls"])]
     data(c)["xp"] += back
-    return True, (f"🔄 **{m['name']}** forgets their training: **{back:,} crew XP** back in the pool "
-                  f"({spent - back:,} lost). Pick up to {MAX_LANES} new branches.")
+    return True, f"🔄 **{sk['name']}** starts over: **{back:,} crew XP** back in the pool."
 
 
-def set_duty(c, crew_id, on: bool) -> tuple[bool, str]:
-    m = find(c, crew_id)
-    if not m:
-        return False, "No such crew member."
-    if on and not on_duty(m):
-        if len(duty(c)) >= ON_DUTY:
-            return False, f"You already have {ON_DUTY} crew on duty: bench one of them first."
-        m["duty"] = True
-        return True, f"🟢 **{m['name']}** is on duty: they fight beside you and can man a ship post."
-    if not on and on_duty(m):
-        m["duty"], left = False, m.get("post")
-        m["post"] = None
-        return True, (f"🪑 **{m['name']}** is on the bench" + (f" and leaves the {POSTS[left][0]} post." if left else "."))
-    return True, f"**{m['name']}** is already {'on duty' if on else 'on the bench'}."
+def dismiss_sidekick(c, sid) -> tuple[bool, str]:
+    sk = find_sidekick(c, sid)
+    if not sk:
+        return False, "No such sidekick."
+    d = data(c)
+    back = sidekick_spent(sk)
+    d["sidekicks"] = [s for s in d["sidekicks"] if s["id"] != sk["id"]]
+    d["xp"] += back
+    if d.get("active") == sk["id"]:
+        d["active"] = d["sidekicks"][0]["id"] if d["sidekicks"] else None
+    return True, f"👋 **{sk['name']}** goes their own way ({back:,} crew XP back in the pool)."
 
 
-def set_post(c, crew_id, post: str | None) -> tuple[bool, str]:
-    m = find(c, crew_id)
-    if not m:
-        return False, "No such crew member."
-    if post and post not in POSTS:
-        return False, "No such post."
-    if post and not on_duty(m):
-        return False, f"**{m['name']}** is on the bench: put them on duty first."
-    note = ""
-    if post:
-        for other in members(c):
-            if other["id"] != m["id"] and other.get("post") == post:
-                other["post"] = None
-                note = f" ({other['name']} steps down from it.)"
-    m["post"] = post
-    if not post:
-        return True, f"**{m['name']}** has no ship post now."
-    return True, f"{POSTS[post][1]} **{m['name']}** is your ship's **{POSTS[post][0]}**.{note}"
+def sidekick_stats(owner, sk: dict) -> dict:
+    """Their stats on foot: HALF of what a pilot of their class at your level would have from base, level growth
+    and their nodes (HP, ATK, TECH, DEF, SPD); % stats keep the class base and get half of the nodes'. No gear."""
+    from .character import BASE_PCT, STATS
+    from .data import CLASSES
+    tree, info = _tree(), CLASSES[sk["cls"]]
+    s = {k: info["base"].get(k, BASE_PCT.get(k, 0)) for k in STATS}
+    for k, v in info.get("growth", {}).items():
+        s[k] += v * (owner.level - 1)
+    for n in sk["nodes"]:
+        for k, v in tree.nodes[n].get("stats", {}).items():
+            s[k] += v if k in BODY else HALF * v
+    s = {k: round(v * HALF if k in BODY else v) for k, v in s.items()}
+    s["hp"], s["spd"] = max(1, s["hp"]), max(0, s["spd"])
+    return s
 
 
-# ---------------------------------------------------------------- what crew give
-def post_bonus(m: dict) -> dict[str, float]:
-    """The License-board perks this crew member gives from their post (empty with no post)."""
-    post = m.get("post")
-    if post not in POSTS:
-        return {}
-    b = f"post_{post}"
-    r = rank(m, b) + rank(m, f"{b}_2") + POST_CAP_RANKS * rank(m, f"{b}_cap")
-    boost = 1 + LEVEL_BOOST * (level(m) - 1)
-    base = 0.5 if r == 0 else r  # an untrained crew member at a post still helps a little
-    return {k: v * base * boost for k, v in POSTS[post][2].items()}
-
-
-def perk(c, key: str) -> float:
-    """Crew post bonuses for one License-board perk key (added to professions.perk)."""
-    return sum(post_bonus(m).get(key, 0) for m in duty(c))
-
-
-def foot_stats(owner_stats: dict, m: dict) -> dict:
-    """A crew member's stats on foot: a share of yours, plus their crew board."""
-    lv = level(m) - 1
-    bonus = {}
-    for node, (_, _, per) in NODES.items():  # foot branches carry the passives (post nodes have none)
-        for k, v in per.items():
-            bonus[k] = bonus.get(k, 0) + v * rank(m, node)
-    base = SHARE_BASE + SHARE_PER_LEVEL * lv
-    share = {"hp": base + bonus.get("share_hp", 0), "str": base + bonus.get("share_atk", 0),
-             "mag": base + bonus.get("share_atk", 0), "def": base + bonus.get("share_def", 0)}
-    out = dict(owner_stats)
-    for st, k in share.items():
-        out[st] = max(1, round(owner_stats.get(st, 0) * k))
-    out["spd"] = max(1, owner_stats.get("spd", 5) - 2 + bonus.get("spd", 0))  # a step slower than you
-    for st in ("eva", "crit", "acc"):
-        out[st] = owner_stats.get(st, 0) + bonus.get(st, 0)
+def sidekick_passives(sk: dict) -> dict[str, float]:
+    """Their nodes' passives: numbers at half strength, on/off switches (1) as they are."""
+    out: dict[str, float] = {}
+    for n in sk["nodes"]:
+        for k, v in _tree().nodes[n].get("passive", {}).items():
+            out[k] = out.get(k, 0) + (v if v == 1 else v * HALF)
     return out
 
 
-def fighter(owner, m: dict):
+def sidekick_abilities(sk: dict) -> list[str]:
+    return sorted({a for n in sk["nodes"] for a in _tree().node_abilities(n)})
+
+
+def fighter(owner, sk: dict):
     from .combat import Fighter
-    sprite = dict(owner.class_info.get("sprite", {}))  # drawn like you, in their own colours
-    sprite["color"] = list(m.get("look") or LOOKS[0])
-    return Fighter(m["name"], "players", foot_stats(owner.stats(), m), owner.abilities(), dict(owner.passives()),
-                   sprite=sprite, attack_stat=owner.class_info.get("attack_stat", "str"))
+    from .data import CLASSES
+    info = CLASSES[sk["cls"]]
+    sprite = dict(info.get("sprite", {}))
+    sprite["color"] = list(sk.get("look") or LOOKS[0])
+    return Fighter(sk["name"], "players", sidekick_stats(owner, sk), sidekick_abilities(sk), sidekick_passives(sk),
+                   sprite=sprite, attack_stat=info.get("attack_stat", "str"))
 
 
 def fill(chars: list, slots: int) -> list:
-    """Crew fighters for the empty slots of a fight on foot: everyone's crew, highest level first."""
+    """Sidekick fighters for the empty slots of a fight on foot: each pilot's active sidekick (one each), the
+    strongest first, up to the free slots."""
     if slots <= 0:
         return []
-    pool_ = [(level(m), m.get("spent", 0), c, m) for c in chars for m in duty(c)]
-    pool_.sort(key=lambda t: (-t[0], -t[1]))
-    return [fighter(c, m) for _, _, c, m in pool_[:slots]]
+    picks = [(len(sk["nodes"]), c, sk) for c in chars if (sk := active_sidekick(c))]
+    picks.sort(key=lambda t: -t[0])
+    return [fighter(c, sk) for _, c, sk in picks[:slots]]
 
 
 def boost(crew_fighters: list) -> float:
-    """How much bigger the enemy group gets for these crew fighters."""
+    """How much bigger the enemy group gets for these sidekicks."""
     return 1 + THREAT * len(crew_fighters)
 
 
-def describe(m: dict) -> str:
-    """One line: level, post, foot training."""
-    post = m.get("post")
-    if not on_duty(m):
-        p = "🪑 on the bench"
-    else:
-        p = f"{POSTS[post][1]} {POSTS[post][0]} (rank {rank(m, 'post_' + post)})" if post else "no ship post"
-    ln = lanes(m)
-    return f"Level {level(m)} · {p} · {len(ln)}/{MAX_LANES} branches" + (f" ({', '.join(CREW_TREE.regions[r]['name'] for r in ln)})" if ln else "")
+# ---------------------------------------------------------------- 🛸 ship crew
+def recruit_crew(c, role: str | None = None, name: str | None = None, rng: random.Random | None = None,
+                 why: str = "", rank: int = 1) -> tuple[bool, str]:
+    """A specialist joins your ship crew (free). They go aboard your active ship if it has a free crew slot."""
+    rng = rng or random.Random()
+    d = data(c)
+    if len(d["ship"]) >= MAX_SHIP_CREW:
+        return False, f"You already have {MAX_SHIP_CREW} ship crew, so they find another berth."
+    role = role if role in ROLES else rng.choice(sorted(ROLES))
+    name = name or _name(d, rng)
+    m = {"id": d["next"], "name": name, "look": rng.choice(LOOKS), "role": role, "rank": max(1, min(MAX_RANK, rank)),
+         "ship": None}
+    d["next"] += 1
+    d["ship"].append(m)
+    aboard = ""
+    from . import universe as U
+    ship = U.active_ship(c)
+    if ship and len(aboard_of(c, ship)) < slots(ship):
+        m["ship"] = ship_id(c, ship)
+        aboard = f" They take a berth on the **{ship['name']}**."
+    r = ROLES[role]
+    return True, (f"{r[1]} **{name}** signs on as your **{r[0]}**{why}.{aboard} Assign them on the 👥 Crew screen.")
+
+
+def ship_id(c, ship: dict) -> int:
+    """A ship's crew id (kept on the ship, so crew stay with it however the hangar is reordered)."""
+    if "cid" not in ship:
+        ship["cid"] = c.flags["ship_cid"] = int(c.flags.get("ship_cid", 0)) + 1
+    return ship["cid"]
+
+
+def slots(ship: dict | None) -> int:
+    from .data import HULLS
+    if not ship:
+        return 0
+    h = HULLS.get(ship["hull"], {})
+    return h.get("crew_slots") or SLOTS_BY_SIZE.get(h.get("size") or 1, 1)
+
+
+def aboard_of(c, ship: dict | None) -> list[dict]:
+    if not ship or "cid" not in ship:
+        return []
+    return [m for m in ship_crew(c) if m.get("ship") == ship["cid"]]
+
+
+def assign(c, cid, ship_index) -> tuple[bool, str]:
+    """Put a ship crew member aboard one of your ships (an index into c.ships), or ashore (None)."""
+    m = find_crew(c, cid)
+    if not m:
+        return False, "No such crew member."
+    if ship_index in (None, "", "none"):
+        m["ship"] = None
+        return True, f"**{m['name']}** waits ashore."
+    try:
+        ship = c.ships[int(ship_index)]
+    except (ValueError, IndexError, TypeError):
+        return False, "No such ship."
+    sid = ship_id(c, ship)
+    if m.get("ship") == sid:
+        return True, f"**{m['name']}** is already aboard the {ship['name']}."
+    if len(aboard_of(c, ship)) >= slots(ship):
+        return False, f"The **{ship['name']}** has no free crew slot ({slots(ship)})."
+    m["ship"] = sid
+    return True, f"{ROLES[m['role']][1]} **{m['name']}** goes aboard the **{ship['name']}**."
+
+
+def tidy(c) -> None:
+    """Crew whose ship is gone (destroyed, sold) wait ashore."""
+    have = {s.get("cid") for s in getattr(c, "ships", []) if s.get("cid")}
+    for m in _crew(c).get("ship", []):
+        if m.get("ship") is not None and m["ship"] not in have:
+            m["ship"] = None
+
+
+def rank_cost(m: dict) -> int | None:
+    return None if m["rank"] >= MAX_RANK else RANK_COST * m["rank"]
+
+
+def train(c, cid) -> tuple[bool, str]:
+    m = find_crew(c, cid)
+    if not m:
+        return False, "No such crew member."
+    cost = rank_cost(m)
+    if cost is None:
+        return False, f"**{m['name']}** is at the top rank."
+    d = data(c)
+    if d["xp"] < cost:
+        return False, f"That costs **{cost:,} crew XP**; you have {d['xp']:,}."
+    d["xp"] -= cost
+    m["rank"] += 1
+    return True, f"✅ **{m['name']}** is now a rank {m['rank']} {ROLES[m['role']][0]} ({cost:,} crew XP)."
+
+
+def dismiss_crew(c, cid) -> tuple[bool, str]:
+    m = find_crew(c, cid)
+    if not m:
+        return False, "No such crew member."
+    d = data(c)
+    back = sum(RANK_COST * r for r in range(1, m["rank"]))
+    d["ship"] = [x for x in d["ship"] if x["id"] != m["id"]]
+    d["xp"] += back
+    return True, f"👋 **{m['name']}** leaves your crew ({back:,} crew XP back in the pool)."
+
+
+def crew_bonus(c, ship: dict | None = None) -> dict[str, float]:
+    """The perks a ship's crew give (default: your active ship). Same-role crew stack with diminishing returns."""
+    from . import universe as U
+    ship = ship or U.active_ship(c)
+    out: dict[str, float] = {}
+    seen: dict[str, int] = {}
+    for m in sorted(aboard_of(c, ship), key=lambda m: -m["rank"]):
+        n = seen[m["role"]] = seen.get(m["role"], 0) + 1
+        mult = STACK[min(n, len(STACK)) - 1] * m["rank"]
+        for k, v in ROLES[m["role"]][2].items():
+            out[k] = out.get(k, 0) + v * mult
+    return out
+
+
+def perk(c, key: str) -> float:
+    """Your active ship's crew bonus for one License-board perk key (added to professions.perk)."""
+    if not ship_crew(c):
+        return 0.0
+    ship = None
+    ships, i = getattr(c, "ships", None) or [], getattr(c, "active_ship", -1)
+    if 0 <= i < len(ships):
+        ship = ships[i]
+    if not ship or "cid" not in ship:
+        return 0.0
+    return crew_bonus(c, ship).get(key, 0.0)
+
+
+def bonus_text(bonus: dict) -> str:
+    names = {"weapon_dmg": "weapon damage", "ship_acc": "ACC", "ship_crit": "CRIT", "armor_pct": "armor",
+             "shield_pct": "shields", "ship_cap": "capacitor", "ship_eva": "EVA", "camp_dodge": "gate-camp dodge",
+             "warp_speed": "warp speed", "scan_strength": "scan strength", "mining_yield": "mining yield",
+             "cargo_bonus": "cargo"}
+    flat = ("ship_acc", "ship_eva", "ship_cap", "ship_crit")
+    out = []
+    for k, v in bonus.items():
+        out.append(f"{v:+.0f} {names.get(k, k)}" if k in flat else f"{v * 100:+.1f}% {names.get(k, k)}".replace(".0%", "%"))
+    return ", ".join(out) or "nothing yet"
+
+
+# ---------------------------------------------------------------- recruiting from events
+SURVIVOR_ROLES = {  # derelict survivors (expeditions.SURVIVOR_NAMES) -> the specialist they'd make
+    "a wounded engineer": "armor_mech", "two frightened deckhands": "quartermaster", "a stranded pilot": "pilot",
+    "a scavenger with a broken leg": "scanner", "a family of salvagers": "quartermaster",
+    "a ship's medic": "sidekick:medic",  # joins you on foot instead
+}
+DERELICT_JOIN = 0.35  # each survivor you carry out alive may sign on as ship crew (one per run)
+PLANET_JOIN = 0.30  # a settlement you saved may send a fighter with you as a sidekick
+HAULER_JOIN = 0.30  # a hauler crew you defended from pirates may send someone to serve on your ship
+COLONY_JOIN = 0.25  # a survivor from a Xeno colony you cleared may fight beside you
+
+
+def maybe(c, chance: float, kind: str, rng: random.Random | None = None, why: str = "", **kw) -> str:
+    """Roll for someone to join you after an event. Returns a line for the player, or ""."""
+    rng = rng or random.Random()
+    if rng.random() >= chance:
+        return ""
+    ok, msg = (recruit_sidekick if kind == "sidekick" else recruit_crew)(c, rng=rng, why=why, **kw)
+    return msg if ok else ""

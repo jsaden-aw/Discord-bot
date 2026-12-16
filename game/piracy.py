@@ -159,13 +159,17 @@ def play(c, cid: str, choice: str, now: float, rng: random.Random | None = None)
 
 
 def _help(c, x, v, rng):
+    from . import crew as CREW
     who = "hauler" if x["kind"] == "hauler" else "mining crew"
+    role = "quartermaster" if x["kind"] != "hauler" else rng.choice(["pilot", "engineer", "quartermaster"])
+    joined = CREW.maybe(c, CREW.HAULER_JOIN, "crew", rng, why=f", off the {who} you protected", role=role)
+    joined = [joined] if joined else []
     if rng.random() < THREAT_ODDS:
-        return [f"🤝 You fall in beside the {who}. Minutes later a pirate gang drops out of warp and starts "
+        return joined + [f"🤝 You fall in beside the {who}. Minutes later a pirate gang drops out of warp and starts "
                 f"making threats. The captain looks to you.",
                 UK._fight(c, x, "Pirates threatening the " + who, 1, 1.5, False),
                 UK._cash(c, round(v * 0.4), "up front from the grateful captain")] + _standing(c, _holder(x), HELP_STANDING * 2)
-    return [f"🤝 You fly cover for the {who} until they're done. Nobody bothers them.",
+    return joined + [f"🤝 You fly cover for the {who} until they're done. Nobody bothers them.",
             UK._cash(c, round(v * 0.5), "protection fee")] + _standing(c, _holder(x), HELP_STANDING)
 
 
