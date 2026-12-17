@@ -134,6 +134,16 @@ $triggers = @((New-ScheduledTaskTrigger -AtStartup),
 Register-ScheduledTask -TaskName "Nebulizer" -Action $action -Trigger $triggers -Principal $principal `
     -Settings $settings -Force | Out-Null
 Stop-ScheduledTask -TaskName "Nebulizer" -ErrorAction SilentlyContinue
+# Make sure the old bot is really gone: if a copy outlives the task, the restart below is skipped (IgnoreNew) and the
+# old code keeps running. Its web server then 404s on pages added since, while their new files show in the menu.
+Start-Sleep -Seconds 2
+Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine -like "*bot.py*" } |
+    ForEach-Object {
+        Write-Host "==> Stopping an old bot process ($($_.ProcessId))"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+Start-Sleep -Seconds 2
 
 $token = Select-String -Path $envFile -Pattern '^DISCORD_TOKEN=(paste-your-bot-token-here)?\s*$' -Quiet
 if ($token) {
