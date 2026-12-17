@@ -2,6 +2,9 @@
 import io
 import logging
 
+import os
+import re
+
 import discord
 
 log = logging.getLogger(__name__)
@@ -121,11 +124,20 @@ class NavUserSelect(discord.ui.DynamicItem[discord.ui.UserSelect], template=r"ne
         await handler(interaction, str(values[0]))
 
 
-class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=r"neb:(?P<action>[a-z_]+)(?::(?P<arg>[\w.-]+))?"):
+BUTTON_ID = re.compile(r"neb:(?P<action>[a-z_]+)(?::(?P<arg>[\w.:-]+))?")
+STRICT_IDS = bool(os.getenv("NEB_STRICT_IDS"))  # the tests set this: a bad button id fails them
+
+
+class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=BUTTON_ID.pattern):
     def __init__(self, action_name: str, arg: str = "", *, label: str | None = None, emoji: str | None = None,
                  style: discord.ButtonStyle = discord.ButtonStyle.secondary, row: int | None = None,
                  disabled: bool = False):
         custom_id = f"neb:{action_name}" + (f":{arg}" if arg else "")
+        if not BUTTON_ID.fullmatch(custom_id) or len(custom_id) > 100:
+            # Discord would hand this click to nobody and the player would only see "That button has expired".
+            log.error("Button id %r can't be routed back to its action", custom_id)
+            if STRICT_IDS:
+                raise ValueError(f"Button id {custom_id!r} can't be routed back to its action")
         super().__init__(discord.ui.Button(label=label, emoji=emoji, style=style, row=row, disabled=disabled,
                                            custom_id=custom_id))
         self.action_name = action_name

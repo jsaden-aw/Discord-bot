@@ -262,3 +262,27 @@ def test_relic_and_profession_ships_have_something_of_their_own():
     low = perk(c, "salvage_yield")
     prof(c, "salvaging")["level"] = 10
     assert before < low < perk(c, "salvage_yield")
+
+
+def test_fly_there_button_reaches_its_handler():
+    """A story's 🚀 Fly there button carries a station id ("st:…"): Discord must route the click back to the travel
+    action, or the player only sees "That button has expired"."""
+    from cogs import quests as QC, station  # noqa: F401 - registers the travel action
+    from cogs.common import ACTIONS, BUTTON_ID
+    c = pilot(14, ship=True, gold=900_000)
+    dock_at(c, "port_calder")
+    checked = 0
+    for arc in Q.ARCS:
+        fly = Q.fly_target(c, arc)
+        if not fly or Q.locked_reason(c, arc):
+            continue
+        view = QC.arc_screen(c, arc)["view"]
+        ids = [i.item.custom_id for i in view.children if hasattr(i, "item")] + \
+              [i.custom_id for i in view.children if hasattr(i, "custom_id") and not hasattr(i, "item")]
+        fly_ids = [x for x in ids if x and x.startswith("neb:travel:")]
+        assert fly_ids, arc
+        for cid in fly_ids:
+            m = BUTTON_ID.fullmatch(cid)
+            assert m and m["action"] in ACTIONS and m["arg"] == fly[0], cid
+            checked += 1
+    assert checked

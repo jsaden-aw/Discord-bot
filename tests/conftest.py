@@ -1,3 +1,7 @@
+import os
+
+os.environ.setdefault("NEB_STRICT_IDS", "1")  # a button id Discord can't route back fails the tests
+
 import pytest
 
 
