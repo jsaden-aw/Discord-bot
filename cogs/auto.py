@@ -67,7 +67,7 @@ def auto_screen(c, note: str | None = None, kind: str | None = None) -> dict:
             description=f"{n:,} at {STATIONS[st]['name']}"[:100]) for st, i, n in sorted(far, key=lambda x: -x[2])][:25],
             placeholder="Sell goods stored at another station…", row=3))
     items.append(NavButton("hub", label="Back", emoji="⬅️", row=4))
-    return embed_screen("🤖 Auto & daily", "\n".join(body)[:4000], nav_view(*items), note, COLOR)
+    return embed_screen("🤖 AFK & daily", "\n".join(body)[:4000], nav_view(*items), note, COLOR)
 
 
 @action("auto")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nebulizer · Auto & daily</title>
+<title>Nebulizer · AFK & daily</title>
 <style>
   .box { padding: 18px 20px; margin-bottom: 14px; }
   .box h2 { margin: 0 0 6px; font-size: 21px; } .box p { margin: 6px 0; color: #cfd6f5; line-height: 1.55; }
@@ -20,9 +20,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading…</div></main>
-<script src="/static/nav.js?v=16"></script>
-<script src="/static/page.js?v=16"></script>
-<script src="/static/play.js?v=16"></script>
+<script src="/static/nav.js?v=17"></script>
+<script src="/static/page.js?v=17"></script>
+<script src="/static/play.js?v=17"></script>
 <script>
 window.PAGE_GLOW = [125, 211, 252];
 let D = null;
@@ -76,7 +76,7 @@ function far() {
 }
 
 function draw() {
-  $("main").innerHTML = statusBar(D) + `<div class="panel head"><div><h1>🤖 Auto & daily</h1>
+  $("main").innerHTML = statusBar(D) + `<div class="panel head"><div><h1>🤖 AFK & daily</h1>
     <p>The easy way to keep progressing: claim your daily bonus, send your ship out, and sell from afar. Everything here can
     also be done by hand for more.</p></div></div>` + daily() + sortie() + far();
 }

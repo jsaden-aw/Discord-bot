@@ -12,12 +12,13 @@
     ["/fitting", "🔧", "Fitting"],
     ["/industry", "⚒️", "Industry"],
     ["/pilot", "🧑", "Pilot"],
+    ["/auto", "🤖", "AFK"],
   ];
   const MORE = [  // [group, [[href, icon, label, blurb]]]
     ["Grow", [["/", "🧠", "Skills", "Skill board · SP"], ["/licenses", "🚀", "Licenses", "License board · LP"],
               ["/professions", "🛠️", "Professions", "Profession board · PP"], ["/crew", "👥", "Crew", "Sidekicks and ship crew"]]],
     ["Universe", [["/map", "🌌", "Star map", "Systems, routes, set course"], ["/trade", "💹", "Trade routes", "Prices across the Reach"],
-                  ["/colonies", "🌍", "Colonies", "Planets that work for you"], ["/auto", "🤖", "Auto & daily", "Daily bonus, sorties, sell from afar"], ["/structures", "🏰", "Structures", "Your wormhole bases"],
+                  ["/colonies", "🌍", "Colonies", "Planets that work for you"], ["/structures", "🏰", "Structures", "Your wormhole bases"],
                   ["/leaders", "🏆", "Leaders", "Top pilots"]]],
     ["Reference", [["/profile", "🪪", "Profile", "Your stats and history"], ["/ships", "🗂️", "Ships", "Hull and module catalog"],
                    ["/crafting", "🏭", "Crafting", "Blueprints and build plans"], ["/create", "✨", "New character", "Start another pilot"]]],

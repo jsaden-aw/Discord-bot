@@ -481,7 +481,15 @@ def character_buttons() -> list:
             NavButton("crew", label="Crew", emoji="👥", style=discord.ButtonStyle.primary),
             NavButton("card", label="Profile", emoji="🪪"),
             NavButton("standings", label="Factions", emoji="⚖️"),
-            NavButton("auto", label="Auto & daily", emoji="🤖", style=discord.ButtonStyle.success)]
+            NavButton("auto", label="AFK & daily", emoji="🤖", style=discord.ButtonStyle.success)]
+
+
+def afk_button(c, row: int):
+    """🤖 The AFK screen (daily bonus, sorties, selling from afar): green when there's something to collect."""
+    import cogs.auto as AUTO
+    news = AUTO.has_news(c, time.time())
+    return NavButton("auto", label="AFK & daily" + (" ✨" if news else ""), emoji="🤖", row=row,
+                     style=discord.ButtonStyle.success if news else discord.ButtonStyle.primary)
 
 
 def help_buttons() -> list:
@@ -594,11 +602,6 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
                   NavButton("map", label="Star map", emoji="🌌", row=0)]
     if st.get("player") == c.user_id:  # your own Citadel or Fortress
         items.append(NavButton("pos", label="Manage structure", emoji="🏰", style=discord.ButtonStyle.success, row=0))
-    if len(items) < 5:  # 🤖 the AFK screen: green when there's something to collect
-        import cogs.auto as AUTO
-        items.append(NavButton("auto", label="Auto & daily", emoji="🤖", row=0,
-                               style=discord.ButtonStyle.success if AUTO.has_news(c, time.time())
-                               else discord.ButtonStyle.secondary))
     ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
     hot = {"industry": bool(ore and "refinery" in svc), "trade": bool(offers)}
     for key in _station_groups(c, st, svc, has_ship, bot.db.tried(user.id)):
@@ -614,7 +617,7 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
                  else NavButton("clone_near", label="Find a cloning bay", emoji="🧬", row=2))
     items.append(_party_button(bot, user, 2))
     items.append(NavButton("web", "station", label="Browser", emoji="🌐", row=2))
-    items.append(NavButton("hub", label="Refresh", emoji="🔄", row=2))
+    items.append(afk_button(c, 2))
     return items
 
 
@@ -960,7 +963,7 @@ def _space_screen(bot, user, c, note):
               NavButton("grp", "pilot", label="Character", emoji="🧑", row=4),
               NavButton("grp", "help", label="Help", emoji="🗺️", row=4),
               NavButton("web", "station", label="Browser", emoji="🌐", row=4),
-              NavButton("hub", label="Refresh", emoji="🔄", row=4)]
+              afk_button(c, 4)]
     if QUESTS.active(c):  # your current story: one press to its page
         a = QUESTS.current(c)
         items.append(NavButton("quest", a, label=QUESTS.button_label(c, a), emoji="📖",
@@ -1311,7 +1314,7 @@ def roster_screen(bot, c, now: float | None = None) -> dict:
     if len(rows) > 40:
         lines.append(f"…and {len(rows) - 40} more.")
     online = sum(1 for r in rows if r[3] and now - r[3] < 600)
-    view = nav_view(NavButton("roster", label="Refresh", emoji="🔄"), NavButton("grp", "pilot", label="Back", emoji="⬅️"))
+    view = nav_view(NavButton("roster", label="Refresh", emoji="🔄"), NavButton("grp", "help", label="Back", emoji="⬅️"))
     return embed_screen("🕒 Who's active", "\n".join(lines) or "Nobody yet.", view,
                         f"🟢 active in the last 10 minutes ({online}) · 🟡 today · ⚪ longer ago. Counts any button press.")
 
