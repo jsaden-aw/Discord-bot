@@ -98,7 +98,7 @@ async function act(body, after) {
       headers: { "Content-Type": "application/json", "X-Nebulizer": "1" }, body: JSON.stringify(body) });
     const j = await r.json();
     if (r.status === 401) { toast("Your login expired. Open a fresh link from Discord (🌐 Browser).", false); return; }
-    toast(j.message || (j.ok ? "Done." : "That didn't work."), j.ok);
+    if (!(j.ok && j.message === "")) toast(j.message || (j.ok ? "Done." : "That didn't work."), j.ok);  // "" = nothing to say
   } catch (e) {
     toast("Couldn't reach the bot. Try again in a moment.", false);
   } finally {

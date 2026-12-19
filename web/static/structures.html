@@ -41,9 +41,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading your structures…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
-<script src="/static/play.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
+<script src="/static/play.js?v=11"></script>
 <script>
 const ICON = { Outpost: "🗼", Citadel: "🏯", Fortress: "🏰" };
 
@@ -87,6 +87,29 @@ function card(s) {
 }
 
 // 🛠️ the structure you're at (or a free moon to anchor on): run it from here
+function bar(now, top, color) {
+  const pct = top > 0 ? Math.max(0, Math.min(100, 100 * now / top)) : 0;
+  return `<div style="background:#ffffff14;border-radius:6px;height:10px;overflow:hidden;margin:3px 0 8px"><div style="height:10px;width:${pct}%;background:${color}"></div></div>`;
+}
+
+function raidPanel(h, btn) {
+  const f = h.fight;
+  return `<section class="panel" style="padding:18px 20px;margin-bottom:14px"><h2>🛡️ Raid defense · ${esc(h.name)}</h2>
+    <p class="sub">Turn ${f.turn + 1} · 🌊 wave ${f.wave}/${f.waves}${f.heat ? " · 🌡️ batteries overheated" : ""}</p>
+    <div>🛸 Sleepers <b>${fmt(Math.max(0, f.enemy_hp))}/${fmt(f.enemy_max)}</b> · they hit for ~${fmt(f.dmg)}</div>${bar(f.enemy_hp, f.enemy_max, "#f87171")}
+    <div>🛡️ Shields <b>${fmt(f.shield)}/${fmt(f.shield_max)}</b></div>${bar(f.shield, f.shield_max, "#60a5fa")}
+    <div>🏗️ Hull <b>${fmt(f.hull)}/${fmt(f.hull_max)}</b></div>${bar(f.hull, f.hull_max, "#fb923c")}
+    <div>🔋 Capacitor <b>${f.cap}/${f.cap_max}</b> (+${f.regen} a turn)</div>${bar(f.cap, f.cap_max, "#facc15")}
+    <p class="sub">⛽ ${fmt(f.ammo)} ${esc(f.ammo_name)} (weapons) · ${fmt(f.boost_gas)} ${esc(f.boost_name)} (shields)</p>
+    ${f.next ? `<p>🔭 <b>Next:</b> ${md(f.next)}</p>` : ""}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${f.acts.map(a => btn(`${a.emoji} ${esc(a.label)}${a.cap ? ` (${a.cap}⚡)` : ""}`, {do: "raid_act", move: a.id}, !a.off,
+      a.id === "fire" || a.id === "overload" ? "go" : "")).join("")}</div>
+    ${f.log.length ? `<div class="sub" style="margin-top:12px">${f.log.map(md).join("<br>")}</div>` : ""}
+    <p class="sub" style="margin-top:12px">Fire costs capacitor and Ember Haze. Overload doubles damage for triple the capacitor, then the batteries need a turn to cool.
+      Boost spends Hollow Gas to restore shields. Harden halves the next hit: save it for a heavy salvo. Recharge when you run dry. Neutralizers drain capacitor.
+      You can leave and come back: the fight waits.</p></section>`;
+}
+
 function manage(M) {
   if (M.anchor) {
     const a = M.anchor;
@@ -99,6 +122,7 @@ function manage(M) {
   const h = M.here;
   if (!h) return "";
   const btn = (label, body, on = true, cls = "") => `<button class="btn ${cls}" ${on ? "" : "disabled"} onclick='act(${JSON.stringify(body)},load)'>${label}</button>`;
+  if (h.fight) return raidPanel(h, btn);
   return `<section class="panel" style="padding:18px 20px;margin-bottom:14px">
     <h2>${ICON[h.kind] || "🏰"} ${esc(h.name)} · you're here</h2>
     <p>${h.online ? `🟢 <b>Online</b> · ⛽ ${fmt(h.fuel)} fuel blocks, ${h.rate}/h · runs out ${ago(h.until)}` : `🔴 <b>Offline: out of fuel.</b> It burns ${h.rate} blocks an hour.`}
@@ -125,7 +149,7 @@ function manage(M) {
     <div class="sub">${h.def_lines.map(md).join("<br>")}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${h.defs.map(d => `<button class="btn ${d.what === "fit" ? "go" : ""}" title="${esc(d.desc)}"
        onclick='${d.what === "rm" && d.kind === "rig" ? "if(confirm(\"Removing a rig destroys it. Remove?\"))" : ""}act(${JSON.stringify({do: "pos_def", what: d.what, kind: d.kind, key: d.key})},load)'>${d.what === "fit" ? "➕" : "➖"} ${d.emoji} ${esc(d.name)}</button>`).join("")}</div>
-    ${h.raid !== "calm" ? `<p class="warn">🚨 A Sleeper raid is on: press 🛡️ <b>Defend</b> on your structure in Discord to fight it.</p>` : ""}
+    ${h.raid_ready ? `<p class="warn">🚨 A Sleeper raid is on${h.raid === "reinforced" ? " and the structure is reinforced" : ""}. ${btn("🛡️ Defend", {do: "raid_start"}, h.online, "go")}</p>` : ""}
     <h3 style="margin-top:14px">📦 Hangar ${fmt(h.hangar_used)}/${fmt(h.hangar_max)} m³</h3>
     ${h.hangar.length ? h.hangar.map(x => `<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)">
        <span>${fmt(x.n)} ${esc(x.name)}</span>${btn("📤 Take", {do: "pos_take", item: x.id})}</div>`).join("") : `<p class="muted">Empty.</p>`}

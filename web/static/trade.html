@@ -26,8 +26,8 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading market prices…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
 <script>
 let D = null, cat = "all", sortBy = "trip", from = "any", maxJumps = 99, cargo = 0, view = "routes";
 const secCol = s => s >= .5 ? "#6ee7b7" : s > 0 ? "#fbbf24" : "#f87171";
@@ -106,7 +106,7 @@ function body() {
     const L = D.mine.listings, O = D.mine.orders;
     const verdict = r => r == null ? ["players only", "muted"] : r <= 1.0 ? ["priced to move", "good"] : r <= 1.3 ? ["NPCs buy it slowly", ""] : ["too dear for NPCs: players only", "bad"];
     const waiting = L.reduce((a, x) => a + x.waiting, 0);
-    el.innerHTML = `<section class="sect panel"><h2>🏪 Exchange listings <span>${L.length ? `Paid when you next open the 🏪 Exchange in Discord.${waiting ? ` <b class="good">${fmt(waiting)} Cr waiting.</b>` : ""}` : "Nothing listed. List things from 🏪 Exchange while docked."}</span></h2>
+    el.innerHTML = `<section class="sect panel"><h2>🏪 Exchange listings <span>${L.length ? `Paid when you next open the 🏪 Exchange (on the Market page or in Discord).${waiting ? ` <b class="good">${fmt(waiting)} Cr waiting.</b>` : ""}` : "Nothing listed. List things from 🏪 Exchange while docked."}</span></h2>
       ${L.map(x => { const [v, cls] = x.left ? verdict(x.ratio) : ["✅ all sold", "good"]; const total = x.left + x.sold;
         return `<div class="route" style="--hue:#7dd3fc">
         <div class="item">${esc(x.name)}<small>${esc(x.station)} · ${esc(x.region)}</small></div>

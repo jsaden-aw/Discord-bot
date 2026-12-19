@@ -37,12 +37,13 @@
 </head>
 <body>
 <main id="main"><div class="err">Opening the journal…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
-<script src="/static/play.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
+<script src="/static/play.js?v=11"></script>
 <script>
 window.PAGE_GLOW = [240, 190, 90];
-let D = null, tab = new URLSearchParams(location.search).get("tab") || "story", sel = null;
+let D = null, tab = new URLSearchParams(location.search).get("tab") || "story", sel = null,
+  read = new URLSearchParams(location.search).get("intro") ? { k: "i", p: 0 } : null;  // a new character: the intro first
 const TABS = [["story", "📖 Story"], ["security", "🎯 Security"], ["guild", "🏛️ Guild & merc"], ["corp", "📋 Corp jobs"],
   ["relics", "🧭 Relic hunts"], ["sim", "🎮 Simulator"]];
 const Q = v => esc(JSON.stringify(v));  // a value inside an onclick="..."
@@ -103,7 +104,43 @@ function arcDetail(a) {
   return h + `</div>`;
 }
 
+// 🚀 Juno's Last Run: the opening story. read = {k: page set, p: page} while reading story pages.
+function junoPanel() {
+  const J = D.juno;
+  if (!J) return "";
+  const KEY = { 1: "a", 2: "b", 3: "l" };
+  if (!read && J.pending && !J.chapter) read = { k: J.pending, p: 0 };
+  if (read) {
+    const pages = J.pages[read.k], pg = pages[read.p], last = read.p === pages.length - 1;
+    const done = KEY[J.read_n] === read.k;
+    const next = last ? (done ? `<button class="btn go" onclick="read=null;act({do:'juno_read',n:${J.read_n}},load)">${J.read_n === 3 ? "🛸 Take command" : "🚀 Talk to Juno"}</button>`
+                              : `<button class="btn go" onclick="read=null;draw()">🚀 Talk to Juno</button>`)
+      : `<button class="btn go" onclick="read.p++;draw()">➡️ Next</button>`;
+    return `<section class="panel" style="padding:20px 22px;margin-bottom:14px"><div class="sub">📜 Page ${read.p + 1}/${pages.length}</div>
+      <h2 style="letter-spacing:2px">${esc(pg.title)}</h2><div style="white-space:pre-wrap;line-height:1.55">${md(pg.text)}</div>
+      <div class="row" style="gap:8px;margin-top:14px">${read.p ? `<button class="btn" onclick="read.p--;draw()">⬅️ Back</button>` : ""}${next}
+      ${!last && read.k === "i" ? `<button class="btn" onclick="read=null;draw()">⏭️ Skip</button>` : ""}</div></section>`;
+  }
+  const story = k => `<button class="btn" onclick="read={k:'${k}',p:0};draw()">📜 ${{ i: "Replay intro", a: "Chapter 1 story", b: "Chapter 2 story" }[k]}</button>`;
+  return `<section class="panel" style="padding:20px 22px;margin-bottom:14px"><h2>🚀 Juno's Last Run</h2>
+    ${J.pending ? `<p>📜 There's story to read after your last fight.</p><button class="btn go" onclick="read={k:'${J.pending}',p:0};draw()">📜 Read it</button>` : ""}
+    ${J.chapter ? `<p><b>Chapter ${J.n}/${J.of}: ${esc(J.title)}</b></p><p class="sub">${md(J.brief)}</p>
+      <p class="sub">One fight on foot. Juno fights beside you; friends docked here can join the squad. Pays SP. A wipe counts as death: spend or insure your SP first.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn bad" ${J.here && !J.pending ? "" : "disabled"} onclick="fight({do:'juno',id:'${J.chapter}'})">⚔️ Fight with Juno (${J.n}/${J.of})</button>
+      ${story("i")}${J.replay.map(story).join("")}</div>
+      ${J.here ? "" : `<p class="warn">Juno's at Port Calder: dock there to go.</p>`}` : ""}</section>`;
+}
+
 function storyTab() {
+  if (D.juno && (read || D.juno.chapter || D.juno.pending)) {
+    const j = junoPanel();
+    if (read || !D.groups.length) return j;
+    return j + storyArcs();
+  }
+  return storyArcs();
+}
+
+function storyArcs() {
   const all = D.groups.flatMap(g => g.arcs);
   if (!all.some(a => a.id === sel)) sel = D.focus || (all.find(a => a.started && !a.done) || all[0] || {}).id;
   const cur = all.find(a => a.id === sel);
@@ -171,7 +208,7 @@ function relicTab() {
       <button class="btn" onclick="if(confirm('Drop this hunt?'))act({do:'relic_drop',id:${Q(h.id)}},load)">🗑️ Drop</button>`
     : `<button class="btn go" ${r.mine.length >= r.max || D.locked ? "disabled" : ""} onclick="act({do:'relic_take',id:${Q(h.id)}},load)">🧭 Take the hunt</button>`}</div></div>`;
   return `<div class="panel" style="padding:18px 20px"><p class="muted" style="margin-top:0">Collectors pay explorers to recover relics: take a hunt, fly to its system,
-    probe the signal down, dig it out (in Discord) and bring it back. Your scan strength: <b>${r.scan}</b>.</p>
+    probe the signal down, dig it out on 🔭 Explore and bring it back. Your scan strength: <b>${r.scan}</b>.</p>
     <h2 class="sec">Your hunts (${r.mine.length}/${r.max})</h2>${r.mine.length ? `<div class="jobs">${r.mine.map(h => card(h, true)).join("")}</div>` : `<div class="empty">None yet.</div>`}
     <h2 class="sec">This station's board</h2>${docked() || (r.board.length ? `<div class="jobs">${r.board.map(h => card(h, false)).join("")}</div>` : `<div class="empty">Nothing left on this board.</div>`)}
     <h2 class="sec">🏺 Collector's Exchange · ${fmt(r.marks)} Relic Marks</h2>

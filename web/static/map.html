@@ -116,7 +116,7 @@
 <div id="gate"><div class="panel"><h1>NEBULIZER</h1>
   <p id="gatemsg">Open this page from Discord: on the 🧠 Skill board press <b>Open in browser</b>.</p></div></div>
 
-<script src="/static/nav.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
 <script>
 "use strict";
 const WORLD = 1000, MARGIN = 90;
@@ -450,7 +450,7 @@ addEventListener("resize", () => { resize(); if (data && W !== lastW) { lastW = 
 async function load() {
   const res = await fetch("/api/map", { credentials: "same-origin" });
   if (res.status === 401 || res.status === 404) {
-    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. Press <b>Play</b> in Discord to create one."
+    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. <a href='/create'>✨ Make one</a>, or press <b>Play</b> in Discord."
       : "Open this page from Discord: on the 🌌 Star map or 🧠 Skill board press <b>Open in browser</b>.";
     $("gate").style.display = "flex"; return;
   }

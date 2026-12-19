@@ -50,9 +50,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
-<script src="/static/play.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
+<script src="/static/play.js?v=11"></script>
 <script>
 let S = null;            // the Station data (where you are, what's here)
 let F = null;            // the fight feed
@@ -85,7 +85,7 @@ function readyView() {
           "Warp to a ⚔️ combat site (or a security mission site) and engage it here."}</p>
         <div class="controls"><a class="go-big" href="/station">🛰️ Go to Station</a></div>
         ${!S.docked ? combatSites() : ""}
-        <p class="muted" style="font-size:13px">Fights on foot (merc contracts, derelicts, distress calls) are still started in Discord, but you can watch them here.</p>`}
+        <p class="muted" style="font-size:13px">Fights on foot start from 📖 Quests (guild jobs, merc contracts, story fights) and 🔭 Explore (derelicts, distress calls), and play here.</p>`}
     </div>`;
 }
 

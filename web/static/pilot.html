@@ -26,13 +26,13 @@
 </head>
 <body>
 <main id="main"><div class="err">Opening your locker…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
-<script src="/static/play.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
+<script src="/static/play.js?v=11"></script>
 <script>
 window.PAGE_GLOW = [255, 180, 120];
 let D = null, tab = new URLSearchParams(location.search).get("tab") || "gear", shopTab = "weapon";
-const TABS = [["gear", "🎒 Gear"], ["shop", "🛒 Outfitter"], ["clone", "🧬 Clone bay"], ["party", "👥 Party"], ["duel", "⚔️ Duel"], ["chars", "👤 Characters"]];
+const TABS = [["gear", "🎒 Gear"], ["shop", "🛒 Outfitter"], ["clone", "🧬 Clone bay"], ["party", "👥 Party"], ["duel", "⚔️ Duel"], ["prio", "🎯 Priority"], ["chars", "👤 Characters"]];
 const SLOT = { weapon: "🔫 Weapon", armor: "🦺 Armor", head: "🪖 Head", hands: "🧤 Hands", feet: "🥾 Feet", supply: "🧪 Supply" };
 const SHOP = { weapon: "🔫 Weapons", armor: "🦺 Armor", clothing: "👕 Clothing", supply: "🧪 Supplies" };
 const q = s => `'${esc(s)}'`;
@@ -130,6 +130,21 @@ function duelTab() {
     <p class="sub">On foot uses your class, gear and Skill board. In ships uses your hull, fit and License board (both of you need a ship).</p></div>`;
 }
 
+function prioTab() {
+  const P = D.prio, n = P.order.length;
+  const mv = (id, w) => `act({do:'prio_move',id:'${id}',where:'${w}'},load)`;
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">🎯 Combat priority</h2>
+    <p class="sub">Mode: ${P.custom ? "<b>🎯 your own order</b>" : "<b>🤖 smart auto</b> (move anything to set your own order)"}.
+      Each turn you use the <b>first ability in this list that's ready</b> (off cooldown) and would do something: heals wait until someone is under half HP,
+      buffs aren't recast while they're on, debuffs skip enemies that already have them. Nothing qualifies: the smart choice, then a basic Attack.</p>
+    ${n ? P.order.map((a, i) => `<div class="line"><span><b>${i + 1}. ${a.icon} ${esc(a.name)}</b><div class="sub">${md(a.text)}</div></span>
+      <span style="white-space:nowrap"><button class="btn" ${i ? "" : "disabled"} onclick="${mv(a.id, "top")}" title="To top">⏫</button>
+      <button class="btn" ${i ? "" : "disabled"} onclick="${mv(a.id, "up")}" title="Up">⬆️</button>
+      <button class="btn" ${i < n - 1 ? "" : "disabled"} onclick="${mv(a.id, "down")}" title="Down">⬇️</button></span></div>`).join("")
+      : `<div class="empty">No abilities yet: unlock some on the 🧠 Skill board.</div>`}
+    ${P.custom ? `<div class="row" style="margin-top:12px"><button class="btn" onclick="act({do:'prio_auto'},load)">🤖 Back to smart auto</button></div>` : ""}</div>`;
+}
+
 function charsTab() {
   const k = D.characters, count = 1 + k.others.length;
   return `<div class="panel" style="padding:18px 20px"><h2 class="sec">👤 Your characters (${count}/${k.max})</h2>
@@ -137,11 +152,11 @@ function charsTab() {
     <div class="line"><span>▶️ <b>${esc(k.me.name)}</b> · Lv ${k.me.level} ${k.me.emoji} ${esc(k.me.class)} · ${esc(k.me.where)}</span><span class="good"><b>playing now</b></span></div>
     ${k.others.map(o => `<div class="line"><span>💤 <b>${esc(o.name)}</b> · Lv ${o.level} ${o.emoji} ${esc(o.class)}</span>
       <button class="btn" onclick="act({do:'char_switch',id:${o.id}},load)">▶️ Play as ${esc(o.name)}</button></div>`).join("")}
-    ${count < k.max ? `<p class="sub">✨ You can make ${k.max - count} more: in Discord, open 🧑 Character → 👥 Characters → New character.</p>` : ""}</div>`;
+    ${count < k.max ? `<div class="row" style="margin-top:12px"><a class="btn go" href="/create">✨ New character</a><span class="sub">You can make ${k.max - count} more.</span></div>` : ""}</div>`;
 }
 
 function draw() {
-  const body = { gear: gearTab, shop: shopTabView, clone: cloneTab, party: partyTab, duel: duelTab, chars: charsTab }[tab] || gearTab;
+  const body = { gear: gearTab, shop: shopTabView, clone: cloneTab, party: partyTab, duel: duelTab, prio: prioTab, chars: charsTab }[tab] || gearTab;
   const badge = D.invites.length ? " 📨" : "";
   $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}${k === "party" ? badge : ""}${k === "duel" && D.duels.some(d => !d.mine) ? ` <span class="chip">${D.duels.filter(d => !d.mine).length}</span>` : ""}</button>`).join("")}</div>` + body();
 }

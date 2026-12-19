@@ -91,7 +91,7 @@ async function loadJSON(url, from) {
     if (r.status === 200) return j;
     $("main").innerHTML = `<div class="err">${j.error === "login"
       ? `Your login expired. Open a fresh link from Discord (${from}).`
-      : "No character found. Press /play in Discord first."}</div>`;
+      : `No character yet. <a href="/create">✨ Make one</a> (or press 🎮 Play in Discord).`}</div>`;
   } catch (e) {
     $("main").innerHTML = `<div class="err">Couldn't reach the bot. Try again in a moment.</div>`;
   }

@@ -129,7 +129,7 @@
 <canvas id="bg"></canvas>
 <main id="main"><div class="err">Loading the catalog…</div></main>
 <aside id="detail" class="panel"></aside>
-<script src="/static/nav.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -389,7 +389,7 @@ document.addEventListener("input", e => {
 fetch("/api/ships").then(r => r.json().then(j => [r.status, j])).then(([status, j]) => {
   if (status !== 200) {
     $("main").innerHTML = `<div class="err">${j.error === "login" ? "Your login expired. Open a fresh link from Discord (📖 Ship catalog → 🌐 Open in browser)."
-      : "No character found. Press /play in Discord first."}</div>`;
+      : "No character yet. <a href='/create'>✨ Make one</a>."}</div>`;
     return;
   }
   D = j; maxes(); render();

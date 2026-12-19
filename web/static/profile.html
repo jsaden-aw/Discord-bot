@@ -160,7 +160,7 @@
 <div id="gate"><div class="panel"><h1>NEBULIZER</h1>
   <p id="gatemsg">Open this page from Discord: on your 🪪 Profile press <b>Open in browser</b>.</p></div></div>
 
-<script src="/static/nav.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -240,8 +240,8 @@ function render() {
       <div class="top"><div class="name">${esc(a.name)}</div>
       <div class="cd ${a.cooldown ? "" : "free"}">${a.cooldown ? `⏳ ${a.cooldown}-turn cooldown` : "No cooldown"}</div></div>
       <div class="txt">${esc(a.text)}</div></div></div>`).join("");
-  $("prio").textContent = P.auto_priority ? "Smart auto order. Set your own in Discord: 🪪 Profile → ⚔️ Combat priority."
-    : "Your own order (🪪 Profile → ⚔️ Combat priority in Discord).";
+  $("prio").textContent = P.auto_priority ? "Smart auto order. Set your own on the 🧑 Pilot page → 🎯 Priority."
+    : "Your own order (change it on the 🧑 Pilot page → 🎯 Priority).";
 
   $("facs").innerHTML = P.standing.map(f => {
     const w = Math.min(50, Math.abs(f.value) * 5);
@@ -274,7 +274,7 @@ function render() {
 async function load() {
   const res = await fetch("/api/profile", { credentials: "same-origin" });
   if (res.status === 401 || res.status === 404) {
-    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. Press <b>Play</b> in Discord to create one."
+    $("gatemsg").innerHTML = res.status === 404 ? "You don't have a character yet. <a href='/create'>✨ Make one</a>, or press <b>Play</b> in Discord."
       : "Open this page from Discord: on your 🪪 Profile press <b>Open in browser</b>.";
     $("gate").style.display = "flex"; return;
   }

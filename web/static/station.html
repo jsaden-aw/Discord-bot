@@ -39,9 +39,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Docking…</div></main>
-<script src="/static/nav.js?v=10"></script>
-<script src="/static/page.js?v=10"></script>
-<script src="/static/play.js?v=10"></script>
+<script src="/static/nav.js?v=11"></script>
+<script src="/static/page.js?v=11"></script>
+<script src="/static/play.js?v=11"></script>
 <script>
 let D = null, TICK = null, PICK = new URLSearchParams(location.search).get("dest");
 
@@ -91,7 +91,7 @@ function draw() {
       </div>
       <div class="panel sect" style="margin-top:0">
         <h2>📖 Story</h2>
-        ${D.story.length ? D.story.map(s => `<div class="line">${md(s)}</div>`).join("") : `<div class="empty">No story in progress. Open 📖 Story in Discord to start one.</div>`}
+        ${D.story.length ? D.story.map(s => `<div class="line">${md(s)}</div>`).join("") : `<div class="empty">No story in progress. Start one on the <a href="/quests">📖 Quests</a> page.</div>`}
         <h2 style="margin-top:18px">📰 Newswire</h2>
         ${D.news.length ? D.news.map(s => `<div class="line">${md(s)}</div>`).join("") : `<div class="empty">Quiet out there.</div>`}
       </div>

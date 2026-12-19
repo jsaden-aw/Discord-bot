@@ -210,10 +210,13 @@ gives lasts a week on that browser (and survives bot restarts).
 - 🧑 **Pilot:** 🎒 your gear (equip, take off, sell) and supplies, the 🛒 Outfitter, the 🧬 cloning bay (move your
   clone, buy insurance), 👥 your party (invite players, accept invites, follow the leader, leave, remove members,
   disband), ⚔️ practice duels (challenge a player, accept or decline; the duel plays live on the Fight page) and
-  👤 switching between your characters.
+  🎯 combat priority (the order your abilities are used in) and 👤 switching between your characters.
+- ✨ **New character** (`/create`): pick a starting class and name your hero. A new character lands on the 📖 Quests page,
+  where Juno's Last Run (story pages and its three fights) plays without a ship, like in Discord.
 - 🏰 **Structures:** every structure you own. At a free wormhole moon, anchor a kit from your hold. At (or docked in)
   your structure: load fuel, store and take goods, move your clone there, make it public or private, rename it,
-  fit and remove add-ons, defenses and rigs, run the Wormhole Generator, and unanchor it.
+  fit and remove add-ons, defenses and rigs, run the Wormhole Generator, unanchor it, and 🛡️ defend it from a Sleeper
+  raid turn by turn.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord. 📝 **Orders**: place buy
   and sell orders at a preset price, see them fill, cancel them, and load the station hangar into your hold.
   🏪 **Exchange**: buy other pilots' listings in your region, list what's stored at your station, cancel your listings.
@@ -225,8 +228,8 @@ gives lasts a week on that browser (and survives bot restarts).
   build instructions. Blueprints have no location: use them at any industry office.
 - Also: the Skill, License and Profession boards (click to unlock), the Star map, your profile, the ship catalog,
   trade routes, crafting and leaderboards.
-- Every action runs the same game code as the Discord buttons (`web/play.py`). Making a new character still needs
-  Discord.
+- Every action runs the same game code as the Discord buttons (`web/play.py`). Deleting a character is the only
+  thing left in Discord (`/delete`).
 
 - By default the page only works **on the PC running the bot** (`http://127.0.0.1:8080`).
 - To let friends use it, put the bot behind a tunnel or hosting with HTTPS, then set `PUBLIC_URL` in `.env`

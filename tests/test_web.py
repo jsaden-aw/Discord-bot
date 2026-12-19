@@ -818,8 +818,28 @@ def test_structure_controls_from_the_website(tmp_path):
             assert (await get())["here"]["name"] == "Night Watch"
             s = await (await client.get("/api/structures")).json()
             assert s["structures"][0]["name"] == "Night Watch"
-            r = await act(do="pos_pack")  # a Rustwing can't carry the 1,000 m³ kit home
-            assert r["ok"] is False and "free" in r["message"]
+            # 🛡️ a Sleeper raid: defend it from the page, turn by turn (with no defenses fitted it's a loss)
+            from game import raids as R
+            t = db.towers("wh-j01")[0]
+            t["raid"] = {"state": "warned", "n": 1, "plan": R.raid_plan(t), "due": __import__("time").time() + 86400}
+            db.save_tower(t)
+            h = (await get())["here"]
+            assert h["raid_ready"] and h["fight"] is None
+            r = await act(do="raid_start")
+            assert r["ok"], r
+            f = (await get())["here"]["fight"]
+            assert f and f["wave"] == 1 and {a["id"] for a in f["acts"]} == set(R.ACTIONS) and f["next"]
+            for _ in range(300):
+                r = await act(do="raid_act", move="harden")
+                assert r["ok"]
+                if r["message"]:
+                    break
+            assert "reinforced" in r["message"]
+            h = (await get())["here"]
+            assert h["fight"] is None and h["raid"] == "reinforced" and h["raid_ready"]
+            assert (await act(do="raid_act", move="fire"))["ok"] is False  # that fight is over
+            r = await act(do="pos_pack")  # not while the raid is still on (it's reinforced)
+            assert r["ok"] is False and "raid" in r["message"]
             assert (await get())["here"]["name"] == "Night Watch"
             assert (await client.get("/structures")).status == 200
         finally:
@@ -858,3 +878,62 @@ def test_duel_challenges_list_and_answer_from_the_website():
     cog.pending[2] = w
     assert run(P.duel_answer(bot, 1, "2", False))["message"] == "Challenge called off."
     assert run(P.duel_answer(bot, 2, "1", True))["ok"] is False  # it's over
+
+
+
+def test_new_character_and_combat_priority_from_the_website(tmp_path):
+    """✨ Make a character on the website (it benches the current one) and 🎯 set the order abilities are used in."""
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+
+            assert (await client.get("/create")).status == 200
+            info = await (await client.get("/api/create")).json()
+            assert info["has"] and info["count"] == 1 and {k["id"] for k in info["classes"]} >= {"gunner", "medic"}
+            assert "engineer" not in {k["id"] for k in info["classes"]}  # advanced classes come from the board
+            assert (await act(do="char_create", cls="engineer", name="Nope"))["ok"] is False
+            assert (await act(do="char_create", cls="medic", name="x"))["ok"] is False
+            r = await act(do="char_create", cls="medic", name="  Doc   Hale ")
+            assert r["ok"], r
+            assert db.get(7).name == "Doc Hale" and db.get(7).class_info["name"] == "Medic"
+            assert (await (await client.get("/api/create")).json())["count"] == 2
+            p = await (await client.get("/api/pilot")).json()
+            assert [o["name"] for o in p["characters"]["others"]] == ["Trader"]
+
+            order = [a["id"] for a in p["prio"]["order"]]
+            assert order and not p["prio"]["custom"]
+            c = db.get(7)
+            c.unlocked |= {n for n in list(__import__("game.character", fromlist=["TREE"]).TREE.nodes)
+                           if __import__("game.character", fromlist=["TREE"]).TREE.node_abilities(n)
+                           and __import__("game.character", fromlist=["TREE"]).TREE.nodes[n].get("region") == "medic"}
+            db.save(c)
+            order = [a["id"] for a in (await (await client.get("/api/pilot")).json())["prio"]["order"]]
+            assert len(order) >= 2
+            r = await act(do="prio_move", id=order[-1], where="top")
+            assert r["ok"], r
+            p = (await (await client.get("/api/pilot")).json())["prio"]
+            assert p["custom"] and p["order"][0]["id"] == order[-1]
+            assert (await act(do="prio_move", id="nope", where="up"))["ok"] is False
+            assert (await act(do="prio_auto"))["ok"]
+            assert not (await (await client.get("/api/pilot")).json())["prio"]["custom"]
+
+            # 🚀 the new character has no ship yet: Juno's Last Run is on the Quests page
+            from game import juno as JR
+            q = await (await client.get("/api/quests")).json()
+            j = q["juno"]
+            assert j["chapter"] == "juno_1" and j["n"] == 1 and j["here"] and not j["pending"] and j["pages"]["i"]
+            assert (await act(do="sell_goods", item="tritan", qty=1))["ok"] is False  # no ship: locked like Discord
+            c = db.get(7)
+            JR.clear(c, "juno_1")
+            db.save(c)
+            j = (await (await client.get("/api/quests")).json())["juno"]
+            assert j["pending"] == "a" and j["read_n"] == 1 and j["chapter"] == "juno_2"
+            assert (await act(do="juno_read", n=1))["ok"]
+            j = (await (await client.get("/api/quests")).json())["juno"]
+            assert not j["pending"] and j["replay"] == ["a"]
+        finally:
+            await client.close()
+    run(go())

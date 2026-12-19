@@ -39,7 +39,8 @@ PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
          "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests", "industry": "/industry",
-         "explore": "/explore", "pilot": "/pilot", "gear": "/pilot?tab=gear", "party": "/pilot?tab=party"}  # Discord button -> page
+         "explore": "/explore", "pilot": "/pilot", "gear": "/pilot?tab=gear", "party": "/pilot?tab=party",
+         "create": "/create", "prio": "/pilot?tab=prio"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -379,6 +380,14 @@ class WebServer:
             return web.json_response(getattr(P, page)(self.db, c, notes))
         return handler
 
+    async def create_state(self, request: web.Request) -> web.Response:
+        """✨ The new-character page works before you have a character."""
+        uid = self._user(request)
+        if uid is None:
+            return web.json_response({"error": "login"}, status=401)
+        from web import play as P
+        return web.json_response(P.create_info(self.db, uid))
+
     async def fight_state(self, request: web.Request) -> web.Response:
         uid = self._user(request)
         if uid is None:
@@ -405,7 +414,7 @@ class WebServer:
         from web import play as P
         bot = getattr(self, "bot", None)
         do = body.get("do")
-        if do in ("engage", "face", "quest_fight", "guild", "merc"):
+        if do in ("engage", "face", "quest_fight", "guild", "merc", "juno"):
             out = await P.start_fight(self.db, bot, uid, do, str(body.get("id") or "")[:80])
         elif do in ("fight_heat", "fight_warp"):
             out = P.fight_order(bot, uid, do.split("_")[1])
@@ -415,6 +424,8 @@ class WebServer:
             out = await P.duel_answer(bot, uid, body.get("id"), do == "duel_accept")
         elif do == "char_switch":
             out = P.switch_character(self.db, bot, uid, body.get("id"))
+        elif do == "char_create":
+            out = P.create_character(self.db, bot, uid, body.get("cls"), body.get("name"))
         else:
             out = P.act(self.db, uid, body, bot=bot)
             if do == "party_invite" and out.get("ok"):
@@ -473,6 +484,8 @@ class WebServer:
             web.get("/api/exchange", self._play_page("exchange")),
             web.get("/explore", self._page("explore.html")),
             web.get("/pilot", self._page("pilot.html")),
+            web.get("/create", self._page("create.html")),
+            web.get("/api/create", self.create_state),
             web.get("/api/pilot", self._play_page("pilot")),
             web.get("/api/explore", self._play_page("explore")),
             web.get("/api/crew", self._play_page("crew")),

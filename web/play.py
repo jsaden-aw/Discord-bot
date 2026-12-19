@@ -9,7 +9,7 @@ from functools import lru_cache
 from types import SimpleNamespace
 
 from game import universe as U
-from game.data import ABILITIES, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS
+from game.data import ABILITIES, CLASSES, COMMODITIES, FACTIONS, HULLS, PARTS, STATIONS, SYSTEMS
 from game.data import BLUEPRINTS as BLUEPRINTS_
 STATIONS_ = STATIONS
 from game.data import SYSTEMS as SYSTEMS_
@@ -387,6 +387,9 @@ ACTIONS = {
 }
 
 
+NO_SHIP = {"prio_move", "prio_auto", "juno_read"}  # fine before Juno's Last Run gives you a ship
+
+
 def act(db, user_id: int, body: dict, bot=None) -> dict:
     """Run one action for this pilot and save. Returns {ok, message} (message in Discord markdown)."""
     name = str(body.get("do") or "")
@@ -396,7 +399,7 @@ def act(db, user_id: int, body: dict, bot=None) -> dict:
     c, notes = load(db, user_id)
     if not c:
         return {"ok": False, "message": "No character found."}
-    lock = _lock(c)
+    lock = _lock(c) if name not in NO_SHIP else None
     if lock:
         return {"ok": False, "message": lock}
     if name in FLY and bot is not None:  # mid-fight in Discord: stay put, like the Discord buttons
@@ -653,7 +656,7 @@ async def start_fight(db, bot, user_id: int, what: str, arg: str = "") -> dict:
     c, notes = load(db, user_id)
     if not c:
         return {"ok": False, "message": "No character found."}
-    lock = _lock(c)
+    lock = _lock(c) if what != "juno" else None  # Juno's Last Run is how you get your ship
     if lock:
         return {"ok": False, "message": lock}
     cog, now = bot.get_cog("BattleCog"), time.time()
@@ -664,7 +667,7 @@ async def start_fight(db, bot, user_id: int, what: str, arg: str = "") -> dict:
         return {"ok": False, "message": "The bot doesn't know which channel you play in yet. Press 🎮 **Play** in "
                                         "Discord once (since the bot last restarted), then try again here."}
     held, contract = None, None
-    if what in ("quest_fight", "guild", "merc"):  # 🦶 on foot, from the station you're docked at
+    if what in ("quest_fight", "guild", "merc", "juno"):  # 🦶 on foot, from the station you're docked at
         if not c.docked:
             return {"ok": False, "message": "Fights on foot start from a station: dock first."}
         site = None
@@ -678,6 +681,15 @@ async def start_fight(db, bot, user_id: int, what: str, arg: str = "") -> dict:
             from game.data import CONTRACTS
             if arg not in CONTRACTS or not CT.visible(c, arg) or CONTRACTS[arg].get("story"):
                 return {"ok": False, "message": "That guild job isn't posted here."}
+            why = CT.blocked(c, arg)
+            if why:
+                return {"ok": False, "message": why + "."}
+            contract = arg
+        elif what == "juno":
+            from cogs import contracts as CT
+            from game import juno as JR
+            if arg != JR.chapter(c) or c.flags.get("rustwing") or not CT.visible(c, arg):
+                return {"ok": False, "message": "That chapter isn't open. Juno's at Port Calder."}
             why = CT.blocked(c, arg)
             if why:
                 return {"ok": False, "message": why + "."}
@@ -764,6 +776,39 @@ def _quest_arc(c, arc_id: str) -> dict:
     return out
 
 
+def _juno(c) -> dict | None:
+    """🚀 Juno's Last Run (the opening story) while it's still going: the chapter to fight and the pages to read."""
+    from cogs.menu import STORY_PAGES, story_pending, story_seen
+    from game import juno as JR
+    from game.story import JUNO_CHAPTERS
+    pending = story_pending(c)
+    if c.flags.get("rustwing") and not pending:
+        return None
+    cid = None if c.flags.get("rustwing") else JR.chapter(c)
+    n = JR.number(cid) if cid else None
+    seen = story_seen(c)
+    return {"chapter": cid, "n": n, "of": len(JR.CHAPTERS), "here": c.docked == "port_calder",
+            "title": JUNO_CHAPTERS[n - 1][0] if n else None, "brief": JUNO_CHAPTERS[n - 1][1] if n else None,
+            "pending": pending, "read_n": seen + 1 if pending else None,
+            "pages": {k: [{"title": t, "text": b} for t, b in v] for k, v in STORY_PAGES.items()},
+            "replay": [k for k, ok in (("a", 1 <= seen), ("b", 2 <= seen)) if ok]}
+
+
+def _juno_read(c, b, db):
+    """The last page of a Juno chapter's story: mark it read (like Discord's story_done)."""
+    from cogs.menu import story_seen
+    from game import juno as JR
+    n = _int(b.get("n"), 0)
+    if not story_seen(c) < n <= JR.done(c):
+        return True, ""
+    c.flags["juno_seen"] = n
+    if n == 3:
+        c.flags["last_run_seen"] = True
+        return True, ("🛸 **The Rustwing is yours, and so is the Reach.** Undock from the 🛰️ Station page and fly: "
+                      "every station, gate, belt and site is out in space. More stories wait on this page.")
+    return True, ""
+
+
 def quests(db, c, notes: str | None) -> dict:
     """The 📖 Quests page: the story journal, then every job board at the station you're docked at."""
     from cogs import contracts as CT
@@ -782,6 +827,7 @@ def quests(db, c, notes: str | None) -> dict:
         if arcs:
             groups.append({"title": title, "arcs": arcs})
     here = c.docked
+    juno = _juno(c)
     # 🎯 security missions
     fac = SEC.office(here) if here else None
     mine_sec = SEC.active(c)
@@ -826,7 +872,7 @@ def quests(db, c, notes: str | None) -> dict:
            "modes": {k: {"name": m["name"], "emoji": m["emoji"], "unit": m["unit"]} for k, m in SIM.MODES.items()},
            "here": bool(here)}
     return {**_head(c), "notes": "\n".join(x for x in (notes, *gone) if x) or None, "focus": Q.current(c),
-            "groups": groups,
+            "groups": groups, "juno": juno,
             "security": {"office": FACTIONS[fac]["name"] if fac else None, "board": [sec_row(m) for m in sec_board],
                          "mine": [sec_row(m) for m in mine_sec], "max": SEC.MAX_ACTIVE,
                          "standing": round(U.standing(c, fac), 2) if fac else None},
@@ -1428,12 +1474,69 @@ def pilot(db, c, notes: str | None) -> dict:
                                      "class": CLASSES.get(o["cls"], {}).get("name", o["cls"]),
                                      "emoji": CLASSES.get(o["cls"], {}).get("emoji", "❔")} for o in others],
                          "max": MAX_CHARACTERS}
+    from game.data import ABILITIES
+    from game.describe import KIND_ICON, ability_text
+    out["prio"] = {"custom": bool(c.priority), "order": [
+        {"id": a, "name": ABILITIES[a]["name"], "icon": KIND_ICON.get(ABILITIES[a]["kind"], "✨"),
+         "text": ability_text(a)} for a in c.ability_order()]}
     out["duels"] = duels(db, BOT[0], c.user_id) if BOT else []
     out["can_fly"] = bool(c.flags.get("rustwing") and U.active_ship(c))
     return out
 
 
 BOT: list = []  # the running bot, set by the web server (pages are built without it)
+
+
+def _prio_move(c, b, db):
+    from cogs.priority import move
+    where = str(b.get("where") or "")
+    if where not in ("top", "up", "down") or not move(c, str(b.get("id") or ""), where):
+        return False, "Can't move that."
+    return True, ""
+
+
+def _prio_auto(c, b, db):
+    c.priority = []
+    return True, "🤖 Back to **smart auto**: the game picks the best ability each turn."
+
+
+# ================================================================ ✨ making a character on the website
+NAME_MIN, NAME_MAX = 2, 20  # the same limits as the Discord name pop-up
+
+
+def create_info(db, user_id: int) -> dict:
+    """The starting classes and how many characters you can still make."""
+    from cogs.menu import MAX_CHARACTERS
+    count = db.character_count(user_id)
+    return {"count": count, "max": MAX_CHARACTERS, "has": db.get(user_id) is not None,
+            "min": NAME_MIN, "maxlen": NAME_MAX,
+            "classes": [{"id": k, "name": v["name"], "emoji": v["emoji"], "role": v.get("role", ""),
+                         "desc": v.get("description", ""), "color": v.get("color"),
+                         "base": {s: v["base"].get(s, 0) for s in ("hp", "str", "mag", "def", "spd", "crit")}}
+                        for k, v in CLASSES.items() if v.get("starter")],
+            "advanced": [f"{v['emoji']} {v['name']}" for v in CLASSES.values() if not v.get("starter")]}
+
+
+def create_character(db, bot, user_id: int, cls, name) -> dict:
+    """✨ A new character, like the Discord name pop-up: benches the one you're playing."""
+    from cogs.menu import MAX_CHARACTERS
+    from game.character import Character
+    cls, name = str(cls or ""), " ".join(str(name or "").split())
+    if cls not in CLASSES or not CLASSES[cls].get("starter"):
+        return {"ok": False, "message": "Pick a starting class."}
+    if not NAME_MIN <= len(name) <= NAME_MAX:
+        return {"ok": False, "message": f"Names are {NAME_MIN} to {NAME_MAX} characters."}
+    if db.character_count(user_id) >= MAX_CHARACTERS:
+        return {"ok": False, "message": f"You already have {MAX_CHARACTERS} characters."}
+    cog = bot.get_cog("BattleCog") if bot is not None else None
+    if cog and user_id in cog.busy:
+        return {"ok": False, "message": "Finish your fight first."}
+    db.bench(user_id)
+    c = Character.new(user_id, name, cls)
+    db.save(c)
+    return {"ok": True, "message": f"🚀 **{c.name}** the {c.class_info['name']} is ready. Missions on foot pay **SP** "
+                                   f"for the 🧠 Skill board; ship fights pay **LP** for the 🚀 License board "
+                                   f"(you start with {c.ap} LP). 📖 Juno's story starts on the Quests page."}
 
 
 def _outfit(fn):
@@ -1653,8 +1756,62 @@ def structure(db, c, notes: str | None) -> dict:
                        "opens": gen["start"] if gen else None, "closes": gen["end"] if gen else None,
                        "kinds": [{"k": k, "name": v} for k, v in POS.GEN_KINDS.items()],
                        "gas": POS.GEN_GAS_COST, "gas_name": COMMODITIES[POS.GEN_GAS]["name"], "fuel": POS.GEN_FUEL}),
-        "raid": t.get("raid", {}).get("state") or "calm", "docked_inside": c.docked == POS.station_id(t)}
+        "raid": t.get("raid", {}).get("state") or "calm", "docked_inside": c.docked == POS.station_id(t),
+        "raid_ready": R.can_start(t), "fight": _raid_view(t)}
     return out
+
+
+def _raid_view(t: dict) -> dict | None:
+    """🛡️ The raid defense you're in the middle of (or None)."""
+    from game import raids as R
+    f = t.get("fight")
+    if not f:
+        return None
+    st = R.stats(t)
+    cost = {"fire": R.CAP_FIRE * st["batteries"], "overload": R.CAP_OVERLOAD * st["batteries"],
+            "boost": R.CAP_BOOST * max(1, st["generators"]), "harden": R.CAP_HARDEN, "recharge": 0}
+    acts = []
+    for key, (emoji, label, _) in R.ACTIONS.items():
+        off = (key in ("fire", "overload") and not st["batteries"]) or (key == "boost" and not st["generators"]) \
+            or (key == "overload" and f["heat"]) or f["cap"] < cost[key]
+        acts.append({"id": key, "emoji": emoji, "label": label, "cap": cost[key], "off": bool(off)})
+    return {**{k: f[k] for k in ("turn", "wave", "waves", "enemy_hp", "enemy_max", "dmg", "shield", "shield_max",
+                                 "hull", "hull_max", "cap", "cap_max", "regen", "heat", "log", "over")},
+            "next": None if f["over"] else R.INTENT_TEXT[f["intent"]], "acts": acts,
+            "ammo": t["hangar"].get(R.AMMO_GAS, 0), "boost_gas": t["hangar"].get(R.BOOST_GAS, 0),
+            "ammo_name": COMMODITIES[R.AMMO_GAS]["name"], "boost_name": COMMODITIES[R.BOOST_GAS]["name"]}
+
+
+def _raid_start(db, c, t, b):
+    from game import pos as POS
+    from game import raids as R
+    if t.get("fight"):
+        return True, "Back to the fight."
+    if not R.can_start(t):
+        return False, "No raid to fight here."
+    if not POS.online(t):
+        return False, "Out of fuel: the defenses have no power."
+    r = t["raid"]
+    r["tries"] = r.get("tries", 0) + 1
+    t["fight"] = R.new_fight(t, r["plan"], f"{t['id']}:{r['n']}:{r['tries']}")
+    return True, "🛡️ **Raid defense!** Pick your move each turn."
+
+
+def _raid_act(db, c, t, b):
+    from game import raids as R
+    if not t.get("fight"):
+        return False, "That fight is over."
+    act = str(b.get("move") or "")
+    f = R.step(t, t["fight"], act if act in R.ACTIONS else "recharge")
+    if not f["over"]:
+        return True, ""
+    was = t["raid"]["state"]
+    R.finish(t, f, time.time())
+    if f["over"] == "won":
+        return True, "🏆 **Raid beaten.** The structure is safe" + (" and back online." if was == "reinforced" else ".")
+    return True, ("🔥 **The structure is reinforced.** Add-ons and services are offline until you beat the raid. "
+                  "Restock gas, check your fit and try again before time runs out." if was == "warned" else
+                  "🔥 Still reinforced. Restock gas, check your fit, and try again before time runs out.")
 
 
 def J_label(sys_id: str) -> str:
@@ -1733,4 +1890,9 @@ ACTIONS.update({
     "pos_addon": _tower_act(_pos_addon),
     "pos_def": _tower_act(_pos_def),
     "pos_pack": _tower_act(_pack),
+    "raid_start": _tower_act(_raid_start),
+    "prio_move": _prio_move,
+    "juno_read": _juno_read,
+    "prio_auto": _prio_auto,
+    "raid_act": _tower_act(_raid_act),
 })
