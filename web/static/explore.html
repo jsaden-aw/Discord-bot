@@ -26,9 +26,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Looking around…</div></main>
-<script src="/static/nav.js?v=14"></script>
-<script src="/static/page.js?v=14"></script>
-<script src="/static/play.js?v=14"></script>
+<script src="/static/nav.js?v=15"></script>
+<script src="/static/page.js?v=15"></script>
+<script src="/static/play.js?v=15"></script>
 <script>
 window.PAGE_GLOW = [120, 220, 200];
 let D = null;
@@ -122,6 +122,7 @@ function sitePanel() {
         <p class="sub">Watch the reading: chiselling through a quake cracks the relic.</p>`
       : `<p>The ${esc(d.relic)} for ${esc(d.who)} is buried here.</p><button class="btn go" onclick="act({do:'rdig',id:'${esc(d.hunt)}'},load)">⛏️ Start digging</button>`;
   } else if (k === "combat") body = `<a class="btn go" href="/fight">⚔️ Fight page</a>`;
+  else if (k === "world") body = `<a class="btn go" href="/colonies">🌍 ${(a.note || "").includes("your colony") ? "Your colony" : "Claim this planet"}</a>`;
   else body = `<p class="muted">Nothing to explore here. Use the 🛰️ Station page to fly on.</p>`;
   return `<div class="panel" style="padding:18px 20px"><h2 class="sec">${/^[A-Za-z0-9]/.test(a.name) ? a.icon + " " : ""}${esc(a.name.replace(/\*/g, ""))}</h2>${a.note ? `<div class="sub">${esc(a.note)}</div>` : ""}<div style="margin-top:10px">${body}</div></div>`;
 }

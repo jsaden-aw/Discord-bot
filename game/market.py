@@ -38,7 +38,7 @@ MAX_ORDERS = 5
 EVENT_SLOT = 6 * 3600  # one news event starts somewhere in every slot
 EVENT_RAMP_IN, EVENT_RAMP_OUT = 3 * 3600, 6 * 3600
 RUMOR_AHEAD = 4 * 3600
-TRADED = ("ore", "mineral", "trade", "salvage", "moon", "equipment")  # freight crates aren't traded
+TRADED = ("ore", "mineral", "trade", "salvage", "moon", "equipment", "planet")  # freight crates aren't traded
 BUYABLE = ("trade", "mineral", "equipment")  # instant buys; anything traded can be bought with a buy order
 WAVES = ((9 * 3600, 0.03), (41 * 3600, 0.06), (7 * 86400, 0.06))  # (period, amplitude)
 

@@ -35,8 +35,11 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     now = time.time()
     from game import missions as MS  # imported here: missions imports a lot
     from game import expeditions as EX  # an expedition you can no longer get back to ends (keeps your haul)
-    notes = [c.flags.pop("notice", None), U.check_collapse(c, now), EX.strand_check(c)] + U.settle_orders(c, now) \
-        + MS.expire(c, now)
+    from game import planets as PL  # 🌍 colonies deliver what they made since last time
+    before = {k: v["since"] for k, v in PL.colonies(c).items()} if c.flags.get("colonies") else {}
+    notes = [c.flags.pop("notice", None), U.check_collapse(c, now), EX.strand_check(c), PL.settle(c, now)] \
+        + U.settle_orders(c, now) + MS.expire(c, now)
+    delivered = any(PL.colonies(c)[k]["since"] != t for k, t in before.items() if k in PL.colonies(c))
     if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
         web = bool(c.transit.get("web"))  # 🌐 a trip set from the website: camps on the way still catch you
         notes.append(U.transit_tick(c, now, camps=web))
@@ -44,7 +47,7 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     from game import quests as QUESTS  # 📖 story steps you've already done (got there, did the work) move on now
     notes.append(QUESTS.auto(c))
     note = join(*notes)
-    if note:
+    if note or delivered:
         bot.db.save(c)
     return c, note
 

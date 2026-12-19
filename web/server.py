@@ -41,7 +41,7 @@ PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
          "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests", "industry": "/industry",
          "explore": "/explore", "pilot": "/pilot", "gear": "/pilot?tab=gear", "party": "/pilot?tab=party",
-         "create": "/create", "prio": "/pilot?tab=prio"}  # Discord button -> page
+         "create": "/create", "prio": "/pilot?tab=prio", "colonies": "/colonies"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -522,6 +522,8 @@ class WebServer:
             web.get("/api/quests", self._play_page("quests")),
             web.get("/industry", self._page("industry.html")),
             web.get("/api/industry", self._play_page("industry")),
+            web.get("/api/colonies", self._play_page("colonies")),
+            web.get("/colonies", self._page("colonies.html")),
             web.get("/api/trading", self._play_page("trading")),
             web.get("/api/exchange", self._play_page("exchange")),
             web.get("/explore", self._page("explore.html")),

@@ -52,7 +52,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      |---|---|
      | ⚔️ Missions | Story & quests, merc contracts, guild jobs, security missions, corp jobs, relic hunts, training simulator, mission log, duels, Juno/WREN |
      | 📈 Trade | market, 🏪 Exchange, Outfitter, trade with a pilot, trade routes |
-     | 🏭 Industry | industry jobs, mining & refinery, 🛠️ Profession board, ship & structure plans, crafting tree |
+     | 🏭 Industry | industry jobs, mining & refinery, 🌍 Colonies, 🛠️ Profession board, ship & structure plans, crafting tree |
      | 🛸 Ships | Hangar, cargo, 🚀 License board, station storage, ship catalog |
      | 🧑 Character | 🧠 Skill board, 🎒 My gear, 👥 Crew, profile, factions, party |
      | 🗺️ Help | What can I do?, How to earn, How to play, combat on foot, ship combat, profession and blueprint guides, the Codex, leaderboards |
@@ -74,6 +74,11 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      serve aboard a ship, with crew slots by hull size (1 on a frigate up to 10 on a titan). Crew never die. 20%
      extra of every SP, LP and PP you earn becomes crew XP.
    - 🎮 **Training simulator** (⚔️ Missions): AFK at a station for slow SP or LP, up to 1,000 a day.
+   - 🌍 **Colonies** (🏭 Industry, or the Colonies page on the website): every system has 2–3 planets in the warp
+     list. Warp to one and press Claim (20k Cr, ×2 low-sec, ×3 null-sec), pick a station in that system, and its
+     extractors deliver raw planet materials into your hangar there on their own; a processing plant turns pairs
+     into a trade good. Low-sec makes ×2 and null-sec ×3. Programs run 3 days, then press Restart from anywhere.
+     Claims are personal: other pilots can settle the same planet. One colony, plus one at 🏭 Industry ranks 3, 6 and 9.
    - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
      speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:

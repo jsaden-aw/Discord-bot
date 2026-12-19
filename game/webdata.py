@@ -12,7 +12,8 @@ from . import universe as U
 from .data import BLUEPRINTS, COMMODITIES, ENEMIES, HULLS, ITEMS, PARTS, STATIONS, SYSTEMS
 
 CAT_NAMES = {"ore": "Ore", "mineral": "Minerals", "trade": "Trade goods", "salvage": "Salvage", "moon": "Moon materials",
-             "equipment": "Equipment", "structure": "Structure parts", "gas": "Gas", "freight": "Freight"}
+             "equipment": "Equipment", "structure": "Structure parts", "gas": "Gas", "freight": "Freight",
+             "planet": "Planet materials"}
 
 
 def _gases() -> set[str]:

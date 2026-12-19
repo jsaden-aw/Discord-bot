@@ -1758,6 +1758,8 @@ def sites(c, now: float, towers: list[dict] | None = None, wrecks: list[dict] | 
     out += beacon_sites(c.location, now)
     from .colony import sites_here as colony_sites  # 🪺 Xeno colonies opened with Hive Coordinates
     out += colony_sites(c.location, now)
+    from .planets import sites_here as planet_sites  # 🌍 planets you can colonize (and yours)
+    out += planet_sites(c.location, c)
     if s.get("sec", 0) >= 0.5:  # beginner LP: a small pirate patrol that's always there and never runs out
         out.append({"id": "site:patrol", "kind": "combat", "name": "Pirate patrol", "enemies": s.get("enemies"),
                     "level": patrol_level(s["sec"]), "pay": PATROL_PAY, "patrol": True})

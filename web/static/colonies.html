@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Colonies</title>
+<style>
+  .count { font-size: 26px; font-weight: 800; } .count small { font-size: 12px; color: var(--muted); display: block; letter-spacing: 1px; }
+  .claim { padding: 20px 22px; margin-bottom: 16px; border-left: 4px solid var(--good); }
+  .claim h2 { margin: 0 0 6px; font-size: 24px; } .claim p { margin: 6px 0; color: #cfd6f5; line-height: 1.55; }
+  .claim select, .col select { background: #141830; color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 8px; font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .col { padding: 16px 18px; }
+  .col h3 { margin: 0; font-size: 19px; } .col .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .state { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 99px; }
+  .state.on { color: var(--good); background: rgba(110,231,183,.12); } .state.off { color: var(--bad); background: rgba(248,113,113,.14); }
+  .exts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 10px; }
+  .ext { text-align: left; font-size: 12.5px; } .ext b { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 10px; font-size: 13.5px; }
+  .kv span { color: var(--muted); }
+  .val { font-size: 22px; font-weight: 800; color: var(--good); }
+  .planets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Reaching your colonies…</div></main>
+<script src="/static/nav.js?v=15"></script>
+<script src="/static/page.js?v=15"></script>
+<script src="/static/play.js?v=15"></script>
+<script>
+window.PAGE_GLOW = [110, 200, 140];
+let D = null, dropping = null;
+
+function left(until) {
+  const s = Math.max(0, Math.floor(until - Date.now() / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+  return d ? `${d}d ${h}h` : `${h}h ${Math.floor(s % 3600 / 60)}m`;
+}
+
+function header() {
+  return `<div class="panel head"><div><h1>🌍 Colonies</h1>
+      <p>Claim a planet and it works for you: extractors pull raw materials out of the ground, a processing plant turns pairs
+      of them into a trade good, and everything goes straight to your hangar at a station you pick in that system. The more
+      dangerous the system, the more it makes: low-sec ×2, null-sec ×3. Colonies are yours alone: other pilots can settle the
+      same planet without touching yours. Programs run ${D.rules.days} days, then press Restart (from anywhere).</p></div>
+    <div class="count"><small>COLONIES</small>🌍 ${D.colonies.length} / ${D.max}</div></div>`;
+}
+
+function claimPanel() {
+  const h = D.here;
+  if (!h) {
+    const list = D.planets.length ? `<div class="planets">${D.planets.map(p => `<button class="btn ${p.mine ? "go" : ""}"
+        onclick="act({do:'warp',site:'${p.id}'},load)">${p.mine ? "🌍" : "🪐"} ${esc(p.name)}${p.secs ? ` · ${p.secs}s` : ""}</button>`).join("")}</div>`
+      : `<p class="muted">Undock to see the planets in your system.</p>`;
+    return `<div class="panel claim"><h2>🪐 Settle a planet</h2>
+      <p>Fly to a planet in any system and claim it here. ${D.colonies.length >= D.max ? `<b>You're at your limit:</b> raise your 🏭 Industry rank (3, 6 and 9 each allow one more) or abandon one.` : ""}</p>
+      ${list}</div>`;
+  }
+  if (h.mine) return `<div class="panel claim"><h2>${h.emoji} ${esc(h.name)}</h2><p>This planet is your colony (below).</p></div>`;
+  return `<div class="panel claim"><h2>${h.emoji} ${esc(h.name)} · ${esc(h.type)}</h2>
+    <p>Raw materials: <b>${esc(h.raw[0])}</b> and <b>${esc(h.raw[1])}</b>. A processing plant turns pairs into <b>${esc(h.product)}</b>.</p>
+    <p>Each extractor makes <b>${h.rate}</b> an hour here (${esc(h.danger_label)}). You start with 2, up to ${D.rules.max_ext}.</p>
+    <div class="row"><label class="muted">Deliver to</label>
+      <select id="st">${h.stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select>
+      <button class="btn go" ${D.gold < h.cost || D.colonies.length >= D.max || D.locked ? "disabled" : ""}
+        onclick="act({do:'pl_claim',station:$('st').value},load)">🌍 Claim for ${fmt(h.cost)} Cr</button></div>
+    ${D.colonies.length >= D.max ? `<p class="bad">You're at your limit of ${D.max}. Raise your 🏭 Industry rank or abandon a colony.</p>` : ""}</div>`;
+}
+
+function colony(s) {
+  const rates = Object.entries(s.rates).map(([k, n]) => `${fmt(n)} ${esc(k)}`).join(", ");
+  const made = Object.entries(s.made).map(([k, n]) => `${fmt(n)} ${esc(k)}`).join(", ") || "nothing yet";
+  const id = esc(s.id);
+  return `<div class="panel col"><h3>${s.emoji} ${esc(s.name)}</h3>
+    <div class="sub">${esc(s.type_name)} · ${esc(s.system)} · ${esc(s.danger_label)}</div>
+    <span class="state ${s.running ? "on" : "off"}">${s.running ? `⏳ Running · ${left(s.until)} left` : "⏸️ Stopped: restart it"}</span>
+    <div class="row"><span class="val">~${fmt(s.value)} Cr</span><span class="muted">an hour</span></div>
+    <div class="kv"><span>Making</span><div>${rates ? `${rates} per hour` : "nothing: restart it"}</div>
+      <span>Delivered</span><div>${made}</div>
+      <span>Plant</span><div>${s.plant ? `🏭 yes: pairs become ${esc(s.product.name)}` : `none`}</div></div>
+    <div class="exts">${s.ext.map((w, i) => `<button class="btn ext" ${D.locked ? "disabled" : ""} title="Switch it to ${esc(s.raw[1 - w].name)}"
+      onclick="act({do:'col_ext',colony:'${id}',index:${i}},load)"><b>⛏️ EXTRACTOR ${i + 1}</b>${esc(s.raw[w].name)} ⇄</button>`).join("")}</div>
+    <div class="row"><label class="muted">Deliver to</label>
+      <select ${D.locked || s.stations.length < 2 ? "disabled" : ""} onchange="act({do:'col_station',colony:'${id}',station:this.value},load)">
+        ${s.stations.map(st => `<option value="${esc(st.id)}" ${st.id === s.station ? "selected" : ""}>${esc(st.name)}</option>`).join("")}</select></div>
+    <div class="row">
+      <button class="btn ${s.running ? "" : "go"}" ${D.locked ? "disabled" : ""} onclick="act({do:'col_restart',colony:'${id}'},load)">🔄 ${s.running ? "Restart (reset timer)" : "Restart"}</button>
+      <button class="btn" ${s.ext.length >= s.max_ext || D.gold < s.ext_cost || D.locked ? "disabled" : ""}
+        onclick="act({do:'col_buyx',colony:'${id}'},load)">⛏️ Add extractor · ${fmt(s.ext_cost)} Cr</button>
+      ${s.plant ? "" : `<button class="btn" ${D.gold < s.plant_cost || D.locked ? "disabled" : ""}
+        onclick="act({do:'col_plant',colony:'${id}'},load)">🏭 Processing plant · ${fmt(s.plant_cost)} Cr</button>`}
+      ${dropping === s.id ? `<button class="btn bad" onclick="dropping=null;act({do:'col_drop',colony:'${id}'},load)">🏳️ Yes, abandon it</button>
+        <button class="btn" onclick="dropping=null;draw()">Keep it</button>`
+        : `<button class="btn bad small" ${D.locked ? "disabled" : ""} onclick="dropping='${id}';draw()">🏳️ Abandon</button>`}</div>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0">Tap an extractor to switch what it pulls. The plant needs both raws: keep them even.</p></div>`;
+}
+
+function draw() {
+  $("main").innerHTML = statusBar(D) + header() + claimPanel() +
+    (D.colonies.length ? `<div class="cols">${D.colonies.map(colony).join("")}</div>` : "");
+}
+
+async function load() {
+  const d = await loadJSON("/api/colonies", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

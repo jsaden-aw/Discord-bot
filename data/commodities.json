@@ -1,5 +1,5 @@
 {
-  "_doc": "Goods that go in ship cargo. price = base credits per unit (each station shifts it a bit every day). vol = m3 per unit. Ores refine into minerals (refine: minerals per 10 ore). unlock = profession perk needed to mine it. Gases (Hollow Gas, Ember Haze, Veil Mist) and moon materials only exist in wormhole space; moon materials come from control tower drills. Equipment: probes for scanning wormholes, fuel and kits for control towers.",
+  "_doc": "Goods that go in ship cargo. price = base credits per unit (each station shifts it a bit every day). vol = m3 per unit. Ores refine into minerals (refine: minerals per 10 ore). unlock = profession perk needed to mine it. Gases (Hollow Gas, Ember Haze, Veil Mist) and moon materials only exist in wormhole space; moon materials come from control tower drills. Equipment: probes for scanning wormholes, fuel and kits for control towers. Planet materials (cat planet) come from planetary colonies, whose processing plants turn them into trade goods.",
 
   "veldite":   {"name": "Veldite",     "cat": "ore", "price": 6,   "vol": 1, "color": [190, 180, 160], "refine": {"tritan": 8}},
   "scordane":  {"name": "Scordane",    "cat": "ore", "price": 10,  "vol": 1, "color": [200, 140, 90],  "refine": {"tritan": 5, "pyron": 4}},
@@ -67,5 +67,15 @@
   "stellar_isotopes": {"name": "Stellar Isotopes", "cat": "salvage", "price": 120, "vol": 0.5, "color": [255, 200, 90]},
   "xeno_tissue": {"name": "Xeno Tissue", "cat": "salvage", "price": 350, "vol": 1, "color": [140, 255, 120]},
   "xeno_beacon": {"name": "Xeno Lure Beacon", "cat": "equipment", "price": 60000, "vol": 50, "color": [230, 255, 140]},
-  "hive_coordinates": {"name": "Hive Coordinates", "cat": "equipment", "price": 30000, "vol": 1, "color": [160, 255, 120]}
+  "hive_coordinates": {"name": "Hive Coordinates", "cat": "equipment", "price": 30000, "vol": 1, "color": [160, 255, 120]},
+  "base_metals": {"name": "Base Metals", "cat": "planet", "price": 22, "vol": 1, "color": [170, 175, 185]},
+  "silicates": {"name": "Silicates", "cat": "planet", "price": 20, "vol": 1, "color": [210, 200, 170]},
+  "heavy_elements": {"name": "Heavy Elements", "cat": "planet", "price": 30, "vol": 1, "color": [200, 110, 80]},
+  "biomass": {"name": "Biomass", "cat": "planet", "price": 24, "vol": 1, "color": [110, 200, 110]},
+  "coolant_ice": {"name": "Coolant Ice", "cat": "planet", "price": 22, "vol": 1, "color": [170, 220, 255]},
+  "volatile_gas": {"name": "Volatile Gas", "cat": "planet", "price": 26, "vol": 1, "color": [230, 190, 250]},
+  "alloy_plating": {"name": "Alloy Plating", "cat": "trade", "price": 70, "vol": 2, "color": [190, 195, 210]},
+  "superconductors": {"name": "Superconductors", "cat": "trade", "price": 85, "vol": 1, "color": [255, 170, 90]},
+  "fuel_cells": {"name": "Fuel Cells", "cat": "trade", "price": 65, "vol": 2, "color": [250, 220, 110]},
+  "polymer_resin": {"name": "Polymer Resin", "cat": "trade", "price": 70, "vol": 2, "color": [150, 220, 200]}
 }

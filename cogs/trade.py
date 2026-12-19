@@ -19,7 +19,7 @@ GOLD = discord.Color.from_rgb(255, 200, 110)
 NEWS = discord.Color.from_rgb(120, 170, 255)
 CORP = discord.Color.from_rgb(150, 220, 160)
 BACK = dict(label="Back to station", emoji="⬅️")
-CAT_ICON = {"structure": "🏰", "ore": "🪨", "mineral": "💎", "trade": "📦", "salvage": "⚙️", "freight": "🔒", "moon": "🌕", "equipment": "🧰"}
+CAT_ICON = {"structure": "🏰", "ore": "🪨", "mineral": "💎", "trade": "📦", "salvage": "⚙️", "freight": "🔒", "moon": "🌕", "equipment": "🧰", "planet": "🌍"}
 
 
 def _st():
@@ -38,7 +38,8 @@ def _arrow(x: float) -> str:
 
 # ================================================================ market
 MARKET_CATS = (("equipment", "🧰 Equipment"), ("trade", "📦 Trade goods"), ("mineral", "💎 Minerals"),
-               ("ore", "🪨 Ore and gas"), ("moon", "🌕 Moon materials"), ("salvage", "⚙️ Salvage"))
+               ("ore", "🪨 Ore and gas"), ("moon", "🌕 Moon materials"), ("salvage", "⚙️ Salvage"),
+               ("planet", "🌍 Planet materials"))
 
 
 def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> dict:
@@ -58,7 +59,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
     s = U.system(c)
     news_here = {e["item"]: e for e in M.events(now) if e["system"] == here}
     scan = U.perk(c, "trade_day")
-    rows = {"equipment": [], "trade": [], "mineral": [], "ore": [], "moon": [], "salvage": []}
+    rows = {k: [] for k, _ in MARKET_CATS}
     for item, info in COMMODITIES.items():
         if not M.traded(item):
             continue

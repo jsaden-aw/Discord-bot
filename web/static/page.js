@@ -42,7 +42,7 @@ const until = ts => {
   @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
   .head { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; padding: 24px 28px; overflow: hidden; }
   .head h1 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: .5px;
-             background: linear-gradient(92deg, #ffffff 0%, #c7d2ff 45%, #a5b4ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+             color: #e8ecff; text-shadow: 0 0 26px rgba(165, 180, 255, .35); }  /* solid: gradient text turns emoji into white blobs */
   .head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; max-width: 720px; line-height: 1.55; }
   .chip { padding: 5px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; border: 1px solid; white-space: nowrap;
           color: #c4f1ff; border-color: rgba(120,220,255,.6); background: rgba(120,220,255,.1); box-shadow: 0 0 18px rgba(120,220,255,.12); }

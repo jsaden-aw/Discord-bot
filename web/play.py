@@ -16,9 +16,9 @@ from game.data import SYSTEMS as SYSTEMS_
 from game.professions import prof
 
 SLOTS = ("high", "mid", "low")
-CAT_ORDER = ("equipment", "trade", "mineral", "ore", "moon", "salvage")
+CAT_ORDER = ("equipment", "trade", "mineral", "ore", "moon", "salvage", "planet")
 CAT_NAMES = {"equipment": "Equipment", "trade": "Trade goods", "mineral": "Minerals", "ore": "Ore and gas",
-             "moon": "Moon materials", "salvage": "Salvage"}
+             "moon": "Moon materials", "salvage": "Salvage", "planet": "Planet materials"}
 SERVICES = {"merc": "⚔️ Merc contracts", "guild": "🏛️ Guild jobs", "clone": "🧬 Cloning bay", "outfit": "🛒 Outfitter",
             "market": "📈 Market", "refinery": "⚗️ Refinery", "shipyard": "🚀 Shipyard", "industry": "🏭 Industry",
             "corp": "📋 Corp office"}
@@ -102,12 +102,12 @@ def station(db, c, notes: str | None) -> dict:
 # ================================================================ 🌌 flying: warp, dock, undock, gates, autopilot
 SITE_ICON = {"station": "🛰️", "gate": "🌀", "belt": "🪨", "ore": "💎", "combat": "⚔️", "relic": "🔐", "wreck": "⚙️",
              "signature": "🕳️", "moon": "🌕", "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔",
-             "contact": "🏴‍☠️"}
+             "contact": "🏴‍☠️", "world": "🌍"}
 SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("combat", "Combat sites"), ("belt", "Asteroid belts"),
                ("ore", "Ore anomalies"), ("relic", "Relic sites"), ("signature", "Wormhole signatures"),
                ("derelict", "Derelicts"), ("planet", "Distress calls"), ("contact", "Haulers and miners"),
                ("unknown", "Unknown signatures"), ("relic_hunt", "Your relic hunts"), ("wreck", "Wrecks"),
-               ("moon", "Moons")]
+               ("moon", "Moons"), ("world", "Planets")]
 # What you do once you're there, for the sites the website can't play yet (Discord can).
 IN_DISCORD = {"combat": "fight here", "belt": "mine here", "ore": "mine here", "relic": "hack it",
               "signature": "jump through", "moon": "anchor or visit a structure", "wreck": "loot it",
@@ -118,7 +118,7 @@ IN_DISCORD = {"combat": "fight here", "belt": "mine here", "ore": "mine here", "
 # Things you can now do from the 🔭 Explore page
 EXPLORE = {"belt": "mine here", "ore": "mine here", "relic": "hack it", "signature": "jump through",
            "wreck": "loot it", "derelict": "go aboard", "planet": "land and help", "relic_hunt": "dig out the relic",
-           "unknown": "see what it is", "contact": "hail them"}
+           "unknown": "see what it is", "contact": "hail them", "world": "claim it or visit your colony"}
 
 
 def _extras(db, c, now: float) -> dict:
@@ -145,6 +145,11 @@ def _site(c, x: dict, now: float, at: str | None) -> dict:
         out["note"] = f"Enemy level {x['level']} · {dot} {word} for your ship"
     elif x["kind"] == "belt":
         out["note"] = U.belt_note(c.location, x.get("ore", ""), now)
+    elif x["kind"] == "world":
+        from game import planets as PL
+        t = PL.TYPES[x["ptype"]]
+        out["note"] = (f"{t['emoji']} {t['name']} · your colony" if x["planet"] in PL.colonies(c)
+                       else f"{t['emoji']} {t['name']} · claim it · output ×{PL.danger(c.location)}")
     return out
 
 
@@ -1923,3 +1928,64 @@ def alerts(db, uid: int, bot=None) -> dict:
                      for j in c.jobs],
             "invites": [(db.get(lid).name if db.get(lid) else "Someone") for lid in PARTY.invites_for(uid, now)],
             "duels": duels, "pinned": bool(U.pinned(c))}
+
+
+# ================================================================ 🌍 planetary colonies
+def colonies(db, c, notes: str | None) -> dict:
+    """The 🌍 Colonies page: the planet you're at (claim it) and every colony you run."""
+    from game import planets as PL
+    now = time.time()
+    p = PL.at_planet(c, now)
+    here = None
+    if p:
+        t = PL.TYPES[p["type"]]
+        here = {"id": p["id"], "name": p["name"], "type": t["name"], "emoji": t["emoji"],
+                "raw": [COMMODITIES[r]["name"] for r in t["raw"]], "product": COMMODITIES[t["product"]]["name"],
+                "danger": PL.danger(c.location), "danger_label": PL.danger_label(c.location),
+                "rate": PL.RATE * PL.danger(c.location), "cost": PL.claim_cost(c.location),
+                "mine": p["id"] in PL.colonies(c),
+                "stations": [{"id": st["id"], "name": st["name"]} for st in PL.stations_in(c.location)]}
+    mine = [PL.summary(c, pid, now) for pid in PL.colonies(c)]
+    return {**_head(c), "notes": notes, "now": now, "here": here, "colonies": mine, "max": PL.max_colonies(c),
+            "rules": {"rate": PL.RATE, "max_ext": PL.MAX_EXTRACTORS, "days": PL.PROGRAM_HOURS // 24},
+            "planets": [{"id": x["id"], "name": x["name"], "mine": x["planet"] in PL.colonies(c),
+                         "here": x["id"] == c.site, "secs": U.warp_seconds(c, c.site, x["id"]) if U.active_ship(c) else None}
+                        for x in (PL.sites_here(c.location, c) if not c.docked and not c.transit and c.location in SYSTEMS_ else [])]}
+
+
+def _col_ext(c, b, db):
+    from game import planets as PL
+    pid = str(b.get("colony") or "")
+    col = PL.colonies(c).get(pid)
+    i = b.get("index")
+    if not col or not isinstance(i, int) or not 0 <= i < len(col["ext"]):
+        return False, "No such extractor."
+    return PL.set_extractor(c, pid, i, 1 - col["ext"][i])
+
+
+def _col(fn_name):
+    def run(c, b, db):
+        from game import planets as PL
+        return getattr(PL, fn_name)(c, str(b.get("colony") or ""))
+    return run
+
+
+def _pl_claim(c, b, db):
+    from game import planets as PL
+    return PL.claim(c, str(b.get("station") or ""))
+
+
+def _col_station(c, b, db):
+    from game import planets as PL
+    return PL.set_station(c, str(b.get("colony") or ""), str(b.get("station") or ""))
+
+
+ACTIONS.update({
+    "pl_claim": _pl_claim,
+    "col_ext": _col_ext,
+    "col_restart": _col("restart"),
+    "col_buyx": _col("buy_extractor"),
+    "col_plant": _col("buy_plant"),
+    "col_drop": _col("abandon"),
+    "col_station": _col_station,
+})

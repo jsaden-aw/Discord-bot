@@ -39,9 +39,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Docking…</div></main>
-<script src="/static/nav.js?v=14"></script>
-<script src="/static/page.js?v=14"></script>
-<script src="/static/play.js?v=14"></script>
+<script src="/static/nav.js?v=15"></script>
+<script src="/static/page.js?v=15"></script>
+<script src="/static/play.js?v=15"></script>
 <script>
 let D = null, TICK = null, PICK = new URLSearchParams(location.search).get("dest");
 
@@ -122,7 +122,8 @@ function spaceView() {
       <div class="sub"><span class="${secClass(D.sec)}">${esc(D.sec_label)}</span> · ${at ? `📍 at <b>${esc(at.icon)} ${esc(at.name)}</b>` : "📍 drifting between sites"}</div>
       ${at && at.note ? `<p>${esc(at.note)}</p>` : ""}
       ${at && at.manage ? `<p><a class="btn" href="/structures">🏰 Anchor or run a structure</a></p>` : ""}
-      ${at && at.explore ? `<p><a class="btn" href="/explore">🔭 ${esc(at.explore[0].toUpperCase() + at.explore.slice(1))}</a></p>` : ""}
+      ${at && at.kind === "world" ? `<p><a class="btn go" href="/colonies">🌍 Colonies: claim it or manage your colony</a></p>` : ""}
+      ${at && at.explore && at.kind !== "world" ? `<p><a class="btn" href="/explore">🔭 ${esc(at.explore[0].toUpperCase() + at.explore.slice(1))}</a></p>` : ""}
       ${at && at.discord && at.kind !== "combat" ? `<p>To ${esc(at.discord)}, open Discord and press 🎮 <b>Play</b>: that part isn't on the website yet.</p>` : ""}
       ${D.busy ? `<p>${md(D.busy)}</p>` : ""}
       <div class="row" style="gap:12px;margin-top:10px">

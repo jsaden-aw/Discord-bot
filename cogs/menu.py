@@ -30,6 +30,8 @@ import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress ca
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 import cogs.expeditions  # noqa: F401  (registers derelicts and planetary distress calls)
 import cogs.unknown  # noqa: F401  (registers ❔ unknown signatures)
+import cogs.planets  # noqa: F401  (registers 🌍 planetary colonies)
+from game import planets as PL
 import cogs.piracy  # noqa: F401  (registers 🏴‍☠️ piracy contacts)
 import cogs.xeno  # noqa: F401  (registers 🛸 Xeno beacons and colonies)
 import cogs.shipcatalog  # noqa: F401  (registers the ship catalog)
@@ -104,6 +106,7 @@ HOW_TO_PLAY = (
     "🛸 **Ship crew** are specialists (pilot, gunner, shield tech, armor mech, engineer, tactical officer, scanner, quartermaster) who help only aboard the ship they serve on. Hulls carry crew by size: 1 on a frigate, 3 on a cruiser, 4 on a battleship, 6 on a marauder, 10 on a titan. Two of the same role on one ship stack at reduced strength. "
     "20% extra of every SP, LP and PP you earn becomes crew XP to train them all.\n"
     "**🎮 Training simulator:** at any station (⚔️ Missions), leave it running for slow SP or LP, up to 1,000 a day.\n"
+    "**🌍 Colonies:** warp to a planet (every system has some) and press Claim. Pick a station in that system and the colony delivers raw materials (or, with a processing plant, a trade good) into your hangar there by itself: ×2 in low-sec, ×3 in null-sec. Restart it every 3 days from 🏭 Industry → 🌍 Colonies. Your claims never affect anyone else's. You get one colony, plus one more at 🏭 Industry ranks 3, 6 and 9.\n"
     "**⚔️ Fight threads:** each pilot's fights play in one private thread that only the pilots in the fight see; it tidies itself away between fights.\n"
     "**👥 Parties:** invite up to 3 players from 👥 Party. When they accept, their autopilot flies them to you (with a warning first if the route crosses low or null-sec). Members follow the leader's jumps and are pulled into every fight the leader starts once they've caught up; fights start straight away. Leave any time; the leader can remove members or disband, and a party breaks up after 20 minutes of the leader doing nothing."
 )
@@ -142,11 +145,11 @@ def story_pending(c) -> str | None:
 
 SITE_ICON = {"station": "🛰️", "gate": "🌀", "belt": "🪨", "ore": "💎", "combat": "⚔️", "relic": "🔐", "wreck": "⚙️",
              "signature": "🕳️", "moon": "🌕",
-             "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔", "contact": "🏴‍☠️"}
+             "derelict": "🛰️", "planet": "🪐", "relic_hunt": "🧭", "unknown": "❔", "contact": "🏴‍☠️", "world": "🌍"}
 SITE_GROUPS = [("station", "Stations"), ("gate", "Jump gates"), ("belt", "Asteroid belts"), ("ore", "Ore anomalies"),
                ("combat", "Combat sites"), ("relic", "Relic sites"), ("signature", "Wormhole signatures"),
                ("moon", "Moons"), ("wreck", "Wrecks"), ("contact", "Haulers and miners"), ("unknown", "Unknown signatures"), ("derelict", "Derelicts"), ("planet", "Distress calls"),
-               ("relic_hunt", "Your relic hunts")]
+               ("relic_hunt", "Your relic hunts"), ("world", "Planets")]
 
 
 def _ship_hp_line(c) -> str:
@@ -530,6 +533,7 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
         industry += [NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary),
                      NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️")]
     industry += [NavButton("prof", label="Profession board", emoji="🛠️", style=discord.ButtonStyle.primary),
+                 NavButton("colonies", label="Colonies", emoji="🌍"),
                  NavButton("struct_bps", label="Ship & structure plans", emoji="🚀"),
                  NavButton("web", "crafting", label="Crafting tree (browser)", emoji="🌐"),
                  NavButton("web", "structures", label="My structures (browser)", emoji="🌐")]
@@ -601,6 +605,7 @@ def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
     else:  # in space: your ships, your pilot, help
         groups = {"ships": [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
                             NavButton("cargo", label="Cargo", emoji="📦"),
+                            NavButton("colonies", label="Colonies", emoji="🌍"),
                             NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
                             NavButton("ships", label="Ship catalog", emoji="📖")],
                   "pilot": character_buttons(), "help": help_buttons()}
@@ -823,7 +828,10 @@ def _space_screen(bot, user, c, note):
                                               "unknown": "Something's out here. Go and see",
                                               "contact": "Help them, shake them down, or rob them",
                                               "planet": "A settlement needs help on the ground",
-                                              "relic_hunt": "Only you know it's here: dig it out"}[x["kind"]])
+                                              "relic_hunt": "Only you know it's here: dig it out",
+                                              "world": ("Your colony: manage it" if x["planet"] in PL.colonies(c)
+                                                        else f"Claim it for a colony · output ×{PL.danger(c.location)}")
+                                              if x["kind"] == "world" else ""}[x["kind"]])
             for x in sites if not at or x["id"] != at["id"]][:25]
     if opts:
         items.append(NavSelect("warp", opts, placeholder="Warp to…", row=0))
@@ -867,6 +875,11 @@ def _space_screen(bot, user, c, note):
         elif k == "unknown":
             items.append(NavButton("unk", at["unk"]["id"], label="Investigate", emoji="❔",
                                    style=discord.ButtonStyle.primary, row=1))
+        elif k == "world":
+            mine = at["planet"] in PL.colonies(c)
+            items.append(NavButton("col" if mine else "world", at["planet"] if mine else "",
+                                   label="Your colony" if mine else "Claim this planet", emoji="🌍",
+                                   style=discord.ButtonStyle.success, row=1))
         elif k == "relic_hunt":
             items.append(NavButton("rdig", at["hunt"], label="Dig out the relic", emoji="🏺",
                                    style=discord.ButtonStyle.success, row=1))
