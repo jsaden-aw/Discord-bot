@@ -59,7 +59,8 @@ def _head(c) -> dict:
     s = U.system(c)
     st = U.station(c)
     ship = U.active_ship(c)
-    return {"name": c.name, "level": c.level, "gold": c.gold, "sp": c.sp, "lp": c.ap, "pp": c.pp,
+    return {"name": c.name, "level": c.level, "cls": c.class_info["name"], "cls_emoji": c.class_info["emoji"],
+            "cls_color": c.class_info.get("color"), "gold": c.gold, "sp": c.sp, "lp": c.ap, "pp": c.pp,
             "system": s["name"] if s else "Unknown", "sec": round(s["sec"], 1) if s else None,
             "sec_label": U.sec_label(s["sec"]) if s else "", "docked": bool(c.docked),
             "station": st["name"] if st else None,
