@@ -196,3 +196,18 @@ def test_colonies_from_the_website(tmp_path):
         finally:
             await client.close()
     asyncio.run(go())
+
+
+def test_npcs_never_sell_colony_goods():
+    from game import market as M
+    colony = {i for i, x in COMMODITIES.items() if x.get("colony")}
+    assert {t["product"] for t in PL.TYPES.values()} | {r for t in PL.TYPES.values() for r in t["raw"]} == colony
+    c = pilot()
+    c.location, c.docked, c.site = STATIONS["halcyon_bastion"]["system"], "halcyon_bastion", None
+    for item in colony:
+        assert not U.can_buy(item) and not M.npc_sells(item) and M.traded(item)
+        assert not U.buy_goods(c, item, 1, NOW)[0]
+        assert not U.place_order(c, "buy", item, 0, 10, NOW)[0]
+    c.stash["halcyon_bastion"] = {"alloy_plating": 5}
+    assert U.sell_goods(c, "alloy_plating", 5, NOW)[0]  # NPCs still buy them
+    assert U.can_buy("medical_supplies")  # the old trade goods are untouched

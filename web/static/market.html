@@ -56,7 +56,7 @@ function goods() {
       <tr><th>Item</th><th class="num">Buy</th><th class="num">Sell</th><th class="num hide-sm">Aboard</th><th class="num hide-sm">Stored</th><th class="num">Trade</th></tr>
       ${rows.map(g => `<tr class="${g.hold || g.here ? "hot" : ""}">
         <td class="name"><b>${esc(g.name)}</b>${g.news ? " 📰" : ""}<small>${CATS[g.cat] || g.cat} · ${g.vol} m³</small></td>
-        <td class="num buyp">${g.buy == null ? `<span class="muted">orders only</span>` : price(g.buy)}</td>
+        <td class="num buyp">${g.buy == null ? `<span class="muted">${g.colony ? "🌍 colony only" : "orders only"}</span>` : price(g.buy)}</td>
         <td class="num sellp">${price(g.sell)}</td>
         <td class="num hide-sm">${g.hold ? fmt(g.hold) : ""}</td><td class="num hide-sm">${g.here ? fmt(g.here) : ""}</td>
         <td class="num"><div class="row">

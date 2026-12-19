@@ -128,7 +128,7 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
                        hours=COURIER_HOURS,
                        title=f"Courier {vol} m³ of sealed crates to {STATIONS[dest]['name']} ({jumps} jump{'s' if jumps > 1 else ''})")
         else:  # procurement: buy (or find) goods and bring them here
-            goods = [i for i, info in COMMODITIES.items() if info["cat"] == "trade" and i not in sys["exports"]]
+            goods = [i for i, info in COMMODITIES.items() if info["cat"] == "trade" and not info.get("colony") and i not in sys["exports"]]
             item = rng.choice(sorted(goods))
             qty = _round(rng.uniform(1500, 5000) / COMMODITIES[item]["price"], 5)
             value = qty * COMMODITIES[item]["price"]

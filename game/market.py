@@ -43,6 +43,13 @@ BUYABLE = ("trade", "mineral", "equipment")  # instant buys; anything traded can
 WAVES = ((9 * 3600, 0.03), (41 * 3600, 0.06), (7 * 86400, 0.06))  # (period, amplitude)
 
 
+def npc_sells(item: str) -> bool:
+    """Whether station markets sell this (instant buys, and NPC sellers filling buy orders). Colony goods only come
+    from players' planets: NPCs buy them but never sell them."""
+    info = COMMODITIES[item]
+    return info["cat"] in BUYABLE and not info.get("colony")
+
+
 def traded(item: str) -> bool:
     return COMMODITIES.get(item, {}).get("cat") in TRADED
 

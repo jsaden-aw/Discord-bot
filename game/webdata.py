@@ -69,7 +69,7 @@ def trade_routes(db, now: float | None = None) -> dict:
         row = {}
         for item in items:
             p = book.get(sid, item, now)
-            row[item] = {"buy": round(M.ask(sid, item, now, p), 1) if COMMODITIES[item]["cat"] in M.BUYABLE else None,
+            row[item] = {"buy": round(M.ask(sid, item, now, p), 1) if M.npc_sells(item) else None,
                          "sell": round(M.bid(sid, item, now, p), 1), "trend": round(M.trend(sid, item, now), 3)}
         prices[sid] = row
     jumps = {}
@@ -80,7 +80,7 @@ def trade_routes(db, now: float | None = None) -> dict:
                 jumps[f"{a}>{b}"] = len(path) if path else None
     routes = []
     for item in items:
-        if COMMODITIES[item]["cat"] not in M.BUYABLE:
+        if not M.npc_sells(item):
             continue
         for a in systems:
             buy = prices[a][item]["buy"]
@@ -132,8 +132,10 @@ def sources() -> dict[str, list[str]]:
             add(item, f"⚔️ Dropped by {e['name']}")
     for item in COMMODITIES:
         c = COMMODITIES[item]
-        if c["cat"] in M.BUYABLE:
+        if M.npc_sells(item):
             add(item, "📈 Bought at markets")
+        elif c.get("colony"):
+            add(item, "🌍 Planet colonies (players only: no NPC sells it)")
     add("sleeper_relics", "🔐 Hacking Sleeper relic sites")
     add("data_cores", "🔐 Hacking data sites")
     add("sleeper_core", "👑 Sleeper Strongholds and the Sleeper Citadel Core")

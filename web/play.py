@@ -269,7 +269,8 @@ def market(db, c, notes: str | None) -> dict:
                 "id": item, "name": info["name"], "cat": info["cat"], "vol": info["vol"],
                 "buy": round(U.buy_price(c, here, item, now, p), 2) if U.can_buy(item) else None,
                 "sell": round(U.sell_price(c, here, item, now, p), 2),
-                "hold": c.cargo.get(item, 0), "here": hangar.get(item, 0), "news": item in news})
+                "hold": c.cargo.get(item, 0), "here": hangar.get(item, 0), "news": item in news,
+                "colony": bool(info.get("colony"))})
         out["goods"].sort(key=lambda g: (CAT_ORDER.index(g["cat"]) if g["cat"] in CAT_ORDER else 99, g["name"]))
         out["tax"] = round(U.sales_tax(c) * 100, 1)
     if out["has"]["shipyard"] or out["has"]["outfit"]:

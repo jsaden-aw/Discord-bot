@@ -21,8 +21,8 @@ from .data import COMMODITIES, STATIONS, SYSTEMS
 TYPES = {
     "barren": {"name": "Barren", "emoji": "🪨", "raw": ("base_metals", "silicates"), "product": "alloy_plating"},
     "lava": {"name": "Lava", "emoji": "🌋", "raw": ("heavy_elements", "base_metals"), "product": "superconductors"},
-    "ocean": {"name": "Ocean", "emoji": "🌊", "raw": ("biomass", "coolant_ice"), "product": "medical_supplies"},
-    "ice": {"name": "Ice", "emoji": "❄️", "raw": ("coolant_ice", "silicates"), "product": "reactor_coolant"},
+    "ocean": {"name": "Ocean", "emoji": "🌊", "raw": ("biomass", "coolant_ice"), "product": "bio_serum"},
+    "ice": {"name": "Ice", "emoji": "❄️", "raw": ("coolant_ice", "silicates"), "product": "cryo_compound"},
     "gas": {"name": "Gas giant", "emoji": "🌪️", "raw": ("volatile_gas", "silicates"), "product": "fuel_cells"},
     "temperate": {"name": "Temperate", "emoji": "🌍", "raw": ("biomass", "volatile_gas"), "product": "polymer_resin"},
 }

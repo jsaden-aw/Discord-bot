@@ -1982,7 +1982,7 @@ def fmt_price(p: float) -> str:
 
 
 def can_buy(item: str) -> bool:
-    return COMMODITIES[item]["cat"] in M.BUYABLE
+    return COMMODITIES[item]["cat"] in M.BUYABLE and not COMMODITIES[item].get("colony")
 
 
 def see_market(c, now: float, book=None) -> None:
@@ -2062,6 +2062,9 @@ def place_order(c, side: str, item: str, code: int, qty: int, now: float) -> tup
         return False, "There's no market here."
     if not M.traded(item) or side not in ("buy", "sell") or code not in (0, 1, 2, 3):
         return False, "You can't place that order."
+    if side == "buy" and COMMODITIES[item].get("colony"):
+        return False, (f"No trader here sells **{COMMODITIES[item]['name']}**: it only comes from 🌍 planet colonies. "
+                       "Run a colony, or get it from a pilot who does (🤝 Trade with a pilot).")
     if len(c.orders) >= M.MAX_ORDERS:
         return False, f"You can have {M.MAX_ORDERS} orders at once. Cancel one first."
     price = round(M.preset_price(side, code, c.location, item, now), 2)

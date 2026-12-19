@@ -65,7 +65,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
             continue
         p = book.get(here, item, now)
         have = U.mats_on_hand(c, item)
-        buy = U.fmt_price(U.buy_price(c, here, item, now, p)) if U.can_buy(item) else "order"
+        buy = U.fmt_price(U.buy_price(c, here, item, now, p)) if U.can_buy(item) else ("colony only" if info.get("colony") else "order")
         line = f"**{info['name']}** {buy} / {U.fmt_price(U.sell_price(c, here, item, now, p))}"
         if item in news_here:
             line += " 📰"
@@ -95,7 +95,7 @@ def market_screen(bot, c, note: str | None = None, sel: str | None = None) -> di
         p = book.get(here, sel, now)
         mid = M.mid(here, sel, now, p)
         lines = [f"Buy now **{U.fmt_price(U.buy_price(c, here, sel, now, p))}**"
-                 + ("" if U.can_buy(sel) else " (orders only)")
+                 + ("" if U.can_buy(sel) else " (🌍 colony goods: NPCs never sell them)" if info.get("colony") else " (orders only)")
                  + f" · sell now **{U.fmt_price(U.sell_price(c, here, sel, now, p))}** after tax · mid {U.fmt_price(mid)}",
                  f"{info['vol']:g} m³ per unit · aboard {c.cargo.get(sel, 0):,} · in the hangar here {hangar.get(sel, 0):,}",
                  f"Dumping 100 here would drop the price about {1 - math.exp(-M.pressure_delta(100 * mid)):.1%}."]

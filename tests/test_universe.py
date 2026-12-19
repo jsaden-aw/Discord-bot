@@ -411,7 +411,7 @@ def test_industry_job_consumes_materials_and_delivers():
     assert bpc["runs"] == U.copy_runs("bp_med_gel") and bpc["at"] is None
     assert not U.start_job(c, bpc["uid"], NOW)[0]  # no materials yet
     c.cargo = {"tritan": 12}
-    c.stash["aurel_exchange"] = {"pyron": 4, "medical_supplies": 1}  # station storage counts too
+    c.stash["aurel_exchange"] = {"pyron": 4, "bio_serum": 1}  # station storage counts too
     ok, _ = U.start_job(c, bpc["uid"], NOW)
     assert ok and not c.cargo and not c.stash.get("aurel_exchange") and len(c.jobs) == 1
     assert bpc["runs"] == U.copy_runs("bp_med_gel") - 1
@@ -428,7 +428,7 @@ def test_copies_run_out_and_originals_stay_put():
     dock_at(c, "aurel_exchange")
     bpc = _copy(c, "bp_med_gel")
     bpc["runs"] = 1
-    c.cargo = {"tritan": 12, "pyron": 4, "medical_supplies": 1}
+    c.cargo = {"tritan": 12, "pyron": 4, "bio_serum": 1}
     assert U.start_job(c, bpc["uid"], NOW)[0] and bpc not in c.bps  # used up
     bpo = next(b for b in c.bps if b["kind"] == "bpo")
     dock_at(c, "kessra_complex")
