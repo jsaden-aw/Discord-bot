@@ -233,7 +233,7 @@ gives lasts a week on that browser (and survives bot restarts).
   raid turn by turn.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord. 📝 **Orders**: place buy
   and sell orders at a preset price, see them fill, cancel them, and load the station hangar into your hold.
-  🏪 **Exchange**: buy other pilots' listings in your region, list what's stored at your station, cancel your listings.
+  🏪 **Exchange**: buy other pilots' listings in your region, list anything you have at your station (modules, gear and clothing, supplies, blueprints, ships, and goods like ore, minerals and colony goods), cancel your listings.
 - 🔧 **Fitting:** switch ships, fit and remove modules, rigs and charges, pick a fight style, and see the ship's
   fight stats change.
 - 👥 **Crew:** pick which sidekick comes along and train them on their class's part of the Skill board, and assign ship crew to your ships and train their ranks.

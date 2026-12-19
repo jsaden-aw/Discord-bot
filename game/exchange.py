@@ -1,6 +1,7 @@
 """🏪 The Exchange: the player market for things you make or find.
 
-List ship parts, gear, supplies, blueprints and parked ships from a station's storage at your own price. Other
+List anything you own at a station at your own price: ship parts, gear and clothing (stored or carried), supplies,
+blueprints, parked ships, and goods (ore, minerals, salvage, colony goods, kits, fuel) from the hangar or your hold. Other
 pilots docked anywhere in the same region see the listing and can buy it; what they buy goes into their storage at
 the station where it was listed (fly there to pick it up). NPC buyers also take listed goods, slowly: they pay
 around what a crafted one is worth (data.CRAFT_VALUE × its build cost), buy faster when you undercut that, and not
@@ -15,7 +16,7 @@ pseudo-random numbers, so it doesn't matter who looks or when.
 import hashlib
 import math
 
-from .data import BLUEPRINTS, CRAFT_VALUE, HULLS, ITEMS, PARTS, STATIONS, build_cost
+from .data import BLUEPRINTS, COMMODITIES, CRAFT_VALUE, HULLS, ITEMS, PARTS, STATIONS, build_cost
 
 REGIONS = {
     "concord_core": ("Concord Core", ("halcyon", "aurel", "teshra", "verity", "kessra")),
@@ -53,12 +54,14 @@ def thing_name(kind: str, item: str, data: dict | None = None) -> str:
         return bp_label(data)
     if kind == "ship":
         return f"🛸 {data.get('name') or HULLS[item]['name']} ({HULLS[item]['class']})"
+    if kind == "goods":
+        return COMMODITIES[item]["name"]
     return (PARTS.get(item) or ITEMS.get(item) or {}).get("name", item)
 
 
 def demand_class(kind: str, item: str) -> str | None:
     """Which NPC demand pool a thing is in (None: NPCs don't buy it)."""
-    if kind == "bp":
+    if kind in ("bp", "goods"):  # goods have the station market for NPCs: here they're for players
         return None
     if kind == "ship":
         return "capital" if HULLS[item].get("crafted") else "hull"
@@ -76,6 +79,8 @@ def value(kind: str, item: str, data: dict | None = None) -> int:
             return int(bp["price"] * 0.8 * research)
         from .universe import copy_runs
         return max(10, int(bp["price"] * 0.15 * research * (data.get("runs") or 1) / copy_runs(data["bp"])))
+    if kind == "goods":
+        return max(1, round(COMMODITIES[item]["price"]))
     table, ptype = (HULLS, "hull") if kind == "ship" else (PARTS, "part") if item in PARTS else (ITEMS, "item")
     cost = build_cost(ptype, item)
     if cost is not None:
@@ -96,8 +101,15 @@ def _unit(*key) -> float:
 
 
 # ---------------------------------------------------------------- listing, buying, settling
+def carried(c, item: str) -> int:
+    """Gear and supplies you carry that you could hand over (not what you're wearing)."""
+    worn = sum(1 for v in c.equipped.values() if v == item)
+    return max(0, c.gear.count(item) - worn) + int(c.supplies.get(item, 0))
+
+
 def listable(c) -> list[tuple[str, str, int]]:
-    """What you can list from this station: (code, name, how many). Codes: s-<item>, b-<uid>, p-<ship index>."""
+    """What you can list from this station: (code, name, how many). Codes: s-<item> (stored), k-<item> (carried),
+    b-<uid> (blueprint), p-<ship index> (parked ship), g-<good> (hangar and hold)."""
     from . import universe as U
     if not c.docked:
         return []
@@ -105,6 +117,10 @@ def listable(c) -> list[tuple[str, str, int]]:
     for k, n in c.store.get(c.docked, {}).items():
         if n > 0 and (k in PARTS or k in ITEMS):
             out.append((f"s-{k}", thing_name("item", k), n))
+    for k in dict.fromkeys(list(c.gear) + list(c.supplies)):
+        n = carried(c, k) if k in ITEMS else 0
+        if n > 0:
+            out.append((f"k-{k}", thing_name("item", k) + " (carried)", n))
     for b in U.bps_here(c):
         if not U.bp_busy(c, b["uid"]):
             out.append((f"b-{b['uid']}", U.bp_label(b), 1))
@@ -112,6 +128,10 @@ def listable(c) -> list[tuple[str, str, int]]:
         if i != c.active_ship:
             s = c.ships[i]
             out.append((f"p-{i}", thing_name("ship", s["hull"], s), 1))
+    for k in dict.fromkeys(list(c.stash.get(c.docked, {})) + list(c.cargo)):
+        n = U.mats_on_hand(c, k) if k in COMMODITIES else 0
+        if n > 0:
+            out.append((f"g-{k}", thing_name("goods", k), n))
     return out
 
 
@@ -124,6 +144,12 @@ def describe(c, code: str) -> tuple[str, str, dict | None, int] | None:
     if kind == "s" and (key in PARTS or key in ITEMS):
         n = c.store.get(c.docked, {}).get(key, 0)
         return ("item", key, None, n) if n > 0 else None
+    if kind == "k" and key in ITEMS:
+        n = carried(c, key)
+        return ("item", key, None, n) if n > 0 else None
+    if kind == "g" and key in COMMODITIES:
+        n = U.mats_on_hand(c, key)
+        return ("goods", key, None, n) if n > 0 else None
     if kind == "b":
         b = U.bp_get(c, key)
         if b and not U.bp_busy(c, b["uid"]):
@@ -144,6 +170,21 @@ def take_thing(c, code: str, qty: int) -> tuple[str, str, dict | None, int] | No
         return None
     kind, item, data, have = d
     qty = max(1, min(qty, have))
+    src = code.partition("-")[0]
+    if src == "k":  # carried: supplies first, then spare (unworn) gear
+        n = qty
+        from_supplies = min(n, int(c.supplies.get(item, 0)))
+        if from_supplies:
+            c.supplies[item] -= from_supplies
+            if not c.supplies[item]:
+                del c.supplies[item]
+            n -= from_supplies
+        for _ in range(n):
+            c.gear.remove(item)
+        return kind, item, None, qty
+    if kind == "goods":
+        U._use_mats(c, {item: qty})
+        return kind, item, None, qty
     if kind == "item":
         U.store_take(c, c.docked, item, qty)
         return kind, item, None, qty
@@ -188,6 +229,9 @@ def deliver(c, listing: dict, n: int) -> None:
     st = listing["station"]
     if listing["kind"] == "item":
         U.store_add(c, st, listing["item"], n)
+    elif listing["kind"] == "goods":
+        hangar = c.stash.setdefault(st, {})
+        hangar[listing["item"]] = hangar.get(listing["item"], 0) + n
     elif listing["kind"] == "bp":
         d = listing["data"]
         c.bps.append(U.new_bp(c, d["bp"], d["kind"], st, runs=d.get("runs"), lvl=d.get("lvl") or 0))

@@ -144,7 +144,7 @@ function exch() {
         <td class="num"><div class="row"><input class="qty" id="xq-${x.id}" type="number" min="1" max="${x.qty}" placeholder="1">
           <button class="btn small go" ${D.locked ? "disabled" : ""} onclick="const n=+($('xq-${x.id}').value||1);if(confirm('Buy '+n+' for '+(n*${x.price}).toLocaleString()+' Cr?'))act({do:'ex_buy',id:${x.id},qty:n},reloadX)">Buy</button></div></td></tr>`).join("")
         || `<tr><td colspan="4" class="empty">Nobody else is selling anything in this region right now.</td></tr>`}</table></div>
-    <div class="panel sect"><h2>🏷️ Sell something stored here <span>fee ${X.fee}% up front · ${X.tax}% tax on sales</span></h2>
+    <div class="panel sect"><h2>🏷️ Sell anything you have here <span>fee ${X.fee}% up front · ${X.tax}% tax on sales</span></h2>
       ${X.stock.length ? `<table>${X.stock.map((s, i) => `<tr><td class="name"><b>${esc(s.name)}</b><small>${fmt(s.have)} here · worth about ${cr(s.value)} each${s.npc ? "" : " · only players buy these"}</small></td>
         <td class="num"><div class="row"><input class="qty" id="sq-${i}" type="number" min="1" max="${s.have}" placeholder="${s.have}">
           <select class="search" style="min-width:0" id="sp-${i}">${s.steps.map(p => `<option value="${p.price}" ${p.pct === 0 ? "selected" : ""}>${fmt(p.price)} Cr (${p.pct > 0 ? "+" : ""}${p.pct}%) · ${esc(p.eta)}</option>`).join("")}</select>

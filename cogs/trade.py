@@ -455,10 +455,16 @@ def exchange_screen(bot, c, note: str | None = None) -> dict:
                 emoji="🛒", description=f"×{x['qty']:,} at {STATIONS[x['station']]['name']} · {x['seller_name']}"[:100])
                 for x in cheapest][:25], placeholder="Buy…", row=0))
         stock = X.listable(c) if U.has_service(c, "market") else []
-        if stock:
+        things = [s for s in stock if not s[0].startswith("g-")]
+        goods = [s for s in stock if s[0].startswith("g-")]
+        if things:
             items.append(NavSelect("ex_sell", [discord.SelectOption(
-                label=f"Sell: {name}"[:100], value=code, emoji="🏷️", description=f"{n:,} stored here")
-                for code, name, n in stock][:25], placeholder="Sell something stored here…", row=1))
+                label=f"Sell: {name}"[:100], value=code, emoji="🏷️", description=f"{n:,} here")
+                for code, name, n in things][:25], placeholder="Sell gear, modules, blueprints or a ship…", row=1))
+        if goods:
+            items.append(NavSelect("ex_sellg", [discord.SelectOption(
+                label=f"Sell: {name}"[:100], value=code, emoji="📦", description=f"{n:,} in your hangar and hold")
+                for code, name, n in sorted(goods, key=lambda s: -s[2])][:25], placeholder="Sell goods (ore, minerals, colony goods…)…", row=3))
     if mine:
         items.append(NavSelect("ex_cancel", [discord.SelectOption(
             label=f"Cancel: {X.thing_name(x['kind'], x['item'], x['data'])}"[:100], value=str(x["id"]), emoji="✖️",
@@ -504,11 +510,11 @@ def exchange_sell_screen(bot, c, code: str, note: str | None = None) -> dict:
     kind, item, data, have = d
     val = X.value(kind, item, data)
     npc = X.demand_class(kind, item)
-    lines = [f"**{X.thing_name(kind, item, data)}** · {have:,} stored here · worth about **{val:,} Cr** each",
+    lines = [f"**{X.thing_name(kind, item, data)}** · you have {have:,} here · worth about **{val:,} Cr** each",
              f"Listing in **{X.region_name(X.region_of(c.docked))}** · fee {X.LIST_FEE:.0%} up front · "
              f"{X.SALES_TAX:.0%} tax on sales",
              (f"Pick a price. Nearer the value sells faster to NPC buyers; over {X.NPC_MAX:.0%} of it, only players "
-              "will buy.") if npc else "Blueprints only sell to other players: price it for them."]
+              "will buy.") if npc else "Only other players buy this here: price it for them."]
     opts, seen = [], set()
     for q in ((have, 1) if have > 1 else (1,)):
         for f in X.PRICE_STEPS:
@@ -551,6 +557,7 @@ async def _ex_buy(interaction, arg):
 
 
 @action("ex_sell")
+@action("ex_sellg")
 async def _ex_sell(interaction, arg):
     bot = interaction.client
     await _st().with_char(interaction, lambda c, n: exchange_sell_screen(bot, c, arg, n))
@@ -623,8 +630,13 @@ def ptrade_screen(bot, c, note: str | None = None) -> dict:
             stock = [(code, name, n) for code, name, n in X.listable(c)]
             opts = [discord.SelectOption(label="Credits", value="cr", emoji="💰", description=f"You have {c.gold:,} Cr")]
             opts += [discord.SelectOption(label=f"Offer: {name}"[:100], value=code, emoji="🤝",
-                                          description=f"{n:,} stored here") for code, name, n in stock]
+                                          description=f"{n:,} here") for code, name, n in stock if not code.startswith("g-")]
             items.append(NavSelect("ptr_pick", opts[:25], placeholder="Offer something to a pilot here…", row=1))
+            goods = sorted((s for s in stock if s[0].startswith("g-")), key=lambda s: -s[2])
+            if goods:
+                items.append(NavSelect("ptr_pickg", [discord.SelectOption(
+                    label=f"Offer: {name}"[:100], value=code, emoji="📦", description=f"{n:,} in your hangar and hold")
+                    for code, name, n in goods][:25], placeholder="Offer goods (ore, minerals, colony goods…)…", row=3))
         if outgoing:
             items.append(NavSelect("ptr_cancel", [discord.SelectOption(
                 label=f"Cancel: {TD.thing_text(t)}"[:100], value=f"no.{t['id']}", emoji="↩️",
@@ -692,6 +704,7 @@ async def _ptrade(interaction, arg):
 
 
 @action("ptr_pick")
+@action("ptr_pickg")
 async def _ptr_pick(interaction, arg):
     bot = interaction.client
     await _st().with_char(interaction, lambda c, n: ptrade_to_screen(bot, c, arg, n))

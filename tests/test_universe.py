@@ -2232,6 +2232,57 @@ def test_exchange_screens_draw(tmp_path):
         assert all(n <= 5 for n in rows.values())
 
 
+def test_exchange_sells_goods_and_carried_gear(tmp_path):
+    """Player request: players can sell anything to each other: goods, colony goods, clothes, blueprints, ships."""
+    from game import exchange as X
+    import cogs.trade as TR
+    db, a, b = _traders(tmp_path)
+    a.stash["aurel_exchange"] = {"alloy_plating": 30}
+    a.cargo["tritan"] = 50
+    a.gear += ["kevlite_vest", "kevlite_vest"]
+    a.equipped["armor"] = "kevlite_vest"
+    a.supplies["med_gel"] = 3
+    codes = {code: n for code, _, n in X.listable(a)}
+    assert codes["g-alloy_plating"] == 30 and codes["g-tritan"] == 50
+    assert codes["k-kevlite_vest"] == 1 and codes["k-med_gel"] == 3  # the worn vest stays on
+    assert X.create(db, a, "g-alloy_plating", 20, 100, NOW)[0] and a.stash["aurel_exchange"]["alloy_plating"] == 10
+    assert X.create(db, a, "k-kevlite_vest", 1, 500, NOW)[0]
+    assert a.gear.count("kevlite_vest") == 1 and a.equipped["armor"] == "kevlite_vest"
+    X.settle_region(db, "concord_core", NOW + 5 * 86400)  # NPCs leave player goods alone
+    goods = next(x for x in db.listings_of(a.user_id) if x["kind"] == "goods")
+    assert goods["qty"] == 20 and X.eta_text(goods) == "players only"
+    assert X.buy(db, b, goods["id"], 20, NOW + 60)[0] and b.stash["aurel_exchange"]["alloy_plating"] == 20
+    vest = next(x for x in db.listings_of(a.user_id) if x["kind"] == "item")
+    assert X.buy(db, b, vest["id"], 1, NOW + 60)[0] and U.stored(b, "aurel_exchange", "kevlite_vest") == 1
+
+    class Bot:
+        pass
+    bot = Bot()
+    bot.db = db
+    for screen in (TR.exchange_screen(bot, a), TR.exchange_sell_screen(bot, a, "g-tritan"), TR.ptrade_screen(bot, a)):
+        ids = [i.item.custom_id for i in screen["view"].children]
+        assert len(ids) == len(set(ids))
+        for i in screen["view"].children:
+            assert len(getattr(i.item, "options", [])) <= 25
+
+
+def test_pilots_can_hand_over_goods(tmp_path):
+    from game import trading as TD
+    db, a, b = _traders(tmp_path)
+    dock_at(b, "aurel_exchange")
+    db.save(a)
+    db.save(b)
+    a.stash["aurel_exchange"] = {"bio_serum": 8}
+    ok, msg = TD.make_offer(db, a, "g-bio_serum", b.user_id, 8, 0, NOW)
+    assert ok, msg
+    assert not a.stash.get("aurel_exchange", {}).get("bio_serum")
+    db.save(a)
+    t = next(t for t in db.trades_of(b.user_id) if t["to_id"] == b.user_id)
+    ok, msg = TD.accept(db, b, t["id"], NOW + 60)
+    assert ok, msg
+    assert b.stash["aurel_exchange"]["bio_serum"] == 8
+
+
 # ---------------------------------------------------------------- invention and Tech II
 def test_invention_turns_a_tech1_copy_into_a_tech2_copy():
     c = pilot(12, ship=True, gold=10 ** 6)
