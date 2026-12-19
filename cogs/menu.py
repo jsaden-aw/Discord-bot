@@ -568,6 +568,7 @@ def _station_groups(c, st, svc, has_ship, tried: set[str] | None = None) -> dict
                   NavButton("cargo", label="Cargo", emoji="📦")]
     ships += [NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
               NavButton("storage", label="Station storage", emoji="📦"),
+              NavButton("assets", label="All my stuff", emoji="📋"),
               NavButton("ships", label="Ship catalog", emoji="📖")]
     pilot_g = character_buttons()
     help_g = help_buttons()
@@ -636,6 +637,7 @@ def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
     else:  # in space: your ships, your pilot, help
         groups = {"ships": [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
                             NavButton("cargo", label="Cargo", emoji="📦"),
+                            NavButton("assets", label="All my stuff", emoji="📋"),
                             *([NavButton("colonies", label="Colonies", emoji="🌍")]
                               if UL.shown(c, "colonies", bot.db.tried(user.id)) else []),
                             NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),

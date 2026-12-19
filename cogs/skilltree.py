@@ -52,7 +52,8 @@ WEB_PAGES = {"skill": ("🧠", "Skill board"), "licenses": ("🚀", "License boa
              "profile": ("🪪", "Pilot profile"), "professions": ("🛠️", "Profession boards"),
              "ships": ("📖", "Ship catalog"), "trade": ("📈", "Trade routes"), "crafting": ("🏭", "Crafting tree"),
              "structures": ("🏰", "Structures dashboard"), "leaders": ("🏆", "Leaderboards"),
-             "station": ("🛰️", "Station"), "market": ("📈", "Market"), "fitting": ("🔧", "Fitting"), "crew": ("👥", "Crew")}
+             "station": ("🛰️", "Station"), "market": ("📈", "Market"), "fitting": ("🔧", "Fitting"), "crew": ("👥", "Crew"),
+             "assets": ("📋", "All my stuff"), "auto": ("🤖", "AFK & daily")}
 
 
 async def send_browser_link(bot, interaction: discord.Interaction, page: str = "skill"):

@@ -92,3 +92,17 @@ def test_auto_screens_draw():
     SO.send(c, "patrol", 1, NOW)
     A.auto_screen(c)
     assert P.auto(None, c, None)["sortie"]["kind"] == "patrol"
+
+
+def test_all_my_stuff_lists_every_station():
+    from cogs.station import assets_screen
+    from web import play as P
+    c = pilot()
+    far = next(s for s, v in STATIONS.items() if s != "port_calder" and "market" in v["services"])
+    c.stash[far] = {"veldite": 200}
+    c.store["port_calder"] = {"civilian_laser": 2}
+    rows = U.assets(c)
+    assert [r["station"] for r in rows] == ["port_calder", far]  # where you're docked comes first
+    assert rows[1]["goods"] == {"veldite": 200} and rows[0]["parts"] == {"civilian_laser": 2}
+    assets_screen(c)
+    assert P.assets(None, c, None)["rows"][1]["goods"][0]["n"] == 200

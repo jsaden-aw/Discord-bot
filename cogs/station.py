@@ -774,7 +774,8 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
             label=f"Take: {ITEMS[k]['name']}"[:100], value=k, emoji="🎒",
             description=ITEMS[k].get("desc", "")[:100] or None) for k in gear_here][:25],
             placeholder="Take gear or supplies into your gear…", row=0))
-    items += [NavButton("hangar", label="Hangar", emoji="🛸", row=2),
+    items += [NavButton("assets", label="All my stuff (every station)", emoji="📋", row=1),
+              NavButton("hangar", label="Hangar", emoji="🛸", row=2),
               NavButton("industry", label="Industry", emoji="🏭", row=2),
               NavButton("exchange", label="Sell on the Exchange", emoji="🏪", row=1),
               NavButton("ptrade", label="Trade with a pilot", emoji="🤝", row=1),
@@ -786,6 +787,48 @@ def storage_screen(c: Character, note: str | None = None) -> dict:
 @action("storage")
 async def _storage(interaction, arg):
     await with_char(interaction, storage_screen)
+
+
+def _names(d: dict, table: dict) -> str:
+    return ", ".join(f"{table[k]['name']}" + (f" ×{n:,}" if n > 1 else "") for k, n in
+                     sorted(d.items(), key=lambda kv: -kv[1]))
+
+
+def assets_screen(c: Character, note: str | None = None) -> dict:
+    """📋 Everything you own, at every station, nearest first."""
+    ship = U.active_ship(c)
+    lines = []
+    if ship:
+        where = _station_name(c.docked) if c.docked else U.system(c)["name"]
+        hold = {k: n for k, n in c.cargo.items() if n > 0 and k in COMMODITIES}
+        lines.append(f"🚀 **{ship['name']}** ({HULLS[ship['hull']]['class']}, your ship) at **{where}**"
+                     + (f"\n> Hold: {_names(hold, COMMODITIES)}" if hold else " · hold empty"))
+    rows = U.assets(c)
+    if not rows:
+        lines.append("\nNothing stored at any station yet.")
+    for p in rows:
+        far = "here" if p["station"] == c.docked else f"{p['jumps']} jump{'s' if p['jumps'] != 1 else ''}"
+        lines.append(f"\n🛰️ **{p['name']}** · {p['system']} · {far}")
+        if p["ships"]:
+            lines.append("> 🛸 " + ", ".join(f"{s['name']} ({HULLS[s['hull']]['class']})" for s in p["ships"]))
+        if p["goods"]:
+            lines.append(f"> 📦 {_names(p['goods'], COMMODITIES)} (≈{p['value']:,} Cr)")
+        if p["parts"]:
+            lines.append(f"> 🔧 {_names(p['parts'], PARTS)}")
+        if p["gear"]:
+            lines.append(f"> 🎒 {_names(p['gear'], ITEMS)}")
+    text = "\n".join(lines)
+    if len(text) > 3900:
+        text = text[:3900].rsplit("\n", 1)[0] + "\n\n-# …and more: see 📋 All my stuff on the website for the full list."
+    items = [NavButton("web", "assets", label="Full list (browser)", emoji="🌐", row=0),
+             NavButton("auto", label="Sell from afar (AFK)", emoji="🤖", row=0),
+             NavButton("hub", row=0, **BACK)]
+    return embed_screen("📋 All my stuff", text, nav_view(*items), note, discord.Color.from_rgb(170, 160, 140))
+
+
+@action("assets")
+async def _assets(interaction, arg):
+    await with_char(interaction, assets_screen)
 
 
 @action("take_item")

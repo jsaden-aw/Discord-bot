@@ -2065,3 +2065,22 @@ ACTIONS.update({
     "daily": _daily,
     "rsell": _rsell,
 })
+
+
+# ================================================================ 📋 everything you own, at every station
+def assets(db, c, notes: str | None) -> dict:
+    from game.data import ITEMS
+    ship = U.active_ship(c)
+    names = lambda d, t: [{"id": k, "name": t[k]["name"], "n": n} for k, n in sorted(d.items(), key=lambda kv: -kv[1])]  # noqa: E731
+    rows = []
+    for p in U.assets(c):
+        rows.append({"station": p["station"], "name": p["name"], "system": p["system"], "jumps": p["jumps"],
+                     "here": p["station"] == c.docked, "value": p["value"],
+                     "goods": names(p["goods"], COMMODITIES), "parts": names(p["parts"], PARTS),
+                     "gear": names(p["gear"], ITEMS),
+                     "ships": [{"name": s["name"], "cls": HULLS[s["hull"]]["class"]} for s in p["ships"]]})
+    return {**_head(c), "notes": notes, "rows": rows,
+            "active": {"name": ship["name"], "cls": HULLS[ship["hull"]]["class"],
+                       "where": STATIONS[c.docked]["name"] if c.docked else U.system(c)["name"],
+                       "hold": names({k: n for k, n in c.cargo.items() if n > 0 and k in COMMODITIES}, COMMODITIES)}
+            if ship else None}

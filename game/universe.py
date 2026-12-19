@@ -3232,3 +3232,40 @@ def check_collapse(c, now: float, rng: random.Random | None = None) -> str | Non
         stuck = " ⚠️ You have no known way out and no probes: you're **stranded**." if J.stranded(c, now) else ""
         return f"💥 The wormhole you were sitting on collapsed. You're still in **{where}**.{stuck}"
     return None
+
+
+# ---------------------------------------------------------------- 📋 everything you own, wherever it is
+def assets(c) -> list[dict]:
+    """Every station where you keep something, nearest first: goods in the hangar, modules and gear in storage,
+    and parked ships. Your active ship (and its hold) comes first, wherever it is."""
+    from .data import ITEMS
+    places: dict[str, dict] = {}
+
+    def place(st):
+        return places.setdefault(st, {"station": st, "goods": {}, "parts": {}, "gear": {}, "ships": []})
+    for st, goods in c.stash.items():
+        for k, n in goods.items():
+            if n > 0 and k in COMMODITIES:
+                place(st)["goods"][k] = n
+    for st, box in c.store.items():
+        for k, n in box.items():
+            if n > 0:
+                (place(st)["parts"] if k in PARTS else place(st)["gear"] if k in ITEMS else {})[k] = n
+    for i, s in enumerate(c.ships):
+        if i != c.active_ship and s.get("at"):
+            place(s["at"])["ships"].append(s)
+    rows = [p for p in places.values() if p["station"] in STATIONS]
+    here = c.location
+
+    def dist(p):
+        try:
+            return len(route(here, STATIONS[p["station"]]["system"]) or []) if here in SYSTEMS else 0
+        except Exception:
+            return 99
+    rows.sort(key=lambda p: (p["station"] != c.docked, dist(p), STATIONS[p["station"]]["name"]))
+    for p in rows:
+        p["name"] = STATIONS[p["station"]]["name"]
+        p["system"] = SYSTEMS[STATIONS[p["station"]]["system"]]["name"]
+        p["jumps"] = dist(p)
+        p["value"] = sum(round(COMMODITIES[k]["price"] * n) for k, n in p["goods"].items())
+    return rows

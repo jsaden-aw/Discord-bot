@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · All my stuff</title>
+<style>
+  .count { font-size: 26px; font-weight: 800; } .count small { font-size: 12px; color: var(--muted); display: block; letter-spacing: 1px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .tools input { flex: 1; min-width: 200px; background: #141830; color: var(--text); border: 1px solid var(--edge); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+  .st { padding: 14px 18px; margin-bottom: 12px; }
+  .st h2 { margin: 0; font-size: 18px; } .st .sub { color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+  .st.here { border-left: 4px solid var(--good); }
+  .grp { margin-top: 8px; } .grp b { display: block; font-size: 12px; color: var(--muted); letter-spacing: .5px; margin-bottom: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px solid var(--edge); }
+  .chip i { font-style: normal; color: var(--muted); margin-left: 4px; }
+  mark { background: rgba(250,204,21,.35); color: inherit; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Loading…</div></main>
+<script src="/static/nav.js?v=18"></script>
+<script src="/static/page.js?v=18"></script>
+<script src="/static/play.js?v=18"></script>
+<script>
+window.PAGE_GLOW = [200, 180, 130];
+let D = null, q = "";
+
+const hit = name => !q || name.toLowerCase().includes(q);
+const chip = x => `<span class="chip">${esc(x.name)}${x.n > 1 ? `<i>×${fmt(x.n)}</i>` : ""}</span>`;
+
+function group(label, list) {
+  const shown = list.filter(x => hit(x.name));
+  return shown.length ? `<div class="grp"><b>${label}</b><div class="chips">${shown.map(chip).join("")}</div></div>` : "";
+}
+
+function station(p) {
+  const ships = p.ships.map(s => ({name: `${s.name} (${s.cls})`, n: 1}));
+  const body = group("🛸 SHIPS", ships) + group(`📦 GOODS · ≈${fmt(p.value)} Cr`, p.goods) + group("🔧 MODULES", p.parts) + group("🎒 GEAR", p.gear);
+  if (!body) return "";
+  return `<div class="panel st ${p.here ? "here" : ""}"><h2>🛰️ ${esc(p.name)}</h2>
+    <div class="sub">${esc(p.system)} · ${p.here ? "you're docked here" : `${p.jumps} jump${p.jumps !== 1 ? "s" : ""} away`}
+      </div>${body}</div>`;
+}
+
+function draw() {
+  const a = D.active;
+  const total = D.rows.reduce((s, p) => s + p.value, 0);
+  const list = D.rows.map(station).join("");
+  $("main").innerHTML = statusBar(D) + `<div class="panel head"><div><h1>📋 All my stuff</h1>
+      <p>Everything you own, at every station, nearest first. Goods stored elsewhere can be sold from afar on the 🤖 AFK page.</p></div>
+      <div class="count"><small>GOODS VALUE</small>≈ ${fmt(total)} Cr</div></div>
+    <div class="tools"><input id="q" placeholder="Search for an item, module or ship…" value="${esc(q)}"
+      oninput="q=this.value.trim().toLowerCase();draw();const i=$('q');i.focus();i.setSelectionRange(i.value.length,i.value.length)"></div>` +
+    (a ? `<div class="panel st here"><h2>🚀 ${esc(a.name)} <span class="muted" style="font-size:13px">${esc(a.cls)} · your ship</span></h2>
+      <div class="sub">at ${esc(a.where)}</div>${group("📦 IN THE HOLD", a.hold) || `<p class="muted">Hold is empty.</p>`}</div>` : "") +
+    (list || `<div class="panel st"><p class="muted">${q ? "Nothing matches that search." : "Nothing stored at any station yet."}</p></div>`);
+}
+
+async function load() {
+  const d = await loadJSON("/api/assets", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>
