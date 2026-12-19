@@ -114,7 +114,7 @@ def test_bigger_warships_earn_more():
     assert U.hull_pay(c) == 1.0
     small = SO.plan(c, "patrol")[0]["cr"]
     bs = next(k for k, h in HULLS.items() if h.get("shape") == "frigate" and h.get("size") == 3)
-    assert U.hull_pay(c, U.new_ship(bs)) == 1.3
+    assert U.hull_pay(c, U.new_ship(bs)) == 1.6
     hauler = next(k for k, h in HULLS.items() if h.get("shape") == "hauler")
     assert U.hull_pay(c, U.new_ship(hauler)) == 1.0
     U.active_ship(c)["hull"] = bs
