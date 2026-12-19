@@ -27,7 +27,24 @@ from .data import BLUEPRINTS, COMMODITIES, ENEMIES, FACTIONS, HULLS, STATIONS, S
 QUEST_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "quests")
 GROUPS = [("story", "📖 Story"), ("faction", "⚖️ Factions"), ("alien", "👽 Aliens"), ("profession", "🛠️ Professions")]
 SITE_PAY = 1.5  # quest fights in space pay this times a combat site's credits and LP
-GOALS = ("talk", "dock", "visit", "fight_ship", "fight_foot", "practice", "rank", "have")
+GOALS = ("talk", "dock", "visit", "fight_ship", "fight_foot", "practice", "rank", "have", "try")
+# "try" goals: do something once (or a few times) after the step begins. The game calls note() where it happens.
+TRIES = {"secm": "finish a security mission", "sell": "sell goods at a station market", "skill": "unlock a Skill board node",
+         "refine": "refine ore", "build": "start a build job in Industry", "party": "be in a party",
+         "scan": "scan with probes", "colony": "claim a planet colony", "wormhole": "jump into a wormhole"}
+
+
+def note(c, what: str, n: int = 1) -> None:
+    """Count something a pilot did, for "try" quest goals (and the story moves on by itself)."""
+    tried = c.flags.setdefault("tried", {})
+    tried[what] = tried.get(what, 0) + n
+
+
+def _tries(c, what: str) -> int:
+    if what == "party":  # being in one counts, whoever invited whom
+        from . import party as PARTY
+        return 1 if PARTY.party_of(c.user_id) else 0
+    return c.flags.get("tried", {}).get(what, 0)
 
 
 def _load() -> dict[str, dict]:
@@ -134,6 +151,8 @@ def _begin_step(c, arc_id: str) -> None:
     s.pop("base", None)
     if st and st["goal"]["type"] == "practice":
         s["base"] = _xp(c, st["goal"]["prof"])
+    if st and st["goal"]["type"] == "try" and st["goal"]["what"] != "party":
+        s["base"] = _tries(c, st["goal"]["what"])
 
 
 # ---------------------------------------------------------------- goals
@@ -165,6 +184,10 @@ def progress(c, arc_id: str) -> tuple[bool, str]:
         how = info["jobs"].split(" · ")[-1]
         return have >= g["amount"], (f"{info['emoji']} {info['name']} work: **{min(have, g['amount']):g}/"
                                      f"{g['amount']:g}** practice ({how}).")
+    if t == "try":
+        have = _tries(c, g["what"]) - state(c, arc_id).get("base", 0)
+        n = g.get("amount", 1)
+        return have >= n, f"🎯 {g.get('hint') or TRIES[g['what']].capitalize()}" + (f" (**{min(have, n)}/{n}**)." if n > 1 else ".")
     if t == "rank":
         info = PROF_INFO[g["prof"]]
         r = prof(c, g["prof"])["level"]
@@ -210,12 +233,24 @@ def turn_in(c, arc_id: str) -> tuple[bool, str]:
     return True, advance(c, arc_id)
 
 
-def advance(c, arc_id: str) -> str:
+def skip(c, arc_id: str) -> tuple[bool, str]:
+    """Skip a step marked "skip": true (something not everyone can do yet). Its unlocks still come; its pay doesn't."""
+    st = step(c, arc_id)
+    if not st or not st.get("skip"):
+        return False, "This step can't be skipped."
+    unlocks = st.get("reward", {}).get("unlock", [])
+    if unlocks:
+        pay(c, {"unlock": unlocks})
+    return True, advance(c, arc_id, paid=False)
+
+
+def advance(c, arc_id: str, paid: bool = True) -> str:
     """Pay the current step and move to the next (or finish). Returns what happened."""
     c.flags["quest_focus"] = arc_id
     arc, s = ARCS[arc_id], state(c, arc_id)
     st = arc["steps"][s["step"]]
-    lines = [f"✅ **{st['title']}**" + (f": {pay(c, st.get('reward', {}))}" if st.get("reward") else "")]
+    lines = [f"✅ **{st['title']}**" + (f": {pay(c, st.get('reward', {}))}" if st.get("reward") and paid
+                                        else " (skipped)" if not paid else "")]
     s["step"] += 1
     if s["step"] >= len(arc["steps"]):
         s["done"] = True
@@ -232,7 +267,7 @@ def advance(c, arc_id: str) -> str:
     return "\n".join(lines)
 
 
-AUTO = ("dock", "visit", "practice", "rank")  # goals that finish themselves: no button to press
+AUTO = ("dock", "visit", "practice", "rank", "try")  # goals that finish themselves: no button to press
 
 
 def auto(c) -> str | None:
@@ -393,6 +428,13 @@ def pay(c, r: dict, arc_id: str | None = None) -> str:
         spec = spec if isinstance(spec, dict) else {"role": spec}
         ok, msg = CREW.recruit_crew(c, spec.get("role"), name=spec.get("name"), rank=spec.get("rank", 1))
         parts.append(msg if ok else f"🛸 {msg}")
+    if r.get("unlock"):  # 🔓 menu buttons this pilot can now see (see game/unlocks.py)
+        from . import unlocks as UL
+        got = c.flags.setdefault("unlocked", [])
+        new = [f for f in r["unlock"] if f not in got]
+        got += new
+        if new:
+            parts.append("🔓 **New:** " + ", ".join(UL.FEATURES[f][1] + UL.WHERE.get(f, "") for f in new))
     if r.get("title"):
         titles = c.flags.setdefault("titles", [])
         if r["title"] not in titles:
@@ -484,6 +526,12 @@ def problems() -> list[str]:
                 out.append(f"{where}: prof {g['prof']}")
             if "item" in g and g["item"] not in COMMODITIES:
                 out.append(f"{where}: item {g['item']}")
+            if g["type"] == "try" and g.get("what") not in TRIES:
+                out.append(f"{where}: try {g.get('what')}")
+            from .unlocks import FEATURES
+            for f in st.get("reward", {}).get("unlock", []):
+                if f not in FEATURES:
+                    out.append(f"{where}: unlock {f}")
             for e in g.get("enemies", []) + g.get("pool", []) + ([g["boss"]] if g.get("boss") else []):
                 if e not in enemies:
                     out.append(f"{where}: enemy {e}")

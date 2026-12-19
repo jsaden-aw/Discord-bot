@@ -786,7 +786,7 @@ def _quest_arc(c, arc_id: str) -> dict:
         ready, _ = Q.progress(c, arc_id)
         g = st["goal"]
         out["now"] = {"title": st["title"], "text": st["text"], "directions": Q.directions(c, arc_id),
-                      "ready": ready, "type": g["type"], "pays": reward_text(st["reward"]) if st.get("reward") else None,
+                      "ready": ready, "type": g["type"], "skip": bool(st.get("skip")), "pays": reward_text(st["reward"]) if st.get("reward") else None,
                       "fight": g.get("name") if g["type"] == "fight_foot" else None,
                       "fight_here": g["type"] == "fight_foot" and c.docked == g.get("station")}
     return out
@@ -927,6 +927,7 @@ def _job(mod: str, fn: str, timed: bool = False):
 ACTIONS.update({
     "quest_start": _job("quests", "start"),
     "quest_turn": _job("quests", "turn_in"),
+    "quest_skip": _job("quests", "skip"),
     "secm_take": _job("security", "accept", True),
     "secm_drop": _job("security", "abandon"),
     "job_take": _job("missions", "accept", True),

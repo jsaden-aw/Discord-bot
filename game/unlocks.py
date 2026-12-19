@@ -6,23 +6,27 @@ who has used it: anything a pilot has pressed, or owns, is always shown, and fro
 """
 from .professions import prof
 
-VETERAN = 15  # from this level every button is shown
+VETERAN = 20  # from this level every button is shown
 
-# button action -> (the level it shows at, what to say about it while it's hidden)
+# button action -> (the level it shows at anyway, what it is). 🧭 The Pilot's Path (data/quests/path.json) unlocks
+# each one sooner, with a short quest that shows how it works.
 FEATURES = {
-    "corp_jobs": (3, "corp jobs"),
-    "sim": (3, "the training simulator"),
-    "duel": (5, "duels"),
-    "exchange": (5, "the player Exchange"),
-    "ptrade": (5, "trading with pilots"),
-    "relics": (8, "relic hunts"),
-    "trade_routes": (8, "trade routes"),
-    "industry": (6, "industry"),
-    "prof": (4, "the Profession board"),
-    "colonies": (12, "planet colonies"),
-    "plans": (15, "ship & structure plans"),
-    "structures": (15, "structures"),
+    "corp_jobs": (6, "corp jobs"),
+    "sim": (5, "the training simulator"),
+    "duel": (8, "duels"),
+    "exchange": (8, "the player Exchange"),
+    "ptrade": (8, "trading with pilots"),
+    "relics": (10, "relic hunts"),
+    "trade_routes": (10, "trade routes"),
+    "industry": (10, "industry"),
+    "prof": (6, "the Profession board"),
+    "colonies": (15, "planet colonies"),
+    "plans": (20, "ship & structure plans"),
+    "structures": (20, "structures"),
 }
+WHERE = {"corp_jobs": " (⚔️ Missions)", "sim": " (⚔️ Missions)", "duel": " (⚔️ Missions)", "exchange": " (📈 Trade)",
+         "ptrade": " (📈 Trade)", "relics": " (⚔️ Missions)", "trade_routes": " (📈 Trade)", "industry": " (🏭 Industry)",
+         "prof": " (🏭 Industry)", "colonies": " (🏭 Industry)", "plans": " (🏭 Industry)", "structures": " (🏭 Industry)"}
 # what counts as having used a feature already (Discord actions, and web ones as web.<name>)
 USED = {
     "corp_jobs": {"jobs", "job_take", "web.job_take"},
@@ -45,7 +49,7 @@ def shown(c, feature: str, tried: set[str] | None = None) -> bool:
     if feature not in FEATURES or c.level >= VETERAN:
         return True
     level, _ = FEATURES[feature]
-    if c.level >= level or (tried and tried & USED.get(feature, set())):
+    if feature in c.flags.get("unlocked", []) or c.level >= level or (tried and tried & USED.get(feature, set())):
         return True
     if feature == "corp_jobs" and c.missions:
         return True
@@ -67,7 +71,8 @@ def hidden_note(c, features: list[str], tried: set[str] | None = None) -> str | 
     hidden = sorted((FEATURES[f][0], FEATURES[f][1]) for f in features if not shown(c, f, tried))
     if not hidden:
         return None
-    return "🔒 More unlocks as you level up: " + ", ".join(f"{name} (level {lv})" for lv, name in hidden) + "."
+    return ("🔒 Still to unlock (🧭 The Pilot's Path opens them sooner): "
+            + ", ".join(f"{name} (or level {lv})" for lv, name in hidden) + ".")
 
 
 def next_step(c, tried: set[str]) -> str | None:
@@ -75,6 +80,12 @@ def next_step(c, tried: set[str]) -> str | None:
     if c.level >= 20 or not c.flags.get("rustwing"):
         return None  # before Juno's Last Run the story itself leads the way
     from . import quests as Q
+    if "path" in Q.ARCS and not Q.done(c, "path"):
+        if Q.state(c, "path"):
+            return None  # the green 📖 story button already shows the Path's next step
+        g = Q.ARCS["path"]["giver"]
+        return (f"Start **🧭 The Pilot's Path**: talk to **{g['name']}** at **Port Calder** (📖 Story & quests). "
+                "Short quests that show you each part of the game, and pay you for trying it.")
     did = lambda *names: bool(tried & set(names))  # noqa: E731
     if not did("undock", "web.undock"):
         return "Press **🚀 Undock** and look around: warp to a combat site and win your first ship fight."

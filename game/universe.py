@@ -2043,6 +2043,8 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
     _use_mats(c, {item: qty})
     c.gold += total
     book.add(c.location, item, delta, now)
+    from . import quests as Q
+    Q.note(c, "sell")
     tax = round(sales_tax(c) * 100, 1)
     moved = (f" Dumping that much dropped the price here {1 - math.exp(delta):.0%}; it recovers over a few hours."
              if delta <= -0.01 else "")
@@ -2412,6 +2414,8 @@ def refine(c, ore: str) -> tuple[bool, str]:
         c.cargo[m] = c.cargo.get(m, 0) + qty  # minerals are smaller than the ore, so they always fit
         out.append(f"{qty:,} {COMMODITIES[m]['name']}")
     pp = ""
+    from . import quests as Q
+    Q.note(c, "refine")
     return True, (f"🔥 Refined {batches * 10:,} {info['name']} into **{', '.join(out)}** "
                   f"({round(mult * 100)}% yield)." + pp)
 
@@ -2927,6 +2931,8 @@ def start_job(c, uid, now: float) -> tuple[bool, str]:
         c.bps.remove(b)
     minutes = job_minutes(c, b["bp"], b["lvl"])
     c.jobs.append({"kind": "build", "bp": b["bp"], "station": c.docked, "start": now, "done_at": now + minutes * 60})
+    from . import quests as Q
+    Q.note(c, "build")
     return True, (f"🏭 Job started: **{product_name(b['bp'])}**, ready <t:{int(now + minutes * 60)}:R> here. "
                   + (f"The copy has {left} run{'s' if left != 1 else ''} left." if left > 0 else "That used up the copy."))
 
@@ -3123,6 +3129,8 @@ def scan(c, now: float, rng: random.Random) -> tuple[list[dict], str]:
                    f"any.{kept} ({J.probes(c)} probes left)" + relic
     names = ", ".join(f"wormhole to {J.label(w['to'])}" for w in found)
     rank = practice(c, "exploration", 0.5 * len(found))  # Exploration rank (practice, never PP)
+    from . import quests as Q
+    Q.note(c, "scan")
     return found, (f"📡 **Resolved:** {names}.{rest}{kept} ({J.probes(c)} probes left)" + relic + rank)
 
 
@@ -3149,8 +3157,12 @@ def enter_wormhole(c, conn_id: str, now: float) -> tuple[bool, str]:
     back = f"The way back collapses <t:{int(w['end'])}:R>." + (" ⚠️ It's at end of life." if J.eol(w, now) else "")
     if J.is_j(dest):
         j = J.JSYS[dest]
+        from . import quests as Q
+        Q.note(c, "wormhole")
         return True, (f"{note}🌀 You jump through into **{j['name']}**, Class {j['cls']} wormhole space (Sleepers "
                       f"around level {j['level']}). {back} Bring probes: when it goes, you'll need another way out.")
+    from . import quests as Q
+    Q.note(c, "wormhole")
     return True, f"{note}🌀 You come out in **{SYSTEMS[dest]['name']}** ({sec_label(SYSTEMS[dest]['sec'])}). {back}"
 
 

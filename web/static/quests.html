@@ -100,6 +100,7 @@ function arcDetail(a) {
     h += `<a class="btn bad" href="/station">⚔️ Find it in your warp list (📖)</a>`;
   else
     h += `<button class="btn go" ${n.ready && !D.locked ? "" : "disabled"} onclick="act({do:'quest_turn',id:${Q(a.id)}},load)">${n.type === "talk" ? "➡️ Continue" : "✅ Turn in"}</button>`;
+  if (n.skip && !n.ready) h += `<button class="btn" ${D.locked ? "disabled" : ""} onclick="if(confirm('Skip this step? You still get what it unlocks, but not its pay.'))act({do:'quest_skip',id:${Q(a.id)}},load)">⏭️ Skip this step</button>`;
   if (a.fly) h += fly(a.fly.to, a.fly.name);
   return h + `</div>`;
 }

@@ -70,7 +70,11 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 🧠 **Skill board**: a zoomed picture around your part of the board (🗺️ **Whole board**
      shows all of it). Pick a glowing node from the menu to unlock it. 📘 **Stats & statuses** explains everything.
    - 👥 **Parties**: invite up to 3 players. They fly to you, follow your jumps and join your fights automatically.
-   - 📖 **Story & quests**: 16 arcs of 10-15 steps (WREN, each faction, alien threats, every profession), each
+   - 🧭 **The Pilot's Path**: after Juno, Dockmaster Ilsa Varn at Port Calder gives 12 short steps that each have you try
+     one feature (security mission, selling, the Skill board, refining, building, parties, scanning, trading, colonies,
+     wormholes) and unlock its menus early with a 🔓 message. Party, colony and wormhole steps can be skipped. Every
+     feature still unlocks by level anyway (`game/unlocks.py`).
+   - 📖 **Story & quests**: 17 arcs of 10-15 steps (WREN, each faction, alien threats, every profession), each
      ending with a unique ship you can rebuy afterwards. Steps finish by themselves when you arrive, dock or do the
      work, and every step says where to go (`data/quests/*.json`, `game/quests.py`).
    - 👥 **Crew** (🧑 Character, `game/crew.py`): nobody is hired, they join from events (derelict survivors, saved

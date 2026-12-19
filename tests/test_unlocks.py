@@ -27,6 +27,8 @@ def test_features_unlock_by_level_or_by_use():
 
 def test_next_step_walks_new_pilots_through_the_basics():
     c = pilot(2)
+    assert "Pilot's Path" in UL.next_step(c, set())  # after Juno, the Path leads the way
+    c.flags["quests"] = {"path": {"step": 12, "done": True}}
     c.sp = 0
     assert "Undock" in UL.next_step(c, set())
     tried = {"undock"}
@@ -69,3 +71,41 @@ def test_usage_report_reads_well(tmp_path):
     db.record_use(1, "web.market", NOW)
     text = M.usage_report(db, NOW)
     assert "undock" in text and "🌐 market" in text and "Not pressed" in text and len(text) < 2000
+
+
+def test_the_pilots_path_teaches_and_unlocks_features():
+    from game import quests as Q
+    from game import security as SEC
+    assert Q.problems() == []
+    c = pilot(2)
+    c.docked = "port_calder"
+    assert not UL.shown(c, "corp_jobs")
+    ok, _ = Q.start(c, "path")
+    assert ok
+    Q.turn_in(c, "path")  # step 1: talk
+    assert Q.state(c, "path")["step"] == 1 and not Q.progress(c, "path")[0]
+    Q.note(c, "secm")  # what security.complete() does
+    assert Q.progress(c, "path")[0]
+    msg = Q.auto(c)  # "try" goals finish by themselves
+    assert msg and "New" in msg and UL.shown(c, "corp_jobs") and Q.state(c, "path")["step"] == 2
+    # steps that not everyone can do can be skipped; the rest can't
+    ok, _ = Q.skip(c, "path")
+    assert not ok
+    Q.state(c, "path")["step"] = 6  # Strength in Numbers
+    gold = c.gold
+    ok, _ = Q.skip(c, "path")
+    assert ok and UL.shown(c, "duel") and c.gold == gold and Q.state(c, "path")["step"] == 7
+
+
+def test_selling_skills_and_security_count_for_the_path():
+    from game.data import COMMODITIES
+    c = pilot(2)
+    c.docked = "port_calder"
+    item = next(i for i, v in COMMODITIES.items() if v["cat"] == "salvage")
+    c.cargo[item] = 5
+    U.sell_goods(c, item, 5, NOW)
+    assert c.flags["tried"]["sell"] == 1
+    from game.character import TREE
+    c.sp = 100_000
+    node = next(n for n in TREE.nodes if c.unlock(n)[0])
+    assert node and c.flags["tried"]["skill"] == 1

@@ -222,6 +222,8 @@ def complete(c, mission_id: str) -> str:
     done = c.flags.setdefault("secm_done", [])
     done.append(mission_id)
     del done[:-20]
+    from . import quests as Q
+    Q.note(c, "secm")
     c.gold += m["credits"]
     c.gain_lp(m["lp"])
     lines = U.work_for(c, m["faction"], STANDING[m["level"]])

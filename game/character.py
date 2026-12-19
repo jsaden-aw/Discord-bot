@@ -386,6 +386,7 @@ class Character:
         self.flags["board_paid"] = self.board_paid() + price
         self.sp -= price
         self.unlocked.add(node_id)
+        self.flags.setdefault("tried", {})["skill"] = self.flags.get("tried", {}).get("skill", 0) + 1  # quest "try" goals
         up = self.sync_level()
         msg = f"Unlocked **{TREE.nodes[node_id]['name']}** ({TREE.describe(node_id)})"
         if up > 0:

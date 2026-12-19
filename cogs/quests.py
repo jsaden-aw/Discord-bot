@@ -90,6 +90,9 @@ def arc_screen(c, arc_id: str, note: str | None = None) -> dict:
             items.append(NavButton("quest_turn", arc_id, label="Continue" if t == "talk" else "Turn in",
                                    emoji="➡️" if t == "talk" else "✅", style=discord.ButtonStyle.success,
                                    disabled=not ready))
+        if st.get("skip") and not ready:
+            items.append(NavButton("quest_skip", arc_id, label="Skip this step", emoji="⏭️"))
+            lines.append("-# ⏭️ You can skip this step: you'll still get what it unlocks, but not its pay.")
     fly = Q.fly_target(c, arc_id)
     if fly and (s or not Q.locked_reason(c, arc_id)):  # 🛰️ a station: the autopilot docks you there
         items.append(NavButton("travel", fly[0], label=f"Fly there: {fly[1]} (autopilot)"[:80],
@@ -173,6 +176,11 @@ async def _quest_start(interaction, arg):
 @action("quest_turn")
 async def _quest_turn(interaction, arg):
     await _do(interaction, arg, lambda c: Q.turn_in(c, arg))
+
+
+@action("quest_skip")
+async def _quest_skip(interaction, arg):
+    await _do(interaction, arg, lambda c: Q.skip(c, arg))
 
 
 @action("quest_fight")

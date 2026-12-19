@@ -1,0 +1,26 @@
+{
+  "id": "path",
+  "name": "The Pilot's Path",
+  "emoji": "🧭",
+  "group": "story",
+  "order": 0,
+  "giver": {"name": "Dockmaster Ilsa Varn, who runs the Port Calder berths", "station": "port_calder"},
+  "unlock": {"after": "juno"},
+  "blurb": "Dockmaster Ilsa Varn has watched a hundred new captains leave Port Calder and only half of them come back. She'll walk you through how a pilot really makes a living out here, one trade at a time, and open doors for you as you go.",
+  "reward": {"sp": 800, "lp": 500, "cr": 25000, "title": "Pathfinder"},
+  "outro": "Ilsa stamps the last page of your logbook and slides it back. \"That's everything I can teach you,\" she says. \"The rest is out there: stories, factions, wormholes, whatever you go looking for. Come back and tell me about it.\" You've seen every part of a pilot's life now, and every menu is open to you.",
+  "steps": [
+    {"title": "The Dockmaster", "text": "Ilsa Varn doesn't look up from her berth roster. \"Juno's kid, right? Flew out of here with a borrowed ship and came back with your own. Good. Now you need a living. Sit down, I'll show you how it's done, one step at a time. Do each one and I'll open the next door for you.\"", "goal": {"type": "talk"}, "reward": {"cr": 1000}},
+    {"title": "First Contract", "text": "\"Every faction pays pilots to clean up their space. Find a Security office at a faction station, take a level 1 mission, fly out and finish it. Steady pay, and it builds your name with them.\"", "goal": {"type": "try", "what": "secm", "hint": "Take a mission at a faction station's 🎯 Security office and finish it"}, "reward": {"cr": 3000, "lp": 150, "unlock": ["corp_jobs"]}},
+    {"title": "Earning Your Keep", "text": "\"Loot's worth nothing sitting in your hold. Open a station market and sell something: salvage, ore, whatever you've picked up. Watch the prices; they change station to station.\"", "goal": {"type": "try", "what": "sell", "hint": "Sell any goods at a station 📈 Market"}, "reward": {"cr": 2000, "unlock": ["exchange", "ptrade"]}},
+    {"title": "Training Day", "text": "\"You've been earning SP in every fight. It does nothing until you spend it. Open your Skill board and unlock a node. Pick what suits how you fight.\"", "goal": {"type": "try", "what": "skill", "hint": "Unlock any node on your 🧠 Skill board"}, "reward": {"sp": 200, "unlock": ["sim"]}},
+    {"title": "Rock and Ore", "text": "\"Ships run on minerals, and minerals come from rock. Warp to an asteroid belt, mine some ore, bring it back and refine it here. Port Calder has a refinery.\"", "goal": {"type": "try", "what": "refine", "hint": "Mine ore at an asteroid belt, then refine it at a station with a refinery (like Port Calder)"}, "reward": {"cr": 3000, "pp": 50, "blueprints": ["bp_shield_cell"], "unlock": ["industry", "prof"]}},
+    {"title": "Built by Hand", "text": "\"Here, a Shield Cell blueprint copy, on me. Take your minerals to any station with an Industry office (Aurel Prime Exchange has one) and start a build. Buy what you're missing at the market.\"", "goal": {"type": "try", "what": "build", "hint": "Start a build job at a station's 🏭 Industry office"}, "reward": {"cr": 4000, "pp": 75}},
+    {"title": "Strength in Numbers", "text": "\"Nobody survives out here alone for long. Find another pilot and get them into a party with you, or join theirs. If there's nobody around right now, you can skip this one and come back to it.\"", "goal": {"type": "try", "what": "party", "hint": "Be in a 👥 party with another pilot"}, "skip": true, "reward": {"sp": 150, "lp": 100, "unlock": ["duel"]}},
+    {"title": "Eyes in the Dark", "text": "\"Half of what's worth finding is hidden. Buy Scanner Probes at a market (they're under Equipment), undock and run a scan. See what turns up.\"", "goal": {"type": "try", "what": "scan", "hint": "Buy Scanner Probes and use 📡 Scan in space"}, "reward": {"cr": 3000, "unlock": ["relics"]}},
+    {"title": "Long Haul", "text": "\"Prices are different at every station, and the gap is where traders get rich. Fly to Aurel Prime Exchange and dock there.\"", "goal": {"type": "dock", "station": "aurel_exchange"}, "reward": {"cr": 2000}},
+    {"title": "Buy Low, Sell High", "text": "\"Now sell something here. Next time, buy cheap at one station and haul it to another that pays more. The Trade routes list shows you where.\"", "goal": {"type": "try", "what": "sell", "hint": "Sell any goods at the Aurel Prime Exchange market"}, "reward": {"cr": 5000, "unlock": ["trade_routes"]}},
+    {"title": "Planetfall", "text": "\"Every system has planets, and a claim on one pays you while you sleep. Warp to a planet and claim it. It isn't cheap, so skip this for now if you can't afford it yet.\"", "goal": {"type": "try", "what": "colony", "hint": "Warp to a 🌍 planet and claim a colony"}, "skip": true, "reward": {"cr": 8000, "pp": 100, "unlock": ["colonies"]}},
+    {"title": "Through the Veil", "text": "\"Last lesson. Wormholes open from scans, and on the other side is space nobody owns: Sleepers, rich sites, room to build your own station. Jump through one and come back alive. Dangerous, so skip it if you're not ready.\"", "goal": {"type": "try", "what": "wormhole", "hint": "Scan down a wormhole and 🌀 jump through it"}, "skip": true, "reward": {"sp": 300, "lp": 200, "unlock": ["plans", "structures"]}}
+  ]
+}

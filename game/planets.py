@@ -154,6 +154,8 @@ def claim(c, station_id: str, now: float | None = None) -> tuple[bool, str]:
     if c.gold < cost:
         return False, f"Setting up a colony here costs **{cost:,} Cr**; you have {c.gold:,}."
     c.gold -= cost
+    from . import quests as Q
+    Q.note(c, "colony")
     t = TYPES[p["type"]]
     mine[p["id"]] = {"sys": c.location, "type": p["type"], "name": p["name"], "station": station_id,
                      "ext": [0, 1], "plant": False,
