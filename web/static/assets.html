@@ -41,7 +41,8 @@ function station(p) {
   if (!body) return "";
   return `<div class="panel st ${p.here ? "here" : ""}"><h2>🛰️ ${esc(p.name)}</h2>
     <div class="sub">${esc(p.system)} · ${p.here ? "you're docked here" : `${p.jumps} jump${p.jumps !== 1 ? "s" : ""} away`}
-      </div>${body}</div>`;
+      </div>${body}${p.here || !D.active ? "" : `<div style="margin-top:10px"><button class="btn small go" ${D.locked ? "disabled" : ""}
+        onclick="if(confirm('Set the autopilot to ${esc(p.name).replace(/'/g, "’")}? It flies you there and docks.'))act({do:'travel',dest:'st:${esc(p.station)}'},load)">🚀 Fly there and dock</button></div>`}</div>`;
 }
 
 function draw() {

@@ -398,6 +398,7 @@ async def _travel_station(interaction, arg):
 
 
 @action("travel")
+@action("assets_fly")  # the 📋 All my stuff dropdown
 async def _travel(interaction, arg):
     from cogs.minigames import resolve  # imported here to avoid a circular import
     bot = interaction.client
@@ -820,9 +821,16 @@ def assets_screen(c: Character, note: str | None = None) -> dict:
     text = "\n".join(lines)
     if len(text) > 3900:
         text = text[:3900].rsplit("\n", 1)[0] + "\n\n-# …and more: see 📋 All my stuff on the website for the full list."
-    items = [NavButton("web", "assets", label="Full list (browser)", emoji="🌐", row=0),
-             NavButton("auto", label="Sell from afar (AFK)", emoji="🤖", row=0),
-             NavButton("hub", row=0, **BACK)]
+    away = [p for p in rows if p["station"] != c.docked]
+    items: list[discord.ui.Item] = []
+    if away and ship:
+        items.append(NavSelect("assets_fly", [discord.SelectOption(
+            label=f"Fly to {p['name']}"[:100], value=f"st:{p['station']}", emoji="🚀",
+            description=f"{p['system']} · {p['jumps']} jump{'s' if p['jumps'] != 1 else ''} · autopilot docks you there"[:100])
+            for p in away][:25], placeholder="🚀 Autopilot to one of these stations…", row=0))
+    items += [NavButton("web", "assets", label="Full list (browser)", emoji="🌐", row=1),
+              NavButton("auto", label="Sell from afar (AFK)", emoji="🤖", row=1),
+              NavButton("hub", row=1, **BACK)]
     return embed_screen("📋 All my stuff", text, nav_view(*items), note, discord.Color.from_rgb(170, 160, 140))
 
 
