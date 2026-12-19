@@ -118,7 +118,7 @@
   const phoneMain = MAIN.slice(4).map(([h, i, l]) => [h, i, l, ""]);
   sheet.innerHTML = `<div class="box"><div class="phone-only"><h4>Play</h4><div class="g">${phoneMain.map(tile).join("")}</div></div>` +
     MORE.map(([g, items]) => `<h4>${g}</h4><div class="g">${items.map(tile).join("")}</div>`).join("") +
-    `<h4>Settings</h4><div class="set"><button id="nebsound"></button><button id="nebnotify"></button></div></div>`;
+    `<h4>Settings</h4><div class="set"><button id="nebmusic"></button><button id="nebsound"></button><button id="nebnotify"></button></div></div>`;
   const phoneOnly = document.createElement("style");
   phoneOnly.textContent = "@media (min-width: 761px) { #nebsheet .phone-only { display: none; } }";
   document.head.appendChild(phoneOnly);
@@ -157,21 +157,122 @@
     no: () => tone(220, .2, "square", .05, .8),
     alert: () => { tone(988, .14, "sine", .1); tone(1319, .22, "sine", .1, 1, .12); },
   };
+  function getAudio() {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
   window.nebSfx = name => {
     if (!soundOn() || !SFX[name]) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state === "suspended") audio.resume();
-      SFX[name]();
-    } catch (e) { /* no sound on this browser */ }
+    try { getAudio(); SFX[name](); } catch (e) { /* no sound on this browser */ }
   };
+
+  // 🎵 Music, composed as it plays (no files): slow space chords with drifting bells, and a driving track in fights.
+  // Off until you turn it on; browsers only let it start after your first tap or click on the page.
+  const musicOn = () => localStorage.getItem("neb_music") === "1";
+  const SONGS = {
+    calm: { bpm: 64, beats: 8, vol: 1, chords: [[57, 60, 64, 71], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]],
+            scale: [69, 72, 74, 76, 79, 81, 84], bell: .32 },
+    fight: { bpm: 112, beats: 8, vol: .85, chords: [[50, 53, 57, 62], [46, 50, 53, 58], [48, 52, 55, 60], [45, 49, 52, 57]],
+             scale: [62, 65, 67, 69, 72, 74], bell: .18, bass: true, drums: true },
+  };
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const M = { song: "calm", next: 0, beat: 0, timer: null, out: null, verb: null, playing: false };
+  function musicBus() {
+    const a = getAudio();
+    if (M.out) return M.out;
+    M.out = a.createGain(); M.out.gain.value = 0;
+    const comp = a.createDynamicsCompressor();
+    M.out.connect(comp).connect(a.destination);
+    M.verb = a.createConvolver();  // a long, soft space reverb made from fading noise
+    const len = a.sampleRate * 3.5, ir = a.createBuffer(2, len, a.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    M.verb.buffer = ir;
+    const wet = a.createGain(); wet.gain.value = .55;
+    M.verb.connect(wet).connect(M.out);
+    return M.out;
+  }
+  function voice(t, freq, dur, { type = "sine", vol = .1, attack = .01, cutoff = 0, verb = .5, detune = 0 } = {}) {
+    const a = audio, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    let node = o;
+    if (cutoff) { const f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = cutoff; f.Q.value = .7; node = o.connect(f); }
+    node.connect(g); g.connect(M.out);
+    if (verb) { const v = a.createGain(); v.gain.value = verb; g.connect(v).connect(M.verb); }
+    o.start(t); o.stop(t + dur + .05);
+  }
+  function playBeat(t) {
+    const S = SONGS[M.song], spb = 60 / S.bpm, chord = S.chords[Math.floor(M.beat / S.beats) % S.chords.length], b = M.beat % S.beats;
+    if (b === 0) for (const n of chord.slice(0, 3)) {  // pads: two detuned saws per note, swelling in and out
+      for (const d of [-7, 7]) voice(t, hz(n), spb * S.beats + 1.5, { type: "sawtooth", vol: .03, attack: spb * 2, cutoff: M.song === "fight" ? 1100 : 700, verb: .7, detune: d });
+    }
+    if (Math.random() < S.bell) {  // a bell now and then, from the scale
+      const n = S.scale[Math.floor(Math.random() * S.scale.length)];
+      voice(t, hz(n), 2.4, { type: "triangle", vol: .05, attack: .005, verb: 1 });
+      voice(t, hz(n + 12), 1.2, { vol: .012, attack: .005, verb: 1 });
+    }
+    if (S.bass) for (const half of [0, .5]) voice(t + half * spb, hz(chord[0] - 24), spb * .45, { type: "sawtooth", vol: .07, attack: .005, cutoff: 320, verb: 0 });
+    if (S.drums) {
+      if (b % 2 === 0) {  // kick
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .18);
+        g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+        o.connect(g).connect(M.out); o.start(t); o.stop(t + .3);
+      }
+      const n = Math.floor(audio.sampleRate * .05), buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      f.type = "highpass"; f.frequency.value = 7000; g.gain.value = .025;
+      src.buffer = buf; src.connect(f).connect(g).connect(M.out); src.start(t + spb / 2);  // off-beat hat
+    }
+    M.beat++;
+  }
+  function schedule() {
+    const S = SONGS[M.song];
+    while (M.next < audio.currentTime + .4) { playBeat(M.next); M.next += 60 / S.bpm; }
+  }
+  function musicStart() {
+    if (M.playing || !musicOn() || document.hidden) return;
+    try {
+      musicBus();
+      if (audio.state !== "running") return;  // not allowed yet: wait for a tap
+      M.playing = true;
+      M.next = audio.currentTime + .1;
+      M.out.gain.cancelScheduledValues(audio.currentTime);
+      M.out.gain.setTargetAtTime(SONGS[M.song].vol, audio.currentTime, 1.5);  // fade in
+      M.timer = setInterval(schedule, 100);
+    } catch (e) { /* no music on this browser */ }
+  }
+  function musicStop(fast) {
+    if (!M.playing) return;
+    M.playing = false;
+    clearInterval(M.timer);
+    M.out.gain.cancelScheduledValues(audio.currentTime);
+    M.out.gain.setTargetAtTime(0, audio.currentTime, fast ? .1 : .6);
+  }
+  window.nebMusic = {
+    get playing() { return M.playing; },
+    get song() { return M.song; },
+    mode(song) {  // "calm" or "fight"
+      if (!SONGS[song] || song === M.song) return;
+      M.song = song; M.beat = 0;
+      if (M.playing) M.out.gain.setTargetAtTime(SONGS[song].vol, audio.currentTime, .8);
+    },
+  };
+  for (const ev of ["pointerdown", "keydown", "touchstart"]) addEventListener(ev, () => { if (musicOn()) { getAudio(); setTimeout(musicStart, 50); } }, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) musicStop(true); else musicStart(); });
+  if (musicOn()) setTimeout(() => { try { getAudio(); setTimeout(musicStart, 100); } catch (e) { /* waits for a tap */ } }, 300);
 
   // 🔔 Alerts while the site is open: you've arrived, a build is ready, a party invite, a duel, pirates.
   const notifyOn = () => localStorage.getItem("neb_notify") === "1" && "Notification" in window && Notification.permission === "granted";
   let swReg = null;
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").then(r => { swReg = r; }).catch(() => {});
   function drawSettings() {
-    const s = sheet.querySelector("#nebsound"), n = sheet.querySelector("#nebnotify");
+    const s = sheet.querySelector("#nebsound"), n = sheet.querySelector("#nebnotify"), m = sheet.querySelector("#nebmusic");
+    m.className = musicOn() ? "on" : "";
+    m.innerHTML = `<span class="i">${musicOn() ? "🎵" : "🎶"}</span><span><b>Music ${musicOn() ? "on" : "off"}</b><small>Space music, faster in fights</small></span>`;
     s.className = soundOn() ? "on" : "";
     s.innerHTML = `<span class="i">${soundOn() ? "🔊" : "🔇"}</span><span><b>Sound ${soundOn() ? "on" : "off"}</b><small>Fight and alert sounds</small></span>`;
     const blocked = "Notification" in window && Notification.permission === "denied";
@@ -179,6 +280,10 @@
     n.innerHTML = `<span class="i">${notifyOn() ? "🔔" : "🔕"}</span><span><b>Notifications ${notifyOn() ? "on" : "off"}</b><small>${
       !("Notification" in window) ? "Not supported here" : blocked ? "Blocked in browser settings" : "Pop-ups while the site is open"}</small></span>`;
   }
+  sheet.querySelector("#nebmusic").onclick = () => {
+    localStorage.setItem("neb_music", musicOn() ? "0" : "1"); drawSettings();
+    if (musicOn()) { getAudio(); setTimeout(musicStart, 50); } else musicStop();
+  };
   sheet.querySelector("#nebsound").onclick = () => {
     localStorage.setItem("neb_sound", soundOn() ? "0" : "1"); drawSettings(); window.nebSfx("ok");
   };

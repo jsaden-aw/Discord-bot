@@ -69,9 +69,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading…</div></main>
-<script src="/static/nav.js?v=13"></script>
-<script src="/static/page.js?v=13"></script>
-<script src="/static/play.js?v=13"></script>
+<script src="/static/nav.js?v=14"></script>
+<script src="/static/page.js?v=14"></script>
+<script src="/static/play.js?v=14"></script>
 <script>
 let S = null;            // the Station data (where you are, what's here)
 let F = null;            // the fight feed
@@ -225,6 +225,7 @@ function result() {
   const lost = !F.error && R && !alive("players");
   const head = F.error ? "⚠️ Called off" : won ? "🏆 Victory" : lost ? "💀 Defeated" : "🏁 Fight over";
   if (!resultShown && window.nebSfx && (won || lost)) nebSfx(won ? "win" : "lose");
+  if (window.nebMusic) nebMusic.mode("calm");
   resultShown = true;
   $("res").innerHTML = `<div class="panel result ${won ? "win" : lost ? "lose" : ""}"><h2>${head}</h2>${md(note)}
     <div class="controls" style="margin-top:14px"><a class="go-big" href="/station">🛰️ Back to Station</a>
@@ -274,7 +275,8 @@ async function boot(fresh) {
   const r = await fetch("/api/fight?from=0", { credentials: "same-origin" });
   const j = r.ok ? await r.json() : { fight: null };
   const live = j.fight && (!j.fight.done || !fresh);
-  if (!live) { $("main").innerHTML = readyView(); return; }
+  if (!live) { $("main").innerHTML = readyView(); if (window.nebMusic) nebMusic.mode("calm"); return; }
+  if (window.nebMusic) nebMusic.mode(j.fight.done ? "calm" : "fight");
   F = j.fight; frames = F.frames; total = F.total; shown = 0;
   $("main").innerHTML = fightShell();
   if (F.done) shown = Math.max(0, frames.length - 1);  // a finished fight: jump to the end
