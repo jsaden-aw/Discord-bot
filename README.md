@@ -79,6 +79,9 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      extractors deliver raw planet materials into your hangar there on their own; a processing plant turns pairs
      into a trade good. Low-sec makes ×2 and null-sec ×3. Programs run 5 days, then press Restart from anywhere.
      Claims are personal: other pilots can settle the same planet. One colony, plus one at 🏭 Industry ranks 3, 6 and 9.
+     Planet goods are building materials: Fuel Cells and Reactor Coolant go into fuel blocks; Alloy Plating,
+     Superconductors and Polymer Resin into structure kits and add-ons, Tech II/III modules, marauders and titans;
+     Medical Supplies into Med Gel, Trauma Kits and Stim Packs (which now make more per run); Polymer Resin into armor and clothing.
    - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
      speed, evasion, HP, armour). Each faction has its own branch whose skills only work in its hulls:
