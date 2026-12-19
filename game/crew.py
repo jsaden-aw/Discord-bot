@@ -20,7 +20,8 @@ is {"id", "name", "look", "role", "rank", "ship": ship crew-id | None}.
 import random
 
 XP_SHARE = 0.2  # crew XP earned on top of every SP, LP and PP you earn
-THREAT = 0.35  # a sidekick in a fight on foot makes the enemy group this much bigger
+THREAT = 0.25  # a sidekick in a fight on foot makes the hostiles this much tougher (not more of them)...
+THREAT_FADE = (12, 25)  # ...fading out between these levels: a half-strength sidekick is worth less up there
 
 # 🧑‍🤝‍🧑 sidekicks
 MAX_SIDEKICKS = 4  # you keep this many and bring one
@@ -328,9 +329,11 @@ def fill(chars: list, slots: int) -> list:
     return [fighter(c, sk) for _, c, sk in picks[:slots]]
 
 
-def boost(crew_fighters: list) -> float:
-    """How much bigger the enemy group gets for these sidekicks."""
-    return 1 + THREAT * len(crew_fighters)
+def boost(crew_fighters: list, level: float = 0) -> float:
+    """How much tougher the hostiles get for these sidekicks, at this (party) level."""
+    lo, hi = THREAT_FADE
+    fade = min(1.0, max(0.0, (hi - level) / (hi - lo)))
+    return 1 + THREAT * fade * len(crew_fighters)
 
 
 # ---------------------------------------------------------------- 🛸 ship crew

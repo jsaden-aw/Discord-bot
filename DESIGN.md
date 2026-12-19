@@ -349,7 +349,8 @@ alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never 
   free; a node costs its SP price in crew XP). Stats: half of what a pilot of that class at your level with those nodes
   would have for HP/ATK/TECH/DEF/SPD; % stats keep the class base and get half of the nodes'. Passives at half (on/off
   switches whole), abilities whole. Each pilot's active sidekick fills an empty party slot on foot (real players first),
-  and makes the enemy group 35% bigger. Retrain refunds everything. Not in Juno's chapters or ship fights.
+  and makes the hostiles 25% tougher up to level 12, fading to nothing by level 25 (a half-strength sidekick is
+  worth less up there). Retrain refunds everything. Not in Juno's chapters or ship fights.
 - 🛸 Ship crew: 8 roles (pilot, gunner, shield tech, armor mech, engineer, tactical officer, scanner, quartermaster),
   ranks 1-10 (rank n -> n+1 costs 150 x n crew XP). Crew slots by hull size: 1 (frigates and small ships), 3, 4, 6, 10
   (titans). Perks per rank only while that ship is your active one; same-role crew on one ship stack at 100/60/35/20%.
@@ -361,3 +362,9 @@ alone, scaled to the party, with no escorts (`escort_from` 99), so a trio never 
 - Relic hunts pay 🏺 Relic Marks (2 / 5 / 10 by tier). The Collector's Exchange on any relic board trades 20 marks for a Tech II blueprint copy with twice an invented copy's runs (`relichunt.buy_plan`). Otherwise Tech II blueprints come only from invention, rare drops and story rewards.
 - On foot: the wardrobe drop (1% blueprint, 0.4% piece per pilot per win) also holds 18 rare weapons and body armors (`tools/gen_wardrobe.py` ARMORY).
 - Low-sec fights and derelicts drop Plundered Alloys (refine into Tritan to Isogen) and Contraband Isotopes; null-sec adds Capital Wreckage (refines into Mexal to Zydrine) and Black Box Cores (`universe.BAND_LOOT`).
+
+## Party scaling on foot
+- Open fights on foot (guild jobs, settlements, invasions): each pilot brings their own share of hostiles
+  (`pick_enemies(even=True)`), so a duo meets about twice a solo's group, never three times. Each extra pilot makes
+  them about 10% softer (`FOOT_SQUAD`), since both sides focus fire and bigger fights run harder on the players.
+- Ship fights, contracts and boss fights keep their own scaling.

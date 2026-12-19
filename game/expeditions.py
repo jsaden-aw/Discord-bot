@@ -315,9 +315,10 @@ def _fight(c, e: dict, rng: random.Random, scale: float, what: str) -> tuple[boo
     lvl = _level(c, e)
     scale *= STATION_FIGHT if e.get("station") else 1.0
     scale *= SIZE_FIGHT.get(e.get("size"), 1.0)
-    from . import crew as CREW  # 🧑‍🤝‍🧑 your sidekick comes along (fresh each fight), and a few more hostiles with them
+    from . import crew as CREW  # 🧑‍🤝‍🧑 your sidekick comes along (fresh each fight), and the hostiles get a bit tougher
     crew = CREW.fill([c], 1)
-    enemies = pick_enemies(lvl, 1, rng, [lvl], pool_ids=_pool(e), budget_scale=scale * CREW.boost(crew))
+    enemies = pick_enemies(lvl, 1, rng, [lvl], pool_ids=_pool(e), budget_scale=scale,
+                           toughness=CREW.boost(crew, lvl))
     res = run_battle([f] + crew, enemies, seed=rng.randrange(10 ** 9))
     idx = next(i for i, x in enumerate(res.fighters) if x.user_id == c.user_id)
     hp = res.hp_after_round[-1][idx] if res.hp_after_round else f.hp

@@ -19,7 +19,7 @@ from game import security as SEC
 from game import quests as QUESTS
 from game import crew as CREW
 from game import universe as U
-from game.combat import (add_status, battle_steps, boss_group, event_sp, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
+from game.combat import (FOOT_SQUAD, add_status, battle_steps, boss_group, event_sp, merc_lp, merc_sp, pick_enemies, run_battle, squad_rewards,
                          squad_share, Fighter, fx_snapshot)
 from game.data import CONTRACTS, STATIONS
 from game.render import render_battle, render_lobby
@@ -797,7 +797,7 @@ class BattleCog(commands.Cog):
         players = [Fighter.from_character(c, in_ship) for c in chars]
         crew = [] if in_ship else CREW.fill(chars, MAX_PARTY - len(chars))  # 🧑‍🤝‍🧑 sidekicks fill empty slots on foot
         players += crew
-        crew_boost = CREW.boost(crew)  # and bring a few more hostiles
+        crew_boost = CREW.boost(crew, sum(c.level for c in chars) / len(chars))  # and the hostiles get a bit tougher
         if in_ship:  # a damaged hull goes into the fight damaged
             for f, c in zip(players, chars):
                 f.set_integrity(U.hull_integrity(U.active_ship(c)))
@@ -818,10 +818,11 @@ class BattleCog(commands.Cog):
                                  site.get("escort_from", 3), site.get("guards", 0))
         else:
             enemies = pick_enemies(avg_level, len(chars), rng, levels, pool_ids=pool,
-                                   squad_bonus=U.SHIP_SQUAD if in_ship else 1.0,
+                                   squad_bonus=U.SHIP_SQUAD if in_ship else FOOT_SQUAD,
                                    budget_scale=(U.ship_squad_budget(len(chars)) if in_ship
-                                                 else (site or {}).get("budget", 1.0) * crew_boost),
-                                   toughness=(site or {}).get("toughness", 1.0))
+                                                 else (site or {}).get("budget", 1.0)),
+                                   toughness=(site or {}).get("toughness", 1.0) * crew_boost,
+                                   even=not in_ship)
         wren = bool(chars[0].flags.get("rustwing"))
 
         # Fight round by round. In a ship fight the pilots can step in between rounds (🔥 Overheat, 💨 Warp out).

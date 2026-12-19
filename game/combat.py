@@ -32,6 +32,8 @@ ENEMY_STRAY = 0.35  # chance an enemy hits a random target instead of focusing t
 BEYOND_TOP = 0.03  # open-pool fights (merc contracts, guild runs) past the strongest enemy's level: this much more per level
 SCALE_PER_LEVEL = 0.065  # enemies get 6.5% tougher for each level the party is above them
 SQUAD_BONUS = 0.15  # and 15% tougher for each crew member after the first
+FOOT_SQUAD = -0.7  # open fights on foot: each pilot brings their own share of hostiles, about 10% softer per extra
+# pilot instead (both sides focus fire, so bigger fights run harder on the players than the numbers say)
 DETONATE_AT = 1.5  # the AI fires a combo finisher once it would deal at least this multiple
 PCT = set(BASE_PCT)
 SCALED = ("hp", "str", "mag", "def")  # enemy stats that grow with difficulty
@@ -329,7 +331,8 @@ def threat_budget(levels: list[int]) -> int:
 
 def pick_enemies(party_level: float, party_size: int, rng: random.Random,
                  levels: list[int] | None = None, pool_ids: list[str] | None = None,
-                 budget_scale: float = 1.0, squad_bonus: float = 1.0, toughness: float = 1.0) -> list[Fighter]:
+                 budget_scale: float = 1.0, squad_bonus: float = 1.0, toughness: float = 1.0,
+                 even: bool = False) -> list[Fighter]:
     """Pick an enemy group worth about threat_budget() for this squad.
 
     Enemies come from the strongest few the party is ready for (level up to party level + 1).
@@ -345,7 +348,19 @@ def pick_enemies(party_level: float, party_size: int, rng: random.Random,
     pool = sorted((e for e in source if e["level"] <= party_level + 1), key=lambda e: e["level"])
     pool = pool[-4:] or sorted(source, key=lambda e: e["level"])[:1]
     picks: list[dict] = []
-    while len(picks) < MAX_ENEMIES:
+    if even:  # each pilot brings their own share (a duo meets about twice a solo's group, never three times)
+        shares = [max(1, round((max(1, round(lv * 0.8)) + 1) * budget_scale)) for lv in levels]
+        budget = 0
+        for share in shares:
+            while len(picks) < MAX_ENEMIES:
+                fits = [e for e in pool if e["level"] <= share]
+                if not fits:
+                    break
+                e = rng.choice(fits)
+                picks.append(e)
+                share -= e["level"]
+            budget += max(0, share)  # what's left of each share makes the group tougher
+    while not even and len(picks) < MAX_ENEMIES:
         fits = [e for e in pool if e["level"] <= budget]
         if not fits:
             break
@@ -1415,10 +1430,10 @@ def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: rando
     party_level = sum(levels) / len(levels)
     last = stage == len(con["stages"]) - 1
     size = len(levels)
-    budget_scale = (STAGE_BUDGET + STAGE_BUDGET_PER_CREW * size) * (1 + 0.1 * stage) * crew_boost  # later stages hit harder
+    budget_scale = (STAGE_BUDGET + STAGE_BUDGET_PER_CREW * size) * (1 + 0.1 * stage)  # later stages hit harder
     if not last:
         return pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"], budget_scale=budget_scale,
-                            squad_bonus=CONTRACT_SQUAD_BONUS)
+                            squad_bonus=CONTRACT_SQUAD_BONUS, toughness=crew_boost)
     boss = next(e for e in ENEMIES if e["id"] == con["boss"])
     gap = party_level - boss["level"]
     scale = (max(0.6, 1 + SCALE_PER_LEVEL * gap) * (1 + SQUAD_BONUS * (size - 1))
@@ -1426,7 +1441,7 @@ def contract_enemies(contract_id: str, stage: int, levels: list[int], rng: rando
     fighters = [Fighter.from_enemy(boss, f"Elite {boss['name']}", scale=round(scale, 2))]
     if len(levels) > 1:  # bigger squads also face the boss's escorts
         escorts = pick_enemies(party_level, len(levels), rng, levels, pool_ids=con["enemies"],
-                               budget_scale=budget_scale * 0.5, squad_bonus=CONTRACT_SQUAD_BONUS)
+                               budget_scale=budget_scale * 0.5, squad_bonus=CONTRACT_SQUAD_BONUS, toughness=crew_boost)
         fighters += escorts[:size // 2]  # 1 escort for 2-3 crew, 2 for 4
     return fighters
 
