@@ -6,7 +6,7 @@
 // Discord timestamps (<t:1700000000:R>) read as "in 23s" / "2m ago".
 function ago(ts) {
   const d = Math.round(ts - Date.now() / 1000), a = Math.abs(d);
-  const t = a < 60 ? `${a}s` : a < 3600 ? `${Math.floor(a / 60)}m ${String(a % 60).padStart(2, "0")}s` : `${Math.floor(a / 3600)}h ${Math.floor(a % 3600 / 60)}m`;
+  const t = a < 60 ? `${a}s` : a < 3600 ? `${Math.floor(a / 60)}m ${String(a % 60).padStart(2, "0")}s` : a < 172800 ? `${Math.floor(a / 3600)}h ${Math.floor(a % 3600 / 60)}m` : `${Math.floor(a / 86400)} days`;
   return d >= 0 ? `in ${t}` : `${t} ago`;
 }
 const md = t => esc(t).replace(/(^|\n)(-#|&gt;) /g, "$1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/&lt;t:(\d+):[A-Za-z]&gt;/g, (m, ts) => ago(+ts))

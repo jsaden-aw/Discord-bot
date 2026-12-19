@@ -39,7 +39,7 @@ PAGES = {"skill": "/", "licenses": "/licenses", "professions": "/professions", "
          "profile": "/profile", "ships": "/ships", "modules": "/ships#modules", "trade": "/trade", "crafting": "/crafting",
          "structures": "/structures", "leaders": "/leaders", "station": "/station", "market": "/market",
          "fitting": "/fitting", "crew": "/crew", "fight": "/fight", "quests": "/quests", "industry": "/industry",
-         "explore": "/explore"}  # Discord button -> page
+         "explore": "/explore", "pilot": "/pilot", "gear": "/pilot?tab=gear", "party": "/pilot?tab=party"}  # Discord button -> page
 PAGES.update({f"prof:{pid}": "/professions" for pid in PROF_INFO})  # old per-profession links: the one board
 
 
@@ -409,8 +409,12 @@ class WebServer:
             out = await P.start_fight(self.db, bot, uid, do, str(body.get("id") or "")[:80])
         elif do in ("fight_heat", "fight_warp"):
             out = P.fight_order(bot, uid, do.split("_")[1])
+        elif do == "char_switch":
+            out = P.switch_character(self.db, bot, uid, body.get("id"))
         else:
             out = P.act(self.db, uid, body, bot=bot)
+            if do == "party_invite" and out.get("ok"):
+                await P.ping_invite(self.db, bot, uid, body.get("id"))
         if hasattr(self.db, "touch"):
             self.db.touch(uid, time.time())
         return web.json_response(out)
@@ -463,6 +467,8 @@ class WebServer:
             web.get("/api/trading", self._play_page("trading")),
             web.get("/api/exchange", self._play_page("exchange")),
             web.get("/explore", self._page("explore.html")),
+            web.get("/pilot", self._page("pilot.html")),
+            web.get("/api/pilot", self._play_page("pilot")),
             web.get("/api/explore", self._play_page("explore")),
             web.get("/api/crew", self._play_page("crew")),
             web.get("/api/station", self._play_page("station")),

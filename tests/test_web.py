@@ -696,3 +696,79 @@ def test_explore_page_plays_every_site_from_the_website(tmp_path):
         finally:
             await client.close()
     run(go())
+
+
+def test_pilot_page_gear_outfitter_clone_party_and_characters(tmp_path):
+    """🧑 Pilot: equip and sell gear, buy at the Outfitter, the cloning bay, a party between two players, and
+    switching characters, all through the website with the same rules as Discord."""
+    from game import party as PARTY
+    from game.character import Character
+    from game.data import STATIONS
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        PARTY.DB = db
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+
+            async def get():
+                r = await client.get("/api/pilot")
+                assert r.status == 200
+                return await r.json()
+
+            assert (await client.get("/pilot")).status == 200
+            d = await get()
+            assert d["outfitter"] and d["clone"]["here"] and d["shop"] and d["characters"]["me"]["name"] == "Trader"
+            # 🛒 buy, 🧰 equip, 📤 take off, 💰 sell
+            r = await act(do="gear_buy", item="scrap_pistol")
+            assert r["ok"], r
+            assert (await act(do="gear_buy", item="scrap_pistol"))["ok"] is False  # already own it
+            assert (await act(do="gear_equip", item="scrap_pistol"))["ok"]
+            d = await get()
+            assert next(s for s in d["slots"] if s["slot"] == "weapon")["item"]["id"] == "scrap_pistol"
+            assert (await act(do="gear_unequip", item="scrap_pistol"))["ok"]
+            gold = db.get(7).gold
+            assert (await act(do="gear_sell", item="scrap_pistol"))["ok"]
+            assert db.get(7).gold > gold and "scrap_pistol" not in db.get(7).gear
+            assert (await act(do="gear_buy", item="med_gel"))["ok"]
+            assert (await get())["supplies"][0]["n"] == 1
+            assert (await act(do="gear_buy", item="nonsense"))["ok"] is False
+            # 🧬 the cloning bay
+            assert (await act(do="clone_move"))["ok"]
+            assert db.get(7).clone["station"] == "halcyon_bastion"
+            c = db.get(7)
+            c.sp = 3000
+            db.save(c)
+            assert (await act(do="clone_insure", i=0))["ok"]
+            assert db.get(7).insured == 2500
+            # 👥 a party: invite a second pilot, they accept, then leave
+            other = Character.new(8, "Wingmate", "medic")
+            other.location, other.docked = STATIONS["halcyon_bastion"]["system"], "halcyon_bastion"
+            db.save(other)
+            d = await get()
+            assert any(p["id"] == "8" for p in d["players"])
+            r = await act(do="party_invite", id="8")
+            assert r["ok"], r
+            d = await get()
+            assert d["party"]["lead"] and d["party"]["invited"] == ["Wingmate"]
+            assert PARTY.invites_for(8) == [7]
+            ok, _ = PARTY.accept(8, 7)
+            assert ok
+            d = await get()
+            assert len(d["party"]["members"]) == 2
+            assert (await act(do="party_kick", id="8"))["ok"]
+            assert not (await get())["party"] or len((await get())["party"]["members"]) == 1
+            # 👤 characters: bench this one, make another, switch back
+            db.bench(7)
+            db.save(Character.new(7, "Second", "gunner"))
+            d = await get()
+            assert d["characters"]["me"]["name"] == "Second" and d["characters"]["others"][0]["name"] == "Trader"
+            r = await act(do="char_switch", id=d["characters"]["others"][0]["id"])
+            assert r["ok"] and "Trader" in r["message"], r
+            assert db.get(7).name == "Trader" and db.get(7).insured == 2500
+        finally:
+            PARTY.DB = None
+            await client.close()
+    run(go())

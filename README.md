@@ -207,6 +207,9 @@ gives lasts a week on that browser (and survives bot restarts).
   mining games, 🛸 derelicts and 🪐 distress calls room by room (help, rob or leave survivors), ❔ unknown signatures,
   🚛 haulers and miners (help, shake down, rob or ignore), 🧺 wreck looting, 🧭 relic digs and 🌀 wormhole jumps.
   If pirates jump you, the fight waits on the ⚔️ Fight page.
+- 🧑 **Pilot:** 🎒 your gear (equip, take off, sell) and supplies, the 🛒 Outfitter, the 🧬 cloning bay (move your
+  clone, buy insurance), 👥 your party (invite players, accept invites, follow the leader, leave, remove members,
+  disband) and 👤 switching between your characters.
 - 📈 **Market:** buy and sell goods, buy modules, rigs and charges, and buy ships, at the same prices as in Discord. 📝 **Orders**: place buy
   and sell orders at a preset price, see them fill, cancel them, and load the station hangar into your hold.
   🏪 **Exchange**: buy other pilots' listings in your region, list what's stored at your station, cancel your listings.

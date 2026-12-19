@@ -9,6 +9,7 @@
     ["/fitting", "🔧", "Fitting"],
     ["/industry", "⚒️", "Industry"],
     ["/explore", "🔭", "Explore"],
+    ["/pilot", "🧑", "Pilot"],
     ["/crew", "👥", "Crew"],
     ["/", "🧠", "Skills"],
     ["/licenses", "🚀", "Licenses"],

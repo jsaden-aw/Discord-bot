@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Pilot</title>
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .tabs button { font-size: 14px; }
+  h2.sec { font-size: 18px; margin: 18px 0 8px; } h2.sec:first-child { margin-top: 0; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .card { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08);
+          display: flex; flex-direction: column; gap: 6px; border-left: 4px solid var(--c, #7c8cff); }
+  .card.worn { background: rgba(52,211,153,.08); }
+  .card h3 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .card .row { margin-top: auto; }
+  .slot { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px;
+          border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); margin-bottom: 8px; }
+  .slot b.k { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: rgba(124,140,255,.18); }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0;
+          border-bottom: 1px solid rgba(255,255,255,.06); }
+  select.pick { font-family: var(--font); font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--edge);
+                background: rgba(5,6,15,.7); color: var(--text); min-width: 220px; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Opening your locker…</div></main>
+<script src="/static/nav.js?v=10"></script>
+<script src="/static/page.js?v=10"></script>
+<script src="/static/play.js?v=10"></script>
+<script>
+window.PAGE_GLOW = [255, 180, 120];
+let D = null, tab = new URLSearchParams(location.search).get("tab") || "gear", shopTab = "weapon";
+const TABS = [["gear", "🎒 Gear"], ["shop", "🛒 Outfitter"], ["clone", "🧬 Clone bay"], ["party", "👥 Party"], ["chars", "👤 Characters"]];
+const SLOT = { weapon: "🔫 Weapon", armor: "🦺 Armor", head: "🪖 Head", hands: "🧤 Hands", feet: "🥾 Feet", supply: "🧪 Supply" };
+const SHOP = { weapon: "🔫 Weapons", armor: "🦺 Armor", clothing: "👕 Clothing", supply: "🧪 Supplies" };
+const q = s => `'${esc(s)}'`;
+
+function gearTab() {
+  const slots = D.slots.map(s => `<div class="slot"><b class="k">${SLOT[s.slot] || s.slot}</b>
+    <div>${s.item ? `<b>${esc(s.item.name)}</b><div class="sub">${esc(s.item.text)}</div>` : `<span class="muted">nothing</span>`}</div>
+    <div>${s.item ? `<button class="btn" onclick="act({do:'gear_unequip',item:${q(s.item.id)}},load)">📤 Take off</button>` : ""}</div></div>`).join("");
+  const owned = D.gear.filter(g => !g.worn);
+  return `<div class="panel" style="padding:18px 20px">
+    <h2 class="sec">🧍 Wearing</h2>${slots}
+    <div class="sub">On foot: ${esc(D.stats)}${D.gear_bonus ? ` · from gear: ${esc(D.gear_bonus)}` : ""}</div>
+    <h2 class="sec">🎒 In your backpack</h2>
+    ${owned.length ? `<div class="cards">${owned.map(g => `<div class="card" style="--c:rgb(${g.color.join(",")})">
+        <h3><span>${esc(g.name)}</span><span class="tag">${SLOT[g.slot] || g.slot}</span></h3>
+        <div class="sub">${esc(g.text)}</div>${g.desc ? `<div class="sub">${esc(g.desc)}</div>` : ""}
+        <div class="row"><button class="btn go" onclick="act({do:'gear_equip',item:${q(g.id)}},load)">🧰 Equip</button>
+        <button class="btn" onclick="if(confirm('Sell the ${esc(g.name).replace(/'/g, "")} for ${g.sell} Cr?'))act({do:'gear_sell',item:${q(g.id)}},load)">💰 Sell ${fmt(g.sell)} Cr</button></div></div>`).join("")}</div>`
+      : `<div class="empty">Nothing else. Visit the 🛒 Outfitter, or win fights on foot for rare finds.</div>`}
+    <h2 class="sec">🧪 Supplies</h2>
+    ${D.supplies.length ? D.supplies.map(s => `<div class="line"><span><b>${esc(s.name)}</b> ×${s.n}<div class="sub">${esc(s.text)}</div></span></div>`).join("")
+      : `<div class="empty">None. Buy some at the 🛒 Outfitter before a merc contract or a derelict.</div>`}</div>`;
+}
+
+function shopTabView() {
+  const t = D.shop.find(x => x.tab === shopTab) || D.shop[0];
+  const card = i => {
+    let btn;
+    if (i.slot === "supply") btn = `<button class="btn go" ${!D.outfitter || i.carry >= D.max_supply || D.gold < i.price ? "disabled" : ""} onclick="act({do:'gear_buy',item:${q(i.id)}},load)">🛒 Buy 1 · ${fmt(i.price)} Cr</button><span class="sub">carrying ${i.carry}/${D.max_supply}</span>`;
+    else if (i.worn) btn = `<span class="good"><b>✅ Equipped</b></span>`;
+    else if (i.owned) btn = `<button class="btn go" onclick="act({do:'gear_equip',item:${q(i.id)}},load)">🧰 Equip</button>`;
+    else if (i.crafted) btn = `<span class="sub">🔒 ${i.rare ? "Rare: found in fights on foot" : "Crafted only: 🏪 Exchange or ⚒️ Industry"}</span>`;
+    else btn = `<button class="btn go" ${!D.outfitter || D.gold < i.price ? "disabled" : ""} onclick="act({do:'gear_buy',item:${q(i.id)}},load)">🛒 Buy · ${fmt(i.price)} Cr</button>`;
+    return `<div class="card ${i.worn ? "worn" : ""}" style="--c:rgb(${i.color.join(",")})"><h3><span>${esc(i.name)}</span>${i.owned && !i.worn ? `<span class="tag">owned</span>` : ""}</h3>
+      <div class="sub">${esc(i.text)}</div>${i.desc ? `<div class="sub">${esc(i.desc)}</div>` : ""}<div class="row">${btn}</div></div>`;
+  };
+  return `<div class="panel" style="padding:18px 20px">
+    ${D.outfitter ? `<p>🛒 <b>Outfitter</b> · you have <b>${cr(D.gold)}</b>.</p>` : `<p class="warn">You can browse here, but to buy, dock at a station with an 🛒 Outfitter.</p>`}
+    <div class="tabs">${D.shop.map(x => `<button class="btn ${x.tab === shopTab ? "go" : ""}" onclick="shopTab='${x.tab}';draw()">${SHOP[x.tab] || x.tab}</button>`).join("")}</div>
+    ${shopTab === "clothing" ? `<p class="sub">👕 Clothing goes on your head, hands and feet, on top of your weapon and armor. The Outfitter stocks the basics; the rest are rare finds from fights on foot.</p>` : ""}
+    <div class="cards">${t.items.map(card).join("")}</div></div>`;
+}
+
+function cloneTab() {
+  const k = D.clone;
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">🧬 Cloning bay</h2>
+    <p>🧬 Your clone waits at <b>${esc(k.where)}</b>.</p>
+    <p>${k.insured ? `🛡️ Insured for <b>${fmt(k.insured)} SP</b>.` : "🛡️ <b>No insurance.</b>"}
+      ${k.at_risk ? `⚠️ <b>${fmt(k.at_risk)} SP</b> would be lost if you died now.` : "Nothing at risk right now."}</p>
+    <p class="sub">Your level and every Skill board node are yours for good. Dying only costs <b>unspent SP</b>, so spend it on the board or insure it.
+      Insurance covers one death; a bigger policy replaces a smaller one.</p>
+    ${k.here ? `<div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn go" ${k.is_here ? "disabled" : ""} onclick="act({do:'clone_move'},load)">🧬 ${k.is_here ? "Your clone is here" : "Move clone here (free)"}</button>
+        ${k.policies.map(p => `<button class="btn" ${p.cover <= k.insured || D.gold < p.cost ? "disabled" : ""} onclick="act({do:'clone_insure',i:${p.i}},load)">🛡️ Insure ${fmt(p.cover)} SP · ${fmt(p.cost)} Cr</button>`).join("")}</div>`
+      : `<p class="warn">❌ No cloning bay here.${k.covenant ? " The Covenant considers cloning an abomination." : ""}</p>
+         ${k.near ? `<p>🧬 Nearest: <b>${esc(k.near.name)}</b> in ${esc(k.near.system)} (${k.near.jumps ? `${k.near.jumps} jump${k.near.jumps === 1 ? "" : "s"}` : "this system"}).
+           <button class="btn go" onclick="act({do:'travel',dest:'st:${esc(k.near.id)}'},load)">🚀 Fly there and dock</button></p>` : ""}`}</div>`;
+}
+
+function partyTab() {
+  const p = D.party;
+  const inv = D.invites.map(i => `<div class="goal panel note" style="margin-bottom:10px">📨 <b>${esc(i.name)}</b> invited you to their party.
+      ${i.risky.length ? `<div class="warn">⚠️ The route to them runs through low or null-sec: ${i.risky.map(esc).join(", ")}.</div>` : ""}
+      <div class="row" style="margin-top:8px"><button class="btn go" onclick="${i.risky.length ? `if(confirm('The route runs through dangerous space. Join and fly anyway?'))` : ""}act({do:'party_accept',id:'${i.id}'},load)">✅ Join and fly to them</button>
+      <button class="btn" onclick="act({do:'party_decline',id:'${i.id}'},load)">✖️ Decline</button></div></div>`).join("");
+  const picker = `<div class="row" style="gap:8px;flex-wrap:wrap"><select class="pick" id="inv">${D.players.map(x => `<option value="${x.id}">${esc(x.name)} · Lv ${x.level}${x.seen ? ` · ${ago(x.seen)}` : ""}</option>`).join("")}</select>
+      <button class="btn go" ${D.players.length ? "" : "disabled"} onclick="act({do:'party_invite',id:$('inv').value},load)">📨 Invite</button></div>`;
+  if (!p) return `<div class="panel" style="padding:18px 20px">${inv}<h2 class="sec">👥 You're not in a party</h2>
+    <p class="sub">Invite up to ${D.party_max - 1} players. Once they accept, their autopilot flies them to you, they follow you when you jump, and every fight you start pulls in the members who've caught up.
+      A party breaks up if its leader does nothing for ${D.idle_minutes} minutes.</p>${picker}</div>`;
+  return `<div class="panel" style="padding:18px 20px">${inv}<h2 class="sec">👥 ${esc(p.leader)}'s party (${p.members.length}/${D.party_max})</h2>
+    ${p.members.map(m => `<div class="line"><span>${m.leader ? "⭐" : "•"} <b>${esc(m.name)}</b>${m.me ? " (you)" : ""} · Lv ${m.level}<div class="sub">${esc(m.where)}</div></span>
+      ${p.lead && !m.me ? `<button class="btn bad" onclick="if(confirm('Remove ${esc(m.name).replace(/'/g, "")} from the party?'))act({do:'party_kick',id:'${m.id}'},load)">🥾 Remove</button>` : ""}</div>`).join("")}
+    ${p.invited.map(n => `<div class="line"><span>📨 ${esc(n)} · invited</span></div>`).join("")}
+    ${p.lead ? `<p class="sub">You lead: start a fight and members who've caught up join it. Jump somewhere and they follow.</p>
+        ${p.room ? picker : ""}<p><button class="btn bad" onclick="if(confirm('Break up the party?'))act({do:'party_disband'},load)">🛑 Disband party</button></p>`
+      : `<p class="sub">You follow the leader: you're sent after them when they jump, and pulled into their fights once you've caught up.</p>
+        <div class="row" style="gap:8px">${p.can_fly ? `<button class="btn go" onclick="act({do:'party_fly'},load)">🚀 Fly to the leader</button>` : ""}
+        <button class="btn bad" onclick="act({do:'party_leave'},load)">🚪 Leave party</button></div>`}</div>`;
+}
+
+function charsTab() {
+  const k = D.characters, count = 1 + k.others.length;
+  return `<div class="panel" style="padding:18px 20px"><h2 class="sec">👤 Your characters (${count}/${k.max})</h2>
+    <p class="sub">Each character has its own level, boards, credits, ships and location. Switching is free, but not in the middle of a fight.</p>
+    <div class="line"><span>▶️ <b>${esc(k.me.name)}</b> · Lv ${k.me.level} ${k.me.emoji} ${esc(k.me.class)} · ${esc(k.me.where)}</span><span class="good"><b>playing now</b></span></div>
+    ${k.others.map(o => `<div class="line"><span>💤 <b>${esc(o.name)}</b> · Lv ${o.level} ${o.emoji} ${esc(o.class)}</span>
+      <button class="btn" onclick="act({do:'char_switch',id:${o.id}},load)">▶️ Play as ${esc(o.name)}</button></div>`).join("")}
+    ${count < k.max ? `<p class="sub">✨ You can make ${k.max - count} more: in Discord, open 🧑 Character → 👥 Characters → New character.</p>` : ""}</div>`;
+}
+
+function draw() {
+  const body = { gear: gearTab, shop: shopTabView, clone: cloneTab, party: partyTab, chars: charsTab }[tab] || gearTab;
+  const badge = D.invites.length ? " 📨" : "";
+  $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}${k === "party" ? badge : ""}</button>`).join("")}</div>` + body();
+}
+
+async function load() {
+  const d = await loadJSON("/api/pilot", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+</script>
+</body>
+</html>

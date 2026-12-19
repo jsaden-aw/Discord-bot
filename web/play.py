@@ -406,6 +406,8 @@ def act(db, user_id: int, body: dict, bot=None) -> dict:
         return {"ok": False, "message": "Unknown item."}
     if name in ("buy_part", "fit", "unfit") and not _part_id(body.get("part")):
         return {"ok": False, "message": "Unknown part."}
+    from game import party as PARTY  # any press keeps the presser's party alive, like in Discord
+    PARTY.touch(user_id)
     ok, msg = fn(c, body, db)
     story = None
     if ok:
@@ -1331,3 +1333,212 @@ ACTIONS.update({
     "rdig": _dig,
 })
 FLY.update({"scan", "wh_enter", "hack_go", "mine_go", "exp_start", "unk_do", "pir_do", "loot", "rdig"})
+
+
+# ================================================================ 🧑 Pilot: gear, outfitter, clone bay, party, characters
+def _stat_text(stats: dict) -> str:
+    from game.shop_art import stat_text
+    return stat_text(stats or {})
+
+
+def _gear_row(c, i: str, shop: bool = False) -> dict:
+    from game.data import ITEMS
+    from game.shop_art import item_text, tab_of
+    it = ITEMS[i]
+    row = {"id": i, "name": it["name"], "slot": it["slot"], "tab": tab_of(i), "text": item_text(i),
+           "desc": it.get("description", ""), "worn": c.equipped.get(it["slot"]) == i, "owned": i in c.gear,
+           "sell": c.sell_price(i) if i in c.gear else None, "color": it.get("color", [180, 180, 200])}
+    if shop:
+        row.update(price=it.get("price"), crafted=bool(it.get("crafted")), rare=bool(it.get("wardrobe")),
+                   carry=c.supplies.get(i, 0) if it["slot"] == "supply" else None)
+    return row
+
+
+def pilot(db, c, notes: str | None) -> dict:
+    """The 🧑 Pilot page: your gear, the Outfitter, the cloning bay, your party and your characters."""
+    from cogs import station as S
+    from cogs.menu import MAX_CHARACTERS
+    from game import party as PARTY
+    from game.character import INSURANCE, MAX_SUPPLY
+    from game.data import CLASSES, ITEMS, SHOP_TABS, SLOTS
+    from game.shop_art import tab_items
+    now = time.time()
+    out = {**_head(c), "notes": notes}
+    # 🎒 gear
+    out["slots"] = [{"slot": s, "item": _gear_row(c, c.equipped[s]) if c.equipped.get(s) in ITEMS else None}
+                    for s in SLOTS]
+    out["gear"] = [_gear_row(c, i) for i in c.gear if i in ITEMS]
+    out["supplies"] = [{"id": k, "name": ITEMS[k]["name"], "n": n, "text": ITEMS[k].get("effect_text", "")}
+                       for k, n in c.supplies.items() if k in ITEMS and n]
+    out["stats"] = _stat_text(c.stats())
+    out["gear_bonus"] = _stat_text(c.gear_bonus())
+    # 🛒 the Outfitter
+    out["outfitter"] = bool(c.docked and U.has_service(c, "outfit"))
+    out["max_supply"] = MAX_SUPPLY
+    out["shop"] = [{"tab": t, "items": [_gear_row(c, i, shop=True) for i in tab_items(c, t)]} for t in SHOP_TABS]
+    # 🧬 the cloning bay
+    cl = c.clone
+    near = None if U.in_wormhole(c) else U.nearest_clone(c)
+    out["clone"] = {
+        "here": bool(c.docked and U.has_service(c, "clone")),
+        "where": (f"your tower's clone bay ({cl['pos']['system']})" if cl.get("pos") else
+                  (STATIONS.get(cl.get("station")) or STATIONS["port_calder"])["name"]),
+        "is_here": bool(c.docked and cl.get("station") == c.docked and not cl.get("pos")),
+        "insured": c.insured, "at_risk": c.at_risk(), "sp": c.sp,
+        "policies": [{"i": i, "cover": cover, "cost": S.insurance_price(c, cost)} for i, (cover, cost) in
+                     enumerate(INSURANCE)],
+        "near": {"name": near[0]["name"], "id": near[0]["id"], "system": SYSTEMS[near[0]["system"]]["name"],
+                 "jumps": len(near[1])} if near else None,
+        "covenant": (U.station(c) or {}).get("owner") == "covenant"}
+    # 👥 the party
+    p = PARTY.party_of(c.user_id, now)
+    out["invites"] = [{"id": lid, "name": (db.get(lid).name if db.get(lid) else "Someone"),
+                       "risky": [SYSTEMS[s]["name"] for s in PARTY.risky_systems(c, db.get(lid).location)]
+                       if db.get(lid) else []} for lid in PARTY.invites_for(c.user_id, now)]
+    party = None
+    if p:
+        leader = db.get(p["leader"])
+        members = []
+        for uid in p["members"]:
+            m = db.get(uid)
+            where = "no character"
+            if m:
+                where = ("flying" if m.transit else U.system(m)["name"]) + (
+                    " · with the leader" if leader and uid != leader.user_id and m.location == leader.location
+                    and not m.transit else "")
+            members.append({"id": str(uid), "name": m.name if m else str(uid), "level": m.level if m else 0,
+                            "leader": uid == p["leader"], "me": uid == c.user_id, "where": where})
+        party = {"leader": leader.name if leader else "?", "lead": p["leader"] == c.user_id, "members": members,
+                 "invited": [(db.get(u).name if db.get(u) else str(u)) for u in p["invites"]],
+                 "room": len(p["members"]) + len(p["invites"]) < PARTY.MAX,
+                 "can_fly": bool(leader and p["leader"] != c.user_id and c.location != leader.location
+                                 and not c.transit)}
+    out["party"], out["party_max"], out["idle_minutes"] = party, PARTY.MAX, PARTY.IDLE_MINUTES
+    in_party = {u for u in (p["members"] if p else [])} | set(p["invites"] if p else [])
+    out["players"] = [{"id": str(uid), "name": name, "level": lv, "seen": at}
+                      for uid, name, lv, at in (db.roster() if hasattr(db, "roster") else [])
+                      if uid != c.user_id and uid not in in_party][:40]
+    # 👤 your characters
+    others = db.benched(c.user_id) if hasattr(db, "benched") else []
+    out["characters"] = {"me": {"name": c.name, "level": c.level, "class": c.class_info["name"],
+                                "emoji": c.class_info["emoji"], "where": U.system(c)["name"]},
+                         "others": [{"id": o["id"], "name": o["name"], "level": o["level"],
+                                     "class": CLASSES.get(o["cls"], {}).get("name", o["cls"]),
+                                     "emoji": CLASSES.get(o["cls"], {}).get("emoji", "❔")} for o in others],
+                         "max": MAX_CHARACTERS}
+    return out
+
+
+def _outfit(fn):
+    def run(c, b, db):
+        from game.data import ITEMS
+        item = str(b.get("item") or "")
+        if item not in ITEMS:
+            return False, "Unknown item."
+        return fn(c, item)
+    return run
+
+
+def _shop_buy(c, item):
+    if not (c.docked and U.has_service(c, "outfit")):
+        return False, "Dock at a station with an 🛒 Outfitter to buy gear."
+    return c.buy(item)
+
+
+def _party(kind):
+    def run(c, b, db):
+        import random as R
+        from game import party as PARTY
+        now = time.time()
+        other = _int(b.get("id"), 0)
+        if kind == "invite":
+            if not db.get(other):
+                return False, "They don't have a character yet."
+            ok, msg = PARTY.invite(c.user_id, other, now)
+            return ok, (f"Invited **{db.get(other).name}**. {msg}" if ok else msg)
+        if kind == "accept":
+            leader = db.get(other)
+            if not leader or c.user_id not in PARTY._parties().get(other, {}).get("invites", {}):
+                return False, "That invite isn't for you, or has expired."
+            ok, msg = PARTY.accept(c.user_id, other, now)
+            if ok:
+                fly_ok, fly = PARTY.fly_to(c, leader, now, R.Random())
+                msg += " " + (fly if fly_ok else f"Autopilot: {fly}")
+            return ok, msg
+        if kind == "decline":
+            return PARTY.decline(c.user_id, other)
+        if kind == "leave":
+            return PARTY.leave(c.user_id, now)
+        if kind == "kick":
+            return PARTY.kick(c.user_id, other, now)
+        if kind == "disband":
+            return PARTY.disband(c.user_id)
+        lid = PARTY.leader_of(c.user_id, now)
+        leader = db.get(lid) if lid else None
+        if not leader:
+            return False, "You're not in a party."
+        return PARTY.fly_to(c, leader, now, R.Random())
+    return run
+
+
+def _clone_act(kind):
+    def run(c, b, db):
+        from cogs import station as S
+        from game.character import INSURANCE
+        if not (c.docked and U.has_service(c, "clone")):
+            return False, "There's no cloning bay here."
+        if kind == "move":
+            return c.move_clone(c.docked)
+        i = _int(b.get("i"), -1)
+        if not 0 <= i < len(INSURANCE):
+            return False, "Pick a policy."
+        cover, cost = INSURANCE[i]
+        return c.buy_insurance(cover, S.insurance_price(c, cost))
+    return run
+
+
+ACTIONS.update({
+    "gear_equip": _outfit(lambda c, i: c.equip(i)),
+    "gear_unequip": _outfit(lambda c, i: c.unequip(__import__("game.data", fromlist=["ITEMS"]).ITEMS[i]["slot"])),
+    "gear_sell": _outfit(lambda c, i: c.sell(i)),
+    "gear_buy": _outfit(_shop_buy),
+    "clone_move": _clone_act("move"), "clone_insure": _clone_act("insure"),
+    "party_invite": _party("invite"), "party_accept": _party("accept"), "party_decline": _party("decline"),
+    "party_leave": _party("leave"), "party_kick": _party("kick"), "party_disband": _party("disband"),
+    "party_fly": _party("fly"),
+})
+FLY.update({"party_accept", "party_fly"})
+
+
+def switch_character(db, bot, user_id: int, slot) -> dict:
+    """👤 Play as another of your characters (benches the current one). Not mid-fight, like in Discord."""
+    cog = bot.get_cog("BattleCog") if bot is not None else None
+    if cog and user_id in cog.busy:
+        return {"ok": False, "message": "You can't switch characters in the middle of a fight."}
+    slot_id = _int(slot, -1)
+    if slot_id < 0 or not db.switch_to(user_id, slot_id):
+        return {"ok": False, "message": "That character is gone."}
+    c = db.get(user_id)
+    return {"ok": True, "message": f"👥 Now playing **{c.name}**."}
+
+
+async def ping_invite(db, bot, user_id: int, target) -> None:
+    """A party invite sent from the website: tell them in Discord too, where they last played."""
+    import discord
+    target = _int(target, 0)
+    channel_id = (getattr(bot, "play_channel", {}) or {}).get(target) if bot is not None else None
+    channel = bot.get_channel(channel_id) if channel_id else None
+    me = db.get(user_id)
+    if not channel or not me:
+        return
+    from cogs.common import NavButton, nav_view
+    view = nav_view(NavButton("party_accept", str(user_id), label="Accept", emoji="✅",
+                              style=discord.ButtonStyle.success),
+                    NavButton("party_decline", str(user_id), label="Decline", emoji="✖️"))
+    view.timeout = None
+    try:
+        await channel.send(f"📨 <@{target}>, **{me.name}** invites you to their party. Accept and your autopilot "
+                           f"flies you to them (they're in **{U.system(me)['name']}**).", view=view,
+                           allowed_mentions=discord.AllowedMentions(users=[discord.Object(target)]))
+    except discord.HTTPException:
+        pass
