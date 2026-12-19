@@ -7,7 +7,7 @@ a finished trade good worth more and taking less room.
 
 Everything it makes is delivered to a station of your choice in the same system, into your hangar there (where the
 market and industry can use it). The more dangerous the system, the more it makes: low-sec ×2 and null-sec ×3,
-like fight pay. Extractor programs run for three days; then the colony waits until you press Restart (from
+like fight pay. Extractor programs run for five days; then the colony waits until you press Restart (from
 anywhere), so a colony keeps going as long as you check in now and then.
 
 How many colonies you can run grows with your 🏭 Industry rank: one, then one more at ranks 3, 6 and 9.
@@ -30,9 +30,9 @@ ROMAN = ("I", "II", "III", "IV")
 
 RATE = 5  # raw units an extractor makes an hour in high-sec (×2 low-sec, ×3 null-sec)
 MAX_EXTRACTORS = 6  # a new colony starts with two, one on each raw material
-PROGRAM_HOURS = 72  # extractors run this long, then wait for Restart
+PROGRAM_HOURS = 120  # extractors run this long, then wait for Restart
 SETTLE_EVERY = 600  # seconds: output is worked out at most this often
-CLAIM_COST, EXTRACTOR_COST, PLANT_COST = 20_000, 8_000, 25_000  # high-sec; ×2 low-sec, ×3 null-sec
+CLAIM_COST, EXTRACTOR_COST, PLANT_COST = 60_000, 24_000, 75_000  # high-sec; ×2 low-sec, ×3 null-sec
 
 
 def _unit(*key) -> float:

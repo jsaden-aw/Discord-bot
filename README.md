@@ -75,9 +75,9 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      extra of every SP, LP and PP you earn becomes crew XP.
    - 🎮 **Training simulator** (⚔️ Missions): AFK at a station for slow SP or LP, up to 1,000 a day.
    - 🌍 **Colonies** (🏭 Industry, or the Colonies page on the website): every system has 2–3 planets in the warp
-     list. Warp to one and press Claim (20k Cr, ×2 low-sec, ×3 null-sec), pick a station in that system, and its
+     list. Warp to one and press Claim (60k Cr, ×2 low-sec, ×3 null-sec), pick a station in that system, and its
      extractors deliver raw planet materials into your hangar there on their own; a processing plant turns pairs
-     into a trade good. Low-sec makes ×2 and null-sec ×3. Programs run 3 days, then press Restart from anywhere.
+     into a trade good. Low-sec makes ×2 and null-sec ×3. Programs run 5 days, then press Restart from anywhere.
      Claims are personal: other pilots can settle the same planet. One colony, plus one at 🏭 Industry ranks 3, 6 and 9.
    - 🚀 **License board** (🛸 Ships): spend LP on a node for every hull,
      every module and rig (T1, then T2, then the advanced rigs) and piloting skills (damage, accuracy, crits,
