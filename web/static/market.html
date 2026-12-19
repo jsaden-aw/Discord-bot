@@ -25,9 +25,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Loading the market…</div></main>
-<script src="/static/nav.js?v=18"></script>
-<script src="/static/page.js?v=18"></script>
-<script src="/static/play.js?v=18"></script>
+<script src="/static/nav.js?v=19"></script>
+<script src="/static/page.js?v=19"></script>
+<script src="/static/play.js?v=19"></script>
 <script>
 window.PAGE_GLOW = [255, 200, 110];
 let D = null, T = null, X = null, tab = location.hash.slice(1) || "goods", cat = "all", q = "", oq = { item: "", side: "buy", code: 0 };
@@ -86,7 +86,7 @@ function parts() {
     </div></div>`);
   }
   return `<div class="bar"><input class="search" placeholder="Search modules…" value="${esc(q)}" id="search" oninput="search(this.value)">
-    <span class="muted" style="font-size:13px">Bought modules go into this station's storage: fit them on the <a href="/fitting" style="color:var(--accent)">🔧 Fitting</a> page.</span></div>`
+    <span class="muted" style="font-size:13px">Bought modules go into this station's storage: fit them on the <a href="/fitting" style="color:var(--accent)">🛸 Hangar</a> page.</span></div>`
     + (out.join("") || `<div class="empty">Nothing matches.</div>`);
 }
 

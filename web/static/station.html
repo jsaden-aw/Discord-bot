@@ -39,9 +39,9 @@
 </head>
 <body>
 <main id="main"><div class="err">Docking…</div></main>
-<script src="/static/nav.js?v=18"></script>
-<script src="/static/page.js?v=18"></script>
-<script src="/static/play.js?v=18"></script>
+<script src="/static/nav.js?v=19"></script>
+<script src="/static/page.js?v=19"></script>
+<script src="/static/play.js?v=19"></script>
 <script>
 let D = null, TICK = null, PICK = new URLSearchParams(location.search).get("dest");
 
@@ -73,7 +73,7 @@ function draw() {
       ${D.desc ? `<p>${esc(D.desc)}</p>` : ""}
       <div class="row" style="gap:12px">
         <a class="go-big ${linkMarket ? "" : "off"}" href="/market">📈 Market</a>
-        <a class="go-big" href="/fitting">🔧 Fitting</a>
+        <a class="go-big" href="/fitting">🛸 Hangar</a>
         <a class="go-big" href="/map">🌌 Star map</a>
         ${D.ship ? `<button class="go-big" onclick="act({do:'undock'}, load)">🚀 Undock</button>` : ""}
       </div>

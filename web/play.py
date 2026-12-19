@@ -729,7 +729,7 @@ async def start_fight(db, bot, user_id: int, what: str, arg: str = "") -> dict:
         if U.cleared(c, site, now):
             return {"ok": False, "message": "You've already cleared this one."}
         if not U.armed(c) and not site.get("landing"):
-            return {"ok": False, "message": "No weapons fitted. Dock and fit a laser (🔧 Fitting)."}
+            return {"ok": False, "message": "No weapons fitted. Dock and fit a laser (🛸 Hangar)."}
     user = SimpleNamespace(id=user_id, name=c.name, display_name=c.name, mention=f"<@{user_id}>")
     ok, msg = await cog.open_lobby(channel, user, None, site=site)
     if not ok and held:  # couldn't start it: they're still holding you

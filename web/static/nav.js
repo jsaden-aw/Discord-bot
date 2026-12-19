@@ -9,7 +9,7 @@
     ["/quests", "📖", "Quests"],
     ["/explore", "🔭", "Explore"],
     ["/market", "📈", "Market"],
-    ["/fitting", "🔧", "Fitting"],
+    ["/fitting", "🛸", "Hangar"],
     ["/industry", "⚒️", "Industry"],
     ["/pilot", "🧑", "Pilot"],
     ["/auto", "🤖", "AFK"],
@@ -20,7 +20,7 @@
     ["Universe", [["/map", "🌌", "Star map", "Systems, routes, set course"], ["/trade", "💹", "Trade routes", "Prices across the Reach"],
                   ["/colonies", "🌍", "Colonies", "Planets that work for you"], ["/assets", "📋", "All my stuff", "Everything you own, every station"], ["/structures", "🏰", "Structures", "Your wormhole bases"],
                   ["/leaders", "🏆", "Leaders", "Top pilots"]]],
-    ["Reference", [["/profile", "🪪", "Profile", "Your stats and history"], ["/ships", "🗂️", "Ships", "Hull and module catalog"],
+    ["Reference", [["/profile", "🪪", "Profile", "Your stats and history"], ["/ships", "🗂️", "Ship catalog", "Every hull and module (reference)"],
                    ["/crafting", "🏭", "Crafting", "Blueprints and build plans"], ["/create", "✨", "New character", "Start another pilot"]]],
   ];
   const PHONE = [MAIN[0], MAIN[1], MAIN[2], MAIN[3]];  // + the menu button
