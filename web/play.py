@@ -2000,3 +2000,68 @@ ACTIONS.update({
     "col_drop": _col("abandon"),
     "col_station": _col_station,
 })
+
+
+# ================================================================ 🤖 auto & daily: sorties, the daily check-in, remote selling
+def auto(db, c, notes: str | None) -> dict:
+    from game import daily as D
+    from game import sorties as SO
+    now = time.time()
+    s = SO.current(c)
+    sortie = None
+    if s:
+        k = SO.KINDS[s["kind"]]
+        sortie = {"kind": s["kind"], "emoji": k["emoji"], "name": k["name"], "ship": s["ship"], "hours": s["hours"],
+                  "station": STATIONS[s["station"]]["name"], "here": c.docked == s["station"],
+                  "start": s["start"], "end": SO.finishes(c), "ready": SO.ready(c, now)}
+    kinds = []
+    can_send = bool(c.docked and U.active_ship(c) and not s)
+    for k, info in SO.KINDS.items():
+        rates, why = SO.plan(c, k) if can_send else (None, "")
+        kinds.append({"id": k, "emoji": info["emoji"], "name": info["name"], "what": info["what"],
+                      "pays": _plain(SO.describe(c, k).split(":", 1)[1]) if rates else None, "why": why or None})
+    cr, sp = D.bonus(c, now)
+    return {**_head(c), "notes": notes, "now": now,
+            "daily": {"claimed": D.claimed_today(c, now), "streak": D.streak(c, now), "cr": cr, "sp": sp,
+                      "jobs": sum(1 for j in c.jobs if j["done_at"] <= now)},
+            "sortie": sortie, "can_send": can_send, "ship_name": (U.active_ship(c) or {}).get("name"),
+            "docked": STATIONS[c.docked]["name"] if c.docked else None,
+            "kinds": kinds, "hours": list(SO.HOURS), "fee": U.REMOTE_FEE,
+            "far": [{"station": st, "station_name": STATIONS[st]["name"], "item": i, "name": COMMODITIES[i]["name"],
+                     "n": n} for st, i, n in sorted(U.remote_goods(c), key=lambda x: -x[2])]}
+
+
+def _plain(text: str) -> str:
+    return text.replace("**", "").strip().rstrip(".")
+
+
+def _sortie_send(c, b, db):
+    from game import sorties as SO
+    h = b.get("hours")
+    return SO.send(c, str(b.get("kind") or ""), h if isinstance(h, int) else 0, time.time())
+
+
+def _sortie_collect(recall: bool):
+    def run(c, b, db):
+        from game import sorties as SO
+        return SO.collect(c, time.time(), recall=recall)
+    return run
+
+
+def _daily(c, b, db):
+    from game import daily as D
+    return D.checkin(c, time.time())
+
+
+def _rsell(c, b, db):
+    return U.sell_remote(c, str(b.get("station") or ""), _item(b.get("item")), _qty(b.get("qty")) or 10 ** 9,
+                         time.time(), db.book)
+
+
+ACTIONS.update({
+    "sortie_send": _sortie_send,
+    "sortie_get": _sortie_collect(False),
+    "sortie_recall": _sortie_collect(True),
+    "daily": _daily,
+    "rsell": _rsell,
+})

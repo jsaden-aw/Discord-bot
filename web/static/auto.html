@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulizer · Auto & daily</title>
+<style>
+  .box { padding: 18px 20px; margin-bottom: 14px; }
+  .box h2 { margin: 0 0 6px; font-size: 21px; } .box p { margin: 6px 0; color: #cfd6f5; line-height: 1.55; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 10px; }
+  .kind { padding: 12px 14px; border: 1px solid var(--edge); border-radius: 14px; background: rgba(255,255,255,.03); }
+  .kind h3 { margin: 0 0 4px; font-size: 16px; } .kind .pays { font-size: 13.5px; margin: 4px 0 8px; }
+  .kind.off { opacity: .55; }
+  .bar { height: 10px; border-radius: 99px; background: #1b2140; overflow: hidden; margin-top: 10px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #7dd3fc, #a78bfa); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  td { padding: 7px 6px; border-top: 1px solid var(--edge); } td.n { text-align: right; }
+</style>
+</head>
+<body>
+<main id="main"><div class="err">Loading…</div></main>
+<script src="/static/nav.js?v=16"></script>
+<script src="/static/page.js?v=16"></script>
+<script src="/static/play.js?v=16"></script>
+<script>
+window.PAGE_GLOW = [125, 211, 252];
+let D = null;
+
+function left(until) {
+  const s = Math.max(0, Math.floor(until - Date.now() / 1000)), h = Math.floor(s / 3600);
+  return h ? `${h}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
+}
+
+function daily() {
+  const d = D.daily;
+  return `<div class="panel box"><h2>🗓️ Daily check-in</h2>
+    <p>${d.claimed ? `Today's bonus is claimed (🔥 ${d.streak}-day streak). The next one comes after 00:00 UTC.`
+      : `<b>${fmt(d.cr)} Cr</b> and <b>${fmt(d.sp)} SP</b> are waiting (streak day ${d.streak}: +10% a day in a row, up to 7).`}
+      ${d.jobs ? ` <b>${d.jobs}</b> industry job${d.jobs > 1 ? "s" : ""} finished.` : ""}</p>
+    <div class="row"><button class="btn go" ${D.locked ? "disabled" : ""} onclick="act({do:'daily'},load)">🗓️ Collect everything</button></div></div>`;
+}
+
+function sortie() {
+  const s = D.sortie;
+  let h = `<div class="panel box"><h2>🤖 Sorties</h2>
+    <p>Send your ship out on its own while you're docked. Flying and fighting yourself pays more; this is the AFK way.
+    Low-sec pays ×2 and null-sec ×3, but pirates may send the ship home early and damaged (never destroyed).</p>`;
+  if (s) {
+    const pct = Math.min(100, Math.round((Date.now() / 1000 - s.start) / (s.end - s.start) * 100));
+    h += `<p>${s.emoji} Your <b>${esc(s.ship)}</b> is ${s.ready ? "back" : "out"} on a ${s.hours}-hour ${esc(s.name)} sortie from <b>${esc(s.station)}</b>
+      ${s.ready ? "" : `· back in ${left(s.end)}`}.</p><div class="bar"><i style="width:${s.ready ? 100 : pct}%"></i></div>
+      <div class="row">${s.ready ? `<button class="btn go" ${s.here && !D.locked ? "" : "disabled"} onclick="act({do:'sortie_get'},load)">🤖 Collect</button>
+        ${s.here ? "" : `<span class="muted">Dock at ${esc(s.station)} to collect it.</span>`}`
+      : `<button class="btn" ${s.here && !D.locked ? "" : "disabled"} onclick="if(confirm('Recall it now? It pays only the whole hours it has finished.'))act({do:'sortie_recall'},load)">📡 Recall early</button>`}</div>`;
+  } else if (!D.can_send) {
+    h += `<p class="muted">Dock at a station with a ship of your own to send it out.</p>`;
+  } else {
+    h += `<p>From <b>${esc(D.docked)}</b>, with your <b>${esc(D.ship_name)}</b>:</p><div class="kinds">${D.kinds.map(k => `
+      <div class="kind ${k.pays ? "" : "off"}"><h3>${k.emoji} ${esc(k.name)}</h3><div class="muted" style="font-size:12.5px">${esc(k.what)}</div>
+        <div class="pays">${k.pays ? esc(k.pays) : `❌ ${esc(k.why || "")}`}</div>
+        ${k.pays ? `<div class="row">${D.hours.map(n => `<button class="btn small" ${D.locked ? "disabled" : ""}
+          onclick="act({do:'sortie_send',kind:'${k.id}',hours:${n}},load)">${n}h</button>`).join("")}</div>` : ""}</div>`).join("")}</div>`;
+  }
+  return h + `</div>`;
+}
+
+function far() {
+  if (!D.far.length) return "";
+  return `<div class="panel box"><h2>📡 Sell goods stored elsewhere</h2>
+    <p>Sell what's sitting in your hangars at other stations without flying there (${Math.round(D.fee * 100)}% remote broker fee).
+    Flying it to a better market yourself pays more.</p>
+    <table>${D.far.map(g => `<tr><td>📦 ${esc(g.name)}</td><td class="muted">${esc(g.station_name)}</td><td class="n">${fmt(g.n)}</td>
+      <td class="n"><button class="btn small" ${D.locked ? "disabled" : ""}
+        onclick="act({do:'rsell',station:'${esc(g.station)}',item:'${esc(g.item)}',qty:'all'},load)">Sell all</button></td></tr>`).join("")}</table></div>`;
+}
+
+function draw() {
+  $("main").innerHTML = statusBar(D) + `<div class="panel head"><div><h1>🤖 Auto & daily</h1>
+    <p>The easy way to keep progressing: claim your daily bonus, send your ship out, and sell from afar. Everything here can
+    also be done by hand for more.</p></div></div>` + daily() + sortie() + far();
+}
+
+async function load() {
+  const d = await loadJSON("/api/auto", "🌐 Browser");
+  if (d) { D = d; draw(); }
+}
+load();
+setInterval(() => { if (D && D.sortie && !D.sortie.ready) draw(); }, 30000);
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress ca
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 import cogs.expeditions  # noqa: F401  (registers derelicts and planetary distress calls)
 import cogs.unknown  # noqa: F401  (registers ❔ unknown signatures)
+import cogs.auto  # noqa: F401  (registers 🤖 sorties, the daily check-in and remote selling)
 import cogs.planets  # noqa: F401  (registers 🌍 planetary colonies)
 from game import planets as PL
 import cogs.piracy  # noqa: F401  (registers 🏴‍☠️ piracy contacts)
@@ -480,12 +481,13 @@ def character_buttons() -> list:
             NavButton("crew", label="Crew", emoji="👥", style=discord.ButtonStyle.primary),
             NavButton("card", label="Profile", emoji="🪪"),
             NavButton("standings", label="Factions", emoji="⚖️"),
-            NavButton("roster", label="Who's active", emoji="🕒")]
+            NavButton("auto", label="Auto & daily", emoji="🤖", style=discord.ButtonStyle.success)]
 
 
 def help_buttons() -> list:
     """🗺️ Help: every guide in one place."""
     return [NavButton("guide", label="What can I do?", emoji="🗺️", style=discord.ButtonStyle.primary),
+            NavButton("roster", label="Who's active", emoji="🕒"),
             NavButton("earn", label="How to earn", emoji="💰", style=discord.ButtonStyle.primary),
             NavButton("how", label="How to play", emoji="📖"),
             NavButton("statguide", label="Combat on foot", emoji="📘"),
@@ -592,6 +594,11 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
                   NavButton("map", label="Star map", emoji="🌌", row=0)]
     if st.get("player") == c.user_id:  # your own Citadel or Fortress
         items.append(NavButton("pos", label="Manage structure", emoji="🏰", style=discord.ButtonStyle.success, row=0))
+    if len(items) < 5:  # 🤖 the AFK screen: green when there's something to collect
+        import cogs.auto as AUTO
+        items.append(NavButton("auto", label="Auto & daily", emoji="🤖", row=0,
+                               style=discord.ButtonStyle.success if AUTO.has_news(c, time.time())
+                               else discord.ButtonStyle.secondary))
     ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
     hot = {"industry": bool(ore and "refinery" in svc), "trade": bool(offers)}
     for key in _station_groups(c, st, svc, has_ship, bot.db.tried(user.id)):

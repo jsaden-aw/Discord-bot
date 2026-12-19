@@ -1078,6 +1078,9 @@ def switch_ship(c, index: int) -> tuple[bool, str]:
         return False, "No such ship."
     if not c.docked:
         return False, "You can only switch ships while docked at a station."
+    from .sorties import away
+    if away(c):
+        return False, away(c)
     if index not in ships_here(c):
         at = STATIONS.get(c.ships[index].get("at"), {}).get("name", "another station")
         return False, f"The {c.ships[index]['name']} is parked at **{at}**: fly there to board it."
@@ -1913,6 +1916,9 @@ def undock(c) -> tuple[bool, str]:
         return False, "You need a ship of your own to undock."
     if c.flags.get("sim"):
         return False, busy_reason(c)
+    from .sorties import away
+    if away(c):
+        return False, away(c)
     name = STATIONS[c.docked]["name"]
     c.site, c.docked = f"station:{c.docked}", None
     return True, f"🚀 Undocked from **{name}**. You're in space."
@@ -2051,6 +2057,51 @@ def sell_goods(c, item: str, qty: int, now: float, book=None) -> tuple[bool, str
     rank = practice(c, "trade", min(3.0, total / TRADE_PRACTICE_CR))  # Trade rank (practice, never PP)
     return True, (f"Sold **{qty:,} {COMMODITIES[item]['name']}** for **{total:,} Cr** "
                   f"({fmt_price(avg)} each after {tax:g}% tax).{moved}{rank}")
+
+
+REMOTE_FEE = 0.05  # selling goods stored at another station, from wherever you are
+
+
+def sell_remote(c, st: str, item: str, qty: int, now: float, book=None) -> tuple[bool, str]:
+    """Sell goods sitting in your hangar at station st without flying there, for a REMOTE_FEE broker cut."""
+    book = book or M.MemoryBook()
+    if st not in STATIONS or "market" not in STATIONS[st]["services"]:
+        return False, "That station has no market."
+    if not M.traded(item):
+        return False, "Nobody will buy that."
+    have = c.stash.get(st, {}).get(item, 0)
+    qty = min(qty, have)
+    if qty <= 0:
+        return False, f"You have no {COMMODITIES[item]['name']} stored at {STATIONS[st]['name']}."
+    sys_id = STATIONS[st]["system"]
+    unit = sell_price(c, sys_id, item, now, book.get(sys_id, item, now)) * (1 - REMOTE_FEE)
+    avg, delta = _bulk(unit, qty, -1, item)
+    total = int(avg * qty)
+    hangar = c.stash[st]
+    hangar[item] -= qty
+    if not hangar[item]:
+        del hangar[item]
+    if not hangar:
+        del c.stash[st]
+    c.gold += total
+    book.add(sys_id, item, delta, now)
+    from . import quests as Q
+    Q.note(c, "sell")
+    practice(c, "trade", min(3.0, total / TRADE_PRACTICE_CR))
+    return True, (f"📡 Sold **{qty:,} {COMMODITIES[item]['name']}** stored at {STATIONS[st]['name']} for "
+                  f"**{total:,} Cr** ({fmt_price(avg)} each, after tax and the {REMOTE_FEE:.0%} remote broker fee).")
+
+
+def remote_goods(c) -> list[tuple[str, str, int]]:
+    """(station, item, qty) for goods stored at stations other than this one that their market buys."""
+    out = []
+    for st, goods in c.stash.items():
+        if st == c.docked or st not in STATIONS or "market" not in STATIONS[st]["services"]:
+            continue
+        for item, n in goods.items():
+            if n > 0 and item in COMMODITIES and M.traded(item):
+                out.append((st, item, n))
+    return out
 
 
 # ---------------------------------------------------------------- station trading: orders and the station hangar
