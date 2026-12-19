@@ -1897,3 +1897,29 @@ ACTIONS.update({
     "prio_auto": _prio_auto,
     "raid_act": _tower_act(_raid_act),
 })
+
+
+def alerts(db, uid: int, bot=None) -> dict:
+    """🔔 What the website's alert check needs: a trip, finished industry jobs, party invites, duel challenges, pirates.
+    The page compares it with what it saw last time and tells you what changed."""
+    from game import party as PARTY
+    c = db.get(uid)
+    if not c:
+        return {"none": True}
+    now = time.time()
+    t = c.transit
+    to = None
+    if t:
+        from game.data import STATIONS
+        to = t.get("name") or (STATIONS[t["station"]]["name"] if t.get("station") else SYSTEMS_[(t["path"] or [t["from"]])[-1]]["name"])
+    duels = 0
+    cog = bot.get_cog("DuelCog") if bot is not None else None
+    if cog is not None and hasattr(cog, "open_for"):
+        duels = sum(1 for v in cog.open_for(uid) if v.target.id == uid)
+    return {"now": now, "transit": to, "where": (STATIONS_.get(c.docked, {}).get("name") if c.docked else None)
+            or SYSTEMS_.get(c.location, {}).get("name", "space"),
+            "jobs": [{"id": f"{j.get('bp')}:{int(j['done_at'])}", "name": U.product_name(j["bp"]),
+                      "kind": j.get("kind") or ("research" if j.get("research") else "build"), "done": int(j["done_at"])}
+                     for j in c.jobs],
+            "invites": [(db.get(lid).name if db.get(lid) else "Someone") for lid in PARTY.invites_for(uid, now)],
+            "duels": duels, "pinned": bool(U.pinned(c))}

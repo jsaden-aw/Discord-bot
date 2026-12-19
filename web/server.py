@@ -16,6 +16,7 @@ import hashlib
 import logging
 import secrets
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from aiohttp import web
@@ -88,6 +89,23 @@ def _name(item: str) -> str:
 def _fmt_stats(stats: dict) -> dict:
     return {STAT_LABELS[k]: f"{v}{'%' if k in PCT_STATS else ''}" for k, v in stats.items() if k in STAT_LABELS}
 
+
+
+@lru_cache(maxsize=256)
+def _sprite_png(shape: str, color: str, size: int, flip: bool) -> bytes:
+    """One fighter picture as a transparent PNG."""
+    import io
+    from game.art import SHAPES, sprite
+    from game.ship_sprites import SHIP_SHAPES
+    if shape not in (SHIP_SHAPES if size else SHAPES):  # like Discord's picture: an unknown shape draws the default
+        shape = "frigate" if size else "drone"
+    rgb = [max(0, min(255, int(v))) for v in color.split(",")]
+    if len(rgb) != 3 or not 0 <= size <= 5:
+        raise ValueError(color)
+    img = sprite({"shape": shape, "color": rgb, "ship": bool(size), "size": size or 1}, 160, flip=flip)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 class WebServer:
     def __init__(self, db, host: str = "127.0.0.1", port: int = 8080, public_url: str | None = None):
@@ -399,6 +417,27 @@ class WebServer:
             since = 0
         return web.json_response(P.fight_state(uid, since, getattr(self, "bot", None)))
 
+    async def alerts(self, request: web.Request) -> web.Response:
+        uid = self._user(request)
+        if uid is None:
+            return web.json_response({"error": "login"}, status=401)
+        from web import play as P
+        return web.json_response(P.alerts(self.db, uid, getattr(self, "bot", None)))
+
+    async def _service_worker(self, request: web.Request) -> web.Response:
+        """Served from the top of the site so it covers every page (only used for notifications; it caches nothing)."""
+        return web.Response(text=(STATIC / "sw.js").read_text(encoding="utf-8"), content_type="application/javascript",
+                            headers={"Cache-Control": "no-cache"})
+
+    async def sprite(self, request: web.Request) -> web.Response:
+        """🖼️ A fighter's picture for the website's Fight page: the same art Discord's fight image draws."""
+        q = request.query
+        try:
+            png = _sprite_png(q.get("s", "drone"), q.get("c", "180,180,200"), int(q.get("z", "0")), q.get("f") == "1")
+        except (ValueError, KeyError):
+            return web.Response(status=400)
+        return web.Response(body=png, content_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
+
     async def act(self, request: web.Request) -> web.Response:
         if request.headers.get("X-Nebulizer") != "1":  # can't be sent cross-site without CORS
             return web.json_response({"error": "bad request"}, status=400)
@@ -470,6 +509,9 @@ class WebServer:
             web.post("/api/unlock", self.unlock),
             web.get("/api/map", self.map_state),
             web.get("/api/fight", self.fight_state),
+            web.get("/api/alerts", self.alerts),
+            web.get("/sprite.png", self.sprite),
+            web.get("/sw.js", self._service_worker),
             web.get("/api/profile", self.profile_state),
             web.get("/station", self._page("station.html")),
             web.get("/market", self._page("market.html")),

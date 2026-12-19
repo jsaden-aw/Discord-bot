@@ -43,6 +43,14 @@ def _fx(effects: list[dict]) -> dict:
     return out
 
 
+def _spr(spec: dict | None) -> dict:
+    """What the website needs to draw this fighter (the same picture Discord's fight image uses)."""
+    spec = spec or {}
+    col = list(spec.get("color") or [180, 180, 200])[:3]
+    return {"shape": str(spec.get("shape") or "drone"), "c": ",".join(str(int(v)) for v in col),
+            "z": int(spec.get("size", 1)) if spec.get("ship") else 0}
+
+
 def roster(fid: int, fighters: list, hp: list[int], effects: list[list[dict]], stage: str | None = None,
            labels: tuple[str, str] = ("SQUAD", "HOSTILES")) -> None:
     """Who's fighting (a contract's next stage brings new hostiles: a new roster)."""
@@ -51,7 +59,7 @@ def roster(fid: int, fighters: list, hp: list[int], effects: list[list[dict]], s
         return
     feed["rosters"].append({"stage": stage, "labels": list(labels), "fighters": [
         {"name": f.name, "side": f.side, "max": f.max_hp, "me": f.user_id, "ship": bool(f.layers),
-         "color": list((f.sprite or {}).get("color") or [180, 180, 200])[:3]} for f in fighters]})
+         "color": list((f.sprite or {}).get("color") or [180, 180, 200])[:3], "spr": _spr(f.sprite)} for f in fighters]})
     feed["frames"].append({"r": len(feed["rosters"]) - 1, "round": 0, "actor": None, "lines": [],
                            "hp": list(hp), "fx": [_fx(e) for e in effects]})
 

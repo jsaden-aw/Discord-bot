@@ -21,10 +21,28 @@
   .arena { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; }
   @media (max-width: 760px) { .arena { grid-template-columns: 1fr; } }
   .side h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1.4px; color: var(--muted); }
-  .f { position: relative; padding: 12px 14px; border-radius: 14px; margin-bottom: 10px; background: rgba(255,255,255,.035);
-       border: 1px solid rgba(255,255,255,.06); border-left: 4px solid var(--hue); transition: all .25s; }
+  .f { position: relative; padding: 10px 14px 10px 10px; border-radius: 14px; margin-bottom: 10px; background: rgba(255,255,255,.035);
+       border: 1px solid rgba(255,255,255,.06); border-left: 4px solid var(--hue); transition: all .25s;
+       display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; }
+  .f.nospr { grid-template-columns: 1fr; padding-left: 14px; }
+  .f .pic { width: 76px; height: 76px; position: relative; display: grid; place-items: center; border-radius: 12px;
+            background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--hue) 30%, transparent), transparent 70%); }
+  .f .pic img { width: 76px; height: 76px; image-rendering: auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  .f.ship .pic img { animation: bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .f.act .pic img { animation: lunge .55s ease-out; }
+  .side.enemies .f.act .pic img { animation-name: lungeL; }
+  @keyframes lunge { 35% { transform: translateX(10px) scale(1.08); } }
+  @keyframes lungeL { 35% { transform: translateX(-10px) scale(1.08); } }
+  .f.hit .pic img { animation: shake .45s ease-out; }
+  .f.hit::after { content: ""; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; animation: flash .5s ease-out; }
+  @keyframes shake { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+  @keyframes flash { from { background: rgba(248,113,113,.28); } to { background: transparent; } }
+  .f.healed::after { content: ""; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; animation: hflash .6s ease-out; }
+  @keyframes hflash { from { background: rgba(110,231,183,.22); } to { background: transparent; } }
+  .f.dead .pic img { transform: rotate(-14deg) translateY(6px); animation: none; }
   .f.act { background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.6); transform: scale(1.015); box-shadow: 0 0 24px rgba(251,191,36,.2); }
-  .f.dead { opacity: .35; filter: grayscale(.8); }
+  .f.dead { opacity: .38; filter: grayscale(.85); }
   .f.me .nm::after { content: " (you)"; color: var(--muted); font-weight: 600; font-size: 12px; }
   .f .nm { font-weight: 800; font-size: 15px; } .f .hpn { float: right; font-size: 13px; color: var(--muted); }
   .bars { margin-top: 8px; display: grid; gap: 4px; }
@@ -46,18 +64,19 @@
   .result { padding: 22px 24px; margin-top: 18px; font-size: 15px; line-height: 1.6; border-left: 4px solid var(--accent); }
   .result h2 { margin: 0 0 8px; }
   .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+  .win h2 { color: var(--good); } .lose h2 { color: var(--bad); }
 </style>
 </head>
 <body>
 <main id="main"><div class="err">Loading…</div></main>
-<script src="/static/nav.js?v=12"></script>
-<script src="/static/page.js?v=12"></script>
-<script src="/static/play.js?v=12"></script>
+<script src="/static/nav.js?v=13"></script>
+<script src="/static/page.js?v=13"></script>
+<script src="/static/play.js?v=13"></script>
 <script>
 let S = null;            // the Station data (where you are, what's here)
 let F = null;            // the fight feed
 let frames = [], shown = 0, total = 0, playing = false, poll = null, roster = -1;
-let logHtml = "", lastRound = -1;
+let logHtml = "", lastRound = -1, resultShown = false;
 
 const pct = (v, m) => m > 0 ? Math.max(0, Math.min(100, v / m * 100)) : 0;
 
@@ -112,27 +131,45 @@ async function start(what) {
 }
 
 // ---------------------------------------------------------------- following a fight
-function fighterCard(f, i, fr) {
+// The fighter's picture: the same art as Discord's fight image (enemies face left).
+function pic(f) {
+  const p = f.spr;
+  if (!p) return "";
+  return `<div class="pic"><img alt="" loading="lazy" src="/sprite.png?s=${encodeURIComponent(p.shape)}&c=${encodeURIComponent(p.c)}&z=${p.z}&f=${f.side === "enemies" ? 1 : 0}"
+    onerror="this.parentNode.remove()"></div>`;
+}
+
+function fighterCard(f, i, fr, prev) {
   const hp = fr.hp[i], fx = fr.fx[i] || { st: [] }, dead = hp <= 0;
+  const was = prev ? prev.hp[i] : hp;
+  const anim = hp < was ? "hit" : hp > was ? "healed" : "";
   const L = fx.layers;
   const bars = L ? `<div class="b s"><div style="width:${pct(L.s, L.s_max)}%"></div></div>
       <div class="b a"><div style="width:${pct(L.a, L.a_max)}%"></div></div>
       <div class="b h"><div style="width:${pct(L.h, L.h_max)}%"></div></div>
       ${L.cap_max ? `<div class="b cap"><div style="width:${pct(L.cap, L.cap_max)}%"></div></div>` : ""}`
     : `<div class="b hp"><div style="width:${pct(hp, f.max)}%"></div></div>`;
-  return `<div class="f ${dead ? "dead" : ""} ${fr.actor === i ? "act" : ""} ${f.me ? "me" : ""}" id="f${i}" style="--hue:${rgb(f.color)}">
+  return `<div class="f ${dead ? "dead" : ""} ${fr.actor === i && !dead ? "act" : ""} ${f.me ? "me" : ""} ${f.ship ? "ship" : ""} ${anim} ${f.spr ? "" : "nospr"}"
+      id="f${i}" style="--hue:${rgb(f.color)}">${pic(f)}<div>
     <span class="hpn">${dead ? "💀 down" : `${fmt(Math.max(0, hp))} / ${fmt(f.max)}`}</span><div class="nm">${esc(f.name)}</div>
     <div class="bars">${bars}</div>
     ${fx.st.length ? `<div class="sts">${fx.st.map(s => `<span class="st ${s.good ? "good" : ""}">${esc(s.e)} ${esc(s.n)}${s.x ? ` x${s.x}` : ""}</span>`).join("")}</div>` : ""}
-  </div>`;
+  </div></div>`;
 }
 
 function arena(fr, prev) {
   const R = F.rosters[fr.r];
-  const sides = ["players", "enemies"].map((side, k) => `<div class="side"><h3>${esc(R.labels[k])}</h3>
-    ${R.fighters.map((f, i) => f.side === side ? fighterCard(f, i, fr) : "").join("")}</div>`).join("");
+  const same = prev && prev.r === fr.r ? prev : null;
+  const sides = ["players", "enemies"].map((side, k) => `<div class="side ${side}"><h3>${esc(R.labels[k])}</h3>
+    ${R.fighters.map((f, i) => f.side === side ? fighterCard(f, i, fr, same) : "").join("")}</div>`).join("");
   $("arena").innerHTML = sides;
-  if (prev && prev.r === fr.r) {  // damage and healing numbers
+  if (same && window.nebSfx) {  // 🔊 what this turn sounded like
+    const lost = fr.hp.some((h, i) => h < same.hp[i]), healed = fr.hp.some((h, i) => h > same.hp[i]);
+    const fell = fr.hp.some((h, i) => h <= 0 && same.hp[i] > 0);
+    if (fr.actor != null) nebSfx("shot");
+    setTimeout(() => nebSfx(fell ? "down" : lost ? "hit" : healed ? "heal" : ""), 140);
+  }
+  if (same) {  // damage and healing numbers
     fr.hp.forEach((h, i) => {
       const d = h - prev.hp[i];
       if (!d) return;
@@ -182,7 +219,14 @@ async function order(what) { await act({do: what}); }
 function result() {
   if (!F.done || shown < total) return;
   const note = F.error || F.note || "The fight is over.";
-  $("res").innerHTML = `<div class="panel result"><h2>${F.error ? "⚠️ Called off" : "🏁 Fight over"}</h2>${md(note)}
+  const last = frames[frames.length - 1], R = last && F.rosters[last.r];
+  const alive = side => R ? R.fighters.some((f, i) => f.side === side && last.hp[i] > 0) : false;
+  const won = !F.error && R && alive("players") && !alive("enemies");
+  const lost = !F.error && R && !alive("players");
+  const head = F.error ? "⚠️ Called off" : won ? "🏆 Victory" : lost ? "💀 Defeated" : "🏁 Fight over";
+  if (!resultShown && window.nebSfx && (won || lost)) nebSfx(won ? "win" : "lose");
+  resultShown = true;
+  $("res").innerHTML = `<div class="panel result ${won ? "win" : lost ? "lose" : ""}"><h2>${head}</h2>${md(note)}
     <div class="controls" style="margin-top:14px"><a class="go-big" href="/station">🛰️ Back to Station</a>
     <button class="go-big" onclick="reset()">⚔️ Fight page</button></div></div>`;
   controls();
@@ -221,7 +265,7 @@ async function play() {
 
 function reset() {
   clearInterval(poll); poll = null;
-  F = null; frames = []; shown = 0; total = 0; roster = -1; logHtml = ""; lastRound = -1;
+  F = null; frames = []; shown = 0; total = 0; roster = -1; logHtml = ""; lastRound = -1; resultShown = false;
   boot(true);
 }
 

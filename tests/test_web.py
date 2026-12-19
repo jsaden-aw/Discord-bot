@@ -334,6 +334,11 @@ def test_fights_can_be_started_and_followed_from_the_website(tmp_path, monkeypat
             assert d["title"] == "Pirate patrol" and d["done"] and d["note"] == "🏆 You won."
             assert d["rosters"][0]["fighters"][0]["me"] == 7 and len(d["frames"]) > 1
             assert d["frames"][1]["lines"] and len(d["frames"][1]["hp"]) == 2
+            # 🖼️ each fighter comes with its picture, and the picture is served
+            for f in d["rosters"][0]["fighters"]:
+                sp = f["spr"]
+                r = await client.get(f"/sprite.png?s={sp['shape']}&c={sp['c']}&z={sp['z']}&f=1")
+                assert r.status == 200 and r.content_type == "image/png" and (await r.read())[:4] == b"\x89PNG"
             later = (await (await client.get(f"/api/fight?from={d['total']}")).json())["fight"]
             assert later["frames"] == []
             # orders only work while you're flying in a fight that takes them
@@ -936,4 +941,55 @@ def test_new_character_and_combat_priority_from_the_website(tmp_path):
             assert not j["pending"] and j["replay"] == ["a"]
         finally:
             await client.close()
+    run(go())
+
+
+def test_fighter_pictures_alerts_and_service_worker(tmp_path):
+    """🖼️ Fight page pictures, 🔔 the alert check (arrived, build ready, invite, duel, pirates) and the notification worker."""
+    import time
+
+    from game import party as PARTY
+    from game import universe as U
+    from game.data import HULLS
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            # pictures: ships and people, unknown shapes fall back, bad input is refused
+            for q in ("s=gunner&c=70,200,240&z=0&f=0", f"s={next(iter(HULLS.values())).get('faction') or 'runner'}&c=1,2,3&z=3&f=1",
+                      "s=nope&c=9,9,9&z=0", "s=nope&c=9,9,9&z=2"):
+                r = await client.get(f"/sprite.png?{q}")
+                assert r.status == 200 and (await r.read())[:4] == b"\x89PNG", q
+            for q in ("s=gunner&c=1,2&z=0", "s=gunner&c=a,b,c&z=0", "s=frigate&c=1,2,3&z=9", "s=gunner&c=1,2,3&z=x"):
+                assert (await client.get(f"/sprite.png?{q}")).status == 400, q
+            # the service worker is served from the top of the site
+            r = await client.get("/sw.js")
+            assert r.status == 200 and "notificationclick" in await r.text() and r.content_type == "application/javascript"
+            # alerts: nothing going on
+            a = await (await client.get("/api/alerts")).json()
+            assert a["transit"] is None and a["jobs"] == [] and a["invites"] == [] and a["duels"] == 0 and not a["pinned"]
+            assert a["where"] == "Halcyon Bastion"
+            # a finished build, a party invite and a trip show up
+            c = db.get(7)
+            now = time.time()
+            c.jobs.append({"kind": "build", "bp": "bp_fuel_blocks", "station": c.docked, "start": now - 60, "done_at": now - 1})
+            db.save(c)
+            other = Character.new(8, "Leader", "medic")
+            db.save(other)
+            assert PARTY.invite(8, 7, now)[0]
+            a = await (await client.get("/api/alerts")).json()
+            assert a["jobs"][0]["name"] and a["jobs"][0]["done"] <= a["now"] and a["invites"] == ["Leader"]
+            c = db.get(7)
+            c.jobs.clear()
+            U.undock(c)
+            c.gold = 100_000  # fuel for the trip
+            ok, msg = U.travel(c, next(s for s in U.SYSTEMS if s != c.location and U.SYSTEMS[s].get("sec", 0) >= 0.5), now)
+            assert ok and c.transit, msg
+            db.save(c)
+            assert (await (await client.get("/api/alerts")).json())["transit"]
+            client.session.cookie_jar.clear()
+            assert (await client.get("/api/alerts")).status == 401
+        finally:
+            await client.close()
+            PARTY.reset()
     run(go())

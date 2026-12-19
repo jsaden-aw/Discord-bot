@@ -90,6 +90,7 @@ const price = p => p == null ? "—" : p >= 100 ? fmt(Math.round(p)) : fmt(p, 2)
 
 let _toastTimer = null;
 function toast(text, ok) {
+  if (window.nebSfx) nebSfx(ok ? "ok" : "no");
   const t = $("toast");
   t.innerHTML = md(text);
   t.className = `on ${ok ? "ok" : "no"}`;

@@ -211,6 +211,10 @@ gives lasts a week on that browser (and survives bot restarts).
   clone, buy insurance), 👥 your party (invite players, accept invites, follow the leader, leave, remove members,
   disband), ⚔️ practice duels (challenge a player, accept or decline; the duel plays live on the Fight page) and
   🎯 combat priority (the order your abilities are used in) and 👤 switching between your characters.
+- ☰ **Menu → Settings:** 🔊 sound effects (fights, alerts) and 🔔 notifications, both off until you turn them on. While
+  the site is open (even in a background tab) it tells you when you've arrived, a build or lab job is ready, someone
+  invites you to a party or a duel, or pirates tackle you. Nothing is sent while every Nebulizer tab is closed.
+- 📱 **App:** the site can be added to a phone's home screen (Chrome ⋮ → Add to Home screen) and opens full-screen.
 - ✨ **New character** (`/create`): pick a starting class and name your hero. A new character lands on the 📖 Quests page,
   where Juno's Last Run (story pages and its three fights) plays without a ship, like in Discord.
 - 🏰 **Structures:** every structure you own. At a free wormhole moon, anchor a kit from your hold. At (or docked in)
