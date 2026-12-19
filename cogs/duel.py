@@ -156,6 +156,33 @@ async def _duel(interaction: discord.Interaction, arg: str):
 class DuelCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self.pending: dict[int, ChallengeView] = {}  # challenged player -> their open challenge (for the website)
+
+    def open_for(self, uid: int) -> list["ChallengeView"]:
+        """Open challenges this player sent or received."""
+        return [v for v in self.pending.values() if not v.done and time.time() < v.expires
+                and uid in (v.challenger.id, v.target.id)]
+
+    async def answer(self, uid: int, challenger_id: int, accept: bool) -> tuple[bool, str]:
+        """🌐 Accept or decline a challenge from the website (or call off your own)."""
+        v = self.pending.get(uid)
+        if not v or v.done or v.challenger.id != challenger_id or time.time() >= v.expires:
+            mine = next((x for x in self.pending.values() if x.challenger.id == uid and not x.done
+                         and x.target.id == challenger_id), None)
+            if mine and not accept:
+                await mine._close(f"✋ {mine.challenger.display_name} called off the duel.")
+                return True, "Challenge called off."
+            return False, "That challenge is over."
+        if not accept:
+            await v._close(f"✋ {v.target.display_name} declined the duel.")
+            return True, "Duel declined."
+        ok, msg = check(self.bot, v.challenger, v.target, v.mode)
+        if not ok:
+            return False, msg
+        v.done = True
+        v.stop()
+        self.bot.loop.create_task(self.fight(v.message, v.challenger.id, v.target.id, v.mode))
+        return True, "⚔️ Duel accepted! Watch it on the ⚔️ Fight page (it also plays in Discord)."
 
     @app_commands.command(name="duel", description="Challenge another player to a practice duel (nobody dies)")
     @app_commands.describe(player="Who to challenge", mode="On foot (default) or in ships")
@@ -177,6 +204,7 @@ class DuelCog(commands.Cog):
                                               allowed_mentions=discord.AllowedMentions(users=[target]))
         except discord.HTTPException:
             return False, "I can't post in this channel. Check my permissions (Send Messages, Attach Files)."
+        self.pending[target.id] = view
         return True, ""
 
     async def fight(self, message: discord.Message, a_id: int, b_id: int, mode: str):
@@ -184,12 +212,17 @@ class DuelCog(commands.Cog):
         battle = self.bot.get_cog("BattleCog")
         a, b = self.bot.db.get(a_id), self.bot.db.get(b_id)
         in_ship = mode == "ship"
+        from game import livefight as LF  # 🌐 the website's Fight page shows the duel live too
+        LF.open_feed(message.id, [a_id, b_id], f"Duel: {a.name} vs {b.name}", ship=in_ship)
         left = Fighter.from_character(a, in_ship)
         right = Fighter.from_character(b, in_ship)
         right.side = "enemies"
         battle.busy.update({a_id, b_id})
         try:
             result, rounds, live = await battle.animate_fight(message, None, [left], [right], "Duel!", duel=True)
+        except Exception:
+            LF.finish(message.id, None, "The duel broke off.")
+            raise
         finally:
             battle.busy.difference_update({a_id, b_id})
         if result.winner:
@@ -200,6 +233,7 @@ class DuelCog(commands.Cog):
             head = "⏳ **Draw.** Both duellists are still standing after the time limit."
             color, banner, sub = discord.Color.light_grey(), "DRAW", "Practice duel · nothing lost"
         battle.logs[message.id] = result.log
+        LF.finish(message.id, {a_id: head, b_id: head})
         view = nav_view(NavButton("rematch", f"{a_id}-{b_id}-{mode}", label="Rematch", emoji="🔁",
                                   style=discord.ButtonStyle.primary),
                         NavButton("log", str(message.id), label="Full battle log", emoji="📜"))

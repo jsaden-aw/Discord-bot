@@ -32,7 +32,7 @@
 <script>
 window.PAGE_GLOW = [255, 180, 120];
 let D = null, tab = new URLSearchParams(location.search).get("tab") || "gear", shopTab = "weapon";
-const TABS = [["gear", "🎒 Gear"], ["shop", "🛒 Outfitter"], ["clone", "🧬 Clone bay"], ["party", "👥 Party"], ["chars", "👤 Characters"]];
+const TABS = [["gear", "🎒 Gear"], ["shop", "🛒 Outfitter"], ["clone", "🧬 Clone bay"], ["party", "👥 Party"], ["duel", "⚔️ Duel"], ["chars", "👤 Characters"]];
 const SLOT = { weapon: "🔫 Weapon", armor: "🦺 Armor", head: "🪖 Head", hands: "🧤 Hands", feet: "🥾 Feet", supply: "🧪 Supply" };
 const SHOP = { weapon: "🔫 Weapons", armor: "🦺 Armor", clothing: "👕 Clothing", supply: "🧪 Supplies" };
 const q = s => `'${esc(s)}'`;
@@ -114,6 +114,22 @@ function partyTab() {
         <button class="btn bad" onclick="act({do:'party_leave'},load)">🚪 Leave party</button></div>`}</div>`;
 }
 
+function duelTab() {
+  const open = D.duels.map(d => `<div class="goal panel note" style="margin-bottom:10px">${d.mine
+      ? `⚔️ You challenged <b>${esc(d.name)}</b> ${d.mode === "ship" ? "🚀 in ships" : "🪖 on foot"} · ends ${ago(d.expires)}
+         <div class="row" style="margin-top:8px"><button class="btn" onclick="act({do:'duel_decline',id:'${d.id}'},load)">✋ Call it off</button></div>`
+      : `⚔️ <b>${esc(d.name)}</b> challenges you to a practice duel ${d.mode === "ship" ? "🚀 in ships" : "🪖 on foot"} · ends ${ago(d.expires)}
+         <div class="row" style="margin-top:8px"><button class="btn go" onclick="act({do:'duel_accept',id:'${d.id}'},()=>location.href='/fight')">⚔️ Accept</button>
+         <button class="btn" onclick="act({do:'duel_decline',id:'${d.id}'},load)">✋ Decline</button></div>`}</div>`).join("");
+  return `<div class="panel" style="padding:18px 20px">${open}<h2 class="sec">⚔️ Practice duel</h2>
+    <p class="sub">Challenge another player to a practice fight. <b>Nobody dies, nothing is lost and nobody gets paid</b>: it's just to test your build against theirs.
+      The challenge is posted in Discord too, and the duel plays live on the ⚔️ Fight page.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><select class="pick" id="foe">${D.players.map(x => `<option value="${x.id}">${esc(x.name)} · Lv ${x.level}</option>`).join("")}</select>
+      <select class="pick" id="mode" style="min-width:140px"><option value="foot">🪖 On foot</option>${D.can_fly ? `<option value="ship">🚀 In ships</option>` : ""}</select>
+      <button class="btn go" ${D.players.length ? "" : "disabled"} onclick="act({do:'duel_send',id:$('foe').value,mode:$('mode').value},load)">⚔️ Challenge</button></div>
+    <p class="sub">On foot uses your class, gear and Skill board. In ships uses your hull, fit and License board (both of you need a ship).</p></div>`;
+}
+
 function charsTab() {
   const k = D.characters, count = 1 + k.others.length;
   return `<div class="panel" style="padding:18px 20px"><h2 class="sec">👤 Your characters (${count}/${k.max})</h2>
@@ -125,9 +141,9 @@ function charsTab() {
 }
 
 function draw() {
-  const body = { gear: gearTab, shop: shopTabView, clone: cloneTab, party: partyTab, chars: charsTab }[tab] || gearTab;
+  const body = { gear: gearTab, shop: shopTabView, clone: cloneTab, party: partyTab, duel: duelTab, chars: charsTab }[tab] || gearTab;
   const badge = D.invites.length ? " 📨" : "";
-  $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}${k === "party" ? badge : ""}</button>`).join("")}</div>` + body();
+  $("main").innerHTML = statusBar(D) + `<div class="tabs">${TABS.map(([k, t]) => `<button class="btn ${tab === k ? "go" : ""}" onclick="tab='${k}';history.replaceState(null,'','?tab=${k}');draw()">${t}${k === "party" ? badge : ""}${k === "duel" && D.duels.some(d => !d.mine) ? ` <span class="chip">${D.duels.filter(d => !d.mine).length}</span>` : ""}</button>`).join("")}</div>` + body();
 }
 
 async function load() {

@@ -409,6 +409,10 @@ class WebServer:
             out = await P.start_fight(self.db, bot, uid, do, str(body.get("id") or "")[:80])
         elif do in ("fight_heat", "fight_warp"):
             out = P.fight_order(bot, uid, do.split("_")[1])
+        elif do == "duel_send":
+            out = await P.duel_send(self.db, bot, uid, body.get("id"), str(body.get("mode") or "foot"))
+        elif do in ("duel_accept", "duel_decline"):
+            out = await P.duel_answer(bot, uid, body.get("id"), do == "duel_accept")
         elif do == "char_switch":
             out = P.switch_character(self.db, bot, uid, body.get("id"))
         else:
@@ -448,6 +452,7 @@ class WebServer:
             web.get("/api/myblueprints", self.my_blueprints),
             web.get("/api/map_pins", self.pins_state),
             web.get("/api/structures", self.structures_state),
+            web.get("/api/structure", self._play_page("structure")),
             web.get("/api/leaders", self.leaders_state),
             web.get("/login", self.login),
             web.get("/api/state", self.state),

@@ -43,6 +43,7 @@
 <main id="main"><div class="err">Loading your structures…</div></main>
 <script src="/static/nav.js?v=10"></script>
 <script src="/static/page.js?v=10"></script>
+<script src="/static/play.js?v=10"></script>
 <script>
 const ICON = { Outpost: "🗼", Citadel: "🏯", Fortress: "🏰" };
 
@@ -85,18 +86,71 @@ function card(s) {
   </section>`;
 }
 
-loadJSON("/api/structures", "🏭 Industry → 🌐 My structures").then(j => {
+// 🛠️ the structure you're at (or a free moon to anchor on): run it from here
+function manage(M) {
+  if (M.anchor) {
+    const a = M.anchor;
+    return `<section class="panel" style="padding:18px 20px;margin-bottom:14px"><h2>🌙 Moon ${a.moon}</h2>
+      ${a.taken ? `<p class="muted">Someone's structure already sits on this moon.</p>` :
+      `<p>Anchor a structure here from a kit in your hold. It starts offline: load fuel blocks to bring it up.</p>
+       <div class="row" style="gap:8px;flex-wrap:wrap">${a.kits.map(k => `<button class="btn ${k.have ? "go" : ""}" ${k.have ? "" : "disabled"}
+         onclick="if(confirm('Anchor ${esc(k.name)} at moon ${a.moon}?'))act({do:'pos_anchor',kind:'${k.kind}'},load)">${ICON[k.name] || "🏰"} Anchor ${esc(k.name)} <span class="sub">(${k.have} ${esc(k.kit)} aboard)</span></button>`).join("")}</div>`}</section>`;
+  }
+  const h = M.here;
+  if (!h) return "";
+  const btn = (label, body, on = true, cls = "") => `<button class="btn ${cls}" ${on ? "" : "disabled"} onclick='act(${JSON.stringify(body)},load)'>${label}</button>`;
+  return `<section class="panel" style="padding:18px 20px;margin-bottom:14px">
+    <h2>${ICON[h.kind] || "🏰"} ${esc(h.name)} · you're here</h2>
+    <p>${h.online ? `🟢 <b>Online</b> · ⛽ ${fmt(h.fuel)} fuel blocks, ${h.rate}/h · runs out ${ago(h.until)}` : `🔴 <b>Offline: out of fuel.</b> It burns ${h.rate} blocks an hour.`}
+      · ${fmt(h.fuel_aboard)} fuel blocks in your hold</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      ${btn("⛽ Load fuel", {do: "pos_fuel"}, h.fuel_aboard > 0, "go")}
+      ${btn("📥 Store my hold", {do: "pos_store"}, h.hold)}
+      ${btn("📤 Take everything", {do: "pos_take"}, h.hangar.length > 0)}
+      ${h.clone_bay ? btn(h.clone_here ? "🧬 Your clone is here" : `🧬 Grow clone here · ${fmt(h.clone_cost)} Cr`, {do: "pos_clone"}, !h.clone_here && h.online) : ""}
+      ${h.dock ? btn(h.public ? "🔒 Make private" : "🔓 Make public", {do: "pos_public", public: !h.public}) : ""}
+      <button class="btn" onclick="const n=prompt('New name (3 to 40 characters):','${esc(h.name).replace(/'/g, "")}');if(n)act({do:'pos_rename',name:n},load)">✏️ Rename</button>
+      <button class="btn bad" onclick="if(confirm('Unanchor and pack it back into a kit? Its hangar comes with you if it fits.'))act({do:'pos_pack'},load)">📦 Unanchor</button></div>
+    <h3 style="margin-top:14px">🧩 Add-ons ${h.addons.length}/${h.slots}</h3>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      ${h.addons.map(a => btn(`➖ ${a.emoji} ${esc(a.name)}`, {do: "pos_addon", what: "rm", addon: a.id})).join("")}
+      ${h.fit.map(a => `<button class="btn go" title="${esc(a.desc)}" onclick='act(${JSON.stringify({do: "pos_addon", what: "fit", addon: a.id})},load)'>➕ ${a.emoji} ${esc(a.name)}</button>`).join("")}
+      ${!h.addons.length && !h.fit.length ? `<span class="muted">None fitted. Build add-ons in ⚒️ Industry and bring them in your hold.</span>` : ""}</div>
+    ${h.generator ? `<h3 style="margin-top:14px">🌀 Wormhole Generator</h3>${h.generator.ready
+        ? `<p class="sub">Opening one costs ${h.generator.gas} ${esc(h.generator.gas_name)} from the hangar and ${h.generator.fuel} fuel blocks. It opens in 1 hour.</p>
+           <div class="row" style="gap:8px">${h.generator.kinds.map(k => btn(`🌀 Open to ${esc(k.name)}`, {do: "pos_addon", what: "gen", addon: k.k})).join("")}</div>`
+        : h.generator.to ? `<p>Holding a wormhole to <b>${esc(h.generator.to)}</b> · ${h.generator.opens * 1000 > Date.now() ? `opens ${ago(h.generator.opens)}` : `closes ${ago(h.generator.closes)}`}</p>`
+        : `<p class="muted">Needs the structure online.</p>`}` : ""}
+    <h3 style="margin-top:14px">🛡️ Defenses and rigs</h3>
+    <div class="sub">${h.def_lines.map(md).join("<br>")}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">${h.defs.map(d => `<button class="btn ${d.what === "fit" ? "go" : ""}" title="${esc(d.desc)}"
+       onclick='${d.what === "rm" && d.kind === "rig" ? "if(confirm(\"Removing a rig destroys it. Remove?\"))" : ""}act(${JSON.stringify({do: "pos_def", what: d.what, kind: d.kind, key: d.key})},load)'>${d.what === "fit" ? "➕" : "➖"} ${d.emoji} ${esc(d.name)}</button>`).join("")}</div>
+    ${h.raid !== "calm" ? `<p class="warn">🚨 A Sleeper raid is on: press 🛡️ <b>Defend</b> on your structure in Discord to fight it.</p>` : ""}
+    <h3 style="margin-top:14px">📦 Hangar ${fmt(h.hangar_used)}/${fmt(h.hangar_max)} m³</h3>
+    ${h.hangar.length ? h.hangar.map(x => `<div class="row" style="justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)">
+       <span>${fmt(x.n)} ${esc(x.name)}</span>${btn("📤 Take", {do: "pos_take", item: x.id})}</div>`).join("") : `<p class="muted">Empty.</p>`}
+  </section>`;
+}
+
+async function load() {
+  const [j, M] = await Promise.all([loadJSON("/api/structures", "🏭 Industry → 🌐 My structures"), fetch("/api/structure", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null)]);
   if (!j) return;
+  draw(j, M || {});
+}
+
+function draw(j, M) {
   const list = j.structures;
   const alarms = list.filter(s => s.raid.state !== "quiet" && s.raid.state !== "calm" || !s.online).length;
-  $("main").innerHTML = `<section class="head panel"><div><h1>🏰 My structures</h1>
-      <p>Fuel, defenses, raids and what's in the hangars, for every structure you own. To change anything, fly there in Discord.</p></div>
+  $("main").innerHTML = (M.notes ? `<div class="goal panel note" style="margin-bottom:12px">${md(M.notes)}</div>` : "") + `<section class="head panel"><div><h1>🏰 My structures</h1>
+      <p>Fuel, defenses, raids and what's in the hangars, for every structure you own. To change one, fly to it: its controls show up here.</p></div>
       <span class="chip">${list.length} structure${list.length === 1 ? "" : "s"}${alarms ? ` · ⚠️ ${alarms} need${alarms === 1 ? "s" : ""} you` : ""}</span></section>
+    ${manage(M)}
     ${list.length ? `<div class="grid">${list.sort((a, b) => (b.raid.state === "reinforced") - (a.raid.state === "reinforced") || (b.raid.state === "warned") - (a.raid.state === "warned")).map(card).join("")}</div>`
       : `<section class="panel empty-page"><h2>🏰 No structures yet</h2>
         <p>Structures are anchored at moons in wormhole space. Build or buy a kit (Outpost, Citadel or Fortress), fly it into a wormhole,
         warp to a free moon and anchor it. 🏭 Industry → 🏰 Structure plans has the blueprints.</p></section>`}`;
-});
+}
+load();
 </script>
 </body>
 </html>

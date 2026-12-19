@@ -772,3 +772,89 @@ def test_pilot_page_gear_outfitter_clone_party_and_characters(tmp_path):
             PARTY.DB = None
             await client.close()
     run(go())
+
+
+def test_structure_controls_from_the_website(tmp_path):
+    """🏰 Anchor an Outpost at a wormhole moon, fuel it, store and take goods, rename it and pack it up again."""
+    from game import universe as U
+
+    async def go():
+        web, db, client = await _pilot_client(tmp_path)
+        try:
+            async def act(**body):
+                r = await client.post("/api/act", json=body, headers=HDR)
+                return await r.json()
+
+            async def get():
+                r = await client.get("/api/structure")
+                assert r.status == 200
+                return await r.json()
+
+            assert (await get())["here"] is None and (await get())["anchor"] is None  # docked in known space
+            c = db.get(7)
+            c.location, c.docked, c.site = "wh-j01", None, "moon:0"
+            c.cargo.update({"tower_kit": 1, "fuel_blocks": 20})  # set directly: a kit is bulky
+            db.save(c)
+            d = await get()
+            assert d["anchor"] and not d["anchor"]["taken"]
+            assert next(k for k in d["anchor"]["kits"] if k["kind"] == "outpost")["have"] == 1
+            assert (await act(do="pos_anchor", kind="citadel"))["ok"] is False  # no citadel kit
+            r = await act(do="pos_anchor", kind="outpost")
+            assert r["ok"], r
+            d = await get()
+            h = d["here"]
+            assert h and not h["online"] and h["fuel_aboard"] == 20
+            assert (await act(do="pos_fuel"))["ok"]
+            assert (await get())["here"]["online"]
+            c = db.get(7)
+            c.cargo["tritan"] = 10
+            db.save(c)
+            assert (await act(do="pos_store"))["ok"]
+            h = (await get())["here"]
+            assert any(x["id"] == "tritan" for x in h["hangar"])
+            assert (await act(do="pos_take", item="tritan"))["ok"]
+            assert db.get(7).cargo.get("tritan") == 10
+            assert (await act(do="pos_rename", name="Night Watch"))["ok"]
+            assert (await get())["here"]["name"] == "Night Watch"
+            s = await (await client.get("/api/structures")).json()
+            assert s["structures"][0]["name"] == "Night Watch"
+            r = await act(do="pos_pack")  # a Rustwing can't carry the 1,000 m³ kit home
+            assert r["ok"] is False and "free" in r["message"]
+            assert (await get())["here"]["name"] == "Night Watch"
+            assert (await client.get("/structures")).status == 200
+        finally:
+            await client.close()
+    run(go())
+
+
+def test_duel_challenges_list_and_answer_from_the_website():
+    """⚔️ Open challenges show on the Pilot page; the challenged player can decline, the challenger can call off."""
+    import time as _t
+    from types import SimpleNamespace as NS
+    from cogs.duel import DuelCog
+    from web import play as P
+
+    class View:
+        def __init__(self, a, b):
+            self.challenger, self.target = NS(id=a, display_name="A"), NS(id=b, display_name="B")
+            self.mode, self.expires, self.done, self.message, self.closed = "foot", _t.time() + 60, False, None, None
+
+        async def _close(self, text):
+            self.done, self.closed = True, text
+
+    class DB:
+        def get(self, uid):
+            return NS(name={1: "Ace", 2: "Bex"}[uid])
+
+    cog = DuelCog(None)
+    bot = NS(get_cog=lambda name: cog)
+    v = View(1, 2)
+    cog.pending[2] = v
+    assert P.duels(DB(), bot, 1) == [{"id": "2", "name": "Bex", "mine": True, "mode": "foot", "expires": v.expires}]
+    assert P.duels(DB(), bot, 2)[0]["name"] == "Ace" and not P.duels(DB(), bot, 2)[0]["mine"]
+    assert run(P.duel_answer(bot, 2, "1", False))["ok"] and "declined" in v.closed
+    assert P.duels(DB(), bot, 2) == []
+    w = View(1, 2)
+    cog.pending[2] = w
+    assert run(P.duel_answer(bot, 1, "2", False))["message"] == "Challenge called off."
+    assert run(P.duel_answer(bot, 2, "1", True))["ok"] is False  # it's over

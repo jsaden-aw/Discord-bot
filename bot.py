@@ -29,6 +29,8 @@ class RPGBot(commands.Bot):
         self.web = WebServer(self.db, host=os.getenv("WEB_HOST", "127.0.0.1"), port=int(os.getenv("WEB_PORT", "8080")),
                              public_url=os.getenv("PUBLIC_URL") or None)
         self.web.bot = self  # 🌐 flying from the website checks you aren't mid-fight here
+        from web import play as WP  # pages list your open duel challenges
+        WP.BOT[:] = [self]
 
     async def setup_hook(self):
         await self.web.start()

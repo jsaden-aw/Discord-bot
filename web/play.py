@@ -165,7 +165,9 @@ def flight(db, c, now: float) -> dict:
         at = c.site
         here = next((x for x in sites if x["id"] == at), None)
         out["at"] = _site(c, here, now, at) if here else None
-        if here and here["kind"] in EXPLORE:
+        if here and here["kind"] == "moon":
+            out["at"]["manage"] = True
+        elif here and here["kind"] in EXPLORE:
             out["at"]["explore"] = EXPLORE[here["kind"]]
         elif here and here["kind"] in IN_DISCORD:
             out["at"]["discord"] = IN_DISCORD[here["kind"]]
@@ -1426,7 +1428,12 @@ def pilot(db, c, notes: str | None) -> dict:
                                      "class": CLASSES.get(o["cls"], {}).get("name", o["cls"]),
                                      "emoji": CLASSES.get(o["cls"], {}).get("emoji", "❔")} for o in others],
                          "max": MAX_CHARACTERS}
+    out["duels"] = duels(db, BOT[0], c.user_id) if BOT else []
+    out["can_fly"] = bool(c.flags.get("rustwing") and U.active_ship(c))
     return out
+
+
+BOT: list = []  # the running bot, set by the web server (pages are built without it)
 
 
 def _outfit(fn):
@@ -1542,3 +1549,188 @@ async def ping_invite(db, bot, user_id: int, target) -> None:
                            allowed_mentions=discord.AllowedMentions(users=[discord.Object(target)]))
     except discord.HTTPException:
         pass
+
+
+# ================================================================ ⚔️ duels from the website
+def duels(db, bot, user_id: int) -> list[dict]:
+    """Open practice-duel challenges you sent or received."""
+    cog = bot.get_cog("DuelCog") if bot is not None else None
+    out = []
+    for v in (cog.open_for(user_id) if cog else []):
+        mine = v.challenger.id == user_id
+        other = db.get(v.target.id if mine else v.challenger.id)
+        out.append({"id": str(v.target.id if mine else v.challenger.id), "name": other.name if other else "?",
+                    "mine": mine, "mode": v.mode, "expires": v.expires})
+    return out
+
+
+async def duel_send(db, bot, user_id: int, target, mode: str) -> dict:
+    cog = bot.get_cog("DuelCog") if bot is not None else None
+    if not cog:
+        return {"ok": False, "message": "Duels need the bot running."}
+    target = _int(target, 0)
+    mode = "ship" if mode == "ship" else "foot"
+    chans = getattr(bot, "play_channel", {}) or {}
+    channel = bot.get_channel(chans.get(user_id) or chans.get(target) or 0)
+    if channel is None:
+        return {"ok": False, "message": "The challenge is posted in Discord: press 🎮 **Play** there once first, so "
+                                        "the bot knows your channel."}
+    try:
+        me = bot.get_user(user_id) or await bot.fetch_user(user_id)
+        them = bot.get_user(target) or await bot.fetch_user(target)
+    except Exception:  # noqa: BLE001 - an unknown id
+        return {"ok": False, "message": "Couldn't find that player."}
+    ok, msg = await cog.challenge(channel, me, them, mode)
+    return {"ok": ok, "message": f"⚔️ Challenge sent to **{db.get(target).name}**: it's posted in Discord too."
+            if ok else msg}
+
+
+async def duel_answer(bot, user_id: int, other, accept: bool) -> dict:
+    cog = bot.get_cog("DuelCog") if bot is not None else None
+    if not cog:
+        return {"ok": False, "message": "Duels need the bot running."}
+    ok, msg = await cog.answer(user_id, _int(other, 0), accept)
+    return {"ok": ok, "message": msg}
+
+
+# ================================================================ 🏰 running your structure from the website
+def _tower_here(db, c, now: float) -> dict | None:
+    """Your structure where you are: at its moon in space, or docked inside it. Settled up to now."""
+    from game import pos as POS
+    if not U.in_wormhole(c) or not hasattr(db, "towers"):
+        return None
+    for t in db.towers(c.location):
+        if t["owner"] == c.user_id and (c.site == f"moon:{t['moon']}" or c.docked == POS.station_id(t)):
+            POS.settle(t, now)
+            db.save_tower(t)
+            return t
+    return None
+
+
+def structure(db, c, notes: str | None) -> dict:
+    """The controls for the structure you're at (or the moon you could anchor one on)."""
+    from game import pos as POS
+    from game import raids as R
+    from game.character import POS_CLONE_COST
+    now = time.time()
+    out = {**_head(c), "notes": notes, "here": None, "anchor": None}
+    t = _tower_here(db, c, now)
+    if not t:
+        if U.in_wormhole(c) and c.site and c.site.startswith("moon:") and not c.docked:
+            moon = _int(c.site[5:], -1)
+            taken = any(x["moon"] == moon for x in db.towers(c.location))
+            out["anchor"] = {"moon": moon + 1, "taken": taken, "kits": [
+                {"kind": k, "name": s["name"], "have": c.cargo.get(s["kit"], 0), "kit": COMMODITIES[s["kit"]]["name"]}
+                for k, s in POS.SIZES.items()]}
+        return out
+    s = POS.size(t)
+    have = POS.addons(t)
+    stock = lambda item: c.cargo.get(item, 0) or (c.stash.get(c.docked, {}).get(item, 0) if c.docked else 0)
+    fit = [{"id": a, "name": i["name"], "emoji": i["emoji"], "desc": i["desc"]} for a, i in POS.ADDONS.items()
+           if a not in have and not (i["big"] and not s["dock"]) and stock(i["item"]) and len(have) < s["slots"]]
+    defs = []
+    for kind, table, slots, field in (("def", R.DEFENSES, s["defense"], "defenses"), ("rig", R.RIGS, s["rigs"], "rigs")):
+        if len(t.get(field, [])) < slots:
+            defs += [{"what": "fit", "kind": kind, "key": k, "name": i["name"], "emoji": i["emoji"], "desc": i["desc"]}
+                     for k, i in table.items() if stock(i["item"])]
+        defs += [{"what": "rm", "kind": kind, "key": k, "name": table[k]["name"], "emoji": "➖",
+                  "desc": "Goes into the structure hangar" if kind == "def" else "Destroys the rig"}
+                 for k in dict.fromkeys(t.get(field, []))]
+    gen = POS.generated(t, now) if POS.has(t, "generator") else None
+    out["here"] = {
+        "id": t["id"], "name": POS.name(t), "kind": s["name"], "online": POS.online(t), "dock": s["dock"],
+        "public": bool(t.get("public")), "fuel": round(t["fuel"]), "rate": POS.fuel_rate(t),
+        "until": POS.fuel_until(t) if POS.online(t) else None, "fuel_aboard": c.cargo.get(POS.FUEL, 0),
+        "addons": [{"id": a, "name": POS.ADDONS[a]["name"], "emoji": POS.ADDONS[a]["emoji"]} for a in have],
+        "slots": s["slots"], "fit": fit, "defs": defs, "def_lines": [l for l in __import__(
+            "cogs.wspace", fromlist=["defense_lines"]).defense_lines(t)],
+        "hangar": [{"id": i, "name": COMMODITIES[i]["name"], "n": n} for i, n in t["hangar"].items() if i in COMMODITIES],
+        "hangar_used": round(POS.hangar_volume(t)), "hangar_max": POS.hangar_m3(t), "hold": bool(c.cargo),
+        "clone_bay": POS.has(t, "clone_bay"), "clone_here": (c.clone.get("pos") or {}).get("id") == t["id"],
+        "clone_cost": POS_CLONE_COST,
+        "generator": (None if not POS.has(t, "generator") else
+                      {"ready": not gen and POS.online(t), "to": J_label(gen["b"]) if gen else None,
+                       "opens": gen["start"] if gen else None, "closes": gen["end"] if gen else None,
+                       "kinds": [{"k": k, "name": v} for k, v in POS.GEN_KINDS.items()],
+                       "gas": POS.GEN_GAS_COST, "gas_name": COMMODITIES[POS.GEN_GAS]["name"], "fuel": POS.GEN_FUEL}),
+        "raid": t.get("raid", {}).get("state") or "calm", "docked_inside": c.docked == POS.station_id(t)}
+    return out
+
+
+def J_label(sys_id: str) -> str:
+    from game import jspace as J
+    return J.label(sys_id)
+
+
+def _tower_act(fn):
+    def run(c, b, db):
+        now = time.time()
+        t = _tower_here(db, c, now)
+        if not t:
+            return False, "Warp to your structure first."
+        ok, msg = fn(db, c, t, b)
+        if ok and t.get("id"):
+            db.save_tower(t)
+        return ok, msg
+    return run
+
+
+def _anchor(c, b, db):
+    from game import pos as POS
+    moon = _int(c.site[5:], -1) if c.site and c.site.startswith("moon:") else -1
+    taken = any(t["moon"] == moon for t in db.towers(c.location)) if hasattr(db, "towers") else False
+    ok, msg, t = POS.anchor(c, moon, time.time(), taken, str(b.get("kind") or "outpost"))
+    if ok:
+        db.add_tower(t)
+    return ok, msg
+
+
+def _pack(db, c, t, b):
+    from game import pos as POS
+    sid = POS.station_id(t)
+    if POS.size(t)["dock"] and (c.store.get(sid) or c.stash.get(sid) or any(s.get("at") == sid for s in c.ships)):
+        return False, "Take your own things out of this station's storage first (ships, parts and goods)."
+    if c.docked == sid:
+        return False, "Undock first: you can't pack up a station you're sitting in."
+    busy = POS.size(t)["dock"] and db.docked_or_stored_at(sid, exclude=c.user_id)
+    ok, msg = POS.unanchor(c, t, someone_docked=busy)
+    if ok:
+        db.delete_tower(t["id"])
+        t.pop("id")
+    return ok, msg
+
+
+def _pos_def(db, c, t, b):
+    from game import raids as R
+    if t.get("fight"):
+        return False, "Not in the middle of a fight: finish it first."
+    kind, key = str(b.get("kind") or ""), str(b.get("key") or "")
+    return R.fit(c, t, kind, key) if b.get("what") == "fit" else R.unfit(t, kind, key)
+
+
+def _pos_addon(db, c, t, b):
+    from game import pos as POS
+    a = str(b.get("addon") or "")
+    if b.get("what") == "gen":
+        return POS.generate(t, a, time.time())
+    return POS.fit_addon(c, t, a) if b.get("what") == "fit" else POS.remove_addon(t, a)
+
+
+def _P():
+    from game import pos as POS
+    return POS
+
+
+ACTIONS.update({
+    "pos_anchor": _anchor,
+    "pos_fuel": _tower_act(lambda db, c, t, b: _P().add_fuel(c, t)),
+    "pos_store": _tower_act(lambda db, c, t, b: _P().store_all(c, t)),
+    "pos_take": _tower_act(lambda db, c, t, b: _P().take(c, t, _item(b.get("item")) or None)),
+    "pos_clone": _tower_act(lambda db, c, t, b: _P().clone_here(
+        c, t, t["id"], __import__("game.character", fromlist=["POS_CLONE_COST"]).POS_CLONE_COST)),
+    "pos_public": _tower_act(lambda db, c, t, b: _P().set_public(t, bool(b.get("public")))),
+    "pos_rename": _tower_act(lambda db, c, t, b: _P().rename(t, str(b.get("name") or "")[:40])),
+    "pos_addon": _tower_act(_pos_addon),
+    "pos_def": _tower_act(_pos_def),
+    "pos_pack": _tower_act(_pack),
+})
