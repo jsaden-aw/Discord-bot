@@ -885,16 +885,19 @@ class BattleCog(commands.Cog):
             else:
                 pts, unit = merc_sp(avg_level, len(chars), pay), "SP"
             bonus = f" (squad of {len(chars)}: ×{squad_share(len(chars)):g} pay each)" if len(chars) > 1 else ""
-            lines = [f"🏆 **Contract complete.** Each crew member gets **{pts:,} {unit}** and **{gold} Cr**{bonus}."]
+            lines = [f"🏆 **Contract complete.** Each crew member gets **{pts:,} {unit}** and **{gold:,} Cr**{bonus}"
+                     + (" (more in bigger warships)." if in_ship else ".")]
             report = {}
             for c in chars:
                 c = self.bot.db.get(c.user_id) or c  # fresh copy, in case they changed something mid-fight
-                c.gold += gold
+                hp = U.hull_pay(c) if in_ship else 1.0  # 🛸 bigger warships earn more
+                my_gold, my_pts = round(gold * hp), round(pts * hp)
+                c.gold += my_gold
                 if in_ship:
-                    c.gain_lp(pts)
+                    c.gain_lp(my_pts)
                     spend = f"✨ {c.ap:,} LP for the 🚀 License board"
                 else:
-                    c.gain_sp(pts)
+                    c.gain_sp(my_pts)
                     spend = f"🧠 {c.sp:,} SP to spend on the 🧠 Skill board"
                 drops = U.roll_loot([f.enemy_id for f in enemies] * (2 if site else 1), rng)  # sites drop more
                 for item, n in U.site_loot(site, rng).items():  # deep wormhole sites: Sleeper cores, relics
@@ -958,8 +961,8 @@ class BattleCog(commands.Cog):
                         mission += " " + " · ".join(U.work_for(c, owner, INV.QUEEN_STANDING))
                 hull = hull_after(c)
                 self.bot.db.save(c)
-                report[c.user_id] = (f"🏆 **Contract complete.** +**{gold} Cr**, +**{pts:,} {unit}** "
-                                     f"({spend})." + hull + (f"\n{loot}" if loot else "")
+                report[c.user_id] = (f"🏆 **Contract complete.** +**{my_gold:,} Cr**, +**{my_pts:,} {unit}** "
+                                     f"({spend})." + (f" 🛸 ×{hp:g} for your hull." if hp > 1 else "") + hull + (f"\n{loot}" if loot else "")
                                      + (f"\n{mission}" if mission else ""))
             if site and site.get("colony"):
                 news = COL.advance(site["colony"])

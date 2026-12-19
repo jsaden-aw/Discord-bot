@@ -712,6 +712,21 @@ def ship_bounty(level: float) -> int:
     return round(base * growth ** min(level, BOUNTY_KNEE) * BOUNTY_LATE ** max(0.0, level - BOUNTY_KNEE))
 
 
+HULL_PAY = {1: 1.0, 2: 1.15, 3: 1.3, 4: 1.45, 5: 1.6}  # bigger warships take bigger contracts: +15% a size up
+
+
+def hull_pay(c, ship: dict | None = None) -> float:
+    """What a won ship fight (and a patrol or salvage sortie) pays in this hull, times a frigate's: battlecruisers
+    ×1.15, battleships ×1.3, marauders ×1.45, titans ×1.6. Only warships: haulers, barges and explorers get ×1."""
+    ship = ship or active_ship(c)
+    if not ship:
+        return 1.0
+    h = HULLS[ship["hull"]]
+    if h.get("shape") != "frigate":
+        return 1.0
+    return HULL_PAY.get(h.get("size") or 1, 1.0)
+
+
 def fight_odds(c, level: int) -> tuple[str, str]:
     """(emoji, word) for how a fight of this enemy level looks for your active ship: a guide, not a rule."""
     mine = ship_level(c) if active_ship(c) else 0

@@ -85,8 +85,9 @@ def plan(c, kind: str) -> tuple[dict | None, str]:
             return None, (f"Pirates here are level **{floor}+** and your ship rates **{lv}**: it wouldn't survive a "
                           "patrol. Try a safer system or a bigger ship.")
         level = max(floor, min(lv, floor + 8 if floor else lv))
-        return {"cr": round(FIGHTS_PER_HOUR * U.ship_bounty(level) * pay),
-                "lp": FIGHTS_PER_HOUR * merc_lp(1, pay, level), "level": level}, ""
+        hp = U.hull_pay(c)
+        return {"cr": round(FIGHTS_PER_HOUR * U.ship_bounty(level) * pay * hp),
+                "lp": round(FIGHTS_PER_HOUR * merc_lp(1, pay, level) * hp), "level": level}, ""
     if kind == "mine":
         if not U.miner_power(ship):
             return None, "No mining laser fitted. Fit one (a Civilian Miner or Miner I) in the 🔧 Hangar."
@@ -99,7 +100,7 @@ def plan(c, kind: str) -> tuple[dict | None, str]:
     if kind == "salvage":
         item = SALVAGE[band]
         level = max(floor, min(max(lv, 1), floor + 8 if floor else max(lv, 1)))
-        value = 1.5 * U.ship_bounty(level) * pay  # about 1.5 fights' bounty an hour, as goods
+        value = 1.5 * U.ship_bounty(level) * pay * U.hull_pay(c)  # about 1.5 fights' bounty an hour, as goods
         return {"item": item, "n": max(1, round(value / COMMODITIES[item]["price"]))}, ""
     if kind == "survey":
         if _probes(c) < 1:

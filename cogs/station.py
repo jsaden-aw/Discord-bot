@@ -855,7 +855,8 @@ def hangar_screen(c: Character, note: str | None = None) -> dict:
             return (f"{U.SLOT_ICON[kind]} {kind.title()} {used[kind]}/{base[kind]}: " + (", ".join(have) or "empty"))
         lines += [f"**{ship['name']}** · {h['class']}", f"> {h['desc']}", ship_line(c),
                   f"⚔️ **In space this ship is the fighter** · rated **level {U.ship_level(c)}** (fair fights: "
-                  f"missions and sites around that level · your own level and gear only count on foot)",
+                  f"missions and sites around that level · your own level and gear only count on foot)"
+                  + (f" · 💰 fights pay **×{U.hull_pay(c):g}** in this hull" if U.hull_pay(c) > 1 else ""),
                   f"🔵 Shields **{st['shield']:,}** · 🟠 Armor **{st['armor']:,}** · 🔴 Hull **{st['hull']:,}** · "
                   f"⚡ Capacitor **{st['cap']}** (+{st['cap_regen']}/turn) · ATK **{st['str']:,}** · DEF {st['def']}",
                   f"🔫 Weapons: " + (f"{weapons} · firepower {fire:.0%} of {U.hardpoints(ship['hull'])} hardpoint"

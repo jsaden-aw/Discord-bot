@@ -106,3 +106,16 @@ def test_all_my_stuff_lists_every_station():
     assert rows[1]["goods"] == {"veldite": 200} and rows[0]["parts"] == {"civilian_laser": 2}
     assets_screen(c)
     assert P.assets(None, c, None)["rows"][1]["goods"][0]["n"] == 200
+
+
+def test_bigger_warships_earn_more():
+    from game.data import HULLS
+    c = pilot()
+    assert U.hull_pay(c) == 1.0
+    small = SO.plan(c, "patrol")[0]["cr"]
+    bs = next(k for k, h in HULLS.items() if h.get("shape") == "frigate" and h.get("size") == 3)
+    assert U.hull_pay(c, U.new_ship(bs)) == 1.3
+    hauler = next(k for k, h in HULLS.items() if h.get("shape") == "hauler")
+    assert U.hull_pay(c, U.new_ship(hauler)) == 1.0
+    U.active_ship(c)["hull"] = bs
+    assert SO.plan(c, "patrol")[0]["cr"] > small
