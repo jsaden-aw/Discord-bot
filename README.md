@@ -42,6 +42,11 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    🎮 **Play** button. Pin it!
    Rare finds (Tech II and better blueprints, Tech II modules, rare gear, hacking jackpots) are announced in
    the channel the finder is playing in.
+   **`/usage`** (admins only, only you see it) lists which buttons players pressed in the last week, and which
+   nobody touched: counts only, no names.
+   New pilots see a smaller game: advanced buttons (Exchange, industry, colonies, structures and so on) appear as
+   they level up (everything by level 15, and anything they've used before stays), and the station screen shows
+   one 🧭 **Next** hint at a time until about level 20.
 2. A player presses **Play** and gets a private screen only they can see:
    - ✨ **Create Character**: the class picker shows all four classes. Press a class to inspect it, then **Confirm & name**.
    - The **station screen** lists what this station offers, one line per service, with your level, credits,

@@ -453,6 +453,11 @@ class WebServer:
         from web import play as P
         bot = getattr(self, "bot", None)
         do = body.get("do")
+        if isinstance(do, str) and do.replace("_", "").isalnum():
+            try:
+                self.db.record_use(uid, f"web.{do}", time.time())
+            except Exception:  # noqa: BLE001 - counting must never break an action
+                pass
         if do in ("engage", "face", "quest_fight", "guild", "merc", "juno"):
             out = await P.start_fight(self.db, bot, uid, do, str(body.get("id") or "")[:80])
         elif do in ("fight_heat", "fight_warp"):

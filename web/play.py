@@ -70,6 +70,14 @@ def _head(c) -> dict:
 
 
 # ================================================================ pages
+def _next_step(db, c) -> str | None:
+    from game import unlocks as UL
+    try:
+        return UL.next_step(c, db.tried(c.user_id))
+    except Exception:  # noqa: BLE001 - a hint must never break the page
+        return None
+
+
 def station(db, c, notes: str | None) -> dict:
     from game import quests as Q
     now = time.time()
@@ -95,6 +103,7 @@ def station(db, c, notes: str | None) -> dict:
                       if ship and c.docked and premium else None),
         "story": [line.replace("**", "") for line in Q.banner(c, 3)],
         "news": [n.replace("**", "") for n in news],
+        "next": _next_step(db, c),
         **flight(db, c, now),
     }
 

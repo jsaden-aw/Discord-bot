@@ -496,8 +496,11 @@ def help_buttons() -> list:
             NavButton("web", "leaders", label="Leaderboards (browser)", emoji="🏆")]
 
 
-def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
-    """The buttons inside each station group, only what this station offers."""
+def _station_groups(c, st, svc, has_ship, tried: set[str] | None = None) -> dict[str, list]:
+    """The buttons inside each station group, only what this station offers (and, for newer pilots, only what
+    they've unlocked: see game/unlocks.py)."""
+    from game import unlocks as UL
+    ok = lambda f: UL.shown(c, f, tried)  # noqa: E731
     pilot = ("WREN", "🤖") if c.flags.get("rustwing") else ("Juno", "🚀")
     missions = [NavButton("quests", label="Story & quests", emoji="📖", style=discord.ButtonStyle.success)]
     if "merc" in svc:
@@ -507,36 +510,48 @@ def _station_groups(c, st, svc, has_ship) -> dict[str, list]:
         missions.append(NavButton("deploy", label=f"Merc contract{tag}", emoji="⚔️", style=discord.ButtonStyle.danger))
     if "guild" in svc:
         missions.append(NavButton("contracts", label="Guild jobs", emoji="🏛️", style=discord.ButtonStyle.danger))
-    missions.append(NavButton("sim", label="Training simulator" + (" (running)" if c.flags.get("sim") else ""),
-                              emoji="🎮", style=discord.ButtonStyle.success if c.flags.get("sim")
-                              else discord.ButtonStyle.secondary))
+    if ok("sim"):
+        missions.append(NavButton("sim", label="Training simulator" + (" (running)" if c.flags.get("sim") else ""),
+                                  emoji="🎮", style=discord.ButtonStyle.success if c.flags.get("sim")
+                                  else discord.ButtonStyle.secondary))
     if c.docked and SEC.office(c.docked):
         missions.append(NavButton("secm", label="Security missions", emoji="🎯", style=discord.ButtonStyle.danger))
-    if MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions):
+    if ok("corp_jobs") and (MS.corps_at(st["id"]) or any(m["to"] == st["id"] for m in c.missions)):
         missions.append(NavButton("jobs", label="Corp jobs", emoji="📋", style=discord.ButtonStyle.primary))
-    missions += [NavButton("relics", label="Relic hunts", emoji="🧭", style=discord.ButtonStyle.primary),
-                 NavButton("mlog", label="Mission log", emoji="📜"),
-                 NavButton("duel", label="Duel", emoji="🤺"),
-                 NavButton("pilot", label=pilot[0], emoji=pilot[1])]
+    if ok("relics"):
+        missions.append(NavButton("relics", label="Relic hunts", emoji="🧭", style=discord.ButtonStyle.primary))
+    missions.append(NavButton("mlog", label="Mission log", emoji="📜"))
+    if ok("duel"):
+        missions.append(NavButton("duel", label="Duel", emoji="🤺"))
+    missions.append(NavButton("pilot", label=pilot[0], emoji=pilot[1]))
     trade = []
     if has_ship and "market" in svc:
         trade.append(NavButton("market", label="Market: goods, modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
     elif has_ship and ("shipyard" in svc or "outfit" in svc):
         trade.append(NavButton("modshop", label="Market: modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
-    trade.append(NavButton("exchange", label="Exchange", emoji="🏪"))
+    if ok("exchange"):
+        trade.append(NavButton("exchange", label="Exchange", emoji="🏪"))
     if "outfit" in svc:
         trade.append(NavButton("shop", label="Outfitter", emoji="🛒"))
-    trade.append(NavButton("ptrade", label="Trade with a pilot", emoji="🤝"))
-    trade.append(NavButton("web", "trade", label="Trade routes (browser)", emoji="🌐"))
+    if ok("ptrade"):
+        trade.append(NavButton("ptrade", label="Trade with a pilot", emoji="🤝"))
+    if ok("trade_routes"):
+        trade.append(NavButton("web", "trade", label="Trade routes (browser)", emoji="🌐"))
     industry = []
     if has_ship:
-        industry += [NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary),
-                     NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️")]
-    industry += [NavButton("prof", label="Profession board", emoji="🛠️", style=discord.ButtonStyle.primary),
-                 NavButton("colonies", label="Colonies", emoji="🌍"),
-                 NavButton("struct_bps", label="Ship & structure plans", emoji="🚀"),
-                 NavButton("web", "crafting", label="Crafting tree (browser)", emoji="🌐"),
-                 NavButton("web", "structures", label="My structures (browser)", emoji="🌐")]
+        if ok("industry"):
+            industry.append(NavButton("industry", label="Industry", emoji="🏭", style=discord.ButtonStyle.primary))
+        industry.append(NavButton("mine", label="Mining & Refinery" if "refinery" in svc else "Mining", emoji="⛏️"))
+    if ok("prof"):
+        industry.append(NavButton("prof", label="Profession board", emoji="🛠️", style=discord.ButtonStyle.primary))
+    if ok("colonies"):
+        industry.append(NavButton("colonies", label="Colonies", emoji="🌍"))
+    if ok("plans"):
+        industry.append(NavButton("struct_bps", label="Ship & structure plans", emoji="🚀"))
+    if ok("industry"):
+        industry.append(NavButton("web", "crafting", label="Crafting tree (browser)", emoji="🌐"))
+    if ok("structures"):
+        industry.append(NavButton("web", "structures", label="My structures (browser)", emoji="🌐"))
     ships = []
     if has_ship:
         ships += [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
@@ -579,7 +594,7 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
         items.append(NavButton("pos", label="Manage structure", emoji="🏰", style=discord.ButtonStyle.success, row=0))
     ore = sum(n for o, n in c.cargo.items() if n >= 10 and "refine" in COMMODITIES.get(o, {}))
     hot = {"industry": bool(ore and "refinery" in svc), "trade": bool(offers)}
-    for key in _station_groups(c, st, svc, has_ship):
+    for key in _station_groups(c, st, svc, has_ship, bot.db.tried(user.id)):
         label, emoji, _ = GROUPS[key]
         if key == "trade" and offers:
             label = f"Trade ({len(offers)} offer{'s' if len(offers) != 1 else ''})"
@@ -596,16 +611,23 @@ def _station_main(bot, user, c, st, svc, has_ship, pending, offers) -> list:
     return items
 
 
+GROUP_FEATURES = {"missions": ["sim", "corp_jobs", "relics", "duel"], "trade": ["exchange", "ptrade", "trade_routes"],
+                  "industry": ["industry", "prof", "colonies", "plans", "structures"]}
+
+
 def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
+    from game import unlocks as UL
     has_ship = bool(c.flags.get("rustwing") and U.active_ship(c))
     if c.docked:
         st = U.station(c)
-        groups = _station_groups(c, st, set(st["services"]), has_ship)
+        tried = bot.db.tried(user.id)
+        groups = _station_groups(c, st, set(st["services"]), has_ship, tried)
         where = st["name"]
     else:  # in space: your ships, your pilot, help
         groups = {"ships": [NavButton("hangar", label="Hangar", emoji="🛸", style=discord.ButtonStyle.primary),
                             NavButton("cargo", label="Cargo", emoji="📦"),
-                            NavButton("colonies", label="Colonies", emoji="🌍"),
+                            *([NavButton("colonies", label="Colonies", emoji="🌍")]
+                              if UL.shown(c, "colonies", bot.db.tried(user.id)) else []),
                             NavButton("ship_board", label="License board", emoji="🚀", style=discord.ButtonStyle.primary),
                             NavButton("ships", label="Ship catalog", emoji="📖")],
                   "pilot": character_buttons(), "help": help_buttons()}
@@ -618,6 +640,10 @@ def group_screen(bot, user, c, key: str, note: str | None = None) -> dict:
         b.item.row = i // 4
     buttons.append(NavButton("hub", label="Back", emoji="⬅️", row=4))
     text = f"**{where}**\n{blurb}"
+    from game import unlocks as UL
+    hint = UL.hidden_note(c, GROUP_FEATURES.get(key, []), bot.db.tried(user.id)) if c.docked else None
+    if hint:
+        text += f"\n-# {hint}"
     return embed_screen(f"{emoji} {label}", text, nav_view(*buttons), note, class_color(c.class_info))
 
 
@@ -647,6 +673,10 @@ def _docked_screen(bot, user, c, note):
             f"{U.owner_name(owner)} station · {_standing_text(c, owner)}"]
     if U.territory_note(c):
         head.append(U.territory_note(c))
+    from game import unlocks as UL
+    step = UL.next_step(c, bot.db.tried(user.id))
+    if step:
+        head.append(f"🧭 **Next:** {step}")
     pending = story_pending(c)
     if pending:
         head.insert(1, "📜 **New story:** press **📜 Read the story** to see what happened.")
@@ -1490,6 +1520,30 @@ class MenuCog(commands.Cog):
                                    "Press **🎮 Play** to open your own screen. Only you can see it.")
         await interaction.channel.send(**for_send(screen))
         await interaction.response.send_message("Panel posted! Pin it so players can find it.", ephemeral=True)
+
+
+    @app_commands.command(name="usage", description="(Admin) Which buttons players press, over the last week")
+    @app_commands.default_permissions(manage_guild=True)
+    @app_commands.guild_only()
+    async def usage(self, interaction: discord.Interaction):
+        await interaction.response.send_message(usage_report(self.bot.db, time.time()), ephemeral=True)
+
+
+def usage_report(db, now: float, days: int = 7) -> str:
+    """📊 Button presses over the last week (counts only, no names): what's popular, and what nobody touches."""
+    from cogs.common import ACTIONS
+    rows = db.usage_report(days, now)
+    if not rows:
+        return f"📊 No button presses recorded in the last {days} days yet. Check back once people have played."
+    lines = [f"📊 **Last {days} days** · press counts and how many players pressed each (Discord, and 🌐 website)"]
+    for name, n, players in rows[:30]:
+        web = name.startswith("web.")
+        lines.append(f"`{n:>5,}` · {players} player{'s' if players != 1 else ''} · {'🌐 ' if web else ''}{name[4:] if web else name}")
+    used = {r[0] for r in rows}
+    unused = sorted(a for a in ACTIONS if a not in used and not a.startswith(("adm", "dev")))
+    if unused:
+        lines.append(f"\n**Not pressed by anyone this week** ({len(unused)}): " + ", ".join(unused))
+    return "\n".join(lines)[:1990]
 
 
 async def setup(bot):

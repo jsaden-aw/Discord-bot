@@ -108,6 +108,14 @@ class Database:
         # game keeps finding "your" character by your Discord id.
         self.conn.execute(  # 🕒 when each player last pressed anything (bot.on_interaction)
             "CREATE TABLE IF NOT EXISTS activity (user_id INTEGER PRIMARY KEY, at REAL NOT NULL)")
+        self.conn.execute(  # 📊 which buttons get pressed (counts only: /usage), and what each player has tried
+            """CREATE TABLE IF NOT EXISTS usage (
+                day     INTEGER NOT NULL,
+                action  TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                n       INTEGER NOT NULL,
+                PRIMARY KEY (day, action, user_id)
+            )""")
         self.conn.execute(  # 🌐 browser logins: only a hash of the cookie is kept (web/server.py)
             "CREATE TABLE IF NOT EXISTS web_sessions (sid TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires REAL NOT NULL)")
         self.conn.execute(
@@ -154,6 +162,24 @@ class Database:
         self.conn.execute("INSERT INTO activity (user_id, at) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at",
                           (user_id, now))
         self.conn.commit()
+
+    # ---------------------------------------------------------------- 📊 what gets used
+    def record_use(self, user_id: int, action: str, now: float) -> None:
+        self.conn.execute("INSERT INTO usage (day, action, user_id, n) VALUES (?, ?, ?, 1) "
+                          "ON CONFLICT(day, action, user_id) DO UPDATE SET n = n + 1",
+                          (int(now // 86400), action[:40], user_id))
+        self.conn.commit()
+
+    def tried(self, user_id: int) -> set[str]:
+        """Every action this player has ever pressed (Discord names, and web ones as web.<name>)."""
+        return {r[0] for r in self.conn.execute("SELECT DISTINCT action FROM usage WHERE user_id = ?", (user_id,))}
+
+    def usage_report(self, days: int, now: float) -> list[tuple[str, int, int]]:
+        """(action, presses, players) over the last `days` days, most pressed first."""
+        since = int(now // 86400) - days + 1
+        return [tuple(r) for r in self.conn.execute(
+            "SELECT action, SUM(n), COUNT(DISTINCT user_id) FROM usage WHERE day >= ? GROUP BY action "
+            "ORDER BY SUM(n) DESC", (since,))]
 
     # ---------------------------------------------------------------- 🌐 browser logins
     def web_session_add(self, sid_hash: str, user_id: int, expires: float, now: float) -> None:

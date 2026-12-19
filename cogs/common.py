@@ -95,10 +95,17 @@ def action(name: str):
     return wrap
 
 
-def _touch(interaction: discord.Interaction) -> None:
-    """Any press keeps the presser's party alive (parties of an idle leader break up)."""
+def _touch(interaction: discord.Interaction, action: str | None = None) -> None:
+    """Any press keeps the presser's party alive (parties of an idle leader break up), and is counted (📊 /usage)."""
     from game import party as PARTY  # imported here: common is imported by everything
     PARTY.touch(interaction.user.id)
+    db = getattr(interaction.client, "db", None)
+    if action and db is not None:
+        try:
+            import time
+            db.record_use(interaction.user.id, action, time.time())
+        except Exception:  # noqa: BLE001 - counting must never break a button
+            pass
 
 
 class NavUserSelect(discord.ui.DynamicItem[discord.ui.UserSelect], template=r"neb:usel:(?P<action>[a-z_]+)"):
@@ -116,7 +123,7 @@ class NavUserSelect(discord.ui.DynamicItem[discord.ui.UserSelect], template=r"ne
     async def callback(self, interaction: discord.Interaction):
         handler = ACTIONS.get(self.action_name)
         values = interaction.data.get("values") or ["0"]
-        _touch(interaction)
+        _touch(interaction, self.action_name)
         if handler is None:
             await interaction.response.send_message("That menu is from an old version. Press **Play** again.",
                                                     ephemeral=True)
@@ -153,7 +160,7 @@ class NavButton(discord.ui.DynamicItem[discord.ui.Button], template=BUTTON_ID.pa
         if interaction.data.get("component_type") != discord.ComponentType.button.value:
             return
         handler = ACTIONS.get(self.action_name)
-        _touch(interaction)
+        _touch(interaction, self.action_name)
         if handler is None:
             await interaction.response.send_message("That button is from an old version. Press **Play** again.",
                                                     ephemeral=True)
@@ -178,7 +185,7 @@ class NavSelect(discord.ui.DynamicItem[discord.ui.Select], template=r"neb:sel:(?
     async def callback(self, interaction: discord.Interaction):
         handler = ACTIONS.get(self.action_name)
         values = interaction.data.get("values") or ["none"]
-        _touch(interaction)
+        _touch(interaction, self.action_name)
         if handler is None:
             await interaction.response.send_message("That menu is from an old version. Press **Play** again.",
                                                     ephemeral=True)

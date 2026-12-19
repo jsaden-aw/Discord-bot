@@ -66,7 +66,7 @@ function stacks(list, verb, cls) {
 function draw() {
   const ins = D.insurance;
   const linkMarket = D.has.market || D.has.shipyard || D.has.outfit;
-  $("main").innerHTML = statusBar(D) + (D.docked ? `
+  $("main").innerHTML = statusBar(D) + (D.next ? `<div class="panel" style="padding:12px 18px;margin-bottom:14px;border-left:4px solid var(--good)">🧭 <b>Next:</b> ${md(D.next)}</div>` : "") + (D.docked ? `
     <div class="panel hero"><div class="glow"></div>
       <h1>🛰️ ${esc(D.station)}</h1>
       <div class="sub">${esc(D.system)} · <span class="${secClass(D.sec)}">${esc(D.sec_label)}</span>${D.owner ? ` · held by the ${esc(D.owner)}` : ""}</div>
