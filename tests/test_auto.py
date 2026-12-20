@@ -119,3 +119,12 @@ def test_bigger_warships_earn_more():
     assert U.hull_pay(c, U.new_ship(hauler)) == 1.0
     U.active_ship(c)["hull"] = bs
     assert SO.plan(c, "patrol")[0]["cr"] > small
+
+
+def test_patrol_lp_is_capped_each_day():
+    c = pilot()
+    for i in range(30):  # far more patrols than anyone runs in a day
+        SO.send(c, "patrol", 8, NOW + i * 10)
+        c.flags["sortie"]["seed"] = 1
+        SO.collect(c, NOW + i * 10 + 9 * 3600)
+    assert c.flags["sortie_lp"]["n"] <= SO.LP_DAILY_CAP

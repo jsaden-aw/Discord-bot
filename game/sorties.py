@@ -3,7 +3,7 @@
 Everything here can also be done by hand (fly to a site and fight, mine, salvage or scan), and doing it yourself
 pays more. A sortie is the AFK way: pick a job and a length at any station, walk away, and collect later.
 
-- ⚔️ Patrol: hunts pirates in this system. Credits and LP, like ship fights, at FIGHTS_PER_HOUR fights an hour.
+- ⚔️ Patrol: hunts pirates in this system. Credits like FIGHTS_PER_HOUR ship fights an hour, a little LP (capped a day).
 - ⛏️ Mining: runs the lasers at this system's best belt. Ore goes to this station's hangar.
 - 🧲 Salvage: strips wrecks. Salvage goods go to this station's hangar.
 - 🔭 Survey: scans for relic sites (uses a Scanner Probe an hour from the hold). Credits, and now and then Relic Marks.
@@ -16,7 +16,9 @@ import random
 from .data import COMMODITIES, STATIONS, SYSTEMS
 
 HOURS = (1, 2, 4, 8)
-FIGHTS_PER_HOUR = 4  # a patrol: about 4 won ship fights an hour (by hand, a pilot can do several times that)
+FIGHTS_PER_HOUR = 2  # a patrol pays credits like 2 won ship fights an hour (by hand, a pilot does many times that)
+LP_FIGHTS_PER_HOUR = 1  # ...but LP like only 1, with no hull bonus: LP is for playing, not idling
+LP_DAILY_CAP = 1000  # and patrols bank at most this much LP a day (UTC), however many you run
 MINE_SHARE = 0.75  # a mining sortie digs 3/4 of what auto-mining at the belt would (no flying there)
 SURVEY_CR = 2500  # credits an hour from a survey in high-sec (×2 low, ×3 null)
 MARK_CHANCE = 0.15  # chance an hour a survey also finds a relic worth Relic Marks
@@ -87,7 +89,7 @@ def plan(c, kind: str) -> tuple[dict | None, str]:
         level = max(floor, min(lv, floor + 8 if floor else lv))
         hp = U.hull_pay(c)
         return {"cr": round(FIGHTS_PER_HOUR * U.ship_bounty(level) * pay * hp),
-                "lp": round(FIGHTS_PER_HOUR * merc_lp(1, pay, level) * hp), "level": level}, ""
+                "lp": round(LP_FIGHTS_PER_HOUR * merc_lp(1, pay, level)), "level": level}, ""
     if kind == "mine":
         if not U.miner_power(ship):
             return None, "No mining laser fitted. Fit one (a Civilian Miner or Miner I) in the 🔧 Hangar."
@@ -116,7 +118,7 @@ def describe(c, kind: str) -> str:
     if not rates:
         return f"{k['emoji']} **{k['name']}**: ❌ {why}"
     if kind == "patrol":
-        pays = f"about **{rates['cr']:,} Cr** and **{rates['lp']:,} LP** an hour (enemy level {rates['level']})"
+        pays = f"about **{rates['cr']:,} Cr** and **{rates['lp']:,} LP** an hour (enemy level {rates['level']}; LP capped at {LP_DAILY_CAP:,} a day)"
     elif kind == "mine":
         pays = f"about **{rates['n']:,} {COMMODITIES[rates['ore']]['name']}** an hour"
     elif kind == "salvage":
@@ -207,10 +209,16 @@ def collect(c, now: float, recall: bool = False) -> tuple[bool, str]:
     r, k = s["rates"], s["kind"]
     lines = []
     if k == "patrol":
+        from .simulator import day
         cr, lp = round(r["cr"] * worked), round(r["lp"] * worked)
+        got = c.flags.get("sortie_lp", {})
+        so_far = got.get("n", 0) if got.get("day") == day(now) else 0
+        capped = lp > LP_DAILY_CAP - so_far
+        lp = max(0, min(lp, LP_DAILY_CAP - so_far))
+        c.flags["sortie_lp"] = {"day": day(now), "n": so_far + lp}
         c.gold += cr
         c.gain_lp(lp)
-        lines.append(f"**{cr:,} Cr** and **{lp:,} LP**")
+        lines.append(f"**{cr:,} Cr** and **{lp:,} LP**" + (f" (patrols bank at most {LP_DAILY_CAP:,} LP a day)" if capped else ""))
     elif k in ("mine", "salvage"):
         item = r.get("ore") or r.get("item")
         n = int(r["n"] * worked)

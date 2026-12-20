@@ -3869,6 +3869,7 @@ def test_piracy_contact_screen_draws(tmp_path):
     assert len(s["view"].children) == 5
 
 
+@pytest.mark.incursion
 def test_xeno_incursions_roam_daily_shut_ports_and_can_be_broken(tmp_path):
     from game import incursion as INC
     from game.data import STATIONS, SYSTEMS
