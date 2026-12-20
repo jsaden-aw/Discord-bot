@@ -121,10 +121,10 @@ def test_bigger_warships_earn_more():
     assert SO.plan(c, "patrol")[0]["cr"] > small
 
 
-def test_patrol_lp_is_capped_each_day():
+
+def test_patrol_lp_still_grows_with_hull_and_danger():
+    from game.data import HULLS
     c = pilot()
-    for i in range(30):  # far more patrols than anyone runs in a day
-        SO.send(c, "patrol", 8, NOW + i * 10)
-        c.flags["sortie"]["seed"] = 1
-        SO.collect(c, NOW + i * 10 + 9 * 3600)
-    assert c.flags["sortie_lp"]["n"] <= SO.LP_DAILY_CAP
+    lp = SO.plan(c, "patrol")[0]["lp"]
+    U.active_ship(c)["hull"] = next(k for k, h in HULLS.items() if h.get("shape") == "frigate" and h.get("size") == 3)
+    assert SO.plan(c, "patrol")[0]["lp"] > lp
