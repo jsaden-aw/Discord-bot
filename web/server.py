@@ -264,7 +264,8 @@ class WebServer:
                 "sites": len(s.get("sites", [])),
                 "influence": {f: round(100 * p / total) for f, p in sorted(infl.items(), key=lambda kv: -kv[1])},
                 "stations": [{"id": st["id"], "name": st["name"], "owner": st.get("owner"),
-                              "services": [SERVICE_NAMES.get(x, x) for x in st["services"]]} for st in s["stations"]],
+                              "services": [SERVICE_NAMES.get(x, x) for x in st["services"]],
+                              "svc": list(st["services"])} for st in s["stations"]],
             }
         loc = c.location if c.location in SYSTEMS else (c.wh or {}).get("home")
         clone_sys = next((sid for sid, s in SYSTEMS.items() for st in s["stations"]

@@ -116,7 +116,7 @@ function spares() {
 
 function draw() {
   if (!D.docked) {
-    $("main").innerHTML = statusBar(D) + `<div class="err">You can only refit while docked. Dock at a station first.</div>`;
+    $("main").innerHTML = statusBar(D) + `<div class="err">You can only refit while docked. Dock at a station first.</div>` + buyBar();
     return;
   }
   $("main").innerHTML = statusBar(D) + `
@@ -124,7 +124,15 @@ function draw() {
         ${s.active || D.locked ? "" : `onclick="act({do:'switch',index:${s.index}},load)"`}>
         <b>${s.active ? "▶️ " : ""}${esc(s.name)}</b><small>${esc(s.class)} · level ${s.level} · hull ${Math.round(s.integrity * 100)}%${s.flyable ? "" : " · 🔒 can't fly yet"}</small></button>`).join("")}</div>` : ""}
     ${D.fit ? fitPanel(D.fit) : `<div class="panel sect">No active ship.</div>`}
-    <div class="panel sect"><h2>📦 Spare modules here <span>tap Fit to put one on the active ship</span></h2>${spares()}</div>`;
+    <div class="panel sect"><h2>📦 Spare modules here <span>tap Fit to put one on the active ship</span></h2>${spares()}</div>` + buyBar();
+}
+
+function buyBar() {
+  return `<div class="panel sect" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+    <b>Need another ship?</b>
+    <a class="btn go" href="/market#ships">🚀 Buy a ship</a>
+    <a class="btn" href="/map?find=shipyard">🌌 Shipyards on the map</a>
+    <a class="btn" href="/assets">📋 Ships parked elsewhere</a></div>`;
 }
 
 async function load() {

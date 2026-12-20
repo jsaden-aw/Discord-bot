@@ -302,7 +302,29 @@ def market(db, c, notes: str | None) -> dict:
                                  "level": U.hull_level(k), "cargo": h["cargo"], "desc": h.get("desc", ""),
                                  "color": h.get("color", [180, 180, 200]), "ok": ok, "why": why.replace("**", "")})
         out["hulls"].sort(key=lambda h: h["price"])
+    out["shipyards"] = shipyards(c)
     return out
+
+
+def shipyards(c, n: int = 8) -> list[dict]:
+    """🚀 The nearest stations with a shipyard: what they sell (their faction's warships, plus civilian hulls) and
+    whether your standing lets you buy the faction ones."""
+    here = c.location if c.location in SYSTEMS else None
+    out = []
+    for st in STATIONS.values():
+        if "shipyard" not in st["services"] or st["system"] not in SYSTEMS:
+            continue
+        path = U.route(here, st["system"]) if here else None
+        if here and path is None:
+            continue
+        f = st.get("owner")
+        out.append({"id": st["id"], "name": st["name"], "system": SYSTEMS[st["system"]]["name"],
+                    "sec": round(SYSTEMS[st["system"]].get("sec", 0), 1), "jumps": len(path or []),
+                    "here": st["id"] == c.docked,
+                    "faction": FACTIONS[f]["name"] if f in FACTIONS else None,
+                    "standing_ok": (not f or f not in FACTIONS) or U.good_standing(c, f)})
+    out.sort(key=lambda s: (s["jumps"], s["name"]))
+    return out[:n]
 
 
 def _part(p: str) -> dict:

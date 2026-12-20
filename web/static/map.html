@@ -65,6 +65,11 @@
            font: 700 16px var(--font); cursor: pointer; }
   #hud .more { display: none; }
   #hud .sub .extra { display: block; }
+  #find { top: 70px; left: 50%; transform: translateX(-50%); padding: 6px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  #find b { align-self: center; font-size: 12px; color: var(--muted); padding: 0 4px; letter-spacing: 1px; }
+  #find button { border: 1px solid var(--edge); background: rgba(30,36,64,.9); color: var(--text); border-radius: 99px;
+                 padding: 7px 12px; font: 700 13px var(--font); cursor: pointer; }
+  #find button.on { background: #facc15; color: #111; border-color: #facc15; }
   @media (max-width: 1100px) {
     #hud { top: 12px; width: 230px; }
     #info { top: auto; bottom: 74px; left: 12px; right: 12px; width: auto; max-height: 45%; }
@@ -72,6 +77,9 @@
     #zoom { bottom: 80px; }
     #infox { display: block; }
   }
+  @media (max-width: 1100px) { #find { top: 64px; } }
+  @media (max-width: 700px) { #find { top: 50px; left: 10px; right: 10px; transform: none; } #find b { display: none; }
+    #find button { padding: 6px 10px; font-size: 12px; } }
   @media (max-width: 700px) {  /* phones: a slim pilot chip and a short bottom sheet, so the map stays visible */
     #hud { top: 10px; left: 10px; width: auto; max-width: calc(100% - 20px); padding: 8px 12px; cursor: pointer; }
     #hud .name { font-size: 15px; display: inline; }
@@ -103,6 +111,9 @@
   <div class="stand" id="stand"></div>
 </div>
 <div id="info" class="panel"></div>
+<div id="find" class="panel" style="display:none"><b>FIND</b>
+  <button data-f="shipyard">🚀 Shipyards</button><button data-f="clone">🧬 Clone bays</button>
+  <button data-f="industry">🏭 Industry</button><button data-f="market">📈 Markets</button></div>
 <div id="zoom" class="panel"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button>
   <button id="zfit" title="Show the whole map">⤢</button></div>
 <div id="legend" class="panel" style="display:none">
@@ -124,6 +135,15 @@ const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 const $ = id => document.getElementById(id);
 let W = 0, H = 0, DPR = 1, data = null, cam = { x: 0, y: 0, s: 1 }, tween = null;
 let hover = null, selected = null, stars = [], dust = [], route = [];
+let find = new URLSearchParams(location.search).get("find");  // highlight systems with a station offering this
+const FIND_ICON = { shipyard: "🚀", clone: "🧬", industry: "🏭", market: "📈" };
+const hasService = (id, f) => data.systems[id].stations.some(st => (st.svc || []).includes(f));
+function setFind(f) {
+  find = find === f ? null : f;
+  document.querySelectorAll("#find button").forEach(b => b.classList.toggle("on", b.dataset.f === find));
+  if (selected) renderInfo();
+}
+document.querySelectorAll("#find button").forEach(b => b.onclick = () => setFind(b.dataset.f));
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (c, d, t) => c.map((v, i) => Math.round(v + (d[i] - v) * t));
 const secColor = s => s >= 0.5 ? [110, 231, 183] : s > 0 ? [251, 191, 36] : [248, 113, 113];
@@ -278,6 +298,15 @@ function draw(t) {
         }
       });
     }
+    if (find && hasService(id, find)) {  // 🔎 the Find filter: a gold ring and the service's icon
+      ctx.strokeStyle = `rgba(250,204,21,${.65 + .35 * pulse})`; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(x, y, r + 11 + 3 * pulse, 0, 6.28); ctx.stroke();
+      const fs = Math.max(15, 19 * S);
+      ctx.font = `${fs}px Segoe UI Emoji, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(8,10,22,.85)"; ctx.beginPath(); ctx.arc(x + r + 14, y + r + 2, fs * .75, 0, 6.28); ctx.fill();
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.fillText(FIND_ICON[find], x + r + 14, y + r + 3);
+    }
     if (id === selected) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(t / 1000);
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([5, 7]);
@@ -375,7 +404,8 @@ function renderInfo() {
       return `<div class="station" style="border-color:${rgb(c)}"><div class="sn">${esc(st.name)}${data.me.in_wormhole || data.me.docked === st.id ? "" :
         ` <a class="flyst" href="/station?dest=st:${encodeURIComponent(st.id)}" title="Fly there and dock">🚀 Fly here</a>`}</div>
         <div class="so">${f ? `${esc(f.emoji)} ${esc(f.name)}` : "Independent"}</div>
-        <div class="tags">${st.services.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div></div>`;
+        <div class="tags">${st.services.map((x, i) => `<span class="tag" ${find && (st.svc || [])[i] === find
+          ? 'style="background:#facc15;color:#111;border-color:#facc15"' : ""}>${esc(x)}</span>`).join("")}</div></div>`;
     }).join("")}
     ${infl.length ? `<h4>WHO HOLDS IT</h4>
       <div class="infl">${infl.map(([f, p]) => `<div style="width:${p}%;background:${rgb(data.factions[f].color)}"></div>`).join("")}</div>
@@ -456,6 +486,8 @@ async function load() {
   }
   data = await res.json();
   renderHud(); lastW = W;
+  $("find").style.display = "flex";
+  if (find) { const f = find; find = null; setFind(f); }
   loadPins(); setInterval(loadPins, 60000);
   // on a big screen, open on where you are; on tablets and phones, show the whole map first (tap for details)
   if (W > 1100 && data.me.location && data.systems[data.me.location]) { selected = data.me.location; renderInfo(); }

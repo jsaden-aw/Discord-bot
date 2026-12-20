@@ -90,8 +90,19 @@ function parts() {
     + (out.join("") || `<div class="empty">Nothing matches.</div>`);
 }
 
+function yards() {
+  const list = (D.shipyards || []).filter(y => !y.here);
+  if (!list.length) return "";
+  return `<div class="panel sect"><h2>🚀 Shipyards near you</h2>
+    <p class="muted" style="margin:4px 0 10px">Faction shipyards sell their faction's warships (you need good standing with them) plus
+      civilian hulls. Tap one to fly there and dock. You can also find them on the <a href="/map?find=shipyard" style="color:var(--accent)">🌌 Star map</a> (Find → Shipyards).</p>
+    <table>${list.map(y => `<tr><td class="name"><b>${esc(y.name)}</b><small>${esc(y.system)} · ${y.sec >= 0.5 ? "🟢" : y.sec > 0 ? "🟠" : "🔴"} ${y.sec}
+        · ${y.jumps} jump${y.jumps !== 1 ? "s" : ""} · ${y.faction ? `${esc(y.faction)}${y.standing_ok ? "" : " (standing too low for their warships)"}` : "Independent"}</small></td>
+      <td class="num"><button class="btn small go" ${D.locked ? "disabled" : ""} onclick="if(confirm('Set the autopilot to ${esc(y.name).replace(/'/g, "’")}? It flies you there and docks.'))act({do:'travel',dest:'st:${esc(y.id)}'},load)">🚀 Fly there</button></td></tr>`).join("")}</table></div>`;
+}
+
 function hulls() {
-  if (!D.has.shipyard) return `<div class="empty">There's no shipyard at this station.</div>`;
+  if (!D.has.shipyard) return `<div class="empty">There's no shipyard at this station: pick one below.</div>` + yards();
   return `<div class="panel sect"><h2>🚀 Ships for sale <span>parked in this station's hangar when bought</span></h2><div class="cards">
     ${D.hulls.map(h => `<div class="card ${h.ok ? "" : "locked"}" style="--hue:${rgb(h.color)}">
       <h3><span>${esc(h.name)}</span><span class="muted" style="font-size:12px">${esc(h.class)}</span></h3>
@@ -101,7 +112,7 @@ function hulls() {
       <div class="foot"><span class="pr">${cr(h.price)}</span>
         <button class="btn small go" ${!h.ok || D.locked || D.gold < h.price ? "disabled" : ""}
           onclick="if(confirm('Buy a ${esc(h.name).replace(/'/g, "")} for ${fmt(h.price)} Cr?'))act({do:'buy_hull',hull:'${h.id}'},load)">Buy</button></div></div>`).join("")}
-    </div><p class="muted" style="font-size:12px;margin:12px 4px 0">Compare every ship in full on the <a href="/ships" style="color:var(--accent)">📖 Ships</a> page.</p></div>`;
+    </div><p class="muted" style="font-size:12px;margin:12px 4px 0">Compare every ship in full in the <a href="/ships" style="color:var(--accent)">🗂️ Ship catalog</a>.</p></div>` + yards();
 }
 
 // ---------------------------------------------------------------- 📝 market orders
@@ -163,7 +174,7 @@ async function reloadX() { X = null; await load(); }
 
 function draw() {
   const tabs = [["goods", "📦 Goods", D.has.market], ["orders", "📝 Orders", D.has.market], ["modules", "🔧 Modules & rigs", D.has.shipyard || D.has.outfit],
-    ["ships", "🚀 Ships", D.has.shipyard], ["exchange", "🏪 Exchange", true]];
+    ["ships", "🚀 Ships", true], ["exchange", "🏪 Exchange", true]];
   $("main").innerHTML = statusBar(D) + (D.docked ? `
     <div class="panel head"><div><h1>📈 Market</h1><p>${esc(D.station)} · buy and sell goods, modules and ships, place market orders, and trade with other pilots on the Exchange.</p></div>
       <div class="row">${tabs.map(([k, l, on]) => `<button class="pill ${tab === k ? "on" : ""}" ${on ? "" : "disabled"} onclick="tab='${k}';q='';location.hash='${k}';draw()">${l}</button>`).join("")}</div></div>
