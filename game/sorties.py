@@ -16,8 +16,8 @@ import random
 from .data import COMMODITIES, STATIONS, SYSTEMS
 
 HOURS = (1, 2, 4, 8)
-FIGHTS_PER_HOUR = 2  # a patrol pays credits like 2 won ship fights an hour (by hand, a pilot does many times that)
-LP_FIGHTS_PER_HOUR = 1  # ...and LP like 1 (harder sites and bigger hulls still pay more): LP is mostly for playing
+FIGHTS_PER_HOUR = 0.5  # a patrol pays credits like half a won ship fight an hour (by hand, a pilot does 20+)
+LP_FIGHTS_PER_HOUR = 0.4  # ...and LP like 0.4 (harder sites and bigger hulls still pay more): LP is mostly for playing
 MINE_SHARE = 0.75  # a mining sortie digs 3/4 of what auto-mining at the belt would (no flying there)
 SURVEY_CR = 2500  # credits an hour from a survey in high-sec (×2 low, ×3 null)
 MARK_CHANCE = 0.15  # chance an hour a survey also finds a relic worth Relic Marks
@@ -101,7 +101,7 @@ def plan(c, kind: str) -> tuple[dict | None, str]:
     if kind == "salvage":
         item = SALVAGE[band]
         level = max(floor, min(max(lv, 1), floor + 8 if floor else max(lv, 1)))
-        value = 1.5 * U.ship_bounty(level) * pay * U.hull_pay(c)  # about 1.5 fights' bounty an hour, as goods
+        value = 0.5 * U.ship_bounty(level) * pay * U.hull_pay(c)  # about half a fight's bounty an hour, as goods
         return {"item": item, "n": max(1, round(value / COMMODITIES[item]["price"]))}, ""
     if kind == "survey":
         if _probes(c) < 1:
