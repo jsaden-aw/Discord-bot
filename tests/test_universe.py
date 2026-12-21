@@ -905,10 +905,10 @@ def test_dumping_cargo_pushes_the_price_down_and_it_recovers():
     book = M.MemoryBook()
     c = pilot(12, ship=True, gold=0)
     dock_at(c, "port_calder")
-    c.cargo["spirits"] = 2000
+    c.cargo["spirits"] = 40000  # about 1.4M Cr: a load that size really does crash a market
     first = U.sell_price(c, "teshra", "spirits", NOW, book.get("teshra", "spirits", NOW))
-    ok, msg = U.sell_goods(c, "spirits", 2000, NOW, book)
-    assert ok and "dropped the price" in msg and c.gold < first * 2000
+    ok, msg = U.sell_goods(c, "spirits", 40000, NOW, book)
+    assert ok and "dropped the price" in msg and c.gold < first * 40000
     after = U.sell_price(c, "teshra", "spirits", NOW, book.get("teshra", "spirits", NOW))
     assert after < first * 0.6
     assert abs(book.get("teshra", "spirits", NOW + 36 * 3600)) < abs(book.get("teshra", "spirits", NOW)) / 50

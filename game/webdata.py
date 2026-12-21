@@ -100,7 +100,7 @@ def trade_routes(db, now: float | None = None) -> dict:
             "items": {i: {"name": COMMODITIES[i]["name"], "cat": CAT_NAMES.get(COMMODITIES[i]["cat"], COMMODITIES[i]["cat"]),
                           "vol": COMMODITIES[i]["vol"], "base": COMMODITIES[i]["price"],
                           "color": COMMODITIES[i].get("color", [180, 180, 200])} for i in items},
-            "prices": prices, "routes": routes[:150], "news": news, "tax": M.SALES_TAX, "at": now}
+            "prices": prices, "routes": routes[:150], "news": news, "tax": M.SALES_TAX, "depth": M.MARKET_DEPTH, "at": now}
 
 
 # ---------------------------------------------------------------- 🏭 crafting tree

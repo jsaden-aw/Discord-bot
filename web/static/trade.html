@@ -33,10 +33,21 @@ let D = null, cat = "all", sortBy = "trip", from = "any", maxJumps = 99, cargo =
 const secCol = s => s >= .5 ? "#6ee7b7" : s > 0 ? "#fbbf24" : "#f87171";
 const sysTag = id => { const s = D.systems[id]; return `<b>${esc(s.name)}</b><span class="sec" style="color:${secCol(s.sec)};border:1px solid ${secCol(s.sec)}">${s.sec.toFixed(1)}</span>`; };
 
+// A whole trip, honestly: big buys push the price up as you go and big sales push it down (the same maths the game
+// uses), and you can't buy more than you can afford.
+function trip(r) {
+  const depth = D.depth || 1e9, spend = r.units * r.buy;
+  const cost = spend * Math.exp(spend / depth / 2);
+  const gross = r.units * r.sell / (1 - D.tax);
+  const back = r.units * r.sell * Math.exp(-gross / depth / 2);
+  return { ...r, cost: Math.round(cost), trip: Math.round(back - cost) };
+}
+
 function routes() {
   return D.routes.filter(r => (cat === "all" || D.items[r.item].cat === cat) && (from === "any" || r.from === from) && r.jumps <= maxJumps)
-    .map(r => ({ ...r, units: cargo ? Math.floor(cargo / D.items[r.item].vol) : 0 }))
-    .map(r => ({ ...r, trip: r.units * r.profit, cost: r.units * r.buy }))
+    .map(r => ({ ...r, units: cargo ? Math.floor(Math.min(cargo / D.items[r.item].vol, (D.me.credits || 0) / r.buy)) : 0 }))
+    .map(r => trip(r))
+    .filter(r => !cargo || r.trip > 0)
     .sort((a, b) => sortBy === "trip" && cargo ? b.trip - a.trip : sortBy === "jump" ? b.per_m3 / Math.max(1, b.jumps) - a.per_m3 / Math.max(1, a.jumps) : b.per_m3 - a.per_m3)
     .slice(0, 40);
 }
@@ -46,6 +57,7 @@ function render() {
   $("main").innerHTML = `
     <section class="head panel"><div><h1>📈 Trade routes</h1>
       <p>Live prices at every market, and the best buy-here, sell-there runs right now. Profit is after the ${Math.round(D.tax * 100)}% sales tax.
+      With your hold size filled in, "per trip" also counts how prices move as you buy and sell a big load, and only what you can afford.
       Prices move as players trade and as news breaks, so check before you fly.</p></div>
       <span class="chip">💰 ${fmt(D.me.credits)} Cr${D.me.cargo ? ` · 📦 ${fmt(D.me.cargo)} m³ hold` : ""}</span></section>
     <div class="bar">
@@ -84,7 +96,7 @@ function body() {
         <div><div class="k">Sell</div><div class="v">${fmt(r.sell, 1)}</div></div>
         <div><div class="k">Per unit</div><div class="v good">+${fmt(r.profit, 1)}</div></div>
         <div><div class="k">${cargo ? `${fmt(r.units)} units` : "Per m³"}</div>
-          <div class="v trip">+${cargo ? fmt(r.trip) : fmt(r.per_m3, 1)}</div>
+          <div class="v trip ${cargo && r.trip <= 0 ? "bad" : ""}">${cargo ? (r.trip > 0 ? "+" : "") + fmt(r.trip) : "+" + fmt(r.per_m3, 1)}</div>
           ${cargo ? `<div class="muted" style="font-size:11px">costs ${fmt(r.cost)} Cr</div>` : ""}</div></div>`; }).join("")}
       </section>`;
     $("from").onchange = e => { from = e.target.value; body(); };
