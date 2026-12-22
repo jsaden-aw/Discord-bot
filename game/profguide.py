@@ -5,7 +5,7 @@ from the game's own constants, so the pages can't drift from the rules.
 """
 from . import universe as U
 from .data import INVENT_BASE, INVENT_CORES, INVENT_FEE, INVENT_PER_LEVEL
-from .missions import BOARD_HOURS, DEADLINE_HOURS, MAX_ACTIVE, COURIER_HOURS
+from .missions import BOARD_HOURS, DEADLINE_HOURS, MAX_ACTIVE
 from .professions import MAX_RANK, PP_PER_UNIT, PROF_INFO, STARTING_PP
 from .relichunt import TIERS
 
@@ -134,9 +134,9 @@ PAGES = {
         "Navigation is getting there: gate jumps, routes, fuel and staying out of gate camps.\n\n"
         "**Travel:** pick a destination on the 🌌 Star map and autopilot jumps you there gate by gate. The lower "
         "the security, the likelier a **gate camp** when you jump in.\n\n"
-        f"**PP:** 📦 **Lantern Line courier runs**. Take sealed crates to another station within {COURIER_HOURS} "
-        "hours. You need the cargo space, and you put up **collateral**, refunded when you deliver. Die on the way "
-        "or run late and Lantern Line keeps it. Longer and riskier routes pay more credits and PP.\n\n"
+        "**PP:** 🚚 **Freight contracts** (📈 Trade → Freight contracts). Haul sealed containers to another "
+        "station within 24 hours. You need the cargo space, and you put up **collateral**, refunded when you "
+        "deliver. Die on the way or run late and the shipper keeps it. Bigger loads and riskier routes pay more.\n\n"
         "**Rank:** gate jumps with cargo in your hold.\n"
         "**The board:** faster jumps, less fuel, fewer gate camps and better odds of slipping past one."
     ),

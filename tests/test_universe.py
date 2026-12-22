@@ -1007,24 +1007,6 @@ def test_delivery_job_pays_credits_and_pp():
     assert c.cargo[job["item"]] == 5 and not c.missions
 
 
-def test_courier_job_needs_collateral_and_fails_if_late():
-    from game import missions as MS
-    c = pilot(12, ship=True, gold=10_000)
-    dock_at(c, "port_calder")
-    job, t = _find_job("port_calder", "courier")
-    ok, _ = MS.accept(c, job["id"], t)
-    assert ok and c.cargo[MS.CRATES] == job["qty"] and c.gold == 10_000 - job["collateral"]
-    assert not MS.deliver(c, job["id"], t)[0]  # wrong station
-    dock_at(c, job["to"])
-    ok, _ = MS.deliver(c, job["id"], t + 3600)
-    assert ok and c.gold == 10_000 + job["reward"] and MS.CRATES not in c.cargo
-    late = pilot(12, ship=True, gold=10_000)
-    dock_at(late, "port_calder")
-    MS.accept(late, job["id"], t)
-    notes = MS.expire(late, t + MS.COURIER_HOURS * 3600 + 1)
-    assert notes and not late.missions and late.gold == 10_000 - job["collateral"] and MS.CRATES not in late.cargo
-
-
 def test_job_limit_and_abandon():
     from game import missions as MS
     c = pilot(12, ship=True, gold=100_000)
@@ -1500,7 +1482,9 @@ def test_corp_jobs_pay_each_profession_and_stay_buildable():
             if j["kind"] == "build":
                 plans.add(j["bp"])
                 assert j["reward"] < 60_000
-    assert profs == {"mining", "industry", "research", "trade", "navigation", "hacking", "salvaging"}
+    assert profs == {"mining", "industry", "research", "trade", "hacking", "salvaging"}
+    from game import freight as F
+    assert F.PROF == "navigation"  # couriering moved to 🚚 Freight, which pays Navigation PP
     for b in plans:  # no structure kits, hulls or Tech III; Tech II only through invention
         bp = BLUEPRINTS[b]
         assert bp["makes"][0] != "hull" and not bp.get("drop_only")

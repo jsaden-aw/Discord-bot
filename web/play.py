@@ -303,7 +303,31 @@ def market(db, c, notes: str | None) -> dict:
                                  "color": h.get("color", [180, 180, 200]), "ok": ok, "why": why.replace("**", "")})
         out["hulls"].sort(key=lambda h: h["price"])
     out["shipyards"] = shipyards(c)
+    out["freight"] = freight(c)
     return out
+
+
+def freight(c) -> dict:
+    """🚚 Your freight contracts and this station's Freight board."""
+    from game import freight as F
+    now = time.time()
+    view = lambda j: {**{k: j[k] for k in ("id", "size", "emoji", "name", "vol", "jumps", "danger", "pay", "collateral")},  # noqa: E731
+                      "to": j["to"], "to_name": STATIONS[j["to"]]["name"],
+                      "to_system": SYSTEMS[STATIONS[j["to"]]["system"]]["name"], "expires": j.get("expires"),
+                      "here": j["to"] == c.docked, "fits": U.cargo_free(c) >= j["vol"]}
+    board = [view(j) for j in F.offers(c.docked, now) if not F.taken(c, j["id"])] if c.docked else []
+    return {"mine": [view(j) for j in F.active(c)], "board": board, "max": F.MAX_ACTIVE,
+            "free": int(U.cargo_free(c)) if U.active_ship(c) else 0,
+            "next": (F.board_slot(now) + 1) * F.BOARD_HOURS * 3600}
+
+
+def _freight(fn):
+    def run(c, b, db):
+        from game import freight as F
+        cid = str(b.get("id") or "")
+        return F.accept(c, cid, time.time()) if fn == "take" else F.abandon(c, cid)
+    return run
+
 
 
 def shipyards(c, n: int = 8) -> list[dict]:
@@ -2106,3 +2130,6 @@ def assets(db, c, notes: str | None) -> dict:
                        "where": STATIONS[c.docked]["name"] if c.docked else U.system(c)["name"],
                        "hold": names({k: n for k, n in c.cargo.items() if n > 0 and k in COMMODITIES}, COMMODITIES)}
             if ship else None}
+
+
+ACTIONS.update({"freight_take": _freight("take"), "freight_drop": _freight("drop")})  # 🚚 the Market page's Freight tab

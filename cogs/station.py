@@ -33,12 +33,13 @@ def load(bot, user_id: int) -> tuple[Character | None, str | None]:
     if not c:
         return None, None
     now = time.time()
+    from game import freight as FR  # 🚚 freight pays out when you dock where it's going
     from game import missions as MS  # imported here: missions imports a lot
     from game import expeditions as EX  # an expedition you can no longer get back to ends (keeps your haul)
     from game import planets as PL  # 🌍 colonies deliver what they made since last time
     before = {k: v["since"] for k, v in PL.colonies(c).items()} if c.flags.get("colonies") else {}
     notes = [c.flags.pop("notice", None), U.check_collapse(c, now), EX.strand_check(c), PL.settle(c, now)] \
-        + U.settle_orders(c, now) + MS.expire(c, now)
+        + U.settle_orders(c, now) + MS.expire(c, now) + FR.settle(c, now)
     delivered = any(PL.colonies(c)[k]["since"] != t for k, t in before.items() if k in PL.colonies(c))
     if c.transit and RIDING.get(user_id) != c.transit["id"]:  # nobody's watching this trip: move it along here
         web = bool(c.transit.get("web"))  # 🌐 a trip set from the website: camps on the way still catch you
@@ -399,6 +400,7 @@ async def _travel_station(interaction, arg):
 
 @action("travel")
 @action("assets_fly")  # the 📋 All my stuff dropdown
+@action("freight_fly")  # the 🚚 Freight dropdown
 async def _travel(interaction, arg):
     from cogs.minigames import resolve  # imported here to avoid a circular import
     bot = interaction.client

@@ -129,7 +129,7 @@ def listable(c) -> list[tuple[str, str, int]]:
             s = c.ships[i]
             out.append((f"p-{i}", thing_name("ship", s["hull"], s), 1))
     for k in dict.fromkeys(list(c.stash.get(c.docked, {})) + list(c.cargo)):
-        n = U.mats_on_hand(c, k) if k in COMMODITIES else 0
+        n = U.mats_on_hand(c, k) if k in COMMODITIES and COMMODITIES[k]["cat"] != "freight" else 0  # never contract cargo
         if n > 0:
             out.append((f"g-{k}", thing_name("goods", k), n))
     return out

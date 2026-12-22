@@ -77,8 +77,13 @@ squad), and the total payout is ×1 / ×3 / ×9 / ×16 for 1-4 players, split ev
   **Intel:** you see other systems' prices only as of your last visit (the market scanner perk shows all).
 - **Corp jobs** (`game/missions.py`, `data/corps.json`): Ferrocline (mining), Halvorsen-Teague (industry),
   Lantern Line (trade) and Quietus (navigation). Each station with an office posts 3 jobs every 8 h, seeded by
-  station and slot. Rewards are ~1.3-2× the goods' value plus a flat sum, and 1-3 job units of PP (×40). Couriers carry sealed
-  crates (no market value) and put up 25 Cr/m³ collateral, lost if late, dropped or killed.
+  station and slot. Rewards are ~1.3-2× the goods' value plus a flat sum, and 1-3 job units of PP (×40). (Courier jobs moved
+  to Freight; ones already held still finish.)
+- **Freight contracts** (`game/freight.py`): each market station's board (seeded by station and 4 h slot) has 2 parcels,
+  2 loads, 1 bulk and 1 heavy contract to a market 1-6 jumps away (nearer ones likelier). Pay = (500 + m³ × jumps ×
+  rate) × danger, rate 5 / 2.5 / 1.2 / 0.8 Cr per m³-jump by size, danger ×2 if the route touches low-sec, ×3 null-sec.
+  Collateral 1.5× pay; 24 h deadline; 3 at a time; pays on docking at the destination with the containers aboard
+  (Freight Containers: no market value, can't be sold or listed). PP 1/1/2/3 job units to Navigation.
 - **Mining** (mini-game, `game/minigames.py`): a 4×5 rock face with 8 laser cycles (+1 per 15 minutes of
   Mining-board time perks). Rock richness 0-3 comes from 2 vein centres (3 in ore anomalies); each cycle mines
   one rock for richness × 12 × mining power (×2 in ore anomalies). 1-3 gas pockets (more in low security) cost

@@ -7,7 +7,7 @@ loot, goods, credits). PP is the reward for chores somebody hired you for, and m
 - 🏭 Halvorsen-Teague (Industry): manufacture something from a blueprint and deliver it here.
   (Research): a research commission: deliver a blueprint copy researched to a given level.
 - 📦 Lantern Line (Trade): procure trade goods and deliver them here.
-  (Navigation): courier sealed crates to another station before the deadline (you put up collateral,
+  (Navigation): [retired: hauling moved to the 🚚 Freight board] courier sealed crates (collateral,
   refunded on delivery).
 - 🔐 Quietus (Hacking): recover data cores, neural lattice and Sleeper relics.
   (Salvaging): recover salvaged parts and reaver tags.
@@ -116,7 +116,7 @@ def _make(corp_id: str, station_id: str, rng: random.Random, oid: str) -> dict:
                    pp=(4 if tech2 else 2 + bool(BLUEPRINTS[bp].get("needs"))),
                    title=f"Manufacture {qty} {name}" + (" (Tech II)" if tech2 else ""))
     elif corp["prof"] == "trade":
-        if rng.random() < 0.5:  # courier: a Navigation chore
+        if False:  # courier jobs moved to the 🚚 Freight board (kept so held courier jobs still finish)
             dests = [sid for sid, s2 in STATIONS.items() if s2["system"] != st["system"]
                      and 1 <= len(U.route(st["system"], s2["system"]) or []) <= 4]
             dest = rng.choice(sorted(dests))

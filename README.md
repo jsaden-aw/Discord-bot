@@ -56,7 +56,7 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      | Group | Inside |
      |---|---|
      | ⚔️ Missions | Story & quests, merc contracts, guild jobs, security missions, corp jobs, relic hunts, training simulator, mission log, duels, Juno/WREN |
-     | 📈 Trade | market, 🏪 Exchange, Outfitter, trade with a pilot, trade routes |
+     | 📈 Trade | market, 🚚 Freight contracts, 🏪 Exchange, Outfitter, trade with a pilot, trade routes |
      | 🏭 Industry | industry jobs, mining & refinery, 🌍 Colonies, 🛠️ Profession board, ship & structure plans, crafting tree |
      | 🛸 Ships | Hangar, cargo, 🚀 License board, station storage, ship catalog |
      | 🧑 Character | 🧠 Skill board, 🎒 My gear, 👥 Crew, profile, factions, party |
@@ -183,8 +183,13 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      and build fuel blocks and the Gravimetric and Fire Control rigs.
    - 📋 **Corp jobs** (`game/missions.py`, `data/corps.json`): four independent corps post 3 jobs per station
      every 8 hours (the same for everyone). ⛏️ Ferrocline wants ore and minerals, 🏭 Halvorsen-Teague wants
-     things manufactured, 📦 Lantern Line wants crates couriered (with collateral) or goods procured, 🔐 Quietus
-     wants salvage and relics. They pay credits and **PP**; hold 3 at a time, 48 h deadline (couriers 24 h).
+     things manufactured, 📦 Lantern Line wants goods procured, 🔐 Quietus wants salvage and relics. They pay
+     credits and **PP**; hold 3 at a time, 48 h deadline.
+   - 🚚 **Freight contracts** (`game/freight.py`): every market station posts a board (same for everyone, new
+     every 4 hours) of parcels (200-400 m³), loads (1.5-2.5k), bulk (6-8k) and heavy freight (20-40k m³) to a
+     market 1-6 jumps away. Nothing to buy: put up collateral (1.5× the pay), load the containers and dock at the
+     destination within 24 h to be paid (≈ 3-8k / 15-45k / 50-110k / 150-300k Cr; ×2 through low-sec, ×3 through
+     null-sec) plus Navigation PP. Hold 3 at a time. Lose the ship or run late and the collateral is kept.
    - 🛠️ **Professions**: nine of them (Mining, Industry, Trade, Navigation, Hacking, Exploration, Salvaging,
      Research, Diplomacy) share **one Profession board** and one PP pool, laid out like the License board: a
      slice per profession with ranked skills (5 ranks, 100-500 PP), big skills and unlocks.

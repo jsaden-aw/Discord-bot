@@ -30,6 +30,7 @@ import cogs.wspace  # noqa: F401  (registers wormhole space: towers, distress ca
 import cogs.priority  # noqa: F401  (registers the combat priority screen)
 import cogs.expeditions  # noqa: F401  (registers derelicts and planetary distress calls)
 import cogs.unknown  # noqa: F401  (registers ❔ unknown signatures)
+import cogs.freight  # noqa: F401  (registers 🚚 freight contracts)
 import cogs.auto  # noqa: F401  (registers 🤖 sorties, the daily check-in and remote selling)
 import cogs.planets  # noqa: F401  (registers 🌍 planetary colonies)
 from game import planets as PL
@@ -55,7 +56,7 @@ HOW_TO_PLAY = (
     "**Three kinds of points:** 🧠 **SP** from missions on foot (merc contracts, guild runs) buys 🧠 skill board "
     "nodes (class skills and combat stats) or levels you up. ✨ **LP** from ship fights (combat sites, anomalies, "
     "ambushes) buys 🚀 License board nodes: every hull, module and rig, and piloting skills. 🛠️ **PP** is the reward for chores: **corp jobs** (📋 at stations with a corp office: deliver ore, build to "
-    "order, research commissions, courier crates, recover salvage and data), relic hunts, guild jobs and distress "
+    "order, research commissions, recover salvage and data), relic hunts, guild jobs and distress "
     "calls. It buys nodes on the one 🛠️ **Profession board** (🏭 Industry). Mining, hacking, building and trading pay "
     "only in what they produce, but doing them raises your 🎖️ **rank** in that profession, which opens its deeper "
     "nodes (🗺️ Help → 📘 Profession guides).\n"
@@ -539,6 +540,8 @@ def _station_groups(c, st, svc, has_ship, tried: set[str] | None = None) -> dict
         trade.append(NavButton("market", label="Market: goods, modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
     elif has_ship and ("shipyard" in svc or "outfit" in svc):
         trade.append(NavButton("modshop", label="Market: modules, ships", emoji="📈", style=discord.ButtonStyle.primary))
+    if "market" in svc or c.flags.get("freight"):
+        trade.append(NavButton("freight", label="Freight contracts", emoji="🚚", style=discord.ButtonStyle.success))
     if ok("exchange"):
         trade.append(NavButton("exchange", label="Exchange", emoji="🏪"))
     if "outfit" in svc:
@@ -1168,7 +1171,8 @@ GUIDE = """**⚔️ Fight on foot** (your character, gear and skills)
 ⛏️ **Mining**: a mini-game in asteroid belts, or AFK mining. *Refine the ore at stations with a refinery.*
 🔐 **Hacking**: crack relic and data sites for loot and blueprints.
 📈 **Trading**: buy low, sell high between stations. *Station → 📈 Trade.*
-🏢 **Corp jobs**: courier runs, deliveries and builds. *Station → ⚔️ Missions.*
+🏢 **Corp jobs**: deliveries and builds. *Station → ⚔️ Missions.*
+🚚 **Freight contracts**: haul sealed containers to another station for pay; bigger ships take bigger loads. *Station → 📈 Trade.*
 🏭 **Industry**: copy blueprints, research them and build gear and ships, plus invention for Tech II.
 🏪 **Exchange and trading**: sell to other players, or trade directly with a pilot at the same station.
 

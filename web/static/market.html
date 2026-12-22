@@ -90,6 +90,27 @@ function parts() {
     + (out.join("") || `<div class="empty">Nothing matches.</div>`);
 }
 
+function freight() {
+  const F = D.freight, risk = d => d === 1 ? "🟢 high-sec" : d === 2 ? "🟠 through low-sec ×2" : "🔴 through null-sec ×3";
+  const row = (j, mine) => `<tr><td class="name"><b>${j.emoji} ${esc(j.name)} · ${fmt(j.vol)} m³ → ${esc(j.to_name)}</b>
+      <small>${esc(j.to_system)} · ${j.jumps} jump${j.jumps !== 1 ? "s" : ""} · ${risk(j.danger)} · collateral ${fmt(j.collateral)} Cr
+      ${mine ? ` · due in ${Math.max(0, Math.round((j.expires - Date.now() / 1000) / 3600))}h` : j.fits ? "" : ` · <span class="bad">too big for your hold</span>`}</small></td>
+    <td class="num"><b class="good">${fmt(j.pay)} Cr</b></td>
+    <td class="num">${mine
+      ? `${j.here ? "" : `<button class="btn small go" ${D.locked ? "disabled" : ""} onclick="act({do:'travel',dest:'st:${esc(j.to)}'},load)">🚀 Fly there</button>`}
+         <button class="btn small" onclick="if(confirm('Give it up? The shipper keeps your collateral.'))act({do:'freight_drop',id:'${esc(j.id)}'},load)">✖</button>`
+      : `<button class="btn small go" ${!j.fits || D.locked || F.mine.length >= F.max || D.gold < j.collateral ? "disabled" : ""}
+          onclick="act({do:'freight_take',id:'${esc(j.id)}'},load)">Take</button>`}</td></tr>`;
+  return `<div class="panel sect"><h2>🚚 Freight contracts <span>haul sealed containers · paid when you dock at the destination</span></h2>
+      <p class="muted" style="margin:4px 0 10px">Nothing to buy: put up collateral (refunded on delivery) and beat the 24-hour deadline.
+      Bigger loads pay more per trip; routes through low-sec pay ×2, null-sec ×3, but if your ship is destroyed the freight and collateral are lost.</p>
+      <h3 style="margin:10px 0 4px">Your contracts (${F.mine.length}/${F.max})</h3>
+      ${F.mine.length ? `<table>${F.mine.map(j => row(j, true)).join("")}</table>` : `<p class="muted">None yet.</p>`}
+      <h3 style="margin:14px 0 4px">Board here <span class="muted" style="font-size:12px">· ${fmt(F.free)} m³ free in your hold · new contracts in ${Math.max(1, Math.round((F.next - Date.now() / 1000) / 60))} min</span></h3>
+      ${!D.docked ? `<p class="muted">Dock at a station with a market to see its board.</p>`
+        : F.board.length ? `<table>${F.board.map(j => row(j, false)).join("")}</table>` : `<p class="muted">Nothing left on the board here.</p>`}</div>`;
+}
+
 function yards() {
   const list = (D.shipyards || []).filter(y => !y.here);
   if (!list.length) return "";
@@ -174,11 +195,11 @@ async function reloadX() { X = null; await load(); }
 
 function draw() {
   const tabs = [["goods", "📦 Goods", D.has.market], ["orders", "📝 Orders", D.has.market], ["modules", "🔧 Modules & rigs", D.has.shipyard || D.has.outfit],
-    ["ships", "🚀 Ships", true], ["exchange", "🏪 Exchange", true]];
+    ["ships", "🚀 Ships", true], ["freight", "🚚 Freight", true], ["exchange", "🏪 Exchange", true]];
   $("main").innerHTML = statusBar(D) + (D.docked ? `
     <div class="panel head"><div><h1>📈 Market</h1><p>${esc(D.station)} · buy and sell goods, modules and ships, place market orders, and trade with other pilots on the Exchange.</p></div>
       <div class="row">${tabs.map(([k, l, on]) => `<button class="pill ${tab === k ? "on" : ""}" ${on ? "" : "disabled"} onclick="tab='${k}';q='';location.hash='${k}';draw()">${l}</button>`).join("")}</div></div>
-    ${tab === "modules" ? parts() : tab === "ships" ? hulls() : tab === "orders" ? orders() : tab === "exchange" ? exch() : goods()}`
+    ${tab === "modules" ? parts() : tab === "freight" ? freight() : tab === "ships" ? hulls() : tab === "orders" ? orders() : tab === "exchange" ? exch() : goods()}`
     : `<div class="err">You're in space. Dock at a station to use its market.</div>`);
 }
 

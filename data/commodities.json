@@ -34,6 +34,7 @@
   "capital_wreckage": {"name": "Capital Wreckage", "cat": "salvage", "price": 400, "vol": 2, "color": [150, 140, 170], "refine": {"mexal": 300, "isogen": 200, "nocturne": 100, "zydrine": 40}, "band": "null"},
   "black_box_cores":  {"name": "Black Box Cores",  "cat": "salvage", "price": 950, "vol": 0.1, "color": [255, 200, 80], "band": "null"},
   "sealed_crates":    {"name": "Sealed Crates",    "cat": "freight", "price": 0,   "vol": 1, "color": [200, 170, 110]},
+  "freight_containers": {"name": "Freight Containers", "cat": "freight", "price": 0, "vol": 1, "color": [150, 190, 230]},
 
   "lunar_silicates":  {"name": "Lunar Silicates",  "cat": "moon", "price": 20,  "vol": 1, "color": [200, 200, 215]},
   "cobaltine":        {"name": "Cobaltine",        "cat": "moon", "price": 45,  "vol": 1, "color": [80, 130, 255]},
