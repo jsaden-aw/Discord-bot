@@ -128,3 +128,21 @@ def test_patrol_lp_still_grows_with_hull_and_danger():
     lp = SO.plan(c, "patrol")[0]["lp"]
     U.active_ship(c)["hull"] = next(k for k, h in HULLS.items() if h.get("shape") == "frigate" and h.get("size") == 3)
     assert SO.plan(c, "patrol")[0]["lp"] > lp
+
+
+def test_haul_freight_sortie_pays_slowly_needs_an_empty_hold_and_caps_big_holds():
+    c = pilot()
+    c.cargo["veldite"] = 5
+    assert SO.plan(c, "haul")[0] is None  # hold must be empty
+    c.cargo.clear()
+    rates, _ = SO.plan(c, "haul")
+    assert rates and rates["cr"] == round(SO.HAUL_BASE + rates["hold"] * SO.HAUL_PER_M3)
+    gold = c.gold
+    assert SO.send(c, "haul", 4, NOW)[0]
+    assert SO.collect(c, NOW + 4 * 3600 + 1)[0] and c.gold == gold + rates["cr"] * 4
+    from game import freight as F
+    best = max(j["pay"] for j in F.offers("port_calder", NOW) if j["size"] in ("parcel", "load"))
+    assert rates["cr"] * 4 < best  # four hours AFK earn less than one good contract flown by hand
+    import unittest.mock as m
+    with m.patch.object(U, "cargo_free", lambda c: 40_000):
+        assert SO.plan(c, "haul")[0]["hold"] == SO.HAUL_CAP

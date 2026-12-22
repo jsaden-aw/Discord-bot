@@ -73,7 +73,8 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
    - 🤖 **AFK & daily** (station screen, 🧑 Character, or the website's /auto page; `game/sorties.py`, `game/daily.py`):
      the AFK way to play. 🗓️ *Collect everything* claims a daily bonus (credits and SP by level, +10% a day of streak
      up to 7) and finished industry jobs. *Sorties* send your docked ship out for 1-8 hours on a patrol (credits and
-     LP, about 4 fights an hour), mining (3/4 of auto-mining), salvage or survey (probes; credits and Relic Marks);
+     LP, about 4 fights an hour), mining (3/4 of auto-mining), salvage, survey (probes; credits and Relic Marks)
+     or 🚚 haul freight (empty hold, credits for up to 2,500 m³ of it: ~800-3,300 Cr an hour in high-sec);
      low/null-sec pay ×2/×3 but pirates may send it home early and damaged (never destroyed). 📡 Goods stored at other
      stations can be sold from anywhere for a 5% remote broker fee. Doing things by hand always pays more.
    - 🧭 **The Pilot's Path**: after Juno, Dockmaster Ilsa Varn at Port Calder gives 12 short steps that each have you try

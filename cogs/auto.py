@@ -47,7 +47,7 @@ def auto_screen(c, note: str | None = None, kind: str | None = None) -> dict:
             items.append(NavButton("sortie_recall", label="Recall early", emoji="📡", row=0))
             body.append("-# Recalling pays the whole hours it has finished.")
     elif not c.docked or not U.active_ship(c):
-        body.append("🤖 **Sorties:** dock with a ship to send it out on its own (patrol, mining, salvage or survey).")
+        body.append("🤖 **Sorties:** dock with a ship to send it out on its own (patrol, mining, salvage, survey or hauling freight).")
     else:
         body.append(f"🤖 **Send your {U.active_ship(c)['name']} out** (you stay docked here until it's back):")
         body += [SO.describe(c, k) for k in SO.KINDS]

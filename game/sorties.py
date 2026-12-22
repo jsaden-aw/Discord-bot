@@ -23,6 +23,9 @@ SURVEY_CR = 2500  # credits an hour from a survey in high-sec (×2 low, ×3 null
 MARK_CHANCE = 0.15  # chance an hour a survey also finds a relic worth Relic Marks
 AMBUSH = {"high": 0.0, "low": 0.06, "null": 0.10, "wh": 0.12}  # chance an hour pirates catch the ship
 MIN_HULL = 0.5  # the ship needs at least half its hull to go out
+HAUL_CAP = 2500  # an AFK haul only takes parcels and loads: hold space past this doesn't pay (fly heavy freight yourself)
+HAUL_BASE, HAUL_PER_M3 = 300, 1.2  # Cr an hour in high-sec: base + per m³ of hold used (×2 low, ×3 null); by hand a
+#                                    Freight contract pays several times this
 SALVAGE = {"high": "salvaged_parts", "low": "plundered_alloys", "null": "capital_wreckage", "wh": "sleeper_relics"}
 
 KINDS = {
@@ -30,6 +33,7 @@ KINDS = {
     "mine": {"emoji": "⛏️", "name": "Mining", "what": "mine this system's best belt (ore to this station)"},
     "salvage": {"emoji": "🧲", "name": "Salvage", "what": "strip wrecks (salvage to this station)"},
     "survey": {"emoji": "🔭", "name": "Survey", "what": "scan for relic sites (credits, sometimes Relic Marks)"},
+    "haul": {"emoji": "🚚", "name": "Haul freight", "what": "run small freight contracts nearby (credits; slow)"},
 }
 
 
@@ -107,6 +111,15 @@ def plan(c, kind: str) -> tuple[dict | None, str]:
         if _probes(c) < 1:
             return None, "A survey uses a Scanner Probe an hour: load some into your hold (📈 Market → Equipment)."
         return {"cr": round(SURVEY_CR * pay), "marks": {"high": 2, "low": 5}.get(band, 10)}, ""
+    if kind == "haul":
+        if "market" not in STATIONS[st]["services"]:
+            return None, "Freight runs from stations with a market."
+        if any(c.cargo.values()):
+            return None, "Empty your hold first (📦 Cargo): the shippers want all of it."
+        hold = min(HAUL_CAP, int(U.cargo_free(c)))
+        if hold < 100:
+            return None, "Your ship's hold is too small to haul freight."
+        return {"cr": round((HAUL_BASE + hold * HAUL_PER_M3) * pay), "hold": hold}, ""
     return None, "No such sortie."
 
 
@@ -122,6 +135,8 @@ def describe(c, kind: str) -> str:
         pays = f"about **{rates['n']:,} {COMMODITIES[rates['ore']]['name']}** an hour"
     elif kind == "salvage":
         pays = f"about **{rates['n']:,} {COMMODITIES[rates['item']]['name']}** an hour"
+    elif kind == "haul":
+        pays = f"about **{rates['cr']:,} Cr** an hour ({rates['hold']:,} m³ of hold used, up to {HAUL_CAP:,})"
     else:
         pays = (f"about **{rates['cr']:,} Cr** an hour, plus a {MARK_CHANCE:.0%} chance an hour of "
                 f"**{rates['marks']} Relic Marks** (1 probe an hour)")
@@ -219,6 +234,10 @@ def collect(c, now: float, recall: bool = False) -> tuple[bool, str]:
             hangar = c.stash.setdefault(s["station"], {})
             hangar[item] = hangar.get(item, 0) + n
         lines.append(f"**{n:,} {COMMODITIES[item]['name']}** (in this station's hangar)")
+    elif k == "haul":
+        cr = round(r["cr"] * worked)
+        c.gold += cr
+        lines.append(f"**{cr:,} Cr** from freight runs")
     else:
         cr = round(r["cr"] * worked)
         c.gold += cr
