@@ -32,6 +32,8 @@ BUYABLE = ("trade", "mineral")  # stations sell these; ore and salvage can only 
 DOCK_BAN = -5  # at this standing or worse, a faction's stations won't let you dock
 GOOD_STANDING = 2  # faction perks (see factions.json) need at least this
 STANDING_CAP = 10
+DOCK_FEE = 10_000  # 🛃 Cr per point of bad standing to be let in anyway (1,000 per -0.1)
+REPARATION = 50_000  # 🏛️ Cr per +1 standing paid as reparations at that faction's stations (5,000 per +0.1), up to 0
 ANOMALY_PAY = 1.6  # combat anomalies pay this times a merc contract
 ORE_POCKET = 2.0  # mining multiplier in an ore anomaly
 WRECK_MINUTES = 120  # a wreck floats this long before it breaks up
@@ -1889,7 +1891,31 @@ def warp(c, site_id: str, now: float, towers: list[dict] | None = None,
     return True, f"{note}🌌 Warping to **{target['name']}**, landing <t:{int(now + secs) + 1}:R>."
 
 
-def dock(c) -> tuple[bool, str]:
+def _dock_refusal(c, st: dict) -> str | None:
+    """Why a faction's station turns you away (bad standing), or None."""
+    if not st["owner"]:
+        return None
+    v = standing(c, st["owner"])
+    name = FACTIONS[st["owner"]]["name"]
+    if v <= DOCK_BAN:
+        return f"your standing with the {name} is **{v:+.2f}**: you're banned from their stations"
+    own_turf = st["owner"] == control_of(st["system"])
+    if own_turf and v <= HOSTILE_DOCK and st["id"] != c.clone.get("station"):
+        return f"the {name} hold this system and your standing with them is **{v:+.2f}**"
+    return None
+
+
+def dock_fee(c, st: dict | None = None) -> int:
+    """The bribe a hostile station wants to let you dock anyway (0 if it would let you in for free)."""
+    if st is None:
+        st = STATIONS.get((c.site or "").split(":", 1)[1]) if (c.site or "").startswith("station:") else None
+    if not st or st.get("pos_id") or not _dock_refusal(c, st):
+        return 0
+    return int(round(DOCK_FEE * -standing(c, st["owner"]), -2))
+
+
+def dock(c, pay: bool = False) -> tuple[bool, str]:
+    """pay: hand over the docking fee if this station's faction would otherwise turn you away."""
     if c.docked:
         return False, "You're already docked."
     if not (c.site or "").startswith("station:"):
@@ -1904,15 +1930,21 @@ def dock(c) -> tuple[bool, str]:
         why = can_dock(c, st)
         if why:
             return False, why
-    if st["owner"] and standing(c, st["owner"]) <= DOCK_BAN:
-        return False, (f"**{st['name']}** refuses docking: your standing with the "
-                       f"{FACTIONS[st['owner']]['name']} is {standing(c, st['owner']):+.2f}.")
-    own_turf = st["owner"] and st["owner"] == control_of(st["system"])
-    if own_turf and standing(c, st["owner"]) <= HOSTILE_DOCK and st["id"] != c.clone.get("station"):
-        return False, (f"**{st['name']}** refuses docking: the {FACTIONS[st['owner']]['name']} hold this system and "
-                       f"your standing with them is {standing(c, st['owner']):+.2f}. Find a neutral station.")
+    why = _dock_refusal(c, st)
+    fee_note = ""
+    if why:
+        fee = dock_fee(c, st)
+        if not pay:
+            return False, (f"🛃 **{st['name']}** refuses docking: {why}. They don't trust you, but traffic control "
+                           f"will look the other way for a **{fee:,} Cr** docking fee ({DOCK_FEE // 10:,} Cr per -0.1 "
+                           "standing). Pay it to dock, then pay 🏛️ **reparations** inside to mend your standing.")
+        if c.gold < fee:
+            return False, f"🛃 The docking fee is **{fee:,} Cr**; you have {c.gold:,}."
+        c.gold -= fee
+        fee_note = (f" 🛃 Paid a **{fee:,} Cr** docking fee. Mend your standing with 🏛️ **Reparations** "
+                    "(⚖️ Factions) while you're here.")
     c.docked, c.site, c.game = st["id"], None, None
-    stored_note = ""
+    stored_note = fee_note
     parts = c.flags.pop("aboard_parts", None) or {}
     for pid, n in parts.items():  # 🔧 modules found in fights
         store_add(c, st["id"], pid, n)
@@ -1922,6 +1954,32 @@ def dock(c) -> tuple[bool, str]:
     from .relichunt import deliver  # relic hunts are handed in where they were posted
     handed = "".join("\n" + x for x in deliver(c))
     return True, f"🛬 Docked at **{st['name']}** ({who}).{stored_note}{handed}"
+
+
+def reparation_offer(c) -> tuple[str, float] | None:
+    """(faction, how far below 0 you are) if you're docked at a station of a faction that dislikes you."""
+    st = STATIONS.get(c.docked) if c.docked else None
+    if not st or not st["owner"] or st.get("pos_id"):
+        return None
+    v = standing(c, st["owner"])
+    return (st["owner"], -v) if v < 0 else None
+
+
+def reparations(c, amount: float) -> tuple[bool, str]:
+    """🏛️ Pay the faction that owns this station to raise your standing with it (never past 0). amount in points."""
+    offer = reparation_offer(c)
+    if not offer:
+        return False, "Reparations are paid at the stations of a faction that dislikes you."
+    fac, debt = offer
+    step = round(min(max(0.1, float(amount)), debt), 2)
+    cost = int(round(step * REPARATION))
+    if c.gold < cost:
+        return False, f"That's **{cost:,} Cr**; you have {c.gold:,}."
+    c.gold -= cost
+    c.standing[fac] = round(min(0.0, standing(c, fac) + step), 2)
+    f = FACTIONS[fac]
+    return True, (f"🏛️ Paid **{cost:,} Cr** in reparations to the {f['emoji']} {f['name']}: standing "
+                  f"**{c.standing[fac]:+.2f}** (+{step:.2f}).")
 
 
 def undock(c) -> tuple[bool, str]:

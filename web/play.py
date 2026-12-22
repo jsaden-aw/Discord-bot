@@ -78,6 +78,17 @@ def _next_step(db, c) -> str | None:
         return None
 
 
+def _reparations(c) -> dict | None:
+    """🏛️ What you can pay the faction that owns this station to mend your standing (None if nothing to mend)."""
+    offer = U.reparation_offer(c)
+    if not offer:
+        return None
+    fac, debt = offer
+    steps = [s for s in (0.1, 0.5, 1.0) if s < debt] + [round(debt, 2)]
+    return {"faction": FACTIONS[fac]["name"], "emoji": FACTIONS[fac]["emoji"], "standing": -debt,
+            "steps": [{"amount": s, "cost": int(round(s * U.REPARATION)), "all": s == round(debt, 2)} for s in steps]}
+
+
 def station(db, c, notes: str | None) -> dict:
     from game import quests as Q
     now = time.time()
@@ -99,6 +110,7 @@ def station(db, c, notes: str | None) -> dict:
         "cargo": _cargo(c), "storage": _storage(c),
         "ships": [{"index": i, **_ship_summary(c, c.ships[i]), "active": i == c.active_ship} for i in here],
         "repair": repair,
+        "reparations": _reparations(c),
         "insurance": ({"premium": premium, "payout": payout, "covered": U.insured(ship, now)}
                       if ship and c.docked and premium else None),
         "story": [line.replace("**", "") for line in Q.banner(c, 3)],
@@ -187,6 +199,7 @@ def flight(db, c, now: float) -> dict:
         elif here and here["kind"] in IN_DISCORD:
             out["at"]["discord"] = IN_DISCORD[here["kind"]]
         out["can_dock"] = bool(here and here["kind"] == "station")
+        out["dock_fee"] = U.dock_fee(c) if out["can_dock"] else 0
         if here and here["kind"] == "gate":
             out["can_jump"] = SYSTEMS_[here["to"]]["name"]
         order = {k: i for i, (k, _) in enumerate(SITE_GROUPS)}
@@ -443,6 +456,8 @@ ACTIONS = {
     "load": lambda c, b, db: U.load_cargo(c, _item(b.get("item")) or None),
     "warp": _fly(lambda c, b, db: U.warp(c, str(b.get("site") or ""), time.time(), **_extras(db, c, time.time()))),
     "dock": _fly(lambda c, b, db: U.dock(c)),
+    "dock_pay": _fly(lambda c, b, db: U.dock(c, pay=True)),
+    "reparations": lambda c, b, db: U.reparations(c, float(b.get("amount") or 0.1)),
     "undock": _fly(lambda c, b, db: U.undock(c)),
     "jump": _fly(lambda c, b, db: U.jump_gate(c, time.time(), random.Random())),
     "travel": _fly(_travel),

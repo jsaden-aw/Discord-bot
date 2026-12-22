@@ -884,8 +884,13 @@ def _space_screen(bot, user, c, note):
         k = at["kind"]
         done = U.cleared(c, at, now)
         if k == "station":
-            items.append(NavButton("dock", label=f"Dock at {at['name']}"[:80], emoji="🛬",
-                                   style=discord.ButtonStyle.success, row=1))
+            fee = U.dock_fee(c)
+            if fee:  # 🛃 a faction that dislikes you: dock only by paying
+                items.append(NavButton("dock_pay", label=f"Pay {fee:,} Cr docking fee"[:80], emoji="🛃",
+                                       style=discord.ButtonStyle.danger, row=1, disabled=c.gold < fee))
+            else:
+                items.append(NavButton("dock", label=f"Dock at {at['name']}"[:80], emoji="🛬",
+                                       style=discord.ButtonStyle.success, row=1))
         elif k == "gate":
             items.append(NavButton("jump", label=f"Jump to {SYSTEMS[at['to']]['name']} ({U.jump_cost(c)} Cr)",
                                    emoji="🌀", style=discord.ButtonStyle.success, row=1))
@@ -985,7 +990,7 @@ def standings_screen(bot, c, note: str | None = None) -> dict:
     """The three factions, where you stand with each, and who holds which system."""
     lines = ["The three powers of the Reach form a triangle: each is at war with the next. A job for one raises your "
              "standing with it, **lowers** it with its enemy, and raises it a little with the third. At "
-             f"**{U.DOCK_BAN}** or worse, a faction's stations won't dock you. At **+{U.GOOD_STANDING}** or better you "
+             f"**{U.DOCK_BAN}** or worse, a faction's stations won't dock you without a 🛃 docking fee ({U.DOCK_FEE:,} Cr per point below 0). At **+{U.GOOD_STANDING}** or better you "
              "get its perk, and every point above 0 is 1% off at its stations (up to 10%).", ""]
     fields = []
     for fid, f in FACTIONS.items():
@@ -1010,7 +1015,24 @@ def standings_screen(bot, c, note: str | None = None) -> dict:
                                         "+2) give 5% off and 25% cheaper repairs. ⚠️ Systems held by one that dislikes "
                                         "you (-1 or worse) have more gate camps and pirates, and at -3 its stations "
                                         "there turn you away."))
-    view = nav_view(NavButton("hub", label="Back", emoji="⬅️"))
+    items = []
+    offer = U.reparation_offer(c)
+    if offer:
+        fac, debt = offer
+        f = FACTIONS[fac]
+        lines.append(f"🏛️ **Reparations:** you're docked with the {f['emoji']} {f['name']} at **{-debt:+.2f}**. Pay "
+                     f"**{U.REPARATION // 10:,} Cr per +0.1** to mend it, up to neutral (0). Each point you mend "
+                     f"also cuts their 🛃 docking fee by {U.DOCK_FEE:,} Cr.")
+        steps = [s for s in (0.1, 0.5, 1.0) if s < debt] + [debt]
+        items.append(NavSelect("reparations", [discord.SelectOption(
+            label=(f"Back to neutral: +{s:.2f}" if s == debt else f"+{s:.1f} standing")[:100], value=f"{s:.2f}",
+            emoji="🏛️", description=f"{int(round(s * U.REPARATION)):,} Cr"[:100]) for s in steps],
+            placeholder=f"🏛️ Pay reparations to the {f['short']}…", row=0))
+    elif any(U.standing(c, fid) < 0 for fid in FACTIONS):
+        lines.append("🏛️ **Reparations:** dock at a station of a faction that dislikes you (pay the 🛃 docking fee "
+                     "if they won't let you in) and pay them here to mend your standing.")
+    items.append(NavButton("hub", label="Back", emoji="⬅️", row=1))
+    view = nav_view(*items)
     return embed_screen("⚖️ Factions and standing", "\n".join(lines), view, note, fields=fields)
 
 
@@ -1334,6 +1356,21 @@ async def _roster(interaction: discord.Interaction, arg: str):
     await show(interaction, lambda: roster_screen(bot, c))
 
 
+@action("reparations")
+async def _reparations(interaction: discord.Interaction, arg: str):
+    bot = interaction.client
+    c = bot.db.get(interaction.user.id)
+    if not c:
+        return await _hub(interaction, "")
+    try:
+        ok, msg = U.reparations(c, float(arg))
+    except ValueError:
+        ok, msg = False, "Pick an amount."
+    if ok:
+        bot.db.save(c)
+    await show(interaction, lambda: standings_screen(bot, c, ("" if ok else "❌ ") + msg))
+
+
 @action("standings")
 async def _standings(interaction: discord.Interaction, arg: str):
     bot = interaction.client
@@ -1375,6 +1412,7 @@ def _move(fn):
 
 action("warp")(_move(lambda bot, c, arg: U.warp(c, arg, time.time(), **extras(bot, c))))
 action("dock")(_move(lambda bot, c, arg: U.dock(c)))
+action("dock_pay")(_move(lambda bot, c, arg: U.dock(c, pay=True)))
 action("undock")(_move(lambda bot, c, arg: U.undock(c)))
 action("jump")(_move(lambda bot, c, arg: U.jump_gate(c, time.time(), random.Random())))
 

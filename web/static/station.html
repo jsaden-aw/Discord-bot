@@ -80,6 +80,10 @@ function draw() {
       </div>
       <div style="margin-top:14px">${D.services.map(s => `<span class="tag">${esc(s)}</span>`).join("")}</div>
     </div>
+    ${D.reparations ? `<div class="panel sect"><h2>🏛️ Reparations <span>the ${esc(D.reparations.emoji)} ${esc(D.reparations.faction)} · your standing ${D.reparations.standing.toFixed(2)}</span></h2>
+      <p class="muted">Pay to mend your standing with them, up to neutral (0): 5,000 Cr per +0.1. Better standing also shrinks their docking fee.</p>
+      <div class="row" style="gap:8px">${D.reparations.steps.map(s => `<button class="btn ${s.all ? "go" : ""}" ${D.gold < s.cost ? "disabled" : ""}
+        onclick="act({do:'reparations',amount:${s.amount}}, load)">${s.all ? "Back to neutral" : "+" + s.amount.toFixed(1)} · ${fmt(s.cost)} Cr</button>`).join("")}</div></div>` : ""}
     <div class="grid2">
       <div class="panel sect" style="margin-top:0">
         <h2>🛸 Ships parked here <span>${D.ships.length}</span></h2>
@@ -130,7 +134,8 @@ function spaceView() {
       <div class="row" style="gap:12px;margin-top:10px">
         ${D.pinned ? `<a class="go-big" href="/fight">🚨 Fight them</a>` : ""}
         ${at && at.kind === "combat" && !D.pinned ? `<a class="go-big" href="/fight">⚔️ Engage</a>` : ""}
-        ${D.can_dock ? `<button class="go-big" onclick="act({do:'dock'}, load)">🛬 Dock</button>` : ""}
+        ${D.can_dock && !D.dock_fee ? `<button class="go-big" onclick="act({do:'dock'}, load)">🛬 Dock</button>` : ""}
+        ${D.can_dock && D.dock_fee ? `<button class="go-big" ${D.gold < D.dock_fee ? "disabled" : ""} onclick="if(confirm('This station distrusts you. Pay the ${fmt(D.dock_fee)} Cr docking fee to dock?'))act({do:'dock_pay'}, load)">🛃 Pay ${fmt(D.dock_fee)} Cr to dock</button>` : ""}
         ${D.can_jump ? `<button class="go-big" onclick="jump()">🌀 Jump to ${esc(D.can_jump)}</button>` : ""}
         <a class="go-big" href="/map">🌌 Star map</a>
       </div>

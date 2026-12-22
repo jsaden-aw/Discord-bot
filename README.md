@@ -140,7 +140,9 @@ Bleed → Eviscerate, Prone → Pile Driver, Fuel → fire). The in-game 📘 **
      and nudge it up with the third, and shift influence in that system; whoever has the most influence holds
      it. Standing +2 unlocks the faction's perk (Concord: half-price clone insurance, Compact: no sales tax,
      Covenant: +25% guild SP), every point above 0 is 1% off at its stations, and at −5 its stations refuse to dock you
-     (`data/factions.json`).
+     (`data/factions.json`) unless you pay a 🛃 docking fee (10,000 Cr per point below 0; also at −3 on its own
+     turf). Docked there, 🏛️ **reparations** (⚖️ Factions, or the website's station page) buy back standing with
+     that faction only: 5,000 Cr per +0.1, up to neutral.
    - 🌌 **Star map**: jump between 22 systems through gates (fuel costs credits); rings show who holds each one.
      Each faction has its own high-sec home (Concord 5 systems in the west, Compact 4 in the north-east,
      Covenant 4 in the south-east). The homes only meet through low-sec borders, with a null-sec core in the middle. Highsec is safer; lowsec and
